@@ -74,7 +74,9 @@ public sealed partial class MainWindow
             int index = (int)((scroll?.VerticalOffset ?? 0) / ProcessTable.RowHeight);
             anchor = index > 0 && index < source.VisibleProcesses.Count ? source.VisibleProcesses[index] : null;
             remainder = (scroll?.VerticalOffset ?? 0) % ProcessTable.RowHeight;
-            var focus = FocusManager.GetFocusedElement(root.XamlRoot) as DependencyObject;
+            DependencyObject? focus = null;
+            // A pointer event can still rebuild the rows while the window closes; its XamlRoot is gone by then and the focus query throws.
+            try { focus = FocusManager.GetFocusedElement(root.XamlRoot) as DependencyObject; } catch (ArgumentException) { }
             while (focus is not null && focus is not ListViewItem) focus = VisualTreeHelper.GetParent(focus);
             focused = ((focus as ListViewItem)?.Content as ProcessSlot)?.Row;
             updatingProcessSlots = true;
