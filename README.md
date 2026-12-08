@@ -14,8 +14,8 @@ A Windows process and system monitor with a C#/WinUI 3 Native AOT interface and 
 
 ## Features
 
-- 🔎 **Processes** - Table, tree and application groups with search, sorting, column layout, branch totals and process details (threads, modules, memory map, handles, signatures); switch to an application's window and analyze a process's wait chain.
-- 📊 **Performance** - CPU per logical processor with optional kernel time, memory, pagefile, disks with SMART/NVMe health, GPU engines and memory, network adapters with totals since start.
+- 🔎 **Processes** - Table, tree and application groups with search, sorting, column layout, branch totals and process details (threads, modules, memory map, handles, signatures); a GPU column with each process's busiest GPU engine; switch to an application's window and analyze a process's wait chain.
+- 📊 **Performance** - CPU per logical processor with optional kernel time, up time and handle count, memory, pagefile, disks with SMART/NVMe health, GPU engines and memory, network adapters with totals since start.
 - 🛠️ **Services** - State filters, accounts, dependencies, shared host processes, start/stop/restart with a dependency plan and startup type changes.
 - 👥 **Users** - Logged-on sessions with resource totals, disconnect, log off and send message.
 - 🚀 **Startup** - Run keys, Startup folders, logon tasks and Store app startup tasks with publisher signatures and startup impact; enable or disable them the way Windows does. Shows the last BIOS time and whether an item is running.

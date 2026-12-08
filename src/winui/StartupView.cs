@@ -280,6 +280,11 @@ public sealed partial class MainWindow
         body.ColumnDefinitions.Add(new ColumnDefinition()); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
         body.Children.Add(Card(table));
         var detailCard = Card(startupDetail); Grid.SetColumn(detailCard, 1); body.Children.Add(detailCard);
+        body.SizeChanged += (_, args) => {
+            bool wide = args.NewSize.Width >= 900;
+            body.ColumnDefinitions[1].Width = new GridLength(wide ? 360 : 0); body.ColumnSpacing = wide ? 12 : 0;
+            detailCard.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+        };
         Grid.SetRow(body, 1); startupPage.Children.Add(body);
         startupPage.Visibility = Visibility.Collapsed; page.Children.Add(startupPage);
     }

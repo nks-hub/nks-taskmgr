@@ -21,12 +21,16 @@ public sealed class ProcessColumn(int id, string title, double width, double min
 public sealed class ProcessColumns
 {
     private readonly List<ProcessColumn> columns = [
-        new(0, Loc.T("Proces"), 260, 210), new(1, "PID", 70, 60), new(2, "CPU", 86, 70),
-        new(3, Loc.T("Pracovní sada"), 120, 100), new(4, Loc.T("Soukromá paměť"), 126, 110),
-        new(5, Loc.T("Čtení I/O"), 108, 90), new(6, Loc.T("Zápis I/O"), 108, 90), new(7, Loc.T("Síť"), 104, 90),
+        new(0, Loc.T("Proces"), 220, 200), new(1, "PID", 66, 56), new(2, "CPU", 72, 64),
+        new(3, Loc.T("Pracovní sada"), 110, 96), new(4, Loc.T("Soukromá paměť"), 118, 104),
+        new(5, Loc.T("Čtení I/O"), 96, 84), new(6, Loc.T("Zápis I/O"), 96, 84), new(7, Loc.T("Síť"), 96, 84),
         // Offered in the Sloupce menu; hidden by default so the default window keeps its width.
-        new(8, Loc.T("Vlákna"), 80, 64) { Visible = false }, new(9, Loc.T("Popisovače"), 100, 80) { Visible = false }
+        new(8, Loc.T("Vlákna"), 80, 64) { Visible = false }, new(9, Loc.T("Popisovače"), 100, 80) { Visible = false },
+        new(10, "GPU", 70, 60)
     ];
+    private static readonly double[] DefaultWidths = [220, 66, 72, 110, 118, 96, 96, 96, 80, 100, 70];
+    private static readonly double[] TenColumnDefaults = [260, 70, 86, 120, 126, 108, 108, 104, 80, 100];
+    private static bool DefaultVisible(int id) => id is < 8 or 10;
     private bool fillName = true;
     private double viewport;
     public IReadOnlyList<ProcessColumn> Items => columns;
@@ -88,9 +92,8 @@ public sealed class ProcessColumns
 
     public void Reset()
     {
-        double[] widths = [260, 70, 86, 120, 126, 108, 108, 104, 80, 100];
         columns.Sort((a, b) => a.Id.CompareTo(b.Id));
-        foreach (var column in columns) { column.Width = widths[column.Id]; column.Visible = column.Id < 8; }
+        foreach (var column in columns) { column.Width = DefaultWidths[column.Id]; column.Visible = DefaultVisible(column.Id); }
         fillName = true; NotifyChanged();
     }
 
@@ -103,7 +106,8 @@ public sealed class ProcessColumns
     {
         var parts = text.Split(';');
         var items = parts[0].Split(',');
-        if (items.Length != columns.Count) return false;
+        // A layout saved before the GPU column existed lists ten columns; the new one is added at the end.
+        if (items.Length != columns.Count && items.Length != 10) return false;
         var parsed = new List<(int Id, double Width, bool Visible)>();
         foreach (string item in items) {
             var fields = item.Split(':');
@@ -112,7 +116,12 @@ public sealed class ProcessColumns
                 || !double.TryParse(fields[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out double width)) return false;
             parsed.Add((id, width, fields[2] == "1"));
         }
-        if (!parsed.Select(item => item.Id).Order().SequenceEqual(Enumerable.Range(0, columns.Count))) return false;
+        if (!parsed.Select(item => item.Id).Order().SequenceEqual(Enumerable.Range(0, items.Length))) return false;
+        // Widths left at the old defaults take the narrower new ones, so the added column fits the window they were saved for.
+        if (items.Length == 10)
+            for (int i = 0; i < parsed.Count; ++i)
+                if (parsed[i].Width == TenColumnDefaults[parsed[i].Id]) parsed[i] = (parsed[i].Id, DefaultWidths[parsed[i].Id], parsed[i].Visible);
+        for (int id = items.Length; id < columns.Count; ++id) parsed.Add((id, DefaultWidths[id], DefaultVisible(id)));
         var byId = columns.ToDictionary(column => column.Id);
         columns.Clear();
         foreach (var (id, width, visible) in parsed) {

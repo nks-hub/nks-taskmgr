@@ -213,6 +213,7 @@ public sealed partial class MonitorModel : IDisposable
             foreach (var key in Processors.Keys) if (!currentProcessorKeys.Contains(key)) removedProcessorKeys.Add(key);
             foreach (var key in removedProcessorKeys) Processors.Remove(key);
             orderChanged |= ApplyProcessNetwork();
+            orderChanged |= ApplyProcessGpu();
             bool branchChanged = RefreshProcessBranchValues();
             if ((orderChanged || BranchSort && branchChanged) && !held && ProcessVisualUpdates) Rebuild();
         }
@@ -324,6 +325,7 @@ public sealed partial class MonitorModel : IDisposable
             4 => (a, b) => a.PrivateBytes.CompareTo(b.PrivateBytes), 5 => (a, b) => a.ReadIo.Value.CompareTo(b.ReadIo.Value),
             6 => (a, b) => a.WriteIo.Value.CompareTo(b.WriteIo.Value),
             8 => (a, b) => a.Threads.CompareTo(b.Threads), 9 => (a, b) => a.Handles.CompareTo(b.Handles),
+            10 => (a, b) => (a.Gpu.State == SampleState.Valid ? a.Gpu.Value : -1).CompareTo(b.Gpu.State == SampleState.Valid ? b.Gpu.Value : -1),
             _ => (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name)
         };
         var rows = result.ToList();

@@ -42,6 +42,17 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     public string WriteText => Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : Display.Metric(WriteIo, " MiB/s", 1048576);
     public string ThreadsText => Ended ? "" : Threads.ToString("N0", Loc.Culture);
     public string HandlesText => Ended ? "" : Handles.ToString("N0", Loc.Culture);
+    /// <summary>Busiest GPU engine of the process in percent, from <see cref="ProcessGpu"/>.</summary>
+    public Metric Gpu { get; private set; }
+    public string GpuText => Ended || Gpu.State != SampleState.Valid ? "—" : Display.Number(Gpu.Value, " %");
+
+    internal bool SetGpu(Metric value, bool notify)
+    {
+        if (SameMetric(Gpu, value)) return false;
+        string before = GpuText; Gpu = value;
+        if (notify && before != GpuText) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GpuText)));
+        return true;
+    }
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public unsafe void Update(in ProcessInfo source, bool notify = true)

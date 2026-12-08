@@ -559,6 +559,8 @@ public sealed partial class MainWindow : Window
         try {
             bool minimized = IsIconic(windowHandle);
             PaceTimer(minimized);
+            // The GPU counters are read only while their column is on screen.
+            ProcessGpu.Run(!minimized && !model.Paused && view == DesktopView.Processes && processTable.Columns.Items.Any(column => column.Id == 10 && column.Visible), Math.Max(1000u, model.Interval));
             // Once-a-second texts (footer, service ages) follow wall time, not a tick count, because the tick period varies.
             long nowMs = Environment.TickCount64; secondTick = nowMs >= nextSecondTick;
             if (secondTick) nextSecondTick = nowMs + 1000;
@@ -641,7 +643,9 @@ public sealed partial class MainWindow : Window
         }
         RefreshApplicationGroups();
         int visible = model.VisibleProcesses.Count;
-        string countText = CountText(visible, Loc.T("{0} proces"), Loc.T("{0} procesy"), Loc.T("{0} procesů"));
+        string countText = model.Mode == ProcessMode.Applications
+            ? Loc.F("Aplikace: {0} · procesy: {1}", model.Applications.Visible.Count, model.Applications.Visible.Sum(group => group.Members.Length))
+            : CountText(visible, Loc.T("{0} proces"), Loc.T("{0} procesy"), Loc.T("{0} procesů"));
         if (model.Held) countText = Loc.F("{0} · pořadí přidrženo", countText);
         if (processCount.Text != countText) processCount.Text = countText;
         bool apps = model.Mode == ProcessMode.Applications;
@@ -707,7 +711,7 @@ public sealed partial class MainWindow : Window
             smokeBranchValues.GetAwaiter().GetResult();
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
-            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check();
+            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

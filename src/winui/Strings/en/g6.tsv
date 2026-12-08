@@ -155,3 +155,12 @@ volání COM	COM call
 Řetězec čekání: {0}	Wait chain: {0}
 Žádné ze {0} vláken procesu {1} není zablokované.	None of the {0} threads of {1} is blocked.
 … a dalších {0} vláken	… and {0} more threads
+Aplikace: {0} · procesy: {1}	Apps: {0} · processes: {1}
+Doba provozu	Up time
+Nejvytíženější engine GPU procesu, jak ho počítá Správce úloh Windows; bez čítačů GPU ve Windows ukazuje pomlčku.	The busiest GPU engine of the process, as Windows Task Manager counts it; a dash when Windows has no GPU counters.
+Windows	Windows
+Verze	Version
+Sestavení	Build
+Nainstalováno	Installed
+Architektura	Architecture
+Název počítače	Computer name

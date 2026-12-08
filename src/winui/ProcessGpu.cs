@@ -1,0 +1,103 @@
+using System.Runtime.InteropServices;
+
+namespace NksTaskMgr.WinUI;
+
+/// <summary>
+/// GPU use per process from the "GPU Engine" performance counters, like the GPU column of Task Manager: the busiest engine of each
+/// process. The counters are read on a timer thread because one read can take tens of milliseconds with many GPU processes.
+/// </summary>
+internal static partial class ProcessGpu
+{
+    private const uint FormatDouble = 0x200, NoCap100 = 0x8000, MoreData = 0x800007D2;
+    private static readonly Lock gate = new();
+    private static Dictionary<uint, double>? latest;
+    private static Timer? timer;
+    private static uint period;
+    private static nint query, counter;
+    private static bool unavailable, primed;
+    private static int reading;
+
+    /// <summary>Utilization by PID from the newest read; null while not measured or when Windows has no GPU engine counters.</summary>
+    internal static Dictionary<uint, double>? Latest { get { lock (gate) return latest; } }
+
+    /// <summary>Reads every <paramref name="milliseconds"/> while <paramref name="on"/>; calling it again with the same values does nothing.</summary>
+    internal static void Run(bool on, uint milliseconds)
+    {
+        lock (gate) {
+            if (!on || unavailable) {
+                if (timer is null) return;
+                timer.Dispose(); timer = null; period = 0; latest = null;
+                return;
+            }
+            if (timer is not null && period == milliseconds) return;
+            // The counter is a rate: the first read after a (re)start covers the whole pause, so it is not shown.
+            period = milliseconds; primed = false;
+            if (timer is null) timer = new Timer(_ => Read(), null, 0, milliseconds);
+            else timer.Change(0, milliseconds);
+        }
+    }
+
+    private static void Read()
+    {
+        if (Interlocked.Exchange(ref reading, 1) == 1) return;
+        try {
+            if (query == 0 && !Open()) { lock (gate) { unavailable = true; latest = null; timer?.Dispose(); timer = null; } return; }
+            var values = Collect();
+            lock (gate) { if (timer is not null && primed) latest = values; primed = true; }
+        } finally { Volatile.Write(ref reading, 0); }
+    }
+
+    private static bool Open()
+    {
+        if (PdhOpenQueryW(null, 0, out query) != 0) { query = 0; return false; }
+        if (PdhAddEnglishCounterW(query, @"\GPU Engine(*)\Utilization Percentage", 0, out counter) == 0) return true;
+        PdhCloseQuery(query); query = 0; return false;
+    }
+
+    private static Dictionary<uint, double>? Collect()
+    {
+        if (PdhCollectQueryData(query) != 0) return null;
+        uint size = 0;
+        if (PdhGetFormattedCounterArrayW(counter, FormatDouble | NoCap100, ref size, out _, 0) != MoreData || size == 0) return [];
+        nint buffer = Marshal.AllocHGlobal((int)size);
+        try {
+            if (PdhGetFormattedCounterArrayW(counter, FormatDouble | NoCap100, ref size, out uint count, buffer) != 0) return null;
+            var result = new Dictionary<uint, double>();
+            // PDH_FMT_COUNTERVALUE_ITEM_W: name pointer, then CStatus and the double at offset 16 of the value.
+            for (int i = 0; i < count; ++i) {
+                nint item = buffer + i * 24;
+                if (Marshal.ReadInt32(item, 8) is not (0 or 1)) continue;
+                if (Pid(Marshal.PtrToStringUni(Marshal.ReadIntPtr(item))) is not { } pid) continue;
+                double value = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(item, 16));
+                if (double.IsFinite(value) && value > result.GetValueOrDefault(pid)) result[pid] = Math.Min(value, 100);
+            }
+            return result;
+        } finally { Marshal.FreeHGlobal(buffer); }
+    }
+
+    /// <summary>The PID of an instance named like "pid_1234_luid_0x00000000_0x0000C3E6_phys_0_eng_0_engtype_3D".</summary>
+    internal static uint? Pid(string? instance)
+    {
+        if (instance is null || !instance.StartsWith("pid_", StringComparison.Ordinal)) return null;
+        int end = instance.IndexOf('_', 4);
+        return uint.TryParse(instance.AsSpan(4, (end < 0 ? instance.Length : end) - 4), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out uint pid) && pid != 0 ? pid : null;
+    }
+
+    internal static void Check()
+    {
+        if (Pid("pid_1234_luid_0x00000000_0x0000C3E6_phys_0_eng_0_engtype_3D") != 1234 || Pid("pid_0_luid_x") is not null
+            || Pid("luid_0x0_pid_5") is not null || Pid("pid_x_luid") is not null) throw new InvalidOperationException("GPU engine instance names were not parsed.");
+    }
+
+    [LibraryImport("pdh.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint PdhOpenQueryW(string? source, nint user, out nint query);
+    [LibraryImport("pdh.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint PdhAddEnglishCounterW(nint query, string path, nint user, out nint counter);
+    [LibraryImport("pdh.dll")]
+    private static partial uint PdhCollectQueryData(nint query);
+    [LibraryImport("pdh.dll")]
+    private static partial uint PdhGetFormattedCounterArrayW(nint counter, uint format, ref uint size, out uint count, nint items);
+    [LibraryImport("pdh.dll")]
+    private static partial uint PdhCloseQuery(nint query);
+}

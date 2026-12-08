@@ -50,6 +50,19 @@ public sealed partial class MonitorModel
         return changed && sortColumn == 7;
     }
 
+    /// <summary>Copies the newest per-PID GPU use to the rows; true when the GPU sort order may have changed.</summary>
+    private bool ApplyProcessGpu()
+    {
+        var values = ProcessGpu.Latest; bool changed = false;
+        foreach (var row in processes.Values) {
+            // A process without a GPU engine instance uses no GPU.
+            var metric = values is null || row.Ended || row.Stale ? new Metric { State = SampleState.Unavailable }
+                : new Metric { Value = values.GetValueOrDefault(row.Key.Pid), State = SampleState.Valid, Source = MetricSource.PerformanceCounter };
+            changed |= row.SetGpu(metric, ProcessVisualUpdates);
+        }
+        return changed && sortColumn == 10;
+    }
+
     /// <summary>ETW samples carry the creation time even where rows are keyed by sequence number.</summary>
     private static ProcessKey CaptureKey(ProcessRow row) => row.Key.Kind == GenerationKind.SequenceNumber && row.Created100ns != 0
         ? row.Key with { Kind = GenerationKind.CreationTime, Generation = row.Created100ns } : row.Key;

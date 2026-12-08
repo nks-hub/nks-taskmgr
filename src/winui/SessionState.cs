@@ -76,6 +76,10 @@ internal static class SessionState
             && !restored.Restore("garbage") && restored.Serialize() == changed, "A damaged column layout was applied.");
         Require(restored.Restore("0:99999:0,1:1:1" + tail) && restored.Items[0].Visible
             && restored.Items[0].Width == 1000 && restored.Items[1].Width == restored.Items[1].Minimum, "Column limits were not enforced on restore.");
+        Require(restored.Items.Count == 11 && restored.Items[^1] is { Id: 10, Visible: true }, "A layout saved before the GPU column did not gain it.");
+        var legacy = new ProcessColumns();
+        Require(legacy.Restore("0:260:1,1:70:1,2:86:1,3:120:1,4:126:1,5:108:1,6:108:1,7:104:1,8:80:0,9:100:0;fill")
+            && legacy.MinimumWidth == new ProcessColumns().MinimumWidth, "A default layout saved before the GPU column got wider than the new default.");
         Require(MainWindow.SplitCommand(" notepad.exe a b ") == ("notepad.exe", "a b") && MainWindow.SplitCommand("calc") == ("calc", "")
             && MainWindow.SplitCommand("\"C:\\Program Files\\x.exe\"  -v").Arguments == "-v"
             && MainWindow.SplitCommand("\"C:\\Program Files\\x.exe\"  -v").File.EndsWith("x.exe", StringComparison.Ordinal)

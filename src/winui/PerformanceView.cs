@@ -108,6 +108,8 @@ public sealed partial class MainWindow
             if (resource.HardwareFacts.TryGetValue("Rychlost", out var speed)) Fact("Rychlost", Display.Frequency(speed));
             Fact(Loc.T("Procesy"), model.Processes.Count.ToString()); Fact(Loc.T("Vlákna"), model.Processes.Sum(row => (long)row.Threads).ToString());
             Fact(Loc.T("Logické procesory"), model.LogicalProcessors.ToString());
+            Fact(Loc.T("Popisovače"), model.Processes.Sum(row => (long)row.Handles).ToString());
+            Fact(Loc.T("Doba provozu"), SystemFacts.Uptime());
         } else if (memory && model.Memory.State == SampleState.Valid) {
             Fact(Loc.T("Dostupná paměť"), Display.Number(model.Memory.AvailableBytes / 1073741824d, " GiB"));
             Fact(Loc.T("Potvrzeno / limit"), Display.Number(model.Memory.CommittedBytes / 1073741824d, " / ") + Display.Number(model.Memory.CommitLimitBytes / 1073741824d, " GiB"));

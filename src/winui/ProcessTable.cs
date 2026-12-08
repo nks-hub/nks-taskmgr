@@ -120,6 +120,7 @@ public sealed partial class ProcessTable : Grid
             if (branchValues && column.Id == 3) help += " " + Loc.T("Sdílené stránky RAM se mohou započítat opakovaně.");
             if (column.Id is 5 or 6) help += " " + ProcessNetwork.IoHelp;
             if (column.Id == 7) help += " " + ProcessNetwork.Help;
+            if (column.Id == 10) help += " " + Loc.T("Nejvytíženější engine GPU procesu, jak ho počítá Správce úloh Windows; bez čítačů GPU ve Windows ukazuje pomlčku.");
             ToolTipService.SetToolTip(button, help);
         }
     }
@@ -135,9 +136,9 @@ public sealed partial class ProcessTable : Grid
 
 public sealed partial class ProcessRowGrid : Grid
 {
-    // The network, thread and handle cells are created here so the shared row template stays unchanged.
+    // The network, thread, handle and GPU cells are created here so the shared row template stays unchanged.
     private const int NetworkColumn = 7;
-    private TextBlock? network, threads, handles;
+    private TextBlock? network, threads, handles, gpu;
     private ProcessSlot? slot;
     private ProcessRow? row;
     private ProcessColumns? columns;
@@ -204,7 +205,7 @@ public sealed partial class ProcessRowGrid : Grid
     }
     private void RowChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (string.IsNullOrEmpty(args.PropertyName) || args.PropertyName is nameof(ProcessRow.TableNetworkText) or nameof(ProcessRow.Threads) or nameof(ProcessRow.Handles)) UpdateNetwork();
+        if (string.IsNullOrEmpty(args.PropertyName) || args.PropertyName is nameof(ProcessRow.TableNetworkText) or nameof(ProcessRow.Threads) or nameof(ProcessRow.Handles) or nameof(ProcessRow.GpuText)) UpdateNetwork();
     }
     private void UpdateNetwork()
     {
@@ -213,6 +214,7 @@ public sealed partial class ProcessRowGrid : Grid
         if (network.Text != text) network.Text = text;
         text = row?.ThreadsText ?? ""; if (threads!.Text != text) threads.Text = text;
         text = row?.HandlesText ?? ""; if (handles!.Text != text) handles.Text = text;
+        text = row?.GpuText ?? ""; if (gpu!.Text != text) gpu.Text = text;
     }
     private void Attach()
     {
@@ -227,13 +229,13 @@ public sealed partial class ProcessRowGrid : Grid
     private void Apply()
     {
         if (columns is null || Children.Count == 0) return;
-        if (network is null && Children.Count == NetworkColumn && columns.Items.Count == NetworkColumn + 3) {
+        if (network is null && Children.Count == NetworkColumn && columns.Items.Count == NetworkColumn + 4) {
             TextBlock Cell() {
                 var cell = new TextBlock { FontFamily = UiTypography.Font, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
                     HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
                 Children.Add(cell); return cell;
             }
-            network = Cell(); threads = Cell(); handles = Cell(); BindNetwork();
+            network = Cell(); threads = Cell(); handles = Cell(); gpu = Cell(); BindNetwork();
         }
         Width = columns.LayoutWidth;
         if (Children.Count != columns.Items.Count) {

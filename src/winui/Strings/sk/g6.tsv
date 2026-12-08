@@ -155,3 +155,12 @@ volání COM	volanie COM
 Řetězec čekání: {0}	Reťazec čakania: {0}
 Žádné ze {0} vláken procesu {1} není zablokované.	Žiadne z {0} vlákien procesu {1} nie je zablokované.
 … a dalších {0} vláken	… a ďalších {0} vlákien
+Aplikace: {0} · procesy: {1}	Aplikácie: {0} · procesy: {1}
+Doba provozu	Doba prevádzky
+Nejvytíženější engine GPU procesu, jak ho počítá Správce úloh Windows; bez čítačů GPU ve Windows ukazuje pomlčku.	Najvyťaženejší engine GPU procesu, ako ho počíta Správca úloh Windows; bez počítadiel GPU vo Windows ukazuje pomlčku.
+Windows	Windows
+Verze	Verzia
+Sestavení	Zostavenie
+Nainstalováno	Nainštalované
+Architektura	Architektúra
+Název počítače	Názov počítača

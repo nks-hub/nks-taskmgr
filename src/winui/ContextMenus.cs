@@ -220,7 +220,7 @@ public sealed partial class MainWindow
         var columns = processTable.Columns.Items.Where(column => column.Visible).ToArray();
         static string Cell(ProcessRow row, int id) => id switch {
             0 => row.Name, 1 => row.PidText, 2 => row.TableCpuText, 3 => row.TableWorkingText, 4 => row.TablePrivateText,
-            5 => row.TableReadText, 6 => row.TableWriteText, 8 => row.ThreadsText, 9 => row.HandlesText, _ => row.TableNetworkText
+            5 => row.TableReadText, 6 => row.TableWriteText, 8 => row.ThreadsText, 9 => row.HandlesText, 10 => row.GpuText, _ => row.TableNetworkText
         };
         // The selection keeps the order in which rows were selected; the copy follows the order on screen.
         var position = new Dictionary<ProcessRow, int>();
