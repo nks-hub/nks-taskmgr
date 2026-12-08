@@ -254,6 +254,7 @@ P0 znamená nutný základ nebo podmínku správnosti, P1 další základní fun
 - [ ] F210 Procesy a Aplikace: chybí analýza řetězce čekání, tedy u zamrzlé aplikace zjistit, na který proces nebo zámek její vlákna čekají.
 - [ ] F211 Procesy: seznam neukazuje režim efektivity u procesů, které ho mají zapnutý, i když si ho nastavily samy (třeba karty prohlížeče).
 - [ ] F212 Výkon: chybí odkaz na Sledování prostředků a volba Zobrazit časy jádra v grafu CPU.
+- [ ] F213 Uživatel hlásí, že hover na tlačítka funguje špatně.
 - [x] F17 UI: po zrušení filtru služeb se mění šířka posuvníku; sloupce se nyní přepočítají hned s počtem řádků a nečekají na další vzorek.
 - [x] F18 Snímání WinUI: černou plochu způsoboval zhasnutý displej, ačkoli relace zůstala aktivní. Systémové oznámení potvrdilo stav 0; po vstupu myši stav 1 a běžný start AOT kandidáta vykreslují celé UI v GDI i Windows.Graphics.Capture bez RenderTargetBitmap či ručního potvrzování kompozice. Pomocné zásahy byly odstraněny; přijetí vzhledu a srovnání T06 zůstávají otevřené.
 - [x] F19 Výkon WinUI: AOT vracel základní AppWindowPresenter, takže kontrola odvozeného typu minimalizaci nerozpoznala. IsIconic nyní ověřuje skutečný stav; model drží sběr a historii, odkládá inventář a neaktualizuje skryté UI. Běhový test ověřil minimalizaci i obnovu. Opakované měření a804418 snížilo CPU po minimalizaci z 0,186 % na 0,064 % a maximum soukromé paměti z 237,4 na 192,1 MiB; celkové přijetí T06 a dlouhodobý test zůstávají otevřené.
