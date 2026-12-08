@@ -10,7 +10,10 @@ internal static partial class ProcessGpu
 {
     private const uint FormatDouble = 0x200, NoCap100 = 0x8000, MoreData = 0x800007D2;
     private static readonly Lock gate = new();
-    private static Dictionary<uint, double>? latest;
+    private static Reading? latest;
+
+    /// <summary>Busiest engine per PID, and each process's use of every engine for totals over several processes.</summary>
+    internal sealed record Reading(Dictionary<uint, double> ByProcess, Dictionary<uint, Dictionary<string, double>> Engines);
     private static Timer? timer;
     private static uint period;
     private static nint query, counter;
@@ -18,7 +21,18 @@ internal static partial class ProcessGpu
     private static int reading;
 
     /// <summary>Utilization by PID from the newest read; null while not measured or when Windows has no GPU engine counters.</summary>
-    internal static Dictionary<uint, double>? Latest { get { lock (gate) return latest; } }
+    internal static Reading? Latest { get { lock (gate) return latest; } }
+
+    /// <summary>The busiest engine when the use of the given processes is added up per engine; null while not measured.</summary>
+    internal static double? Busiest(IEnumerable<uint> pids)
+    {
+        if (Latest is not { } reading) return null;
+        var sums = new Dictionary<string, double>();
+        foreach (uint pid in pids)
+            if (reading.Engines.TryGetValue(pid, out var engines))
+                foreach (var (engine, value) in engines) sums[engine] = sums.GetValueOrDefault(engine) + value;
+        return sums.Count == 0 ? 0 : Math.Min(100, sums.Values.Max());
+    }
 
     /// <summary>Reads every <paramref name="milliseconds"/> while <paramref name="on"/>; calling it again with the same values does nothing.</summary>
     internal static void Run(bool on, uint milliseconds)
@@ -54,24 +68,31 @@ internal static partial class ProcessGpu
         PdhCloseQuery(query); query = 0; return false;
     }
 
-    private static Dictionary<uint, double>? Collect()
+    private static Reading? Collect()
     {
         if (PdhCollectQueryData(query) != 0) return null;
         uint size = 0;
-        if (PdhGetFormattedCounterArrayW(counter, FormatDouble | NoCap100, ref size, out _, 0) != MoreData || size == 0) return [];
+        if (PdhGetFormattedCounterArrayW(counter, FormatDouble | NoCap100, ref size, out _, 0) != MoreData || size == 0) return new([], []);
         nint buffer = Marshal.AllocHGlobal((int)size);
         try {
             if (PdhGetFormattedCounterArrayW(counter, FormatDouble | NoCap100, ref size, out uint count, buffer) != 0) return null;
-            var result = new Dictionary<uint, double>();
+            var result = new Dictionary<uint, double>(); var engines = new Dictionary<uint, Dictionary<string, double>>();
             // PDH_FMT_COUNTERVALUE_ITEM_W: name pointer, then CStatus and the double at offset 16 of the value.
             for (int i = 0; i < count; ++i) {
                 nint item = buffer + i * 24;
                 if (Marshal.ReadInt32(item, 8) is not (0 or 1)) continue;
-                if (Pid(Marshal.PtrToStringUni(Marshal.ReadIntPtr(item))) is not { } pid) continue;
+                string? name = Marshal.PtrToStringUni(Marshal.ReadIntPtr(item));
+                if (name is null || Pid(name) is not { } pid) continue;
                 double value = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(item, 16));
-                if (double.IsFinite(value) && value > result.GetValueOrDefault(pid)) result[pid] = Math.Min(value, 100);
+                if (!double.IsFinite(value) || value < 0) continue;
+                value = Math.Min(value, 100);
+                if (value > result.GetValueOrDefault(pid)) result[pid] = value;
+                // The engine is the rest of the instance name: adapter, engine index and type.
+                if (!engines.TryGetValue(pid, out var own)) engines[pid] = own = [];
+                string engine = name[(name.IndexOf('_', 4) + 1)..];
+                own[engine] = own.GetValueOrDefault(engine) + value;
             }
-            return result;
+            return new(result, engines);
         } finally { Marshal.FreeHGlobal(buffer); }
     }
 

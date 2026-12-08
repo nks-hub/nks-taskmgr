@@ -53,7 +53,7 @@ public sealed partial class MonitorModel
     /// <summary>Copies the newest per-PID GPU use to the rows; true when the GPU sort order may have changed.</summary>
     private bool ApplyProcessGpu()
     {
-        var values = ProcessGpu.Latest; bool changed = false;
+        var values = ProcessGpu.Latest?.ByProcess; bool changed = false;
         foreach (var row in processes.Values) {
             // A process without a GPU engine instance uses no GPU.
             var metric = values is null || row.Ended || row.Stale ? new Metric { State = SampleState.Unavailable }

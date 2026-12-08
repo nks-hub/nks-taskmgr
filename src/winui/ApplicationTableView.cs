@@ -30,7 +30,8 @@ public sealed partial class MainWindow
             Loc.T("Aplikace podle ověřených oken a počet jejích procesů. Šipka nebo dvojklik rozbalí procesy."), "",
             Loc.T("Součet CPU všech procesů aplikace. ≥ označuje známou část, když některý proces nemá aktuální vzorek."),
             Loc.T("Součet pracovních sad všech procesů aplikace. Přesné hodnoty v MB jsou v popisku buňky."),
-            Loc.T("Součet čtení a zápisu všech procesů aplikace.") + " " + ProcessNetwork.IoHelp, ProcessNetwork.Help];
+            Loc.T("Součet čtení a zápisu všech procesů aplikace.") + " " + ProcessNetwork.IoHelp, ProcessNetwork.Help,
+            Loc.T("Nejvytíženější engine GPU, když se sečte využití všech procesů aplikace na každém enginu.")];
         appsHeader = GroupHeader(Loc.T("Aplikace"), tips, appHeaders, column => {
             appSortDescending = appSortColumn == column ? !appSortDescending : column >= 2; appSortColumn = column; RefreshAppTable();
         });
@@ -137,6 +138,8 @@ public sealed partial class MainWindow
             name + " · " + group.Summary + NetworkTip(live) + (windows.Length > 0 ? "\n" + Loc.T("Okna:") + "\n" + windows : ""),
             $"{name}{hung}, {Plural(group.Members.Length, Loc.T("proces"), Loc.T("procesy"), Loc.T("procesů"))}, {(expanded ? Loc.T("rozbaleno") : Loc.T("sbaleno"))}");
         line.SetSort(name, cpu.Length == 0 ? -1 : cpuValue, working, diskKnown == 0 ? -1 : disk, traffic.SortValue);
+        double? gpu = ProcessGpu.Busiest(live.Select(row => row.Key.Pid));
+        line.SetGpu(gpu is { } busiest ? Display.Number(busiest, " %") : "—", gpu ?? -1);
         return line;
     }
 
@@ -153,6 +156,7 @@ public sealed partial class MainWindow
         line.Set("", row.Name + row.StatusSuffix, "", row.CpuText, Display.Bytes(row.WorkingBytes), MemoryTip(Loc.T("Pracovní sada"), row.WorkingBytes, row.PrivateBytes),
             disk, row.NetworkText, $"{row.Name} · PID {row.PidText}" + NetworkTip([row]), $"{row.Name}{row.StatusSuffix}, PID {row.PidText}");
         line.SetSort(row.Name, row.Cpu.State == SampleState.Valid ? row.Cpu.Value : -1, row.WorkingBytes, diskValue, row.Network.SortValue);
+        line.SetGpu(row.GpuText, row.Gpu.State == SampleState.Valid ? row.Gpu.Value : -1);
         return line;
     }
 }

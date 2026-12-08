@@ -7,7 +7,7 @@
     <Grid Height="30" Padding="8,0" ColumnSpacing="8" Background="Transparent" ToolTipService.ToolTip="{x:Bind Tip, Mode=OneWay}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" /><ColumnDefinition Width="96" /><ColumnDefinition Width="64" />
-        <ColumnDefinition Width="96" /><ColumnDefinition Width="88" /><ColumnDefinition Width="88" />
+        <ColumnDefinition Width="96" /><ColumnDefinition Width="88" /><ColumnDefinition Width="88" /><ColumnDefinition Width="64" />
       </Grid.ColumnDefinitions>
       <StackPanel Orientation="Horizontal" Spacing="6" Margin="{x:Bind Indent}" VerticalAlignment="Center">
         <Button Content="{x:Bind Chevron, Mode=OneWay}" Width="20" Height="22" MinWidth="0" MinHeight="0" Padding="0" FontSize="12"
@@ -30,6 +30,8 @@
       <TextBlock Grid.Column="4" FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind Disk, Mode=OneWay}" FontSize="12"
                  HorizontalAlignment="Right" VerticalAlignment="Center" />
       <TextBlock Grid.Column="5" FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind Network, Mode=OneWay}" FontSize="12"
+                 HorizontalAlignment="Right" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="6" FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind Gpu, Mode=OneWay}" FontSize="12"
                  HorizontalAlignment="Right" VerticalAlignment="Center" />
     </Grid>
   </DataTemplate>

@@ -67,10 +67,16 @@ public sealed partial class MainWindow
             Loc.T("Přihlášený uživatel a počet jeho procesů. Šipka nebo dvojklik rozbalí procesy."), Loc.T("Stav relace Windows."),
             Loc.T("Součet CPU procesů. ≥ označuje známou část, když některý proces nemá aktuální vzorek."),
             Loc.T("Součet pracovních sad procesů. Přesné hodnoty v MB jsou v popisku buňky."),
-            Loc.T("Součet čtení a zápisu procesů.") + " " + ProcessNetwork.IoHelp, ProcessNetwork.Help];
+            Loc.T("Součet čtení a zápisu procesů.") + " " + ProcessNetwork.IoHelp, ProcessNetwork.Help, ""];
         usersHeader = GroupHeader(Loc.T("Uživatel"), tips, userHeaders, column => {
             userSortDescending = userSortColumn == column ? !userSortDescending : column >= 2; userSortColumn = column; RefreshUsers();
         });
+        // Like Task Manager's Users tab, this table has no GPU column.
+        usersHeader.ColumnDefinitions[6].Width = new GridLength(0);
+        usersList.ContainerContentChanging += (_, args) => {
+            if (!args.InRecycleQueue && args.ItemContainer.ContentTemplateRoot is Grid grid && grid.ColumnDefinitions.Count == GroupColumns.Length)
+                grid.ColumnDefinitions[6].Width = new GridLength(0);
+        };
         Grid.SetRow(usersHeader, 1); usersPage.Children.Add(usersHeader);
 
         ConfigureGroupList(usersList, userItems);

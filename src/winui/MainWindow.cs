@@ -560,7 +560,8 @@ public sealed partial class MainWindow : Window
             bool minimized = IsIconic(windowHandle);
             PaceTimer(minimized);
             // The GPU counters are read only while their column is on screen.
-            ProcessGpu.Run(!minimized && !model.Paused && view == DesktopView.Processes && processTable.Columns.Items.Any(column => column.Id == 10 && column.Visible), Math.Max(1000u, model.Interval));
+            ProcessGpu.Run(!minimized && !model.Paused && (view == DesktopView.Applications
+                || view == DesktopView.Processes && processTable.Columns.Items.Any(column => column.Id == 10 && column.Visible)), Math.Max(1000u, model.Interval));
             // Once-a-second texts (footer, service ages) follow wall time, not a tick count, because the tick period varies.
             long nowMs = Environment.TickCount64; secondTick = nowMs >= nextSecondTick;
             if (secondTick) nextSecondTick = nowMs + 1000;

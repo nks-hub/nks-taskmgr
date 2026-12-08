@@ -164,3 +164,4 @@ Sestavení	Build
 Nainstalováno	Installed
 Architektura	Architecture
 Název počítače	Computer name
+Nejvytíženější engine GPU, když se sečte využití všech procesů aplikace na každém enginu.	The busiest GPU engine when the use of all the app's processes is added up per engine.

@@ -42,6 +42,7 @@ public sealed partial class GroupLine : INotifyPropertyChanged
     public string MemoryTip { get; private set; } = "";
     public string Disk { get; private set; } = "";
     public string Network { get; private set; } = "";
+    public string Gpu { get; private set; } = "";
     public string Tip { get; private set; } = "";
     internal string Accessible { get; private set; } = "";
     /// <summary>The list container currently showing this line; its screen reader name follows state changes.</summary>
@@ -51,6 +52,7 @@ public sealed partial class GroupLine : INotifyPropertyChanged
     internal double MemoryValue { get; private set; }
     internal double DiskValue { get; private set; }
     internal double NetworkValue { get; private set; }
+    internal double GpuValue { get; private set; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -81,6 +83,8 @@ public sealed partial class GroupLine : INotifyPropertyChanged
         SortName = name; CpuValue = cpu; MemoryValue = memory; DiskValue = disk; NetworkValue = network;
     }
 
+    internal void SetGpu(string text, double value) { Update(Gpu, text, written => Gpu = written, nameof(Gpu)); GpuValue = value; }
+
     // Writing only changed texts keeps the per-second refresh from re-laying out unchanged cells.
     private void Update(string current, string value, Action<string> assign, string property)
     {
@@ -94,7 +98,7 @@ public sealed partial class GroupLine : INotifyPropertyChanged
         int order = column switch {
             1 => string.Compare(a.State, b.State, StringComparison.CurrentCultureIgnoreCase),
             2 => a.CpuValue.CompareTo(b.CpuValue), 3 => a.MemoryValue.CompareTo(b.MemoryValue),
-            4 => a.DiskValue.CompareTo(b.DiskValue), 5 => a.NetworkValue.CompareTo(b.NetworkValue),
+            4 => a.DiskValue.CompareTo(b.DiskValue), 5 => a.NetworkValue.CompareTo(b.NetworkValue), 6 => a.GpuValue.CompareTo(b.GpuValue),
             _ => string.Compare(a.SortName, b.SortName, StringComparison.CurrentCultureIgnoreCase)
         };
         if (descending) order = -order;
