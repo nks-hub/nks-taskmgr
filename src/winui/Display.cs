@@ -35,10 +35,15 @@ public static partial class Display
     [LibraryImport("user32.dll")] private static partial uint GetDpiForWindow(nint window);
 
     /// <summary>Resizes a window to a size given in DIPs at the DPI of its monitor, kept inside the monitor work area.</summary>
-    public static void ResizeDip(this AppWindow window, int width, int height)
+    internal static double DpiScale(this AppWindow window)
     {
         uint dpi = GetDpiForWindow(Win32Interop.GetWindowFromWindowId(window.Id));
-        double scale = (dpi == 0 ? 96 : dpi) / 96d;
+        return (dpi == 0 ? 96 : dpi) / 96d;
+    }
+
+    public static void ResizeDip(this AppWindow window, int width, int height)
+    {
+        double scale = window.DpiScale();
         var area = DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.Nearest).WorkArea;
         int w = Math.Min((int)Math.Round(width * scale), area.Width), h = Math.Min((int)Math.Round(height * scale), area.Height);
         // The default cascade position can push a clamped window past the right or bottom edge.

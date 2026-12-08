@@ -171,12 +171,13 @@ public sealed partial class MainWindow
         var content = new StackPanel { Spacing = 10 }; content.Children.Add(ActionText(Loc.T("Čekám na výsledek pracovníka. Zrušení čekání nevrátí již provedenou akci.")));
         if (elevated) content.Children.Add(ActionText(Loc.T("Výslovně žádáte zvýšení práv. Následuje UAC (nejvýše 90 s) a vlastní potvrzení správce (60 s); samotná akce má limit 5 s. Nepotvrzený požadavek se automaticky neopakuje.")));
         var dialog = ActionDialog(ActionTitle(request.Command), content); dialog.CloseButtonText = Loc.T("Zrušit čekání");
-        bool running = true; Task? work = null;
+        bool running = true, done = false; Task? work = null;
         async Task Run() {
             try {
                 processActionDispatched = request.Command is not (ProcessActionCommand.Query or ProcessActionCommand.QueryCpuSets);
                 var result = await ExecuteActionRequestAsync(request, elevated, operation.Token);
                 content.Children.Clear(); AddActionResults(content, rows, result);
+                done = await ActionClearlyDoneAsync(result, rows);
             } catch (ProcessTreeActionsUnknownException error) {
                 content.Children.Clear(); AddUnknownTreeResults(content, rows[0], error.Plan, error.Message);
             } catch (Exception error) when (error is IOException or InvalidDataException or TimeoutException or OperationCanceledException) {
@@ -184,7 +185,13 @@ public sealed partial class MainWindow
                 string reason = error is OperationCanceledException ? Loc.T("Čekání bylo zrušeno nebo se změnil vybraný proces.") : error.Message;
                 foreach (var row in rows) content.Children.Add(ActionText(ActionTargetName(row) + "\n" + Loc.F("Výsledek není známý. Akce se mohla provést. {0}", reason)));
             } finally {
-                running = false; if (!processActionsClosed) { dialog.CloseButtonText = Loc.T("Zavřít"); footer.Text = Loc.T("Výsledky procesové akce jsou v dialogu."); }
+                running = false;
+                if (!processActionsClosed) {
+                    dialog.CloseButtonText = Loc.T("Zavřít");
+                    // A plain success needs no second dialog to dismiss; the status bar says what happened.
+                    if (done) { dialog.Hide(); Note(Loc.F("{0} – provedeno: {1}", ActionTitle(request.Command), string.Join(", ", rows.Select(ActionTargetName)))); }
+                    else Note(Loc.T("Výsledky procesové akce jsou v dialogu."));
+                }
             }
         }
         dialog.Opened += (_, _) => work = Run();
@@ -192,6 +199,32 @@ public sealed partial class MainWindow
         processActionDialog = dialog; await dialog.ShowAsync();
         if (work is not null) await work;
         processActionDialog = null;
+    }
+
+    /// <summary>
+    /// True when every target reports the plain success of its command with no error or warning attached.
+    /// A termination the worker could not confirm in its own short wait counts once the process has left the process list.
+    /// </summary>
+    private async Task<bool> ActionClearlyDoneAsync(ProcessActionsBatch result, ProcessRow[] rows)
+    {
+        if (result.Frame != ProcessActionFrame.Results || result.Error != 0 || result.Results.Length != rows.Length
+            || result.Command is not (ProcessActionCommand.Terminate or ProcessActionCommand.Suspend or ProcessActionCommand.Resume
+                or ProcessActionCommand.Priority or ProcessActionCommand.Affinity)) return false;
+        bool pending = false;
+        foreach (var item in result.Results) {
+            bool requested = result.Command == ProcessActionCommand.Terminate && item.Outcome == ProcessActionOutcome.TerminationRequested;
+            bool accepted = result.Command is ProcessActionCommand.Suspend or ProcessActionCommand.Resume && item.Outcome == ProcessActionOutcome.NativeRequestAccepted;
+            bool exited = result.Command == ProcessActionCommand.Terminate && item.Outcome == ProcessActionOutcome.AlreadyExited;
+            if (item.Outcome != ProcessActionOutcome.Applied && !requested && !accepted && !exited) return false;
+            if (item.Error != 0 || item.NtStatus != 0 || item.Reason is not (ProcessActionReason.None or ProcessActionReason.AlreadySame)) return false;
+            if (item.Flags.HasFlag(ProcessActionFlags.MayHaveApplied) && !requested) return false;
+            pending |= requested;
+        }
+        for (int wait = 0; pending && wait < 30 && !processActionsClosed; ++wait) {
+            if (rows.All(row => row.Ended || !model.IsCurrent(row))) return true;
+            await Task.Delay(100);
+        }
+        return !pending;
     }
 
     private async Task ActionMessageAsync(string title, ProcessRow[] rows, string message)

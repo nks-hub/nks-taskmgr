@@ -71,7 +71,7 @@ public sealed partial class MainWindow
         var body = new StackPanel { Spacing = 12, MinWidth = 280 };
         body.Children.Add(ServiceActionText(Loc.T("Načítám plán správce služeb Windows…")));
         var dialog = ServiceActionDialog(ServiceActionTitle(action), body); serviceActionDialog = dialog; dialog.CloseButtonText = Loc.T("Zrušit");
-        bool running = true; Task? work = null; ServiceActionPlan? plan = null;
+        bool running = true, offerElevation = false; Task? work = null; ServiceActionPlan? plan = null;
         var progressLabels = new Dictionary<uint, TextBlock>();
         void RenderProgress(ServiceActionItem[] items) {
             if (!running || serviceActionsClosed || plan is null || !serviceActionApproved) return;
@@ -99,6 +99,9 @@ public sealed partial class MainWindow
                 if (!serviceActionsClosed) {
                     RenderServiceActionResult(body, row.Name, result);
                     if (!result.ApplySent && serviceActionCancellationReason.Length > 0) body.Children.Add(ServiceActionText(serviceActionCancellationReason));
+                    // ERROR_ACCESS_DENIED from a standard token: say what helps before the technical detail and offer it.
+                    offerElevation = !RunningElevated && (result.Error == 5 || result.Items.Any(item => item.StartError == 5 || item.StopError == 5 || item.ObservationError == 5));
+                    if (offerElevation) body.Children.Insert(0, ServiceActionText(Loc.T("Ovládání této služby vyžaduje práva správce. NKS Task Manager se může spustit znovu jako správce ve stejném pohledu; akci pak zopakujte."), 0xe9eef0));
                 }
             } catch (Exception error) when (error is IOException or ArgumentException or OperationCanceledException) {
                 if (!serviceActionsClosed) {
@@ -107,9 +110,14 @@ public sealed partial class MainWindow
                 }
             } finally {
                 running = false; serviceActionConfirmation?.TrySetResult(null); serviceActionReady = null;
-                if (!serviceActionsClosed) { dialog.PrimaryButtonText = ""; dialog.CloseButtonText = Loc.T("Zavřít"); RefreshServiceActions(); }
+                if (!serviceActionsClosed) {
+                    dialog.PrimaryButtonText = offerElevation ? Loc.T("Spustit jako správce") : ""; dialog.IsPrimaryButtonEnabled = offerElevation;
+                    dialog.DefaultButton = offerElevation ? ContentDialogButton.Primary : ContentDialogButton.Close;
+                    dialog.CloseButtonText = Loc.T("Zavřít"); RefreshServiceActions();
+                }
             }
         }
+        dialog.PrimaryButtonClick += (_, click) => { if (!running && offerElevation) click.Cancel = !RestartElevated(); };
         dialog.Opened += (_, _) => work = Run();
         dialog.Closing += (_, args) => {
             if (running && !serviceActionsClosed) { args.Cancel = true; operation.Cancel(); serviceActionConfirmation?.TrySetResult(null); }

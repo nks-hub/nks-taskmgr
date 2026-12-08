@@ -27,3 +27,22 @@ Ověřuji podpis instalátoru…	Verifying the installer signature…
 Spuštění instalátoru bylo odmítnuto. Aplikace zůstává otevřená.	Starting the installer was declined. The app stays open.
 Instalátor běží, aplikace se zavírá.	The installer is running; the app is closing.
 Aktualizaci nelze dokončit: {0}	The update cannot be completed: {0}
+Nová úloha, vzhled, jazyk a práva správce	New task, appearance, language and administrator rights
+Spustit novou úlohu…	Run new task…
+Spustit novou úlohu	Run new task
+Otevřít umístění souboru	Open file location
+Řádek (Ctrl+C)	Row (Ctrl+C)
+Cesta k souboru	File path
+Zkopírováno do schránky.	Copied to the clipboard.
+Program, složka, dokument nebo adresa:	Program, folder, document or address:
+Spustit s právy správce	Run with administrator rights
+Otevřít Služby Windows	Open Windows Services
+Hledání „{0}“ nic nenašlo. Esc v poli hledání ho vymaže.	The search for “{0}” found nothing. Esc in the search box clears it.
+Žádný proces teď nevytěžuje procesor ani disk.	No process is using the processor or the disk right now.
+{0} – provedeno: {1}	{0} – done: {1}
+Ovládání této služby vyžaduje práva správce. NKS Task Manager se může spustit znovu jako správce ve stejném pohledu; akci pak zopakujte.	Controlling this service needs administrator rights. NKS Task Manager can restart as administrator in the same view; then repeat the action.
+Složku s aplikací nevlastní přihlášený uživatel, proto ji aktualizace přes aplikaci nesmí měnit. Použijte instalátor.	The signed-in user does not own the app folder, so the in-app update must not change it. Use the installer.
+Aplikace leží přímo v kořeni disku; aktualizace přes aplikaci potřebuje vlastní složku.	The app sits directly in the root of a drive; the in-app update needs a folder of its own.
+Aktualizace přes aplikaci funguje jen pro běžně přihlášeného uživatele.	The in-app update works only for an ordinary signed-in user.
+Zobrazit v procesech	Show in Processes
+Schránku právě používá jiný program, zkuste to znovu.	Another program is using the clipboard right now, try again.

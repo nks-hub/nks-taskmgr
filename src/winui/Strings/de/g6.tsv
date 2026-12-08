@@ -27,3 +27,22 @@ Ověřuji podpis instalátoru…	Signatur des Installationsprogramms wird geprü
 Spuštění instalátoru bylo odmítnuto. Aplikace zůstává otevřená.	Der Start des Installationsprogramms wurde abgelehnt. Die App bleibt geöffnet.
 Instalátor běží, aplikace se zavírá.	Das Installationsprogramm läuft, die App wird geschlossen.
 Aktualizaci nelze dokončit: {0}	Die Aktualisierung kann nicht abgeschlossen werden: {0}
+Nová úloha, vzhled, jazyk a práva správce	Neuer Task, Darstellung, Sprache und Administratorrechte
+Spustit novou úlohu…	Neuen Task ausführen…
+Spustit novou úlohu	Neuen Task ausführen
+Otevřít umístění souboru	Dateispeicherort öffnen
+Řádek (Ctrl+C)	Zeile (Strg+C)
+Cesta k souboru	Dateipfad
+Zkopírováno do schránky.	In die Zwischenablage kopiert.
+Program, složka, dokument nebo adresa:	Programm, Ordner, Dokument oder Adresse:
+Spustit s právy správce	Mit Administratorrechten ausführen
+Otevřít Služby Windows	Windows-Dienste öffnen
+Hledání „{0}“ nic nenašlo. Esc v poli hledání ho vymaže.	Die Suche nach „{0}“ hat nichts gefunden. Esc im Suchfeld löscht sie.
+Žádný proces teď nevytěžuje procesor ani disk.	Kein Prozess belastet gerade den Prozessor oder den Datenträger.
+{0} – provedeno: {1}	{0} – ausgeführt: {1}
+Ovládání této služby vyžaduje práva správce. NKS Task Manager se může spustit znovu jako správce ve stejném pohledu; akci pak zopakujte.	Die Steuerung dieses Dienstes erfordert Administratorrechte. NKS Task Manager kann in derselben Ansicht als Administrator neu starten; wiederholen Sie dann die Aktion.
+Složku s aplikací nevlastní přihlášený uživatel, proto ji aktualizace přes aplikaci nesmí měnit. Použijte instalátor.	Der angemeldete Benutzer ist nicht Besitzer des App-Ordners, daher darf die In-App-Aktualisierung ihn nicht ändern. Verwenden Sie das Installationsprogramm.
+Aplikace leží přímo v kořeni disku; aktualizace přes aplikaci potřebuje vlastní složku.	Die App liegt direkt im Stammverzeichnis eines Laufwerks; die In-App-Aktualisierung benötigt einen eigenen Ordner.
+Aktualizace přes aplikaci funguje jen pro běžně přihlášeného uživatele.	Die In-App-Aktualisierung funktioniert nur für einen normal angemeldeten Benutzer.
+Zobrazit v procesech	In Prozessen anzeigen
+Schránku právě používá jiný program, zkuste to znovu.	Die Zwischenablage wird gerade von einem anderen Programm verwendet, versuchen Sie es erneut.

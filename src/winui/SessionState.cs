@@ -1,0 +1,141 @@
+using System.Globalization;
+using System.Text;
+using Microsoft.UI.Windowing;
+using Windows.Graphics;
+
+namespace NksTaskMgr.WinUI;
+
+/// <summary>
+/// What the main window remembers between runs, one key=value pair per line in session.txt.
+/// QA and diagnostic launches neither read nor write it, so their runs stay repeatable.
+/// </summary>
+internal static class SessionState
+{
+    private static readonly string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NksTaskMgr", "session.txt");
+    internal static bool Enabled { get; } = !LaunchArguments.Parse(LaunchArguments.Current).Independent;
+
+    internal static Dictionary<string, string> Parse(IEnumerable<string> lines)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string line in lines) {
+            int split = line.IndexOf('=');
+            if (split > 0) values[line[..split]] = line[(split + 1)..];
+        }
+        return values;
+    }
+
+    internal static Dictionary<string, string> Read()
+    {
+        if (!Enabled) return [];
+        try {
+            var info = new FileInfo(path);
+            return info.Exists && info.Length <= 4096 ? Parse(File.ReadAllLines(path)) : [];
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    internal static void Save(Dictionary<string, string> values)
+    {
+        if (!Enabled) return;
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllLines(temporary, values.Select(pair => pair.Key + "=" + pair.Value), new UTF8Encoding(false));
+            File.Move(temporary, path, true);
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+            // A session that cannot be saved only means default values on the next start.
+        } finally {
+            try { if (File.Exists(temporary)) File.Delete(temporary); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    internal static int[] Numbers(string? text)
+    {
+        if (text is null) return [];
+        var parts = text.Split(',');
+        var numbers = new int[parts.Length];
+        for (int i = 0; i < parts.Length; ++i)
+            if (!int.TryParse(parts[i], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out numbers[i])) return [];
+        return numbers;
+    }
+
+    internal static void Check()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        var parsed = Parse(["view=services", "window=-8,10,900,600", "broken", "=x", "columns=0:260:1"]);
+        Require(parsed.Count == 3 && parsed["view"] == "services" && parsed["columns"] == "0:260:1", "Session lines were not parsed.");
+        Require(Numbers(parsed["window"]) is [-8, 10, 900, 600] && Numbers("1,x").Length == 0 && Numbers(null).Length == 0, "Session numbers were not parsed.");
+        var columns = new ProcessColumns();
+        string defaults = columns.Serialize();
+        columns.Resize(2, 140); columns.SetVisible(5, false); columns.MoveTo(7, 1);
+        string changed = columns.Serialize();
+        var restored = new ProcessColumns();
+        Require(restored.Restore(changed) && restored.Serialize() == changed && changed != defaults, "Process columns did not survive a round trip.");
+        const string tail = ",2:86:1,3:120:1,4:126:1,5:108:1,6:108:1,7:104:1,8:80:0,9:100:0";
+        Require(!restored.Restore("0:260:1") && !restored.Restore("0:260:1,0:70:1" + tail) && !restored.Restore("0:260:1,1:70:2" + tail)
+            && !restored.Restore("garbage") && restored.Serialize() == changed, "A damaged column layout was applied.");
+        Require(restored.Restore("0:99999:0,1:1:1" + tail) && restored.Items[0].Visible
+            && restored.Items[0].Width == 1000 && restored.Items[1].Width == restored.Items[1].Minimum, "Column limits were not enforced on restore.");
+        Require(MainWindow.SplitCommand(" notepad.exe a b ") == ("notepad.exe", "a b") && MainWindow.SplitCommand("calc") == ("calc", "")
+            && MainWindow.SplitCommand("\"C:\\Program Files\\x.exe\"  -v").Arguments == "-v"
+            && MainWindow.SplitCommand("\"C:\\Program Files\\x.exe\"  -v").File.EndsWith("x.exe", StringComparison.Ordinal)
+            && MainWindow.SplitCommand("%SystemRoot%").File.Length > 3 && !MainWindow.SplitCommand("%SystemRoot%").File.Contains('%'),
+            "A typed command was split into the wrong file and arguments.");
+    }
+}
+
+public sealed partial class MainWindow
+{
+    private readonly OverlappedPresenter windowPresenter = OverlappedPresenter.Create();
+    private RectInt32? sessionBounds;
+    private bool sessionMaximized;
+
+    /// <summary>Remembers the last bounds the window had while neither maximized nor minimized.</summary>
+    private void TrackSessionBounds()
+    {
+        if (windowPresenter.State == OverlappedPresenterState.Minimized) return;
+        sessionMaximized = windowPresenter.State == OverlappedPresenterState.Maximized;
+        if (!sessionMaximized) sessionBounds = new RectInt32(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
+    }
+
+    /// <summary>Applies the saved session and returns the view that was open when the application closed.</summary>
+    private DesktopView? RestoreSession()
+    {
+        var saved = SessionState.Read();
+        if (SessionState.Numbers(saved.GetValueOrDefault("window")) is [int x, int y, int width, int height] && width >= 400 && height >= 300
+            && DisplayArea.GetFromRect(new RectInt32(x, y, width, height), DisplayAreaFallback.None) is { } display) {
+            var area = display.WorkArea;
+            width = Math.Min(width, area.Width); height = Math.Min(height, area.Height);
+            AppWindow.MoveAndResize(new RectInt32(Math.Clamp(x, area.X, area.X + area.Width - width), Math.Clamp(y, area.Y, area.Y + area.Height - height), width, height));
+        }
+        // Maximizing before the first activation is lost when the window is shown, so it runs right after it.
+        if (saved.GetValueOrDefault("maximized") == "1") DispatcherQueue.TryEnqueue(() => windowPresenter.Maximize());
+        if (saved.GetValueOrDefault("interval") == "250") { model.SetInterval(250); interval.Content = "250 ms"; }
+        if (saved.TryGetValue("columns", out var layout)) processTable.Columns.Restore(layout);
+        var mode = saved.GetValueOrDefault("mode") switch { "active" => ProcessMode.Active, "tree" => ProcessMode.Tree, _ => ProcessMode.All };
+        if (SessionState.Numbers(saved.GetValueOrDefault("sort")) is [int column, int reverse and (0 or 1)] && column >= 0 && column < processTable.Columns.Items.Count)
+            model.RestoreProcessNavigation(mode, "", column, reverse == 1, null);
+        else if (mode != ProcessMode.All) model.SetMode(mode);
+        if (saved.GetValueOrDefault("range") == "600") rangeSeconds = 600;
+        if (SessionState.Numbers(saved.GetValueOrDefault("cpu")) is [int cpu and >= 0 and <= 2]) cpuMode = cpu;
+        return saved.TryGetValue("view", out var name) ? LaunchArguments.ViewFromName(name) : null;
+    }
+
+    private void SaveSession()
+    {
+        if (!SessionState.Enabled) return;
+        // In Aplikace the model holds the application sort; the parked state is the one the Procesy view returns to.
+        var parked = model.Mode == ProcessMode.Applications ? processNavigation : null;
+        var mode = parked?.Mode ?? model.Mode;
+        var values = new Dictionary<string, string> {
+            ["view"] = CurrentViewArgument(), ["interval"] = model.Interval.ToString(CultureInfo.InvariantCulture),
+            ["mode"] = mode == ProcessMode.Active ? "active" : mode == ProcessMode.Tree ? "tree" : "all",
+            ["columns"] = processTable.Columns.Serialize(), ["range"] = rangeSeconds.ToString(CultureInfo.InvariantCulture),
+            ["cpu"] = cpuMode.ToString(CultureInfo.InvariantCulture), ["maximized"] = sessionMaximized ? "1" : "0"
+        };
+        if (model.Mode != ProcessMode.Applications || parked is not null)
+            values["sort"] = FormattableString.Invariant($"{parked?.SortColumn ?? model.SortColumn},{((parked?.Descending ?? model.SortDescending) ? 1 : 0)}");
+        if (sessionBounds is { } bounds) values["window"] = FormattableString.Invariant($"{bounds.X},{bounds.Y},{bounds.Width},{bounds.Height}");
+        SessionState.Save(values);
+    }
+}

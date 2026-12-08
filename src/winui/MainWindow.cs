@@ -47,6 +47,8 @@ public sealed partial class MainWindow : Window
     private readonly ListView processList = new() { SelectionMode = ListViewSelectionMode.Extended, Padding = new Thickness(0), BorderThickness = new Thickness(0) };
     private readonly Grid performancePage = new(), processPage = new();
     private ProcessTable processTable = null!;
+    private readonly Button processColumnsButton = Button(Loc.T("Sloupce"));
+    private readonly TextBlock processEmpty = Label("", 12, 0x95a4ad);
     private readonly Grid performanceBody = new(), chartGrid = new();
     private readonly TextBlock resourceCount = Label("", 9, 0x95a4ad);
     private readonly TextBlock resourceEyebrow = Label(Loc.T("PROCESOR"), 9, 0x95a4ad);
@@ -99,7 +101,8 @@ public sealed partial class MainWindow : Window
     {
         App.Trace("Window objects created");
         windowHandle = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        if (App.SmokePath is not null) App.Trace("Presenter=" + AppWindow.Presenter.GetType().FullName + ";overlapped=" + (AppWindow.Presenter is OverlappedPresenter));
+        // AppWindow.Presenter comes back as the base class in the Native AOT build and cannot be cast, so the window gets a presenter this code owns.
+        AppWindow.SetPresenter(windowPresenter);
         Title = "NKS Task Manager";
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico"));
         ExtendsContentIntoTitleBar = true;
@@ -109,6 +112,12 @@ public sealed partial class MainWindow : Window
         ConfigureResources(); ConfigureSnapshotExport(); ConfigureSnapshotComparison(); ConfigureProcessDetails(); ConfigureProcessActions(); ConfigureProcessDump(); ConfigureProcessEvents(); ConfigureGlobalObjectSearch(); BuildShell(); ConfigureAppearance(); ConfigureUpdates(); BuildPerformance(); BuildProcesses(); BuildServices(); BuildHardware(); BuildUsers(); BuildStartup(); InitializeContextMenus();
         // Wide enough for the sidebar, page margins and the process columns without horizontal scrolling.
         AppWindow.ResizeDip((int)Math.Ceiling(sidebarWidth + 32 + processTable.Columns.MinimumWidth), 760);
+        // Below this the process toolbar and the tables start to overlap.
+        // shortcut: the limit is fixed for the DPI of the first monitor, recompute on DPI change if mixed-DPI setups complain.
+        double minimumScale = AppWindow.DpiScale();
+        var minimumArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        windowPresenter.PreferredMinimumWidth = Math.Min((int)Math.Round(760 * minimumScale), minimumArea.Width);
+        windowPresenter.PreferredMinimumHeight = Math.Min((int)Math.Round(480 * minimumScale), minimumArea.Height);
         App.Trace("Window layout created");
         Content = root;
         App.Trace("Content assigned");
@@ -131,7 +140,10 @@ public sealed partial class MainWindow : Window
         processList.SelectionChanged += (_, _) => RefreshSelection();
         processList.PointerMoved += HoldRows;
         processList.PointerExited += (_, _) => { if (!IsIconic(windowHandle)) model.SetHeld(false); };
-        processList.DoubleTapped += (_, _) => { if (model.Mode == ProcessMode.Tree && SelectedProcess is { } row) model.Toggle(row); };
+        processList.DoubleTapped += (_, args) => {
+            if (ContextAncestor<ListViewItem>(args.OriginalSource as DependencyObject, processList) is null || SelectedProcess is not { } row) return;
+            if (model.Mode == ProcessMode.Tree && row.HasChildren) model.Toggle(row); else InvokeContextButton(processDetailsButton);
+        };
         processList.KeyDown += (_, args) => {
             if ((args.Key == VirtualKey.Left || args.Key == VirtualKey.Right) && model.Mode == ProcessMode.Tree && SelectedProcess is { } row && row.HasChildren) {
                 if ((args.Key == VirtualKey.Left && !row.Collapsed) || (args.Key == VirtualKey.Right && row.Collapsed)) model.Toggle(row);
@@ -148,18 +160,26 @@ public sealed partial class MainWindow : Window
             if (view == DesktopView.Services) UpdateServices(() => servicesModel!.SetQuery(search.Text));
             else { processQuery = search.Text; model.SetQuery(search.Text); }
         };
+        search.KeyDown += (_, args) => { if (args.Key == VirtualKey.Escape && search.Text.Length > 0) { search.Text = ""; args.Handled = true; } };
         processesNav.Click += (_, _) => { ShowApplications(false); ShowView(DesktopView.Processes); };
         applicationNav.Click += (_, _) => { ShowApplications(true); ShowView(DesktopView.Applications); };
         performanceNav.Click += (_, _) => ShowView(true);
         servicesNav.Click += (_, _) => ShowView(DesktopView.Services);
         hardwareNav.Click += (_, _) => ShowView(DesktopView.Hardware);
+        // The order of the views in the sidebar; Ctrl+1 to Ctrl+7 open them.
+        DesktopView[] viewKeys = [DesktopView.Applications, DesktopView.Processes, DesktopView.Performance, DesktopView.Services, DesktopView.Users, DesktopView.Hardware, DesktopView.Startup];
         root.PreviewKeyDown += (_, args) => {
-            if (args.Handled || args.Key != VirtualKey.F) return;
+            bool viewKey = args.Key is >= VirtualKey.Number1 and <= VirtualKey.Number7;
+            if (args.Handled || !(viewKey || args.Key is VirtualKey.F or VirtualKey.N)) return;
             static bool IsDown(VirtualKey key) => (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) != 0;
             if (!IsDown(VirtualKey.Control) || IsDown(VirtualKey.Shift) || IsDown(VirtualKey.Menu)
                 || IsDown(VirtualKey.LeftWindows) || IsDown(VirtualKey.RightWindows)) return;
-            if (view is DesktopView.Performance or DesktopView.Hardware or DesktopView.Startup) ShowView(false);
-            search.Focus(FocusState.Keyboard);
+            if (viewKey) ShowView(viewKeys[args.Key - VirtualKey.Number1]);
+            else if (args.Key == VirtualKey.N) _ = RunNewTaskAsync();
+            else {
+                if (view is DesktopView.Performance or DesktopView.Hardware or DesktopView.Startup) ShowView(false);
+                search.Focus(FocusState.Keyboard);
+            }
             args.Handled = true;
         };
         AutomationProperties.SetAcceleratorKey(search, "Ctrl+F");
@@ -167,11 +187,12 @@ public sealed partial class MainWindow : Window
         root.SizeChanged += (_, _) => Resize();
         timer = DispatcherQueue.CreateTimer(); timer.Interval = TimeSpan.FromMilliseconds(VisibleTickMs);
         timer.Tick += (_, _) => Tick(); timer.Start();
-        Closed += (_, _) => { timer.Stop(); IconWorkers.Stop(); servicesModel?.Dispose(); model.Dispose(); };
-        AppWindow.Changed += (_, _) => { Resize(); PaceTimer(); };
+        Closed += (_, _) => { SaveSession(); timer.Stop(); IconWorkers.Stop(); servicesModel?.Dispose(); model.Dispose(); };
+        AppWindow.Changed += (_, _) => { TrackSessionBounds(); Resize(); PaceTimer(); };
         smokePath = App.SmokePath;
         ConfigureGapDiagnostics();
-        ShowView(LaunchArguments.Parse(LaunchArguments.Current).View ?? DesktopView.Performance);
+        var savedView = RestoreSession(); TrackSessionBounds();
+        ShowView(LaunchArguments.Parse(LaunchArguments.Current).View ?? savedView ?? DesktopView.Performance);
         // Initial focus lands on the first navigation button with a keyboard focus rectangle even when another view is open;
         // it moves to the active view without the rectangle, which returns with the first Tab.
         RoutedEventHandler? initialFocus = null;
@@ -326,7 +347,7 @@ public sealed partial class MainWindow : Window
         toolbar.Children.Add(new ScrollViewer { Content = filters, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         processTable = new ProcessTable(processList, SortProcesses);
-        var columns = Button(Loc.T("Sloupce")); columns.Height = 28; columns.HorizontalAlignment = HorizontalAlignment.Right; columns.VerticalAlignment = VerticalAlignment.Center;
+        var columns = processColumnsButton; columns.Height = 28; columns.HorizontalAlignment = HorizontalAlignment.Right; columns.VerticalAlignment = VerticalAlignment.Center;
         columns.Flyout = processTable.VisibilityMenu(); AutomationProperties.SetName(columns, Loc.T("Zobrazit nebo skrýt sloupce procesů"));
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         foreach (var action in new[] { columns, exportSnapshot, compareSnapshots, processDetailsButton, globalObjectSearchButton, processEventsButton, processDumpButton, processActionsButton }) {
@@ -353,6 +374,10 @@ public sealed partial class MainWindow : Window
         processPage.Children.Add(toolbar);
         var workspace = BuildApplicationGroups(processTable); filters.Children.Insert(0, applicationToolbar);
         Grid.SetRow(workspace, 1); processPage.Children.Add(workspace);
+        processEmpty.HorizontalAlignment = HorizontalAlignment.Center; processEmpty.VerticalAlignment = VerticalAlignment.Center; processEmpty.IsHitTestVisible = false;
+        processEmpty.TextWrapping = TextWrapping.Wrap; processEmpty.Margin = new Thickness(24, 30, 24, 0); processEmpty.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetAutomationId(processEmpty, "process-empty");
+        Grid.SetRow(processEmpty, 1); processPage.Children.Add(processEmpty);
         processPage.Visibility = Visibility.Collapsed; page.Children.Add(processPage);
     }
 
@@ -386,6 +411,7 @@ public sealed partial class MainWindow : Window
         processPage.Visibility = next is DesktopView.Processes or DesktopView.Applications ? Visibility.Visible : Visibility.Collapsed;
         model.SetProcessViewVisible(processPage.Visibility == Visibility.Visible);
         foreach (var item in processModeButtons) item.Button.Visibility = applications ? Visibility.Collapsed : Visibility.Visible;
+        processColumnsButton.Visibility = applications ? Visibility.Collapsed : Visibility.Visible;
         servicesPage.Visibility = services ? Visibility.Visible : Visibility.Collapsed;
         hardwarePage.Visibility = hardware ? Visibility.Visible : Visibility.Collapsed;
         search.Visibility = performance || hardware || startup ? Visibility.Collapsed : Visibility.Visible;
@@ -476,7 +502,7 @@ public sealed partial class MainWindow : Window
                 if (performance) RefreshPerformance(); else if (view is DesktopView.Processes or DesktopView.Applications) RefreshProcesses(); else if (view == DesktopView.Hardware) RefreshHardware(); else if (view == DesktopView.Users) RefreshUsers();
             }
             ++ticks;
-            if (secondTick && !minimized) {
+            if (secondTick && !minimized && nowMs >= footerNoteUntil) {
                 footer.Text = view == DesktopView.Services ? ServicesFooter() : Loc.F("{0} · {1} procesů · stáří {2}", model.Paused ? Loc.T("Pozastaveno") : Loc.T("Živá data"),
                     model.Processes.Count, Display.Number((NativeMonitor.MonotonicNowNs - model.ProcessTime) / 1_000_000_000d, " s"))
                     + (model.ProcessError.Length == 0 ? "" : " · " + model.ProcessError) + (model.ResourceError.Length == 0 ? "" : " · " + model.ResourceError);
@@ -491,6 +517,18 @@ public sealed partial class MainWindow : Window
             footer.Text = error.Message;
         } catch (Exception error) when (smokePath is not null) { App.Trace(error.ToString()); throw; }
         finally { RecordGapDiagnosticTick(); EndLiveCpuTick(cpuTick); }
+    }
+
+    private long footerNoteUntil;
+
+    /// <summary>Shows a short message in the status bar and keeps it there for a few seconds before the live summary returns.</summary>
+    private void Note(string text)
+    {
+        footer.Text = text; footerNoteUntil = Environment.TickCount64 + 4000;
+        // The note replaces a dialog a screen reader would have read, so it is announced.
+        Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(footer)?.RaiseNotificationEvent(
+            Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationKind.ActionCompleted,
+            Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationProcessing.MostRecent, text, "nks-note");
     }
 
     private void HoldRows(object sender, PointerRoutedEventArgs args)
@@ -524,6 +562,11 @@ public sealed partial class MainWindow : Window
         string countText = CountText(visible, Loc.T("{0} proces"), Loc.T("{0} procesy"), Loc.T("{0} procesů"));
         if (model.Held) countText = Loc.F("{0} · pořadí přidrženo", countText);
         if (processCount.Text != countText) processCount.Text = countText;
+        bool apps = model.Mode == ProcessMode.Applications;
+        string empty = (apps ? model.Applications.Visible.Count : visible) > 0 ? ""
+            : search.Text.Length > 0 ? Loc.F("Hledání „{0}“ nic nenašlo. Esc v poli hledání ho vymaže.", search.Text)
+            : apps ? "" : model.Mode == ProcessMode.Active ? Loc.T("Žádný proces teď nevytěžuje procesor ani disk.") : "";
+        if (processEmpty.Text != empty) { processEmpty.Text = empty; SetVisible(processEmpty, empty.Length > 0); }
         RefreshProcessOverview();
         RefreshSelection();
     }
@@ -582,7 +625,7 @@ public sealed partial class MainWindow : Window
             smokeBranchValues.GetAwaiter().GetResult();
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
-            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); ProcessSockets.Check();
+            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

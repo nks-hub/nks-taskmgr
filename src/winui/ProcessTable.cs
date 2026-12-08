@@ -110,7 +110,7 @@ public sealed partial class ProcessTable : Grid
     {
         foreach (var column in Columns.Items) {
             var button = headings[column.Id];
-            bool metric = column.Id >= 2;
+            bool metric = column.Id is >= 2 and <= 7;
             string scope = metric ? branchValues ? Loc.T(", proces s potomky") : Loc.T(", vlastní hodnoty") : "";
             button.Content = column.Title + (column.Id == sortColumn ? descending ? " ↓" : " ↑" : "");
             AutomationProperties.SetName(button, column.Title + scope
@@ -135,9 +135,9 @@ public sealed partial class ProcessTable : Grid
 
 public sealed partial class ProcessRowGrid : Grid
 {
-    // The network cell is created here so the shared row template stays unchanged.
+    // The network, thread and handle cells are created here so the shared row template stays unchanged.
     private const int NetworkColumn = 7;
-    private TextBlock? network;
+    private TextBlock? network, threads, handles;
     private ProcessSlot? slot;
     private ProcessRow? row;
     private ProcessColumns? columns;
@@ -204,13 +204,15 @@ public sealed partial class ProcessRowGrid : Grid
     }
     private void RowChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (string.IsNullOrEmpty(args.PropertyName) || args.PropertyName == nameof(ProcessRow.TableNetworkText)) UpdateNetwork();
+        if (string.IsNullOrEmpty(args.PropertyName) || args.PropertyName is nameof(ProcessRow.TableNetworkText) or nameof(ProcessRow.Threads) or nameof(ProcessRow.Handles)) UpdateNetwork();
     }
     private void UpdateNetwork()
     {
         if (network is null) return;
         string text = row?.TableNetworkText ?? "";
         if (network.Text != text) network.Text = text;
+        text = row?.ThreadsText ?? ""; if (threads!.Text != text) threads.Text = text;
+        text = row?.HandlesText ?? ""; if (handles!.Text != text) handles.Text = text;
     }
     private void Attach()
     {
@@ -225,10 +227,13 @@ public sealed partial class ProcessRowGrid : Grid
     private void Apply()
     {
         if (columns is null || Children.Count == 0) return;
-        if (network is null && Children.Count == NetworkColumn && columns.Items.Count == NetworkColumn + 1) {
-            network = new TextBlock { FontFamily = UiTypography.Font, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-            Children.Add(network); BindNetwork();
+        if (network is null && Children.Count == NetworkColumn && columns.Items.Count == NetworkColumn + 3) {
+            TextBlock Cell() {
+                var cell = new TextBlock { FontFamily = UiTypography.Font, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
+                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+                Children.Add(cell); return cell;
+            }
+            network = Cell(); threads = Cell(); handles = Cell(); BindNetwork();
         }
         Width = columns.LayoutWidth;
         if (Children.Count != columns.Items.Count) {
@@ -344,6 +349,8 @@ public sealed partial class ProcessNameCell : Grid
         bool enabled = row is { HasChildren: true, Ended: false };
         if (branch.IsEnabled != enabled) branch.IsEnabled = enabled;
         if (branch.IsHitTestVisible != enabled) branch.IsHitTestVisible = enabled;
+        var exposure = row?.HasChildren == true ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw;
+        if (AutomationProperties.GetAccessibilityView(branch) != exposure) AutomationProperties.SetAccessibilityView(branch, exposure);
         double angle = row?.Collapsed == true ? 0 : 90;
         if (rotation.Angle != angle) rotation.Angle = angle;
         string label = row?.Collapsed == true ? Loc.F("Rozbalit {0}", row.Name) : Loc.F("Sbalit {0}", row?.Name);

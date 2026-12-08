@@ -33,6 +33,8 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     public string PrivateText => Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : Display.Number(PrivateBytes / 1048576d, " MiB", 0);
     public string ReadText => Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : Display.Metric(ReadIo, " MiB/s", 1048576);
     public string WriteText => Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : Display.Metric(WriteIo, " MiB/s", 1048576);
+    public string ThreadsText => Ended ? "" : Threads.ToString("N0", Loc.Culture);
+    public string HandlesText => Ended ? "" : Handles.ToString("N0", Loc.Culture);
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public unsafe void Update(in ProcessInfo source, bool notify = true)

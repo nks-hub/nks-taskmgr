@@ -69,7 +69,8 @@ public sealed partial class MonitorModel
         bool order = added || current.ParentPid != source.ParentPid || current.Created100ns != created || (sortColumn switch {
             1 => false, 2 => !current.Cpu.Value.Equals(source.CpuPercent.Value), 3 => current.WorkingBytes != source.WorkingSetBytes,
             4 => current.PrivateBytes != source.PrivateBytes, 5 => !current.ReadIo.Value.Equals(source.ReadIoBytesPerSecond.Value),
-            6 => !current.WriteIo.Value.Equals(source.WriteIoBytesPerSecond.Value), _ => false
+            6 => !current.WriteIo.Value.Equals(source.WriteIoBytesPerSecond.Value),
+            8 => current.Threads != source.Threads, 9 => current.Handles != source.Handles, _ => false
         });
         string oldName = current.Name;
         current.Update(source, ProcessVisualUpdates); current.SetCreatedTime(created);

@@ -85,8 +85,9 @@ public sealed partial class MainWindow
         };
         usersList.ContextRequested += (_, args) => {
             if (LineFrom(args.OriginalSource) is not { Group: uint id } line || usersList.ContainerFromItem(line) is not FrameworkElement owner) return;
-            UserContextRequested(id, owner, args);
+            UserContextRequested(id, owner, args, line.Process);
         };
+        usersList.DoubleTapped += (_, args) => { if (LineFrom(args.OriginalSource) is { Process: { } row } && model.IsCurrent(row)) RevealProcess(row); };
         AutomationProperties.SetName(usersList, Loc.T("Uživatelé a jejich procesy")); AutomationProperties.SetAutomationId(usersList, "users-list");
         Grid.SetRow(usersList, 2); usersPage.Children.Add(usersList);
         page.Children.Add(usersPage);
@@ -247,12 +248,16 @@ public sealed partial class MainWindow
         return line;
     }
 
-    private void UserContextRequested(uint id, FrameworkElement owner, ContextRequestedEventArgs args)
+    private void UserContextRequested(uint id, FrameworkElement owner, ContextRequestedEventArgs args, ProcessRow? process = null)
     {
         if (args.Handled || view != DesktopView.Users) return;
         SelectSession(id);
         bool expanded = expandedSessions.Contains(id);
         var menu = new MenuFlyout();
+        if (process is not null) {
+            menu.Items.Add(ContextItem(Loc.T("Zobrazit v procesech"), "context-user-process", model.IsCurrent(process), () => { if (model.IsCurrent(process)) RevealProcess(process); }));
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
         menu.Items.Add(ContextItem(Loc.T("Rozbalit"), "context-user-expand", !expanded, () => SetSessionExpanded(id, true)));
         menu.Items.Add(ContextItem(Loc.T("Sbalit"), "context-user-collapse", expanded, () => SetSessionExpanded(id, false)));
         menu.Items.Add(new MenuFlyoutSeparator());

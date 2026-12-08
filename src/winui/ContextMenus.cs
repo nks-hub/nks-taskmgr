@@ -71,6 +71,8 @@ public sealed partial class MainWindow
     private void InitializeContextMenus()
     {
         processList.ContextRequested += ProcessContextRequested;
+        appsList.ContextRequested += ApplicationContextRequested;
+        processList.PreviewKeyDown += ProcessListKeyDown; appsList.PreviewKeyDown += ProcessListKeyDown;
         serviceList.ContextRequested += ServiceContextRequested;
         resourceList.ContextRequested += ResourceContextRequested;
         performancePage.ContextRequested += ChartContextRequested;
@@ -125,6 +127,23 @@ public sealed partial class MainWindow
         args.Handled = true;
         activeContextMenu?.Hide();
         if (ContextRow(processList, args) is not ProcessSlot) return;
+        ShowContextMenu(ProcessContextMenu(), processList, args);
+    }
+
+    /// <summary>Aplikace keeps the process selection in step with its own rows, so the process commands apply to the row under the pointer.</summary>
+    private void ApplicationContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        if (args.Handled || view != DesktopView.Applications) return;
+        args.Handled = true;
+        activeContextMenu?.Hide();
+        var line = args.TryGetPosition(appsList, out _) ? LineFrom(args.OriginalSource) : appsList.SelectedItem as GroupLine;
+        if (line is null || !appItems.Contains(line)) return;
+        if (!ReferenceEquals(appsList.SelectedItem, line)) appsList.SelectedItem = line;
+        if (processList.SelectedItems.Count > 0) ShowContextMenu(ProcessContextMenu(), appsList, args);
+    }
+
+    private MenuFlyout ProcessContextMenu()
+    {
         var snapshot = new ProcessContextSnapshot(processList);
         bool Current() => (view is DesktopView.Processes or DesktopView.Applications) && snapshot.Matches(model, processList);
         bool ActionsAvailable() { RefreshProcessActions(); return Current() && processActionsButton.IsEnabled; }
@@ -145,7 +164,115 @@ public sealed partial class MainWindow
                     if (ActionsAvailable() && (!singleOnly || snapshot.Count == 1)) await StartProcessActionAsync(command);
                 }));
         }
-        ShowContextMenu(menu, processList, args);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        string? path = single is null ? null : ProcessIcons.ImagePath(single.Key);
+        menu.Items.Add(ContextItem(Loc.T("Otevřít umístění souboru"), "context-process-location", path is not null, () => OpenFileLocation(path!)));
+        var copy = new MenuFlyoutSubItem { Text = Loc.T("Kopírovat") };
+        AutomationProperties.SetAutomationId(copy, "context-process-copy");
+        copy.Items.Add(ContextItem(Loc.T("Řádek (Ctrl+C)"), "context-process-copy-row", true, () => { if (Current()) CopyText(ProcessRowsText(ActionSelection())); }));
+        copy.Items.Add(ContextItem(Loc.T("Název"), "context-process-copy-name", true, () => { if (Current()) CopyText(string.Join("\r\n", ActionSelection().Select(row => row.Name))); }));
+        copy.Items.Add(ContextItem("PID", "context-process-copy-pid", true, () => { if (Current()) CopyText(string.Join("\r\n", ActionSelection().Select(row => row.PidText))); }));
+        copy.Items.Add(ContextItem(Loc.T("Cesta k souboru"), "context-process-copy-path", path is not null, () => CopyText(path!)));
+        menu.Items.Add(copy);
+        return menu;
+    }
+
+    /// <summary>The selected rows as tab-separated text with the visible columns in their current order.</summary>
+    private string ProcessRowsText(ProcessRow[] rows)
+    {
+        var columns = processTable.Columns.Items.Where(column => column.Visible).ToArray();
+        static string Cell(ProcessRow row, int id) => id switch {
+            0 => row.Name, 1 => row.PidText, 2 => row.TableCpuText, 3 => row.TableWorkingText, 4 => row.TablePrivateText,
+            5 => row.TableReadText, 6 => row.TableWriteText, 8 => row.ThreadsText, 9 => row.HandlesText, _ => row.TableNetworkText
+        };
+        // The selection keeps the order in which rows were selected; the copy follows the order on screen.
+        var position = new Dictionary<ProcessRow, int>();
+        for (int i = 0; i < model.VisibleProcesses.Count; ++i) position[model.VisibleProcesses[i]] = i;
+        if (model.Mode != ProcessMode.Applications) rows = rows.OrderBy(row => position.GetValueOrDefault(row, int.MaxValue)).ToArray();
+        var text = new System.Text.StringBuilder(string.Join('\t', columns.Select(column => column.Title)));
+        foreach (var row in rows) text.Append("\r\n").AppendJoin('\t', columns.Select(column => Cell(row, column.Id)));
+        return text.ToString();
+    }
+
+    private bool CopyText(string text)
+    {
+        var package = new Windows.ApplicationModel.DataTransfer.DataPackage(); package.SetText(text);
+        // Another program can hold the clipboard open for a moment; that must not end the application.
+        try { Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package); }
+        catch (System.Runtime.InteropServices.COMException) { Note(Loc.T("Schránku právě používá jiný program, zkuste to znovu.")); return false; }
+        Note(Loc.T("Zkopírováno do schránky."));
+        return true;
+    }
+
+    /// <summary>Delete ends the selected processes, Enter opens their details and Ctrl+C copies the rows; shared by Procesy and Aplikace.</summary>
+    private void ProcessListKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Handled || ShortcutModifier(Windows.System.VirtualKey.Menu)) return;
+        bool control = ShortcutModifier(Windows.System.VirtualKey.Control);
+        if (args.Key == Windows.System.VirtualKey.Delete && !control) {
+            RefreshProcessActions();
+            if (processActionsButton.IsEnabled) _ = StartProcessActionAsync(ProcessActionCommand.Terminate);
+        } else if (args.Key == Windows.System.VirtualKey.Enter && !control) InvokeContextButton(processDetailsButton);
+        else if (args.Key == Windows.System.VirtualKey.C && control && ActionSelection() is { Length: > 0 } rows) CopyText(ProcessRowsText(rows));
+        else return;
+        args.Handled = true;
+    }
+
+    private static bool ShortcutModifier(Windows.System.VirtualKey key) =>
+        (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key) & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
+
+    private bool runTaskOpen;
+
+    /// <summary>Asks for a command and starts it through the shell, optionally elevated.</summary>
+    private async Task RunNewTaskAsync()
+    {
+        // A second ContentDialog cannot open while a process or service action waits for its own.
+        if (runTaskOpen || processActionBusy || serviceActionBusy) return;
+        runTaskOpen = true;
+        try {
+            var command = new TextBox { Header = Loc.T("Program, složka, dokument nebo adresa:"), FontSize = 12, MinWidth = 360 };
+            AutomationProperties.SetAutomationId(command, "run-task-command");
+            var elevated = new CheckBox { Content = Loc.T("Spustit s právy správce"), FontSize = 12, IsChecked = RunningElevated, IsEnabled = !RunningElevated };
+            AutomationProperties.SetAutomationId(elevated, "run-task-elevated");
+            var failure = ServiceActionText("", 0xe9eef0); failure.Visibility = Visibility.Collapsed;
+            var body = new StackPanel { Spacing = 12 };
+            body.Children.Add(command); body.Children.Add(elevated); body.Children.Add(failure);
+            var dialog = Appearance.Dialog(new ContentDialog {
+                Title = Loc.T("Spustit novou úlohu"), XamlRoot = root.XamlRoot, Content = body, PrimaryButtonText = Loc.T("Spustit"),
+                CloseButtonText = Loc.T("Zrušit"), DefaultButton = ContentDialogButton.Primary, IsPrimaryButtonEnabled = false
+            });
+            command.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = command.Text.Trim().Length > 0;
+            dialog.PrimaryButtonClick += (_, click) => {
+                var (file, arguments) = SplitCommand(command.Text);
+                try {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file, arguments) {
+                        UseShellExecute = true, Verb = elevated.IsChecked == true && !RunningElevated ? "runas" : "",
+                        WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+                    })?.Dispose();
+                } catch (System.ComponentModel.Win32Exception error) when (error.NativeErrorCode == 1223) {
+                    // The UAC prompt was declined; the dialog stays open with the typed command.
+                    click.Cancel = true;
+                } catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) {
+                    // The runtime wraps the Windows message in an English sentence; the system text alone is in the user's language.
+                    failure.Text = error is System.ComponentModel.Win32Exception native ? new System.ComponentModel.Win32Exception(native.NativeErrorCode).Message : error.Message;
+                    failure.Visibility = Visibility.Visible; click.Cancel = true;
+                }
+            };
+            await dialog.ShowAsync();
+        } finally { runTaskOpen = false; }
+    }
+
+    /// <summary>
+    /// Splits a typed command into the file and its arguments: a quoted file, a whole existing path, or the text before the first space.
+    /// shortcut: an unquoted path with spaces followed by arguments is not recognized, quote the path then.
+    /// </summary>
+    internal static (string File, string Arguments) SplitCommand(string text)
+    {
+        text = Environment.ExpandEnvironmentVariables(text.Trim());
+        if (text.StartsWith('"') && text.IndexOf('"', 1) is > 0 and var quote) return (text[1..quote], text[(quote + 1)..].Trim());
+        int space = text.IndexOf(' ');
+        if (space <= 0 || File.Exists(text) || Directory.Exists(text)) return (text, "");
+        return (text[..space], text[(space + 1)..].Trim());
     }
 
     private void ServiceContextRequested(UIElement sender, ContextRequestedEventArgs args)
@@ -173,6 +300,11 @@ public sealed partial class MainWindow
         menu.Items.Add(ContextItem(Loc.T("Otevřít hostitelský proces"), "context-service-host", Current() && serviceHost.IsEnabled && host is not null, () => {
             if (Current() && host is not null && host.Key == hostKey && model.IsCurrent(host)
                 && ReferenceEquals(servicesModel?.Host(model), host)) InvokeContextButton(serviceHost);
+        }));
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(ContextItem(Loc.T("Otevřít Služby Windows"), "context-service-console", true, () => {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("services.msc") { UseShellExecute = true })?.Dispose(); }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { Note(error.Message); }
         }));
         ShowContextMenu(menu, serviceList, args);
     }

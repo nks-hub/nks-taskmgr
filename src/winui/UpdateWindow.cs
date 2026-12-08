@@ -171,7 +171,7 @@ internal sealed partial class UpdateWindow : Window
                 result.Text = handoffUncertain
                     ? Loc.T("Aplikace zůstává otevřená. Neopakujte instalaci; po skončení pomocníka znovu otevřete přehled a ověřte jeho stav.")
                     : cleanupUncertain ? Loc.T("Část souborů už mohla být odstraněná. Po skončení pomocníka načtěte aktuální přehled; úklid se neopakuje automaticky.")
-                    : error is OperationCanceledException ? "" : Bound(error.Message);
+                    : error is OperationCanceledException ? "" : Bound(WorkerDetail(error.Message));
             }
         } finally {
             prepared = null; preparedCleanup = null; operation = null; busy = false;
@@ -423,6 +423,14 @@ internal sealed partial class UpdateWindow : Window
     [LibraryImport("kernel32.dll", EntryPoint = "GetVolumePathNamesForVolumeNameW", StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetVolumePathNames(string volume, [Out] char[] names, uint length, out uint needed);
+    /// <summary>The worker explains refusals in English; the ones an ordinary user can meet and act on are shown in the UI language.</summary>
+    private static string WorkerDetail(string value) => value switch {
+        "Application root is not owned by the current user" => Loc.T("Složku s aplikací nevlastní přihlášený uživatel, proto ji aktualizace přes aplikaci nesmí měnit. Použijte instalátor."),
+        "Application root cannot be a volume root" => Loc.T("Aplikace leží přímo v kořeni disku; aktualizace přes aplikaci potřebuje vlastní složku."),
+        "Updater requires an ordinary interactive user" => Loc.T("Aktualizace přes aplikaci funguje jen pro běžně přihlášeného uživatele."),
+        _ => value
+    };
+
     private static string Bound(string value) => value.Length <= 600 ? value : value[..(char.IsHighSurrogate(value[599]) ? 599 : 600)] + "…";
     private static TextBlock Text(string value, double size = 13) => new() { Text = value, FontSize = size, FontFamily = UiTypography.Font,
         Foreground = Display.Brush(0x95a4ad), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };

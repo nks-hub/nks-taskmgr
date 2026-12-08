@@ -25,7 +25,11 @@ internal static class LaunchArguments
     {
         var kept = new List<string>(args.Length);
         for (int i = 0; i < args.Length; ++i) {
-            if (i > 0 && string.Equals(Path.GetFileName(args[i]), "taskmgr.exe", StringComparison.OrdinalIgnoreCase)) break;
+            if (i > 0 && string.Equals(Path.GetFileName(args[i]), "taskmgr.exe", StringComparison.OrdinalIgnoreCase)) {
+                // Windows Settings opens Task Manager with /startup to show the startup apps; that one request is kept as a view.
+                if (args.Skip(i + 1).Any(arg => string.Equals(arg, "/startup", StringComparison.OrdinalIgnoreCase))) kept.Add("--view=startup");
+                break;
+            }
             if (i > 0 && elevated && IndependentPrefixes.Any(prefix => args[i].StartsWith(prefix, StringComparison.Ordinal))) continue;
             kept.Add(args[i]);
         }
@@ -55,13 +59,15 @@ internal static class LaunchArguments
             string arg = args[i];
             if (i == 1 && string.Equals(Path.GetFileName(arg), "taskmgr.exe", StringComparison.OrdinalIgnoreCase)) break;
             if (arg.StartsWith("--view=", StringComparison.OrdinalIgnoreCase))
-                view ??= arg[7..].ToLowerInvariant() switch {
-                    "services" => DesktopView.Services, "applications" => DesktopView.Applications, "processes" => DesktopView.Processes, "users" => DesktopView.Users,
-                    "startup" => DesktopView.Startup, "hardware" => DesktopView.Hardware, "performance" => DesktopView.Performance, _ => null };
+                view ??= ViewFromName(arg[7..]);
             else if (IndependentPrefixes.Any(prefix => arg.StartsWith(prefix, StringComparison.Ordinal))) independent = true;
         }
         return new LaunchRequest(independent, view);
     }
+
+    internal static DesktopView? ViewFromName(string name) => name.ToLowerInvariant() switch {
+        "services" => DesktopView.Services, "applications" => DesktopView.Applications, "processes" => DesktopView.Processes, "users" => DesktopView.Users,
+        "startup" => DesktopView.Startup, "hardware" => DesktopView.Hardware, "performance" => DesktopView.Performance, _ => null };
 
     internal static void Check()
     {
@@ -83,6 +89,8 @@ internal static class LaunchArguments
             "--check-applications=a", "--check-details=a", "--profile-ticks=a", "--diagnose-gaps=a" })
             Require(Parse(["gui", qa]).Independent && Parse(["gui", "--view=Services", qa]).Independent, "A QA switch joined the single instance: " + qa);
         Require(Value(Filter(["gui", taskmgr, "--check-dump=x"], false), "--check-dump=") is null, "A switch after the Task Manager path was honored.");
+        Require(Filter(["gui", taskmgr, "/4"], false) is ["gui"] && Filter(["gui", taskmgr, "/0", "/STARTUP", "/7"], true) is ["gui", "--view=startup"]
+            && Parse(Filter(["gui", taskmgr, "/0", "/startup"], false)) == new LaunchRequest(false, DesktopView.Startup), "The Task Manager startup request was not mapped to the startup view.");
         Require(Filter(["gui", "--view=services", "taskmgr.exe", "--view=processes"], false) is ["gui", "--view=services"], "Arguments after a later taskmgr.exe were kept.");
         Require(Value(Filter(["gui", "--check-dump=x"], false), "--check-dump=") == "x", "A standard QA launch lost its switch.");
         Require(Filter(["gui", "--check-dump=x", "--smoke=y", "--bench-sort-no-icons", "--profile-ticks=z", "--diagnose-gaps=w", "--view=services"], true)

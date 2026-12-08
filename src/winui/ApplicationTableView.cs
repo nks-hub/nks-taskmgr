@@ -45,7 +45,10 @@ public sealed partial class MainWindow
             if (updatingAppSelection || appsList.SelectedItem is not GroupLine { Group: ProcessKey key } line) return;
             SelectApplicationLine(key, line.Process);
         };
-        appsList.DoubleTapped += (_, args) => { if (LineFrom(args.OriginalSource) is { IsGroup: true } line) ToggleAppGroup(line); };
+        appsList.DoubleTapped += (_, args) => {
+            if (LineFrom(args.OriginalSource) is not { } line) return;
+            if (line.IsGroup) ToggleAppGroup(line); else InvokeContextButton(processDetailsButton);
+        };
         appsList.PreviewKeyDown += (_, args) => {
             if (args.Key is not (VirtualKey.Left or VirtualKey.Right) || appsList.SelectedItem is not GroupLine { IsGroup: true, Group: ProcessKey key }) return;
             if (args.Key == VirtualKey.Right) expandedApps.Add(key); else expandedApps.Remove(key);

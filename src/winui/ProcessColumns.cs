@@ -23,7 +23,9 @@ public sealed class ProcessColumns
     private readonly List<ProcessColumn> columns = [
         new(0, Loc.T("Proces"), 260, 210), new(1, "PID", 70, 60), new(2, "CPU", 86, 70),
         new(3, Loc.T("Pracovní sada"), 120, 100), new(4, Loc.T("Soukromá paměť"), 126, 110),
-        new(5, Loc.T("Čtení I/O"), 108, 90), new(6, Loc.T("Zápis I/O"), 108, 90), new(7, Loc.T("Síť"), 104, 90)
+        new(5, Loc.T("Čtení I/O"), 108, 90), new(6, Loc.T("Zápis I/O"), 108, 90), new(7, Loc.T("Síť"), 104, 90),
+        // Offered in the Sloupce menu; hidden by default so the default window keeps its width.
+        new(8, Loc.T("Vlákna"), 80, 64) { Visible = false }, new(9, Loc.T("Popisovače"), 100, 80) { Visible = false }
     ];
     private bool fillName = true;
     private double viewport;
@@ -86,10 +88,40 @@ public sealed class ProcessColumns
 
     public void Reset()
     {
-        double[] widths = [260, 70, 86, 120, 126, 108, 108, 104];
+        double[] widths = [260, 70, 86, 120, 126, 108, 108, 104, 80, 100];
         columns.Sort((a, b) => a.Id.CompareTo(b.Id));
-        foreach (var column in columns) { column.Width = widths[column.Id]; column.Visible = true; }
+        foreach (var column in columns) { column.Width = widths[column.Id]; column.Visible = column.Id < 8; }
         fillName = true; NotifyChanged();
+    }
+
+    /// <summary>Order, widths and visibility as "id:width:visible" items, followed by ";fill" while the name column takes the spare width.</summary>
+    internal string Serialize() => string.Join(',', columns.Select(column => FormattableString.Invariant($"{column.Id}:{column.Width:0}:{(column.Visible ? 1 : 0)}")))
+        + (fillName ? ";fill" : "");
+
+    /// <summary>Applies a layout written by <see cref="Serialize"/>; anything that does not name every column exactly once is refused.</summary>
+    internal bool Restore(string text)
+    {
+        var parts = text.Split(';');
+        var items = parts[0].Split(',');
+        if (items.Length != columns.Count) return false;
+        var parsed = new List<(int Id, double Width, bool Visible)>();
+        foreach (string item in items) {
+            var fields = item.Split(':');
+            if (fields.Length != 3 || fields[2] is not ("0" or "1")
+                || !int.TryParse(fields[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int id)
+                || !double.TryParse(fields[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out double width)) return false;
+            parsed.Add((id, width, fields[2] == "1"));
+        }
+        if (!parsed.Select(item => item.Id).Order().SequenceEqual(Enumerable.Range(0, columns.Count))) return false;
+        var byId = columns.ToDictionary(column => column.Id);
+        columns.Clear();
+        foreach (var (id, width, visible) in parsed) {
+            var column = byId[id];
+            column.Width = Math.Clamp(width, column.Minimum, id == 0 ? 1000 : 500); column.Visible = id == 0 || visible;
+            columns.Add(column);
+        }
+        fillName = parts.Length > 1 && parts[1] == "fill"; NotifyChanged();
+        return true;
     }
 
     internal void Apply(Grid grid)

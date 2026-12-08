@@ -70,9 +70,22 @@ public sealed partial class MainWindow
                 ["Model"] = model.CpuModel.Length > 0 ? model.CpuModel : "Načítání…",
                 ["Logické procesory"] = model.LogicalProcessors > 0 ? model.LogicalProcessors.ToString() : "Načítání…"
             }.Concat(facts.Where(fact => fact.Key is not ("Model" or "Logické procesory" or "Rychlost"))).ToDictionary(fact => fact.Key, fact => fact.Value);
+            foreach (string name in facts.Keys.ToArray()) facts[name] = HardwareValue(name, facts[name]);
             result[key] = facts;
         }
         return result;
+    }
+
+    /// <summary>The firmware reports its date as MM/dd/yyyy and the caches in KiB; both are shown the way the rest of the UI writes them.</summary>
+    internal static string HardwareValue(string name, string value)
+    {
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        if (name == "Datum BIOS" && DateTime.TryParseExact(value, "MM/dd/yyyy", invariant, System.Globalization.DateTimeStyles.None, out var date))
+            return date.ToString("d", Loc.Culture);
+        if (name.StartsWith("Mezipaměť L", StringComparison.Ordinal) && value.EndsWith(" KiB", StringComparison.Ordinal)
+            && ulong.TryParse(value.AsSpan(0, value.Length - 4), System.Globalization.NumberStyles.None, invariant, out ulong kib) && kib >= 1024)
+            return kib % 1024 == 0 ? (kib / 1024).ToString(Loc.Culture) + " MiB" : Display.Bytes(kib * 1024);
+        return value;
     }
 
     private void RefreshHardware()
@@ -112,8 +125,7 @@ public sealed partial class MainWindow
             text.AppendLine(titles[key]);
             foreach (var (name, value) in facts) text.Append("  ").Append(Loc.T(name)).Append(": ").AppendLine(Loc.T(value));
         }
-        var package = new Windows.ApplicationModel.DataTransfer.DataPackage(); package.SetText(text.ToString());
-        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+        if (!CopyText(text.ToString())) return;
         hardwareCopy.Content = Loc.T("Zkopírováno");
         DispatcherQueue.TryEnqueue(async () => { await Task.Delay(1500); hardwareCopy.Content = Loc.T("Kopírovat"); });
     }

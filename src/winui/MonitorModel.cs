@@ -316,6 +316,7 @@ public sealed partial class MonitorModel : IDisposable
             2 => (a, b) => a.Cpu.Value.CompareTo(b.Cpu.Value), 3 => (a, b) => a.WorkingBytes.CompareTo(b.WorkingBytes),
             4 => (a, b) => a.PrivateBytes.CompareTo(b.PrivateBytes), 5 => (a, b) => a.ReadIo.Value.CompareTo(b.ReadIo.Value),
             6 => (a, b) => a.WriteIo.Value.CompareTo(b.WriteIo.Value),
+            8 => (a, b) => a.Threads.CompareTo(b.Threads), 9 => (a, b) => a.Handles.CompareTo(b.Handles),
             _ => (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name)
         };
         var rows = result.ToList();

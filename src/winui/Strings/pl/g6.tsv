@@ -27,3 +27,22 @@ Ověřuji podpis instalátoru…	Sprawdzanie podpisu instalatora…
 Spuštění instalátoru bylo odmítnuto. Aplikace zůstává otevřená.	Uruchomienie instalatora zostało odrzucone. Aplikacja pozostaje otwarta.
 Instalátor běží, aplikace se zavírá.	Instalator działa, aplikacja jest zamykana.
 Aktualizaci nelze dokončit: {0}	Nie można ukończyć aktualizacji: {0}
+Nová úloha, vzhled, jazyk a práva správce	Nowe zadanie, wygląd, język i uprawnienia administratora
+Spustit novou úlohu…	Uruchom nowe zadanie…
+Spustit novou úlohu	Uruchom nowe zadanie
+Otevřít umístění souboru	Otwórz lokalizację pliku
+Řádek (Ctrl+C)	Wiersz (Ctrl+C)
+Cesta k souboru	Ścieżka pliku
+Zkopírováno do schránky.	Skopiowano do schowka.
+Program, složka, dokument nebo adresa:	Program, folder, dokument lub adres:
+Spustit s právy správce	Uruchom z uprawnieniami administratora
+Otevřít Služby Windows	Otwórz Usługi systemu Windows
+Hledání „{0}“ nic nenašlo. Esc v poli hledání ho vymaže.	Wyszukiwanie „{0}” nic nie znalazło. Esc w polu wyszukiwania je czyści.
+Žádný proces teď nevytěžuje procesor ani disk.	Żaden proces nie obciąża teraz procesora ani dysku.
+{0} – provedeno: {1}	{0} – wykonano: {1}
+Ovládání této služby vyžaduje práva správce. NKS Task Manager se může spustit znovu jako správce ve stejném pohledu; akci pak zopakujte.	Sterowanie tą usługą wymaga uprawnień administratora. NKS Task Manager może uruchomić się ponownie jako administrator w tym samym widoku; potem powtórz akcję.
+Složku s aplikací nevlastní přihlášený uživatel, proto ji aktualizace přes aplikaci nesmí měnit. Použijte instalátor.	Zalogowany użytkownik nie jest właścicielem folderu aplikacji, więc aktualizacja z poziomu aplikacji nie może go zmieniać. Użyj instalatora.
+Aplikace leží přímo v kořeni disku; aktualizace přes aplikaci potřebuje vlastní složku.	Aplikacja leży bezpośrednio w katalogu głównym dysku; aktualizacja z poziomu aplikacji wymaga własnego folderu.
+Aktualizace přes aplikaci funguje jen pro běžně přihlášeného uživatele.	Aktualizacja z poziomu aplikacji działa tylko dla zwykle zalogowanego użytkownika.
+Zobrazit v procesech	Pokaż w procesach
+Schránku právě používá jiný program, zkuste to znovu.	Schowek jest teraz używany przez inny program, spróbuj ponownie.

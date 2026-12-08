@@ -27,3 +27,22 @@ Ověřuji podpis instalátoru…	Overujem podpis inštalátora…
 Spuštění instalátoru bylo odmítnuto. Aplikace zůstává otevřená.	Spustenie inštalátora bolo odmietnuté. Aplikácia zostáva otvorená.
 Instalátor běží, aplikace se zavírá.	Inštalátor beží, aplikácia sa zatvára.
 Aktualizaci nelze dokončit: {0}	Aktualizáciu nemožno dokončiť: {0}
+Nová úloha, vzhled, jazyk a práva správce	Nová úloha, vzhľad, jazyk a práva správcu
+Spustit novou úlohu…	Spustiť novú úlohu…
+Spustit novou úlohu	Spustiť novú úlohu
+Otevřít umístění souboru	Otvoriť umiestnenie súboru
+Řádek (Ctrl+C)	Riadok (Ctrl+C)
+Cesta k souboru	Cesta k súboru
+Zkopírováno do schránky.	Skopírované do schránky.
+Program, složka, dokument nebo adresa:	Program, priečinok, dokument alebo adresa:
+Spustit s právy správce	Spustiť s právami správcu
+Otevřít Služby Windows	Otvoriť Služby Windows
+Hledání „{0}“ nic nenašlo. Esc v poli hledání ho vymaže.	Hľadanie „{0}“ nič nenašlo. Esc v poli hľadania ho vymaže.
+Žádný proces teď nevytěžuje procesor ani disk.	Žiadny proces teraz nevyťažuje procesor ani disk.
+{0} – provedeno: {1}	{0} – vykonané: {1}
+Ovládání této služby vyžaduje práva správce. NKS Task Manager se může spustit znovu jako správce ve stejném pohledu; akci pak zopakujte.	Ovládanie tejto služby vyžaduje práva správcu. NKS Task Manager sa môže spustiť znova ako správca v rovnakom pohľade; akciu potom zopakujte.
+Složku s aplikací nevlastní přihlášený uživatel, proto ji aktualizace přes aplikaci nesmí měnit. Použijte instalátor.	Priečinok s aplikáciou nevlastní prihlásený používateľ, preto ho aktualizácia cez aplikáciu nesmie meniť. Použite inštalátor.
+Aplikace leží přímo v kořeni disku; aktualizace přes aplikaci potřebuje vlastní složku.	Aplikácia leží priamo v koreni disku; aktualizácia cez aplikáciu potrebuje vlastný priečinok.
+Aktualizace přes aplikaci funguje jen pro běžně přihlášeného uživatele.	Aktualizácia cez aplikáciu funguje len pre bežne prihláseného používateľa.
+Zobrazit v procesech	Zobraziť v procesoch
+Schránku právě používá jiný program, zkuste to znovu.	Schránku práve používa iný program, skúste to znova.

@@ -118,8 +118,12 @@ public sealed partial class MainWindow
         appearance.VerticalAlignment = VerticalAlignment.Bottom; appearance.Margin = new Thickness(8, 0, 8, 12);
         AutomationProperties.SetName(appearance, Loc.T("Vzhled aplikace"));
         AutomationProperties.SetAutomationId(appearance, "appearance-choice");
-        ToolTipService.SetToolTip(appearance, Loc.T("Vzhled podle Windows, světlý nebo tmavý"));
+        ToolTipService.SetToolTip(appearance, Loc.T("Nová úloha, vzhled, jazyk a práva správce"));
         var menu = new MenuFlyout();
+        var runTask = new MenuFlyoutItem { Text = Loc.T("Spustit novou úlohu…"), KeyboardAcceleratorTextOverride = "Ctrl+N" };
+        AutomationProperties.SetAutomationId(runTask, "run-task");
+        runTask.Click += async (_, _) => await RunNewTaskAsync();
+        menu.Items.Add(runTask); menu.Items.Add(new MenuFlyoutSeparator());
         var choices = new Dictionary<AppAppearance, ToggleMenuFlyoutItem>();
         void UpdateChecks() { foreach (var (mode, choice) in choices) choice.IsChecked = mode == Appearance.Preference; }
         foreach (var (mode, label) in new[] { (AppAppearance.System, Loc.T("Podle Windows")), (AppAppearance.Light, Loc.T("Světlý")), (AppAppearance.Dark, Loc.T("Tmavý")) }) {
