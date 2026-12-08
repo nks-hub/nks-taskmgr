@@ -14,6 +14,7 @@
 #include <array>
 #include <cstring>
 #include <limits>
+#include <map>
 
 namespace nks {
 namespace {
@@ -65,22 +66,16 @@ BOOL CALLBACK pageFiles(void* context, PENUM_PAGE_FILE_INFORMATION info, LPCWSTR
     return TRUE;
 }
 
-/// Task Manager marks processes whose execution speed Windows throttles (EcoQoS); the creation time guards against a reused PID.
-void markEfficiency(std::vector<ProcessRecord>& processes)
+HANDLE openVerified(const ProcessRecord& process)
 {
-    for (auto& process : processes) {
-        if (process.identity.pid <= 4 || !process.created100ns) continue;
-        const HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process.identity.pid);
-        if (!handle) continue;
-        FILETIME created{}, exited{}, kernel{}, user{};
-        PROCESS_POWER_THROTTLING_STATE throttling{PROCESS_POWER_THROTTLING_CURRENT_VERSION, 0, 0};
-        if (GetProcessTimes(handle, &created, &exited, &kernel, &user)
-            && (static_cast<std::uint64_t>(created.dwHighDateTime) << 32 | created.dwLowDateTime) == process.created100ns
-            && GetProcessInformation(handle, ProcessPowerThrottling, &throttling, sizeof(throttling))
-            && (throttling.ControlMask & throttling.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED))
-            process.counters.flags |= processEfficiency;
-        CloseHandle(handle);
-    }
+    const HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process.identity.pid);
+    if (!handle) return nullptr;
+    FILETIME created{}, exited{}, kernel{}, user{};
+    if (GetProcessTimes(handle, &created, &exited, &kernel, &user)
+        && (static_cast<std::uint64_t>(created.dwHighDateTime) << 32 | created.dwLowDateTime) == process.created100ns)
+        return handle;
+    CloseHandle(handle);
+    return nullptr;
 }
 
 }
@@ -94,7 +89,35 @@ ProcessCollector::ProcessCollector(ProcessIdentityPreference preference)
     if (NT_SUCCESS(status) && time.BootTime.QuadPart > 0) bootTime = static_cast<std::uint64_t>(time.BootTime.QuadPart);
 }
 
-ProcessCollector::~ProcessCollector() { NksFreeProcessBuffer(buffer); NksFreeProcessBuffer(basicBuffer); }
+ProcessCollector::~ProcessCollector()
+{
+    NksFreeProcessBuffer(buffer); NksFreeProcessBuffer(basicBuffer);
+    for (const auto& entry : efficiencyHandles) if (entry.second) CloseHandle(entry.second);
+}
+
+/// Task Manager marks processes whose execution speed Windows throttles (EcoQoS); the creation time guards against a reused PID.
+void ProcessCollector::markEfficiency(std::vector<ProcessRecord>& processes)
+{
+    // A null handle records a failed open so it is not retried for the lifetime of that pid and creation time.
+    std::map<std::pair<std::uint32_t, std::uint64_t>, HANDLE> current;
+    for (auto& process : processes) {
+        if (process.identity.pid <= 4 || !process.created100ns) continue;
+        const auto key = std::make_pair(process.identity.pid, process.created100ns);
+        HANDLE handle;
+        if (const auto known = efficiencyHandles.find(key); known != efficiencyHandles.end()) {
+            handle = known->second;
+            efficiencyHandles.erase(known);
+        }
+        else handle = openVerified(process);
+        current.emplace(key, handle);
+        PROCESS_POWER_THROTTLING_STATE throttling{PROCESS_POWER_THROTTLING_CURRENT_VERSION, 0, 0};
+        if (handle && GetProcessInformation(handle, ProcessPowerThrottling, &throttling, sizeof(throttling))
+            && (throttling.ControlMask & throttling.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED))
+            process.counters.flags |= processEfficiency;
+    }
+    for (const auto& entry : efficiencyHandles) if (entry.second) CloseHandle(entry.second);
+    efficiencyHandles = std::move(current);
+}
 
 std::vector<ProcessRecord> ProcessCollector::collectProcesses(std::chrono::steady_clock::time_point& measuredAt,
     std::chrono::system_clock::time_point& wallTime)

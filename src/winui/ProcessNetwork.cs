@@ -31,12 +31,17 @@ internal static partial class ProcessEnergyNetwork
     private const int ProcessEnergyValues = 76, NetworkTxRxBytes = 88, ProcessSequenceNumber = 92;
     private static readonly Dictionary<ProcessKey, Counter> counters = [];
     private static readonly byte[] buffer = new byte[512];
+    private static Dictionary<ProcessKey, ProcessNetworkRate>? lastRates;
+    private static long lastRatesAt;
 
     private sealed class Counter(nint handle) { internal readonly nint Handle = handle; internal ulong Bytes; internal long Timestamp; }
 
     /// <summary>Rates since the previous call for the given generations; a generation seen for the first time or unreadable has none.</summary>
     internal static Dictionary<ProcessKey, ProcessNetworkRate> Rates(IEnumerable<ProcessKey> keys)
     {
+        // The counters advance about once a second; querying every handle on faster ticks only yields noisy rates.
+        long started = Stopwatch.GetTimestamp();
+        if (lastRates is not null && started - lastRatesAt < Stopwatch.Frequency * 9 / 10) return lastRates;
         var rates = new Dictionary<ProcessKey, ProcessNetworkRate>();
         var seen = new HashSet<ProcessKey>();
         foreach (var key in keys) {
@@ -52,6 +57,7 @@ internal static partial class ProcessEnergyNetwork
             counters[key] = counter;
         }
         foreach (var key in counters.Keys.Where(key => !seen.Contains(key)).ToArray()) { CloseHandle(counters[key].Handle); counters.Remove(key); }
+        lastRates = rates; lastRatesAt = started;
         return rates;
     }
 
@@ -60,6 +66,7 @@ internal static partial class ProcessEnergyNetwork
     {
         foreach (var counter in counters.Values) CloseHandle(counter.Handle);
         counters.Clear();
+        lastRates = null;
     }
 
     private static Counter? Open(ProcessKey key)

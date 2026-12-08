@@ -66,7 +66,9 @@ public sealed partial class MonitorModel
         }
         var current = row!;
         bool active = Active(current);
-        bool order = added || current.ParentPid != source.ParentPid || current.Created100ns != created || (sortColumn switch {
+        bool order = added || current.ParentPid != source.ParentPid || current.Created100ns != created
+            // The sort column belongs to a table that Applications mode does not show, so live values must not rebuild it.
+            || Mode != ProcessMode.Applications && (sortColumn switch {
             1 => false, 2 => !current.Cpu.Value.Equals(source.CpuPercent.Value), 3 => current.WorkingBytes != source.WorkingSetBytes,
             4 => current.PrivateBytes != source.PrivateBytes, 5 => !current.ReadIo.Value.Equals(source.ReadIoBytesPerSecond.Value),
             6 => !current.WriteIo.Value.Equals(source.WriteIoBytesPerSecond.Value),

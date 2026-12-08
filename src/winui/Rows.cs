@@ -51,10 +51,12 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     internal bool SetGpu(Metric value, bool notify)
     {
         if (SameMetric(Gpu, value)) return false;
-        string before = GpuText; Gpu = value;
+        string before = GpuText; Gpu = value; Revision++;
         if (notify && before != GpuText) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GpuText)));
         return true;
     }
+    /// <summary>Incremented whenever a value shown on a grouped table line changes, so unchanged lines can skip formatting.</summary>
+    internal long Revision { get; private set; }
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public unsafe void Update(in ProcessInfo source, bool notify = true)
@@ -65,6 +67,8 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         bool cpuChanged = notify && !SameMetric(Cpu, source.CpuPercent), readChanged = notify && !SameMetric(ReadIo, source.ReadIoBytesPerSecond), writeChanged = notify && !SameMetric(WriteIo, source.WriteIoBytesPerSecond);
         bool suspended = (source.Flags & 1) != 0, efficiency = (source.Flags & 2) != 0;
         bool suspendedChanged = notify && (Suspended != suspended || Efficiency != efficiency);
+        if (nameChanged || Suspended != suspended || Efficiency != efficiency || Ended || Stale || WorkingBytes != source.WorkingSetBytes || PrivateBytes != source.PrivateBytes
+            || !SameMetric(Cpu, source.CpuPercent) || !SameMetric(ReadIo, source.ReadIoBytesPerSecond) || !SameMetric(WriteIo, source.WriteIoBytesPerSecond)) ++Revision;
         bool statusChanged = notify && (Ended || Stale);
         // Raw values change on nearly every sample while the formatted cell text rarely does; only observed rows pay for the comparison.
         bool track = notify && !statusChanged && PropertyChanged is not null;
@@ -101,7 +105,7 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     public void SetStatus(bool ended, bool stale, bool notify = true)
     {
         if (Ended == ended && Stale == stale) return;
-        Ended = ended; Stale = stale; if (notify) NotifyUpdated();
+        Ended = ended; Stale = stale; ++Revision; if (notify) NotifyUpdated();
     }
 
     public void SetCreatedTime(ulong value) => Created100ns = value;

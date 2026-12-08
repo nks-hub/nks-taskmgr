@@ -35,8 +35,8 @@ public sealed partial class MainWindow
         string context = MeasurementText.Describe(measurement, resource.Primary, resource.Stale);
         if (resource.Kind == ResourceKind.Cpu && cpuMode > 0)
             context += "\n\n" + Loc.T("Grafy logických procesorů:") + "\n" + MeasurementText.DescribeFormat(model.MeasurementFor(resource, true));
-        ToolTipService.SetToolTip(resourceDescription, context);
-        AutomationProperties.SetHelpText(resourceDescription, context);
+        SetToolTip(resourceDescription, context);
+        if (AutomationProperties.GetHelpText(resourceDescription) != context) AutomationProperties.SetHelpText(resourceDescription, context);
         bool valid = !resource.Stale && resource.Primary.State == SampleState.Valid;
         resourceValue.FontSize = valid ? 18 : 12;
         resourceValue.Foreground = Display.Brush(color);

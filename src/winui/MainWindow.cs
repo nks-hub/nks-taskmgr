@@ -597,7 +597,10 @@ public sealed partial class MainWindow : Window
                     if (model.Resources.FirstOrDefault(row => row.Id == saved) is { } wanted) { resourceList.SelectedItem = wanted; pendingResource = null; }
                     else if (nowMs > pendingResourceUntil) pendingResource = null;
                 }
-                if (performance) RefreshPerformance(); else if (view is DesktopView.Processes or DesktopView.Applications) RefreshProcesses(); else if (view == DesktopView.Hardware) RefreshHardware(); else if (view == DesktopView.Users) RefreshUsers();
+                if (performance) RefreshPerformance();
+                else if (view is DesktopView.Processes or DesktopView.Applications) { if (model.ProcessTablesChanged) RefreshProcesses(); else RefreshProcessOverview(); }
+                else if (view == DesktopView.Hardware) RefreshHardware();
+                else if (view == DesktopView.Users && model.ProcessTablesChanged) RefreshUsers();
             }
             if (secondTick) UpdateTrayTip();
             ++ticks;

@@ -286,7 +286,7 @@ public sealed partial class MainWindow
             : Loc.F("{0} skupin · ", model.Applications.Visible.Count) + (model.Applications.Stale ? Loc.T("zastaralý přehled")
                 : model.Applications.Partial ? Loc.T("částečný přehled") : Loc.T("podle oken"));
         string inventoryDetail = ApplicationInventoryDetail();
-        ToolTipService.SetToolTip(applicationStatus, inventoryDetail); ToolTipService.SetToolTip(applicationChoice, inventoryDetail);
+        SetToolTip(applicationStatus, inventoryDetail); SetToolTip(applicationChoice, inventoryDetail);
         if (model.Held) { model.Applications.RefreshMetrics(true); applicationStatus.Text += Loc.T(" · pořadí a skupiny přidrženy"); }
         string sortCaption = ApplicationSortTitle(model.Applications.Sort) + (model.Applications.SortDescending ? " ↓" : " ↑");
         if (applicationSort.Content as string != sortCaption) applicationSort.Content = sortCaption;
@@ -294,12 +294,12 @@ public sealed partial class MainWindow
         bool warning = model.Applications.Error.Length > 0 || (model.Applications.HasInventory && (model.Applications.Partial || model.Held));
         if (applicationInfo.Content as string != "ⓘ") applicationInfo.Content = "ⓘ";
         applicationInfo.Foreground = Display.Brush(warning ? 0xe0b04au : 0x95a4adu);
-        ToolTipService.SetToolTip(applicationInfo, applicationStatus.Text + "\n" + inventoryDetail);
+        SetToolTip(applicationInfo, applicationStatus.Text +"\n" + inventoryDetail);
         if (applicationInfoOpen) applicationFacts.Text = ApplicationFacts();
         if (model.Applications.Selected is { } group) {
             if (applicationTitle.Text != group.Title) applicationTitle.Text = group.Title;
             if (applicationSummary.Text != group.Summary) applicationSummary.Text = group.Summary;
-            ToolTipService.SetToolTip(applicationTitle, group.TitleTooltip);
+            SetToolTip(applicationTitle, group.TitleTooltip);
         }
         SetVisible(applicationHeader, model.Applications.Selected is not null);
         // A group chosen automatically (first start, restored view) gets its root process selected too, once per group.

@@ -153,6 +153,8 @@ public sealed partial class MainWindow
         if (!appProcessItems.TryGetValue(row.Key, out var line) || !ReferenceEquals(line.Process, row) || !Equals(line.Group, group)) {
             appProcessItems[row.Key] = line = new GroupLine(group, row, row);
         }
+        if (line.RowRevision == row.Revision) return line;
+        line.RowRevision = row.Revision;
         string disk = DiskText(row, out double diskValue);
         line.Set("", row.Name + row.StatusSuffix, "", row.CpuText, Display.Bytes(row.WorkingBytes), MemoryTip(Loc.T("Pracovní sada"), row.WorkingBytes, row.PrivateBytes),
             disk, row.NetworkText, $"{row.Name} · PID {row.PidText}" + NetworkTip([row]), $"{row.Name}{row.StatusSuffix}, PID {row.PidText}");

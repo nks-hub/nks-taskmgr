@@ -19,6 +19,8 @@ public sealed partial class GroupLine : INotifyPropertyChanged
 
     internal object Group { get; }
     internal ProcessRow? Process { get; }
+    /// <summary>The <see cref="ProcessRow.Revision"/> this line was last formatted from.</summary>
+    internal long RowRevision { get; set; } = -1;
     internal bool IsGroup => Process is null;
     internal Action<GroupLine>? Toggle { get; set; }
     public ProcessRow? IconRow { get; }

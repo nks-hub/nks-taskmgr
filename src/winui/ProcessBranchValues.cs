@@ -73,16 +73,17 @@ public sealed partial class ProcessRow
     internal ProcessNetworkRate? NetworkRate { get; private set; }
     public string NetworkText => Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : Network.NetworkText(1, false);
     private string networkTotal = "";
+    private bool networkTotalPartial;
 
     /// <summary>Sets this generation's TCP/UDP rate from the application's ETW capture; null when it is not measured.</summary>
     internal bool SetNetwork(ProcessNetworkRate? rate, bool partial, bool totalPartial, bool notify)
     {
         var value = rate is { } current ? new ProcessBranchMetric(current.PerSecond, 1, false, partial) : default;
+        if (value == Network && rate == NetworkRate && totalPartial == networkTotalPartial) return false;
         string bound = partial ? "≥ " : "";
         string total = rate is { } known ? "\n" + known.Detail(bound) + "\n" + known.TotalText + (totalPartial ? "≥ " : "") + Display.Bytes(known.TotalBytes) : "";
-        if (value == Network && total == networkTotal) return false;
         string text = NetworkText, description = TableMetricsDescription;
-        Network = value; NetworkRate = rate; networkTotal = total;
+        Network = value; NetworkRate = rate; networkTotal = total; networkTotalPartial = totalPartial; ++Revision;
         if (notify && text != NetworkText) Notify(nameof(NetworkText));
         if (notify && description != TableMetricsDescription) Notify(nameof(TableMetricsDescription));
         return true;

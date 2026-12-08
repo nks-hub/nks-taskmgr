@@ -56,8 +56,11 @@ public sealed partial class MonitorModel : IDisposable
     public bool SortDescending => descending;
     private bool ProcessVisualUpdates => visualUpdates && processViewVisible;
     internal ApplicationGroupModel Applications { get; } = new();
-    internal void ApplyApplications(ProcessDetailsSnapshot snapshot) { Applications.Apply(snapshot); Rebuild(true); }
-    internal void SelectApplication(ProcessKey key) { held = false; Applications.Select(key); Rebuild(true); }
+    internal void ApplyApplications(ProcessDetailsSnapshot snapshot) { Applications.Apply(snapshot); tablesPending = true; Rebuild(true); }
+    internal void SelectApplication(ProcessKey key) { held = false; Applications.Select(key); tablesPending = true; Rebuild(true); }
+    private bool tablesPending;
+    /// <summary>True when the last <see cref="Tick"/> carried process data or a stale-state change, so the process, application and user tables need a refresh.</summary>
+    internal bool ProcessTablesChanged { get; private set; }
 
     public void SetPaused(bool value) { monitor.SetPaused(value); Paused = value; }
     internal void SetNetworkFilters(NetworkFilterOptions value)
@@ -117,14 +120,17 @@ public sealed partial class MonitorModel : IDisposable
         visualUpdates = updateView;
         if (resumed) collectedBindingsDirty = true;
         bool changed = resumed;
+        ProcessTablesChanged = resumed || tablesPending; tablesPending = false;
         using var frame = monitor.Read();
         if (frame is not null) {
             FrameFlags hardwareScope = 0;
             ReadMeasurements(frame);
             frame.Read(view => {
                 hardwareScope = view.Flags;
-                if ((view.Flags & FrameFlags.ProcessData) != 0)
+                if ((view.Flags & FrameFlags.ProcessData) != 0) {
+                    ProcessTablesChanged = true;
                     BootIdentity = frame.ReadBootIdentity() ?? new BootIdentityInfo { State = SampleState.Unavailable };
+                }
                 ApplyFrame(frame, view);
                 ReadSessions(frame, view);
                 if ((view.Flags & FrameFlags.ResourceData) != 0) {
@@ -139,7 +145,7 @@ public sealed partial class MonitorModel : IDisposable
         long now = NativeMonitor.MonotonicNowNs;
         bool stale = !Paused && ProcessTime > 0 && now - ProcessTime > StaleAfterNs;
         if (stale != Stale) {
-            Stale = stale;
+            Stale = stale; ProcessTablesChanged = true;
             foreach (var row in processes.Values) row.SetStatus(false, stale, ProcessVisualUpdates);
             branchTotalsDirty = true;
             if (RefreshProcessBranchValues() && BranchSort) Rebuild();
@@ -161,7 +167,7 @@ public sealed partial class MonitorModel : IDisposable
             SyncResources();
             if (resourceViewVisible) foreach (var resource in Resources) resource.RefreshPreview();
         }
-        if (changed && ProcessVisualUpdates && Mode == ProcessMode.Applications) Applications.RefreshMetrics(held);
+        if (changed && ProcessTablesChanged && ProcessVisualUpdates && Mode == ProcessMode.Applications) Applications.RefreshMetrics(held);
         return changed;
     }
 

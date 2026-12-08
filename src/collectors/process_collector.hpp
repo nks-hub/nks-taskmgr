@@ -4,6 +4,8 @@
 #include "process_identity.hpp"
 #include "processor_query.hpp"
 #include <windows.h>
+#include <map>
+#include <utility>
 
 namespace nks {
 
@@ -25,6 +27,8 @@ private:
     bool sequenceChecked{}, sequenceEnabled{};
     std::uint64_t bootTime{};
     BootIdentity boot;
+    std::map<std::pair<std::uint32_t, std::uint64_t>, HANDLE> efficiencyHandles;
+    void markEfficiency(std::vector<ProcessRecord>& processes);
     std::vector<ProcessRecord> collectProcesses(std::chrono::steady_clock::time_point& measuredAt,
         std::chrono::system_clock::time_point& wallTime);
 };

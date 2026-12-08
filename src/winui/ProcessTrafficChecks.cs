@@ -72,6 +72,8 @@ public static partial class WinUiChecks
         ProcessKey[] keys = [own, reused, bySequence, reusedSequence];
         ProcessEnergyNetwork.Clear();
         Require(ProcessEnergyNetwork.Rates(keys).Count == 0, "An energy counter produced a rate from a single reading.");
+        // Rates are cached for under a second, so the second reading waits for the cache to expire.
+        System.Threading.Thread.Sleep(1000);
         var rates = ProcessEnergyNetwork.Rates(keys);
         Require(rates.TryGetValue(own, out var rate) && !rate.Split && rate.PerSecond >= 0 && rate.ReceivedPerSecond == 0 && !rates.ContainsKey(reused),
             "The energy counter of this process was not read, or a reused PID took over its counter.");

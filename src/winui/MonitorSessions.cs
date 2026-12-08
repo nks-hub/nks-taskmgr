@@ -47,7 +47,7 @@ public sealed partial class MonitorModel
                 : rates!.TryGetValue(key, out var known) ? known : energy ? null : default(ProcessNetworkRate);
             changed |= row.SetNetwork(rate, partial, totalPartial, ProcessVisualUpdates);
         }
-        return changed && sortColumn == 7;
+        return changed && sortColumn == 7 && Mode != ProcessMode.Applications;
     }
 
     /// <summary>The GPU reading the rows show, so application totals use the same measurement as their processes.</summary>
@@ -65,7 +65,7 @@ public sealed partial class MonitorModel
                 : new Metric { Value = values.GetValueOrDefault(row.Key.Pid), State = SampleState.Valid, Source = MetricSource.PerformanceCounter };
             changed |= row.SetGpu(metric, ProcessVisualUpdates);
         }
-        return changed && sortColumn == 10;
+        return changed && sortColumn == 10 && Mode != ProcessMode.Applications;
     }
 
     /// <summary>ETW samples carry the creation time even where rows are keyed by sequence number.</summary>
