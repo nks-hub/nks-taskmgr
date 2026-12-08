@@ -289,9 +289,10 @@ public sealed partial class MainWindow
         body.Children.Add(Card(table));
         var detailCard = Card(startupDetail); Grid.SetColumn(detailCard, 1); body.Children.Add(detailCard);
         body.SizeChanged += (_, args) => {
-            // Detail 360 + spacing 12 + table padding 24 + column spacing 36 + fixed columns 352 + the name column's minimum 140.
-            bool wide = args.NewSize.Width >= 924;
-            body.ColumnDefinitions[1].Width = new GridLength(wide ? 360 : 0); body.ColumnSpacing = wide ? 12 : 0;
+            // The table keeps spacing 12 + padding 24 + column spacing 36 + fixed columns 352 + the name column's minimum 140; the detail gets the rest, 300 to 360.
+            double detail = Math.Min(360, args.NewSize.Width - 564);
+            bool wide = detail >= 300;
+            body.ColumnDefinitions[1].Width = new GridLength(wide ? detail : 0); body.ColumnSpacing = wide ? 12 : 0;
             detailCard.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
         };
         Grid.SetRow(body, 1); startupPage.Children.Add(body);

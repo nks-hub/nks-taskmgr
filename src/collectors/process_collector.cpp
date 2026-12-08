@@ -98,7 +98,6 @@ ProcessCollector::~ProcessCollector()
 /// Task Manager marks processes whose execution speed Windows throttles (EcoQoS); the creation time guards against a reused PID.
 void ProcessCollector::markEfficiency(std::vector<ProcessRecord>& processes)
 {
-    // A null handle records a failed open so it is not retried for the lifetime of that pid and creation time.
     std::map<std::pair<std::uint32_t, std::uint64_t>, HANDLE> current;
     for (auto& process : processes) {
         if (process.identity.pid <= 4 || !process.created100ns) continue;
@@ -109,7 +108,8 @@ void ProcessCollector::markEfficiency(std::vector<ProcessRecord>& processes)
             efficiencyHandles.erase(known);
         }
         else handle = openVerified(process);
-        current.emplace(key, handle);
+        // A failed open is retried on the next collection: it can be transient for a process caught while starting.
+        if (handle) current.emplace(key, handle);
         PROCESS_POWER_THROTTLING_STATE throttling{PROCESS_POWER_THROTTLING_CURRENT_VERSION, 0, 0};
         if (handle && GetProcessInformation(handle, ProcessPowerThrottling, &throttling, sizeof(throttling))
             && (throttling.ControlMask & throttling.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED))

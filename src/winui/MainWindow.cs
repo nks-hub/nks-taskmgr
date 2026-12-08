@@ -170,7 +170,11 @@ public sealed partial class MainWindow : Window
                 if (search.Text == expected) return;
             }
             if (view == DesktopView.Services) UpdateServices(() => servicesModel!.SetQuery(search.Text));
-            else { processQuery = search.Text; model.SetQuery(search.Text); }
+            else {
+                processQuery = search.Text; model.SetQuery(search.Text);
+                // Tables otherwise wait for the next process frame, up to the 5 s interval.
+                if (view is DesktopView.Processes or DesktopView.Applications) RefreshProcesses();
+            }
         };
         search.KeyDown += (_, args) => {
             if (args.Key == VirtualKey.Escape && search.Text.Length > 0) search.Text = "";
