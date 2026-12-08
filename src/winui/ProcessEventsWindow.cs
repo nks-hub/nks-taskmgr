@@ -77,6 +77,7 @@ internal sealed partial class ProcessEventsWindow : Window
         var scroll = new ScrollViewer { Content = table, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         scroll.SizeChanged += (_, args) => table.Width = Math.Max(TableMinWidth, args.NewSize.Width);
         Grid.SetRow(scroll, 2); layout.Children.Add(scroll);
+        layout.KeyDown += (_, args) => { if (!args.Handled && args.Key == Windows.System.VirtualKey.Escape && args.OriginalSource is not TextBox) Close(); };
         Content = layout;
 
         timer = DispatcherQueue.CreateTimer(); timer.Interval = TimeSpan.FromMilliseconds(500); timer.Tick += (_, _) => Refresh();
@@ -143,7 +144,11 @@ internal sealed partial class ProcessEventsWindow : Window
         var result = new MenuFlyout();
         var copy = new MenuFlyoutItem { Text = Loc.T("Kopírovat řádek") };
         AutomationProperties.SetAutomationId(copy, "events-copy");
-        copy.Click += (_, _) => { var package = new DataPackage(); package.SetText(row.Line); Clipboard.SetContent(package); };
+        copy.Click += (_, _) => {
+            var package = new DataPackage(); package.SetText(row.Line);
+            // Another program can hold the clipboard open for a moment; that must not end the application.
+            try { Clipboard.SetContent(package); } catch (System.Runtime.InteropServices.COMException) { }
+        };
         result.Items.Add(copy);
         if (RevealProcess is { } reveal && row.Entry.Key is { } key && timeline.IsAlive(key)) {
             var show = new MenuFlyoutItem { Text = Loc.T("Zobrazit v Procesech") };

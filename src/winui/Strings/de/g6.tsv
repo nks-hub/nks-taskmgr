@@ -46,3 +46,31 @@ Aplikace leží přímo v kořeni disku; aktualizace přes aplikaci potřebuje v
 Aktualizace přes aplikaci funguje jen pro běžně přihlášeného uživatele.	Die In-App-Aktualisierung funktioniert nur für einen normal angemeldeten Benutzer.
 Zobrazit v procesech	In Prozessen anzeigen
 Schránku právě používá jiný program, zkuste to znovu.	Die Zwischenablage wird gerade von einem anderen Programm verwendet, versuchen Sie es erneut.
+Tuto akci s relací uživatele {0} může provést jen správce.	Diese Aktion für die Sitzung des Benutzers {0} kann nur ein Administrator ausführen.
+{0}, relace {1}	{0}, Sitzung {1}
+Jak často se hodnoty obnovují; klepnutím přepnete mezi 1 s a 250 ms	Wie oft die Werte aktualisiert werden; Klick wechselt zwischen 1 s und 250 ms
+Zastaví nebo znovu spustí obnovování hodnot; data se při pauze nesbírají	Hält die Aktualisierung der Werte an oder setzt sie fort; in der Pause werden keine Daten erfasst
+Zkusit jako správce	Als Administrator versuchen
+Nastavení	Einstellungen
+Nastavení aplikace	App-Einstellungen
+Nová úloha, zkratky, vzhled, jazyk a práva správce	Neuer Task, Tastenkürzel, Darstellung, Sprache und Administratorrechte
+Přepnout pohled podle pořadí v levém panelu	Ansicht nach ihrer Position in der linken Leiste wechseln
+Hledat; šipka dolů nebo Enter přejde do seznamu, Esc hledání vymaže	Suchen; Pfeil nach unten oder Eingabe wechselt in die Liste, Esc leert die Suche
+Ukončit vybraný proces	Ausgewählten Prozess beenden
+Podrobnosti vybraného procesu	Details des ausgewählten Prozesses
+Zkopírovat vybrané řádky	Ausgewählte Zeilen kopieren
+Sbalit nebo rozbalit skupinu či větev	Gruppe oder Zweig ein- oder ausklappen
+Nabídka vybraného řádku	Menü der ausgewählten Zeile
+Skočit v seznamu na řádek, který začíná psaným textem	In der Liste zur Zeile springen, die mit dem getippten Text beginnt
+Zavřít okno podrobností nebo událostí	Detail- oder Ereignisfenster schließen
+Tento přehled	Diese Übersicht
+Klávesové zkratky	Tastenkürzel
+Vždy navrchu	Immer im Vordergrund
+Restartovat Průzkumníka…	Explorer neu starten…
+Vlastnosti souboru	Dateieigenschaften
+Zobrazit služby procesu	Dienste des Prozesses anzeigen
+Hledat online	Online suchen
+Kopírovat název	Namen kopieren
+Kopírovat hodnoty	Werte kopieren
+Kopírovat příkaz	Befehl kopieren
+Neodpovídá	Reagiert nicht

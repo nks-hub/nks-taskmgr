@@ -86,7 +86,7 @@ public sealed partial class ServiceRow(string name) : INotifyPropertyChanged
     public bool Matches(ServiceFilter filter, string query) => (filter switch {
         ServiceFilter.Running => State == 4, ServiceFilter.Stopped => State == 1, ServiceFilter.Other => State != 1 && State != 4, _ => true
     }) && (query.Length == 0 || Name.Contains(query, StringComparison.OrdinalIgnoreCase) || Title.Contains(query, StringComparison.OrdinalIgnoreCase)
-        || Config.Account.Contains(query, StringComparison.OrdinalIgnoreCase) || (Pid != 0 && PidText.Contains(query, StringComparison.Ordinal)));
+        || Config.Account.Contains(query, StringComparison.OrdinalIgnoreCase) || (Pid != 0 && PidText == query));
 }
 
 public sealed record ServiceDetailData(long Time, string Name, string Description, ServiceConfiguration Config,

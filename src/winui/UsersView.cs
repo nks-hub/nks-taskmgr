@@ -80,11 +80,16 @@ public sealed partial class MainWindow
         };
         usersList.DoubleTapped += (_, args) => { if (LineFrom(args.OriginalSource) is { IsGroup: true } line) ToggleUserGroup(line); };
         usersList.PreviewKeyDown += (_, args) => {
-            if (args.Key is not (VirtualKey.Left or VirtualKey.Right) || usersList.SelectedItem is not GroupLine { Group: uint id }) return;
-            SetSessionExpanded(id, args.Key == VirtualKey.Right); args.Handled = true;
+            if (usersList.SelectedItem is not GroupLine { Group: uint id } selected) return;
+            if (args.Key is VirtualKey.Left or VirtualKey.Right) SetSessionExpanded(id, args.Key == VirtualKey.Right);
+            else if (args.Key == VirtualKey.Enter && selected.Process is { } row && model.IsCurrent(row)) RevealProcess(row);
+            else if (args.Key == VirtualKey.Enter && selected.IsGroup) SetSessionExpanded(id, !expandedSessions.Contains(id));
+            else return;
+            args.Handled = true;
         };
         usersList.ContextRequested += (_, args) => {
-            if (LineFrom(args.OriginalSource) is not { Group: uint id } line || usersList.ContainerFromItem(line) is not FrameworkElement owner) return;
+            // The row under the pointer, or for the menu key and Shift+F10 the focused row; either becomes the selection.
+            if (ContextRow(usersList, args) is not GroupLine { Group: uint id } line || usersList.ContainerFromItem(line) is not FrameworkElement owner) return;
             UserContextRequested(id, owner, args, line.Process);
         };
         usersList.DoubleTapped += (_, args) => { if (LineFrom(args.OriginalSource) is { Process: { } row } && model.IsCurrent(row)) RevealProcess(row); };
@@ -279,7 +284,7 @@ public sealed partial class MainWindow
             if (action == UserSessionAction.Message) {
                 if (await AskUserMessageAsync() is not { } message) return;
                 (title, text) = message;
-            } else if (!await ConfirmUserActionAsync(action)) return;
+            } else if (!await ConfirmUserActionAsync(action, session)) return;
             // The session id may have been reused by another logon while the dialog was open.
             if (!model.Sessions.Any(current => current.Id == session.Id && current.User == session.User && current.Domain == session.Domain)) {
                 await ShowUserActionResultAsync(Loc.T("Relace se mezitím změnila nebo skončila. Akce nebyla provedena."));
@@ -288,19 +293,22 @@ public sealed partial class MainWindow
             uint id = session.Id;
             int error = await Task.Run(() => UserSessionApi.Run(action, id, title, text));
             NativeFrame.InvalidateSessions();
-            if (error != 0) await ShowUserActionResultAsync(UserSessionText.Failure(action, UserSessionText.Account(session.User, session.Domain), id, error));
+            string account = UserSessionText.Account(session.User, session.Domain);
+            if (error == 5 && !RunningElevated) await OfferRestartElevatedAsync(Loc.F("Tuto akci s relací uživatele {0} může provést jen správce.", account));
+            else if (error != 0) await ShowUserActionResultAsync(UserSessionText.Failure(action, account, id, error));
         } finally {
             userActionBusy = false; RefreshUserActions();
         }
     }
 
-    private async Task<bool> ConfirmUserActionAsync(UserSessionAction action)
+    private async Task<bool> ConfirmUserActionAsync(UserSessionAction action, UserSession session)
     {
+        string who = Loc.F("{0}, relace {1}", UserSessionText.Account(session.User, session.Domain), session.Id);
         var (title, content, confirm) = UserSessionText.Confirmation(action);
         var dialog = Appearance.Dialog(new ContentDialog {
             Title = title, XamlRoot = root.XamlRoot, PrimaryButtonText = confirm, CloseButtonText = Loc.T("Zrušit"), DefaultButton = ContentDialogButton.Close
         });
-        if (content.Length > 0) dialog.Content = ServiceActionText(content, 0xe9eef0);
+        dialog.Content = ServiceActionText(content.Length > 0 ? who + "\n" + content : who, 0xe9eef0);
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 

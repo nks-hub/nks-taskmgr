@@ -180,6 +180,7 @@ public static partial class WinUiChecks
                 Config = new ServiceConfigInfo { StartType = 3 } });
         }
         Require(!row.Matches(ServiceFilter.Stopped, "") && row.Matches(ServiceFilter.Other, "SÍŤOVÁ"), "Paused service or Unicode search is incorrect.");
+        Require(row.Matches(ServiceFilter.All, "314") && !row.Matches(ServiceFilter.All, "31") && !row.Matches(ServiceFilter.All, "3140"), "A PID search did not match the whole PID.");
         row.Update(new ServiceInfo { State = 4, Pid = 314, Config = new ServiceConfigInfo { Error = 5 } });
         Require(row.Startup == Loc.T("Chybí oprávnění (5)"), "Service access denial became a startup value.");
         var host = new ProcessRow(new ProcessKey(new(1, 2), 314, GenerationKind.CreationTime, 100));

@@ -160,7 +160,12 @@ public sealed partial class MainWindow : Window
             if (view == DesktopView.Services) UpdateServices(() => servicesModel!.SetQuery(search.Text));
             else { processQuery = search.Text; model.SetQuery(search.Text); }
         };
-        search.KeyDown += (_, args) => { if (args.Key == VirtualKey.Escape && search.Text.Length > 0) { search.Text = ""; args.Handled = true; } };
+        search.KeyDown += (_, args) => {
+            if (args.Key == VirtualKey.Escape && search.Text.Length > 0) search.Text = "";
+            else if (args.Key is VirtualKey.Down or VirtualKey.Enter) FocusViewList(true);
+            else return;
+            args.Handled = true;
+        };
         processesNav.Click += (_, _) => { ShowApplications(false); ShowView(DesktopView.Processes); };
         applicationNav.Click += (_, _) => { ShowApplications(true); ShowView(DesktopView.Applications); };
         performanceNav.Click += (_, _) => ShowView(true);
@@ -169,19 +174,24 @@ public sealed partial class MainWindow : Window
         // The order of the views in the sidebar; Ctrl+1 to Ctrl+7 open them.
         DesktopView[] viewKeys = [DesktopView.Applications, DesktopView.Processes, DesktopView.Performance, DesktopView.Services, DesktopView.Users, DesktopView.Hardware, DesktopView.Startup];
         root.PreviewKeyDown += (_, args) => {
+            if (args.Handled) return;
+            if (args.Key == VirtualKey.F1) { _ = ShowShortcutsAsync(); args.Handled = true; return; }
+            if (args.Key == VirtualKey.F5 && view == DesktopView.Startup) { InvokeContextButton(startupReload); args.Handled = true; return; }
             bool viewKey = args.Key is >= VirtualKey.Number1 and <= VirtualKey.Number7;
-            if (args.Handled || !(viewKey || args.Key is VirtualKey.F or VirtualKey.N)) return;
+            if (!(viewKey || args.Key is VirtualKey.F or VirtualKey.N)) return;
             static bool IsDown(VirtualKey key) => (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) != 0;
             if (!IsDown(VirtualKey.Control) || IsDown(VirtualKey.Shift) || IsDown(VirtualKey.Menu)
                 || IsDown(VirtualKey.LeftWindows) || IsDown(VirtualKey.RightWindows)) return;
-            if (viewKey) ShowView(viewKeys[args.Key - VirtualKey.Number1]);
+            if (viewKey) { ShowView(viewKeys[args.Key - VirtualKey.Number1]); FocusViewList(false); }
             else if (args.Key == VirtualKey.N) _ = RunNewTaskAsync();
             else {
-                if (view is DesktopView.Performance or DesktopView.Hardware or DesktopView.Startup) ShowView(false);
+                if (view is DesktopView.Performance or DesktopView.Hardware or DesktopView.Startup or DesktopView.Users) ShowView(false);
                 search.Focus(FocusState.Keyboard);
             }
             args.Handled = true;
         };
+        ToolTipService.SetToolTip(interval, Loc.T("Jak často se hodnoty obnovují; klepnutím přepnete mezi 1 s a 250 ms"));
+        ToolTipService.SetToolTip(pause, Loc.T("Zastaví nebo znovu spustí obnovování hodnot; data se při pauze nesbírají"));
         AutomationProperties.SetAcceleratorKey(search, "Ctrl+F");
         ToolTipService.SetToolTip(search, Loc.T("Hledat (Ctrl+F)"));
         root.SizeChanged += (_, _) => Resize();
@@ -381,8 +391,34 @@ public sealed partial class MainWindow : Window
         processPage.Visibility = Visibility.Collapsed; page.Children.Add(processPage);
     }
 
+    /// <summary>
+    /// Moves focus into the main list of the open view, onto the selected row or else the first one;
+    /// <paramref name="select"/> also selects the first row when none is selected.
+    /// </summary>
+    private void FocusViewList(bool select, FocusState state = FocusState.Keyboard)
+    {
+        if (view == DesktopView.Hardware) { hardwareNav.Focus(state); return; }
+        var shown = view; int attempts = 0;
+        // A list that was just shown or filled gets its rows over the next layout passes, so the focus is retried for a second.
+        var retry = DispatcherQueue.CreateTimer(); retry.Interval = TimeSpan.FromMilliseconds(50);
+        retry.Tick += (_, _) => {
+            ListView? list = view switch {
+                DesktopView.Applications => appsList, DesktopView.Processes => processList, DesktopView.Services => serviceList,
+                DesktopView.Users => usersList, DesktopView.Startup => startupList, DesktopView.Performance => resourceList, _ => null
+            };
+            if (view != shown || list is null || ++attempts > 20) { retry.Stop(); return; }
+            if (select && list.SelectedIndex < 0 && list.Items.Count > 0) list.SelectedIndex = 0;
+            object? target = list.SelectedItem ?? (list.Items.Count > 0 ? list.Items[0] : null);
+            if (target is not null) list.ScrollIntoView(target);
+            bool focused = target is null ? attempts > 10 && list.Focus(state) : list.ContainerFromItem(target) is Control row && row.Focus(state);
+            if (focused) retry.Stop();
+        };
+        retry.Start();
+    }
+
     internal void ActivateExisting()
     {
+        if (SingleInstance.TakeRequestedView() is { } requested) ShowView(requested);
         if (IsIconic(windowHandle)) ShowWindow(windowHandle, 9);
         Activate();
         SetForegroundWindow(windowHandle);
@@ -403,7 +439,10 @@ public sealed partial class MainWindow : Window
         bool hardware = next == DesktopView.Hardware;
         bool applications = next == DesktopView.Applications;
         bool startup = next == DesktopView.Startup;
-        if (services) servicesModel ??= new ServiceModel();
+        if (services && servicesModel is null) {
+            servicesModel = new ServiceModel();
+            if (SessionState.Numbers(savedServices) is [int filter, int column, int reverse and (0 or 1)]) servicesModel.Restore(filter, column, reverse == 1);
+        }
         heading.Text = startup ? Loc.T("Po spuštění") : hardware ? Loc.T("Sestava") : services ? Loc.T("Služby") : performance ? Loc.T("Výkon") : applications ? Loc.T("Aplikace") : Loc.T("Procesy");
         heading.Visibility = services || hardware || startup ? Visibility.Visible : Visibility.Collapsed;
         model.SetResourceViewVisible(performance);
@@ -499,6 +538,11 @@ public sealed partial class MainWindow : Window
             TickServices(!minimized && view == DesktopView.Services);
             if (changed && !minimized) {
                 if (selectedResource is null || !model.Resources.Contains(selectedResource)) resourceList.SelectedItem = model.Resources.FirstOrDefault();
+                if (selectedResource is not null && !ReferenceEquals(selectedResource, model.Resources.FirstOrDefault())) pendingResource = null;
+                if (pendingResource is { } saved) {
+                    if (model.Resources.FirstOrDefault(row => row.Id == saved) is { } wanted) { resourceList.SelectedItem = wanted; pendingResource = null; }
+                    else if (nowMs > pendingResourceUntil) pendingResource = null;
+                }
                 if (performance) RefreshPerformance(); else if (view is DesktopView.Processes or DesktopView.Applications) RefreshProcesses(); else if (view == DesktopView.Hardware) RefreshHardware(); else if (view == DesktopView.Users) RefreshUsers();
             }
             ++ticks;

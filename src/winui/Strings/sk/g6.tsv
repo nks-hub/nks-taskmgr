@@ -46,3 +46,31 @@ Aplikace leží přímo v kořeni disku; aktualizace přes aplikaci potřebuje v
 Aktualizace přes aplikaci funguje jen pro běžně přihlášeného uživatele.	Aktualizácia cez aplikáciu funguje len pre bežne prihláseného používateľa.
 Zobrazit v procesech	Zobraziť v procesoch
 Schránku právě používá jiný program, zkuste to znovu.	Schránku práve používa iný program, skúste to znova.
+Tuto akci s relací uživatele {0} může provést jen správce.	Túto akciu s reláciou používateľa {0} môže vykonať len správca.
+{0}, relace {1}	{0}, relácia {1}
+Jak často se hodnoty obnovují; klepnutím přepnete mezi 1 s a 250 ms	Ako často sa hodnoty obnovujú; kliknutím prepnete medzi 1 s a 250 ms
+Zastaví nebo znovu spustí obnovování hodnot; data se při pauze nesbírají	Zastaví alebo znova spustí obnovovanie hodnôt; počas pauzy sa údaje nezbierajú
+Zkusit jako správce	Skúsiť ako správca
+Nastavení	Nastavenia
+Nastavení aplikace	Nastavenia aplikácie
+Nová úloha, zkratky, vzhled, jazyk a práva správce	Nová úloha, skratky, vzhľad, jazyk a práva správcu
+Přepnout pohled podle pořadí v levém panelu	Prepnúť pohľad podľa poradia v ľavom paneli
+Hledat; šipka dolů nebo Enter přejde do seznamu, Esc hledání vymaže	Hľadať; šípka nadol alebo Enter prejde do zoznamu, Esc hľadanie vymaže
+Ukončit vybraný proces	Ukončiť vybraný proces
+Podrobnosti vybraného procesu	Podrobnosti vybraného procesu
+Zkopírovat vybrané řádky	Skopírovať vybrané riadky
+Sbalit nebo rozbalit skupinu či větev	Zbaliť alebo rozbaliť skupinu či vetvu
+Nabídka vybraného řádku	Ponuka vybraného riadka
+Skočit v seznamu na řádek, který začíná psaným textem	Skočiť v zozname na riadok, ktorý sa začína písaným textom
+Zavřít okno podrobností nebo událostí	Zavrieť okno podrobností alebo udalostí
+Tento přehled	Tento prehľad
+Klávesové zkratky	Klávesové skratky
+Vždy navrchu	Vždy navrchu
+Restartovat Průzkumníka…	Reštartovať Prieskumníka…
+Vlastnosti souboru	Vlastnosti súboru
+Zobrazit služby procesu	Zobraziť služby procesu
+Hledat online	Hľadať online
+Kopírovat název	Kopírovať názov
+Kopírovat hodnoty	Kopírovať hodnoty
+Kopírovat příkaz	Kopírovať príkaz
+Neodpovídá	Neodpovedá

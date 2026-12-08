@@ -108,7 +108,43 @@ internal static class Appearance
 
 public sealed partial class MainWindow
 {
-    private readonly Button appearance = Button(Loc.T("Vzhled"));
+    private readonly Button appearance = Button(Loc.T("Nastavení"));
+    private bool shortcutsOpen;
+
+    /// <summary>Lists the keyboard shortcuts; F1 or the settings menu opens it.</summary>
+    private async Task ShowShortcutsAsync()
+    {
+        // A process, service or session action can open its own dialog after an await; a second open ContentDialog throws.
+        if (shortcutsOpen || runTaskOpen || processActionBusy || serviceActionBusy || userActionBusy) return;
+        shortcutsOpen = true;
+        try {
+            (string Keys, string Text)[] rows = [
+                ("Ctrl+1 … Ctrl+7", Loc.T("Přepnout pohled podle pořadí v levém panelu")),
+                ("Ctrl+F", Loc.T("Hledat; šipka dolů nebo Enter přejde do seznamu, Esc hledání vymaže")),
+                ("Ctrl+N", Loc.T("Spustit novou úlohu")),
+                ("Delete", Loc.T("Ukončit vybraný proces")),
+                ("Enter", Loc.T("Podrobnosti vybraného procesu")),
+                ("Ctrl+C", Loc.T("Zkopírovat vybrané řádky")),
+                ("← →", Loc.T("Sbalit nebo rozbalit skupinu či větev")),
+                ("Shift+F10", Loc.T("Nabídka vybraného řádku")),
+                ("A … Z", Loc.T("Skočit v seznamu na řádek, který začíná psaným textem")),
+                ("F5", Loc.T("Znovu načíst položky po spuštění")),
+                ("Esc", Loc.T("Zavřít okno podrobností nebo událostí")),
+                ("F1", Loc.T("Tento přehled"))
+            ];
+            var grid = new Grid { ColumnSpacing = 24, RowSpacing = 6 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); grid.ColumnDefinitions.Add(new ColumnDefinition());
+            for (int i = 0; i < rows.Length; ++i) {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var keys = Label(rows[i].Keys, 12, 0xe9eef0); Grid.SetRow(keys, i); grid.Children.Add(keys);
+                var text = Label(rows[i].Text, 12, 0x95a4ad); text.TextWrapping = TextWrapping.Wrap; Grid.SetRow(text, i); Grid.SetColumn(text, 1); grid.Children.Add(text);
+            }
+            AutomationProperties.SetAutomationId(grid, "shortcuts-list");
+            // Only one ContentDialog can be open; with another one on screen the overview simply does not show.
+            try { await Appearance.Dialog(new ContentDialog { Title = Loc.T("Klávesové zkratky"), XamlRoot = root.XamlRoot, Content = grid, CloseButtonText = Loc.T("Zavřít") }).ShowAsync(); }
+            catch (System.Runtime.InteropServices.COMException) { }
+        } finally { shortcutsOpen = false; }
+    }
 
     private void ConfigureAppearance()
     {
@@ -116,14 +152,22 @@ public sealed partial class MainWindow
         appearance.FontSize = 11; appearance.Padding = new Thickness(4, 0, 4, 0);
         appearance.HorizontalAlignment = HorizontalAlignment.Stretch;
         appearance.VerticalAlignment = VerticalAlignment.Bottom; appearance.Margin = new Thickness(8, 0, 8, 12);
-        AutomationProperties.SetName(appearance, Loc.T("Vzhled aplikace"));
+        AutomationProperties.SetName(appearance, Loc.T("Nastavení aplikace"));
         AutomationProperties.SetAutomationId(appearance, "appearance-choice");
-        ToolTipService.SetToolTip(appearance, Loc.T("Nová úloha, vzhled, jazyk a práva správce"));
+        ToolTipService.SetToolTip(appearance, Loc.T("Nová úloha, zkratky, vzhled, jazyk a práva správce"));
         var menu = new MenuFlyout();
         var runTask = new MenuFlyoutItem { Text = Loc.T("Spustit novou úlohu…"), KeyboardAcceleratorTextOverride = "Ctrl+N" };
         AutomationProperties.SetAutomationId(runTask, "run-task");
         runTask.Click += async (_, _) => await RunNewTaskAsync();
-        menu.Items.Add(runTask); menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(runTask);
+        var onTop = new ToggleMenuFlyoutItem { Text = Loc.T("Vždy navrchu") };
+        AutomationProperties.SetAutomationId(onTop, "always-on-top");
+        onTop.Click += (_, _) => windowPresenter.IsAlwaysOnTop = onTop.IsChecked;
+        menu.Items.Add(onTop);
+        var shortcuts = new MenuFlyoutItem { Text = Loc.T("Klávesové zkratky"), KeyboardAcceleratorTextOverride = "F1" };
+        AutomationProperties.SetAutomationId(shortcuts, "shortcuts");
+        shortcuts.Click += async (_, _) => await ShowShortcutsAsync();
+        menu.Items.Add(shortcuts); menu.Items.Add(new MenuFlyoutSeparator());
         var choices = new Dictionary<AppAppearance, ToggleMenuFlyoutItem>();
         void UpdateChecks() { foreach (var (mode, choice) in choices) choice.IsChecked = mode == Appearance.Preference; }
         foreach (var (mode, label) in new[] { (AppAppearance.System, Loc.T("Podle Windows")), (AppAppearance.Light, Loc.T("Světlý")), (AppAppearance.Dark, Loc.T("Tmavý")) }) {
@@ -150,7 +194,7 @@ public sealed partial class MainWindow
         menu.Items.Add(new MenuFlyoutSeparator()); menu.Items.Add(language);
         AddReplacementMenu(menu);
         AddElevationMenu(menu);
-        menu.Opening += (_, _) => { UpdateChecks(); foreach (var (code, choice) in languages) choice.IsChecked = code == Loc.Preference; };
+        menu.Opening += (_, _) => { onTop.IsChecked = windowPresenter.IsAlwaysOnTop; UpdateChecks(); foreach (var (code, choice) in languages) choice.IsChecked = code == Loc.Preference; };
         appearance.Flyout = menu; sidebar.Children.Add(appearance);
     }
 }

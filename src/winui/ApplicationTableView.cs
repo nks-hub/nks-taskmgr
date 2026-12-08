@@ -124,17 +124,23 @@ public sealed partial class MainWindow
         string partial(int known) => known != group.Members.Length ? "≥ " : "";
         string name = (group.IconRow is { } root ? ApplicationNames.Get(root, DispatcherQueue, RefreshAppTable) : null) ?? group.IconRow?.Name ?? group.Title;
         bool expanded = expandedApps.Contains(group.Key);
+        // Windows marks a window as hung once its thread has not taken messages for five seconds.
+        string hung = group.Windows.Any(window => IsHungAppWindow((nint)window.Window)) ? " · " + Loc.T("Neodpovídá") : "";
         string windows = string.Join("\n", group.Windows.Where(window => window.Title.Length > 0).Take(8).Select(window => "• " + GlobalObjectSearchText.Flat(window.Title, 120)));
-        line.Set(expanded ? "⌄" : "›", $"{name} ({group.Members.Length})", "",
+        line.Set(expanded ? "⌄" : "›", $"{name} ({group.Members.Length}){hung}", "",
             cpu.Length == 0 ? "—" : partial(cpu.Length) + Display.Number(cpuValue, " %"),
             live.Length == 0 ? "—" : partial(live.Length) + Display.Bytes(working), MemoryTip(Loc.T("Pracovní sada všech procesů"), working, privateBytes),
             diskKnown == 0 ? "—" : partial(diskKnown) + Display.Number(disk / 1048576, " MiB/s"),
             traffic.NetworkText(live.Length, live.Length != group.Members.Length),
             name + " · " + group.Summary + NetworkTip(live) + (windows.Length > 0 ? "\n" + Loc.T("Okna:") + "\n" + windows : ""),
-            $"{name}, {Plural(group.Members.Length, Loc.T("proces"), Loc.T("procesy"), Loc.T("procesů"))}, {(expanded ? Loc.T("rozbaleno") : Loc.T("sbaleno"))}");
+            $"{name}{hung}, {Plural(group.Members.Length, Loc.T("proces"), Loc.T("procesy"), Loc.T("procesů"))}, {(expanded ? Loc.T("rozbaleno") : Loc.T("sbaleno"))}");
         line.SetSort(name, cpu.Length == 0 ? -1 : cpuValue, working, diskKnown == 0 ? -1 : disk, traffic.SortValue);
         return line;
     }
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool IsHungAppWindow(nint window);
 
     private GroupLine AppProcessLine(ProcessKey group, ProcessRow row)
     {

@@ -35,6 +35,14 @@ public sealed class ServiceModel : IDisposable
     public void SetFilter(ServiceFilter value) { Filter = value; Rebuild(); }
     public void SetSharedHostsOnly(bool value) { SharedHostsOnly = value; Rebuild(); }
     public void Sort(int column) { descending = sortColumn == column ? !descending : column == 3; sortColumn = column; Rebuild(); }
+    public int SortColumn => sortColumn;
+    public bool SortDescending => descending;
+    /// <summary>Applies a saved filter and sort; values outside the five columns and four filters are ignored.</summary>
+    public void Restore(int filter, int column, bool reverse)
+    {
+        if (filter is < 0 or > 3 || column is < 0 or > 4) return;
+        Filter = (ServiceFilter)filter; sortColumn = column; descending = reverse; Rebuild();
+    }
     public void Select(string name) { if (rows.ContainsKey(name)) { selected = name; SyncSelection(); } }
     public ServiceRow? Find(string name) => rows.GetValueOrDefault(name);
     public IReadOnlyList<ServiceRow> ReportedHostServices(ServiceRow row) => row.Pid != 0 && reportedHosts.TryGetValue(row.Pid, out var group) ? group : [];

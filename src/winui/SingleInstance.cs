@@ -1,3 +1,4 @@
+using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.UI.Dispatching;
@@ -104,6 +105,7 @@ internal static partial class SingleInstance
 {
     private static EventWaitHandle? signal;
     private static RegisteredWaitHandle? registration;
+    private static MemoryMappedFile? viewRequest;
 
     /// <summary>Returns true for the first instance; otherwise asks it to activate its window and returns false.</summary>
     internal static bool TryBecomePrimary()
@@ -111,12 +113,27 @@ internal static partial class SingleInstance
         try {
             using var identity = WindowsIdentity.GetCurrent();
             bool elevated = LaunchArguments.IsElevated();
-            var handle = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\NksTaskMgr.Gui.{identity.User?.Value}.{(elevated ? "admin" : "user")}", out bool created);
-            if (created) { signal = handle; return true; }
+            string name = $@"Local\NksTaskMgr.Gui.{identity.User?.Value}.{(elevated ? "admin" : "user")}";
+            var handle = new EventWaitHandle(false, EventResetMode.AutoReset, name, out bool created);
+            if (created) {
+                signal = handle;
+                // One byte for the view a later launch asks for. The section carries the token's default security, so only launches of the same level open it.
+                try { viewRequest = MemoryMappedFile.CreateNew(name + ".View", 16); }
+                catch (IOException) { }
+                return true;
+            }
             using (handle) {
                 using var self = System.Diagnostics.Process.GetCurrentProcess();
                 foreach (var other in System.Diagnostics.Process.GetProcessesByName(self.ProcessName)) {
                     using (other) if (other.Id != self.Id && other.SessionId == self.SessionId) AllowSetForegroundWindow(other.Id);
+                }
+                // The event carries no data, so the view this launch asked for goes into the section the first instance reads once.
+                if (LaunchArguments.Parse(LaunchArguments.Current).View is { } view) {
+                    try {
+                        using var map = MemoryMappedFile.OpenExisting(name + ".View");
+                        using var access = map.CreateViewAccessor(0, 1);
+                        access.Write(0, (byte)((int)view + 1));
+                    } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
                 }
                 handle.Set();
             }
@@ -125,6 +142,17 @@ internal static partial class SingleInstance
         catch (Exception error) when (error is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException or System.ComponentModel.Win32Exception) {
             return true;
         }
+    }
+
+    /// <summary>The view a later launch asked for, consumed once.</summary>
+    internal static DesktopView? TakeRequestedView()
+    {
+        if (viewRequest is null) return null;
+        try {
+            using var access = viewRequest.CreateViewAccessor(0, 1);
+            int value = access.ReadByte(0) - 1; access.Write(0, (byte)0);
+            return value >= 0 && Enum.IsDefined((DesktopView)value) ? (DesktopView)value : null;
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>Runs <paramref name="activate"/> on the UI thread whenever a later launch signals this instance.</summary>
@@ -141,6 +169,8 @@ internal static partial class SingleInstance
         registration = null;
         signal?.Dispose();
         signal = null;
+        viewRequest?.Dispose();
+        viewRequest = null;
     }
 
     [LibraryImport("user32.dll")]

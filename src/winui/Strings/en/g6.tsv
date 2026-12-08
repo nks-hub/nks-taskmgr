@@ -46,3 +46,31 @@ Aplikace leží přímo v kořeni disku; aktualizace přes aplikaci potřebuje v
 Aktualizace přes aplikaci funguje jen pro běžně přihlášeného uživatele.	The in-app update works only for an ordinary signed-in user.
 Zobrazit v procesech	Show in Processes
 Schránku právě používá jiný program, zkuste to znovu.	Another program is using the clipboard right now, try again.
+Tuto akci s relací uživatele {0} může provést jen správce.	Only an administrator can run this action on the session of user {0}.
+{0}, relace {1}	{0}, session {1}
+Jak často se hodnoty obnovují; klepnutím přepnete mezi 1 s a 250 ms	How often the values refresh; click to switch between 1 s and 250 ms
+Zastaví nebo znovu spustí obnovování hodnot; data se při pauze nesbírají	Stops or resumes the refresh of values; no data is collected while paused
+Zkusit jako správce	Try as administrator
+Nastavení	Settings
+Nastavení aplikace	App settings
+Nová úloha, zkratky, vzhled, jazyk a práva správce	New task, shortcuts, appearance, language and administrator rights
+Přepnout pohled podle pořadí v levém panelu	Switch the view by its position in the left panel
+Hledat; šipka dolů nebo Enter přejde do seznamu, Esc hledání vymaže	Search; the down arrow or Enter moves into the list, Esc clears the search
+Ukončit vybraný proces	End the selected process
+Podrobnosti vybraného procesu	Details of the selected process
+Zkopírovat vybrané řádky	Copy the selected rows
+Sbalit nebo rozbalit skupinu či větev	Collapse or expand a group or branch
+Nabídka vybraného řádku	Menu of the selected row
+Skočit v seznamu na řádek, který začíná psaným textem	Jump in the list to the row that starts with the typed text
+Zavřít okno podrobností nebo událostí	Close the details or events window
+Tento přehled	This overview
+Klávesové zkratky	Keyboard shortcuts
+Vždy navrchu	Always on top
+Restartovat Průzkumníka…	Restart Explorer…
+Vlastnosti souboru	File properties
+Zobrazit služby procesu	Show the services of the process
+Hledat online	Search online
+Kopírovat název	Copy name
+Kopírovat hodnoty	Copy values
+Kopírovat příkaz	Copy command
+Neodpovídá	Not responding

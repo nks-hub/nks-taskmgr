@@ -172,12 +172,23 @@ public sealed partial class MainWindow
         if (elevated) content.Children.Add(ActionText(Loc.T("Výslovně žádáte zvýšení práv. Následuje UAC (nejvýše 90 s) a vlastní potvrzení správce (60 s); samotná akce má limit 5 s. Nepotvrzený požadavek se automaticky neopakuje.")));
         var dialog = ActionDialog(ActionTitle(request.Command), content); dialog.CloseButtonText = Loc.T("Zrušit čekání");
         bool running = true, done = false; Task? work = null;
+        ProcessActionsRequest? retry = null; ProcessRow[] retryRows = [];
         async Task Run() {
             try {
                 processActionDispatched = request.Command is not (ProcessActionCommand.Query or ProcessActionCommand.QueryCpuSets);
                 var result = await ExecuteActionRequestAsync(request, elevated, operation.Token);
                 content.Children.Clear(); AddActionResults(content, rows, result);
                 done = await ActionClearlyDoneAsync(result, rows);
+                // Consent lifts the same-user rule inside this session and opens elevated processes; other sessions and system processes stay refused.
+                // Only the refused targets are sent again, so a target that was already suspended is not suspended twice.
+                if (!elevated && !RunningElevated && result.Frame == ProcessActionFrame.Results) {
+                    var refused = result.Results.Where(item => item.Reason is ProcessActionReason.OwnerMismatch or ProcessActionReason.AccessDenied)
+                        .Select(item => item.Target.Key).ToHashSet();
+                    // A tree result lists the descendants too; the tree request is repeated from its root.
+                    bool tree = request.Command == ProcessActionCommand.TerminateTree;
+                    retryRows = tree ? refused.Count > 0 ? rows : [] : rows.Where(row => refused.Contains(row.Key)).ToArray();
+                    if (retryRows.Length > 0) retry = tree ? request : request with { Targets = request.Targets.Where(target => refused.Contains(target.Key)).ToArray() };
+                }
             } catch (ProcessTreeActionsUnknownException error) {
                 content.Children.Clear(); AddUnknownTreeResults(content, rows[0], error.Plan, error.Message);
             } catch (Exception error) when (error is IOException or InvalidDataException or TimeoutException or OperationCanceledException) {
@@ -188,6 +199,7 @@ public sealed partial class MainWindow
                 running = false;
                 if (!processActionsClosed) {
                     dialog.CloseButtonText = Loc.T("Zavřít");
+                    if (retry is not null) dialog.PrimaryButtonText = Loc.T("Zkusit jako správce");
                     // A plain success needs no second dialog to dismiss; the status bar says what happened.
                     if (done) { dialog.Hide(); Note(Loc.F("{0} – provedeno: {1}", ActionTitle(request.Command), string.Join(", ", rows.Select(ActionTargetName)))); }
                     else Note(Loc.T("Výsledky procesové akce jsou v dialogu."));
@@ -196,9 +208,13 @@ public sealed partial class MainWindow
         }
         dialog.Opened += (_, _) => work = Run();
         dialog.Closing += (_, args) => { if (running && !processActionsClosed) { args.Cancel = true; operation.Cancel(); } };
-        processActionDialog = dialog; await dialog.ShowAsync();
+        processActionDialog = dialog; var choice = await dialog.ShowAsync();
         if (work is not null) await work;
         processActionDialog = null;
+        if (retry is not null && choice == ContentDialogResult.Primary && !processActionsClosed && retryRows.All(Actionable)) {
+            processActionTargets = retryRows;
+            await ExecuteProcessActionAsync(retry, retryRows, operation, true);
+        }
     }
 
     /// <summary>

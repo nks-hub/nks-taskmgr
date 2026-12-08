@@ -136,6 +136,7 @@ internal sealed partial class ProcessDetailsView : Window
         layout.SizeChanged += (_, _) => Resize();
         Activated += async (_, _) => { if (!activated) { activated = true; ShowOverview(true); await ReadAsync(ProcessDetailsCommand.Threads); } };
         Closed += (_, _) => { closed = true; operation?.Cancel(); filterOperation?.Cancel(); searchTimer.Stop(); };
+        layout.KeyDown += (_, args) => { if (!args.Handled && args.Key == Windows.System.VirtualKey.Escape && args.OriginalSource is not TextBox) Close(); };
         Content = layout; UpdateAvailability(); Resize();
     }
 

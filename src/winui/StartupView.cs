@@ -65,6 +65,8 @@ public sealed partial class MainWindow
         startupInfo.Width = 32; startupInfo.Padding = new Thickness(0);
         ToolTipService.SetToolTip(startupInfo, Loc.T("Položky vlastního účtu se zapínají a vypínají stejně jako ve Windows (StartupApproved), nic se nemaže.\nPoložky pro celý počítač a jednorázové položky NKS jen zobrazuje; změnit je může správce."));
         AutomationProperties.SetName(startupInfo, Loc.T("Jak funguje zapnutí a vypnutí"));
+        var infoText = Label(ToolTipService.GetToolTip(startupInfo) as string ?? "", 12, 0xe9eef0); infoText.TextWrapping = TextWrapping.Wrap; infoText.MaxWidth = 360;
+        startupInfo.Flyout = new Flyout { Content = infoText };
         foreach (var button in new[] { startupInfo, startupReload }) { button.Height = 28; commands.Children.Add(button); }
         startupReload.Click += (_, _) => { startupPublishers.Clear(); _ = LoadStartupAsync(); };
         AutomationProperties.SetName(startupReload, Loc.T("Znovu načíst položky po spuštění"));
@@ -290,6 +292,9 @@ public sealed partial class MainWindow
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(new MenuFlyoutItem { Text = Loc.T("Jednorázovou položku nelze vypnout"), IsEnabled = false });
         }
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(ContextItem(Loc.T("Otevřít umístění"), "context-startup-location", row.Entry.Target.Length > 0, () => OpenFileLocation(row.Entry.Target)));
+        menu.Items.Add(ContextItem(Loc.T("Kopírovat příkaz"), "context-startup-copy", row.Entry.Command.Length > 0, () => CopyText(row.Entry.Command)));
         ShowContextMenu(menu, startupList, args);
     }
 
@@ -306,5 +311,7 @@ public sealed partial class MainWindow
         startupStatus.Text = error == 0 ? (enabled ? Loc.F("{0} se po přihlášení spustí.", row.Title) : Loc.F("{0} se po přihlášení nespustí.", row.Title))
             : Loc.F("Změnu nelze provést, Windows vrátil chybu {0}.", error.ToString(CultureInfo.InvariantCulture));
         await LoadStartupAsync();
+        // The reload rebuilt the rows; focus returns to the changed one and a screen reader hears the result.
+        if (view == DesktopView.Startup) { FocusViewList(false); Note(startupStatus.Text); }
     }
 }

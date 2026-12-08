@@ -11,7 +11,7 @@ public sealed partial class MainWindow
     {
         if (compactSidebarActions == compact) return;
         updatesButton.Content = compact ? SidebarIcon(Symbol.Download) : Loc.T("Aktualizace");
-        appearance.Content = compact ? SidebarIcon(Symbol.Setting) : Loc.T("Vzhled");
+        appearance.Content = compact ? SidebarIcon(Symbol.Setting) : Loc.T("Nastavení");
         compactSidebarActions = compact;
     }
 

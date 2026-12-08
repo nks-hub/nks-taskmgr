@@ -73,6 +73,12 @@ public sealed partial class MainWindow
         processList.ContextRequested += ProcessContextRequested;
         appsList.ContextRequested += ApplicationContextRequested;
         processList.PreviewKeyDown += ProcessListKeyDown; appsList.PreviewKeyDown += ProcessListKeyDown;
+        serviceList.PreviewKeyDown += (_, args) => {
+            if (args.Handled || args.Key != Windows.System.VirtualKey.C || !ShortcutModifier(Windows.System.VirtualKey.Control)
+                || ShortcutModifier(Windows.System.VirtualKey.Menu) || serviceList.SelectedItem is not ServiceRow row) return;
+            CopyText(string.Join('\t', row.Title, row.Name, row.StateText, row.PidText)); args.Handled = true;
+        };
+        foreach (var list in new[] { processList, appsList, serviceList, usersList, startupList, resourceList }) list.CharacterReceived += TypeAhead;
         serviceList.ContextRequested += ServiceContextRequested;
         resourceList.ContextRequested += ResourceContextRequested;
         performancePage.ContextRequested += ChartContextRequested;
@@ -164,9 +170,28 @@ public sealed partial class MainWindow
                     if (ActionsAvailable() && (!singleOnly || snapshot.Count == 1)) await StartProcessActionAsync(command);
                 }));
         }
+        // shortcut: an elevated copy would start the shell elevated, so the restart is offered only without elevation; use the Restart Manager when that is needed.
+        if (single is not null && !RunningElevated && string.Equals(single.Name, "explorer.exe", StringComparison.OrdinalIgnoreCase))
+            menu.Items.Add(ContextItem(Loc.T("Restartovat Průzkumníka…"), "context-process-restart-shell", ActionsAvailable(), async () => {
+                if (!ActionsAvailable()) return;
+                await StartProcessActionAsync(ProcessActionCommand.Terminate);
+                if (!single.Ended && model.IsCurrent(single)) return;
+                // Windows often brings the shell back by itself; starting it while the taskbar exists would only open a folder window.
+                for (int wait = 0; wait < 25; ++wait) { if (FindWindow("Shell_TrayWnd", null) != 0) return; await Task.Delay(200); }
+                ShellOpen(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"));
+            }));
         menu.Items.Add(new MenuFlyoutSeparator());
         string? path = single is null ? null : ProcessIcons.ImagePath(single.Key);
         menu.Items.Add(ContextItem(Loc.T("Otevřít umístění souboru"), "context-process-location", path is not null, () => OpenFileLocation(path!)));
+        menu.Items.Add(ContextItem(Loc.T("Vlastnosti souboru"), "context-process-properties", path is not null, () => SHObjectProperties(windowHandle, 2, path!, null)));
+        menu.Items.Add(ContextItem(Loc.T("Zobrazit služby procesu"), "context-process-services", single is not null, () => {
+            if (!Current() || snapshot.Single is not { } row) return;
+            ShowView(DesktopView.Services); search.Text = row.PidText;
+        }));
+        // An elevated instance would start the browser elevated as well.
+        if (!RunningElevated)
+            menu.Items.Add(ContextItem(Loc.T("Hledat online"), "context-process-online", single is not null,
+                () => ShellOpen("https://www.bing.com/search?q=" + Uri.EscapeDataString(single!.Name))));
         var copy = new MenuFlyoutSubItem { Text = Loc.T("Kopírovat") };
         AutomationProperties.SetAutomationId(copy, "context-process-copy");
         copy.Items.Add(ContextItem(Loc.T("Řádek (Ctrl+C)"), "context-process-copy-row", true, () => { if (Current()) CopyText(ProcessRowsText(ActionSelection())); }));
@@ -194,6 +219,19 @@ public sealed partial class MainWindow
         return text.ToString();
     }
 
+    private void ShellOpen(string target)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { Note(error.Message); }
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("shell32.dll", StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool SHObjectProperties(nint window, uint type, string name, string? page);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
+    private static partial nint FindWindow(string? className, string? windowName);
+
     private bool CopyText(string text)
     {
         var package = new Windows.ApplicationModel.DataTransfer.DataPackage(); package.SetText(text);
@@ -218,6 +256,34 @@ public sealed partial class MainWindow
         args.Handled = true;
     }
 
+    private string typeAheadText = "";
+    private long typeAheadAt;
+
+    /// <summary>Typing in a list jumps to the next row whose name starts with the typed text; a pause of a second starts a new text.</summary>
+    private void TypeAhead(UIElement sender, CharacterReceivedRoutedEventArgs args)
+    {
+        long now = Environment.TickCount64;
+        // A space that does not continue typed text stays with the list, which uses it for selection.
+        if (args.Handled || sender is not ListView list || char.IsControl(args.Character) || char.IsWhiteSpace(args.Character) && now - typeAheadAt > 1000
+            || ShortcutModifier(Windows.System.VirtualKey.Control) || ShortcutModifier(Windows.System.VirtualKey.Menu)) return;
+        typeAheadText = now - typeAheadAt > 1000 ? args.Character.ToString() : typeAheadText + args.Character; typeAheadAt = now;
+        static string Name(object? item) => item switch {
+            ProcessSlot slot => slot.Row.Name, GroupLine line => line.Title, ServiceRow service => service.Title,
+            ResourceRow resource => resource.Title, ListViewItem { Tag: StartupRow startup } => startup.Title, _ => ""
+        };
+        // One letter pressed again steps through the rows that start with it; longer text stays on the current row while it still matches.
+        bool repeated = typeAheadText.All(letter => char.ToUpperInvariant(letter) == char.ToUpperInvariant(typeAheadText[0]));
+        string wanted = repeated ? typeAheadText[..1] : typeAheadText;
+        int count = list.Items.Count, start = Math.Max(list.SelectedIndex, 0) + (repeated ? 1 : 0);
+        for (int i = 0; i < count; ++i) {
+            var item = list.Items[(start + i) % count];
+            if (!Name(item).StartsWith(wanted, StringComparison.CurrentCultureIgnoreCase)) continue;
+            if (ContextListSelection.Select(list, item) is null) return;
+            list.ScrollIntoView(item); (list.ContainerFromItem(item) as Control)?.Focus(FocusState.Keyboard);
+            args.Handled = true; return;
+        }
+    }
+
     private static bool ShortcutModifier(Windows.System.VirtualKey key) =>
         (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key) & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
 
@@ -227,7 +293,7 @@ public sealed partial class MainWindow
     private async Task RunNewTaskAsync()
     {
         // A second ContentDialog cannot open while a process or service action waits for its own.
-        if (runTaskOpen || processActionBusy || serviceActionBusy) return;
+        if (runTaskOpen || shortcutsOpen || processActionBusy || serviceActionBusy || userActionBusy) return;
         runTaskOpen = true;
         try {
             var command = new TextBox { Header = Loc.T("Program, složka, dokument nebo adresa:"), FontSize = 12, MinWidth = 360 };
@@ -302,10 +368,8 @@ public sealed partial class MainWindow
                 && ReferenceEquals(servicesModel?.Host(model), host)) InvokeContextButton(serviceHost);
         }));
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(ContextItem(Loc.T("Otevřít Služby Windows"), "context-service-console", true, () => {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("services.msc") { UseShellExecute = true })?.Dispose(); }
-            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { Note(error.Message); }
-        }));
+        menu.Items.Add(ContextItem(Loc.T("Kopírovat název"), "context-service-copy", true, () => CopyText(row.Name)));
+        menu.Items.Add(ContextItem(Loc.T("Otevřít Služby Windows"), "context-service-console", true, () => ShellOpen("services.msc")));
         ShowContextMenu(menu, serviceList, args);
     }
 
@@ -377,6 +441,15 @@ public sealed partial class MainWindow
         }));
         menu.Items.Add(ContextItem(Loc.T("Zrušit výběr času"), "context-performance-clear-time", timeline.CursorTimeNs is not null || timeline.RangeAnchorNs is not null, () => {
             if (Current() && performanceTimeline.State == timeline) performanceTimeline.Clear();
+        }));
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(ContextItem(Loc.T("Kopírovat hodnoty"), "context-performance-copy", true, () => {
+            if (!Current()) return;
+            var text = new System.Text.StringBuilder(resourceTitle.Text).Append('\t').Append(resourceValue.Text);
+            if (resourceUnit.Text.Length > 0) text.Append(' ').Append(resourceUnit.Text);
+            foreach (var cell in performanceFactCells.OfType<StackPanel>())
+                if (cell.Children is [TextBlock caption, TextBlock value]) text.Append("\r\n").Append(caption.Text).Append('\t').Append(value.Text);
+            CopyText(text.ToString());
         }));
         return menu;
     }

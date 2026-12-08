@@ -89,6 +89,8 @@ public sealed partial class MainWindow
     private readonly OverlappedPresenter windowPresenter = OverlappedPresenter.Create();
     private RectInt32? sessionBounds;
     private bool sessionMaximized;
+    private string? pendingResource, savedServices;
+    private long pendingResourceUntil;
 
     /// <summary>Remembers the last bounds the window had while neither maximized nor minimized.</summary>
     private void TrackSessionBounds()
@@ -118,6 +120,12 @@ public sealed partial class MainWindow
         else if (mode != ProcessMode.All) model.SetMode(mode);
         if (saved.GetValueOrDefault("range") == "600") rangeSeconds = 600;
         if (SessionState.Numbers(saved.GetValueOrDefault("cpu")) is [int cpu and >= 0 and <= 2]) cpuMode = cpu;
+        if (saved.GetValueOrDefault("top") == "1") windowPresenter.IsAlwaysOnTop = true;
+        // Services load on first visit, so their saved filter and sort wait until then.
+        savedServices = saved.GetValueOrDefault("services");
+        if (SessionState.Numbers(saved.GetValueOrDefault("apps")) is [int appColumn and >= 0 and <= 5, int appReverse and (0 or 1)]) { appSortColumn = appColumn; appSortDescending = appReverse == 1; }
+        // Devices join the resource list over the first samples, so the saved one is picked up when it appears.
+        if (saved.TryGetValue("resource", out var resource) && resource.Length > 0) { pendingResource = resource; pendingResourceUntil = Environment.TickCount64 + 5000; }
         return saved.TryGetValue("view", out var name) ? LaunchArguments.ViewFromName(name) : null;
     }
 
@@ -131,8 +139,14 @@ public sealed partial class MainWindow
             ["view"] = CurrentViewArgument(), ["interval"] = model.Interval.ToString(CultureInfo.InvariantCulture),
             ["mode"] = mode == ProcessMode.Active ? "active" : mode == ProcessMode.Tree ? "tree" : "all",
             ["columns"] = processTable.Columns.Serialize(), ["range"] = rangeSeconds.ToString(CultureInfo.InvariantCulture),
-            ["cpu"] = cpuMode.ToString(CultureInfo.InvariantCulture), ["maximized"] = sessionMaximized ? "1" : "0"
+            ["cpu"] = cpuMode.ToString(CultureInfo.InvariantCulture), ["maximized"] = sessionMaximized ? "1" : "0",
+            ["top"] = windowPresenter.IsAlwaysOnTop ? "1" : "0",
+            ["apps"] = FormattableString.Invariant($"{appSortColumn},{(appSortDescending ? 1 : 0)}")
         };
+        if (servicesModel is { } services)
+            values["services"] = FormattableString.Invariant($"{(int)services.Filter},{services.SortColumn},{(services.SortDescending ? 1 : 0)}");
+        else if (savedServices is { Length: <= 32 } previous && !previous.AsSpan().ContainsAny('\r', '\n')) values["services"] = previous;
+        if (selectedResource is { Id: { Length: > 0 and <= 200 } id } && !id.AsSpan().ContainsAny('\r', '\n')) values["resource"] = id;
         if (model.Mode != ProcessMode.Applications || parked is not null)
             values["sort"] = FormattableString.Invariant($"{parked?.SortColumn ?? model.SortColumn},{((parked?.Descending ?? model.SortDescending) ? 1 : 0)}");
         if (sessionBounds is { } bounds) values["window"] = FormattableString.Invariant($"{bounds.X},{bounds.Y},{bounds.Width},{bounds.Height}");

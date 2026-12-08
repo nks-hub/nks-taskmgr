@@ -46,3 +46,31 @@ Aplikace leží přímo v kořeni disku; aktualizace přes aplikaci potřebuje v
 Aktualizace přes aplikaci funguje jen pro běžně přihlášeného uživatele.	Aktualizacja z poziomu aplikacji działa tylko dla zwykle zalogowanego użytkownika.
 Zobrazit v procesech	Pokaż w procesach
 Schránku právě používá jiný program, zkuste to znovu.	Schowek jest teraz używany przez inny program, spróbuj ponownie.
+Tuto akci s relací uživatele {0} může provést jen správce.	Tę akcję na sesji użytkownika {0} może wykonać tylko administrator.
+{0}, relace {1}	{0}, sesja {1}
+Jak často se hodnoty obnovují; klepnutím přepnete mezi 1 s a 250 ms	Jak często odświeżają się wartości; kliknięcie przełącza między 1 s a 250 ms
+Zastaví nebo znovu spustí obnovování hodnot; data se při pauze nesbírají	Wstrzymuje lub wznawia odświeżanie wartości; podczas pauzy dane nie są zbierane
+Zkusit jako správce	Spróbuj jako administrator
+Nastavení	Ustawienia
+Nastavení aplikace	Ustawienia aplikacji
+Nová úloha, zkratky, vzhled, jazyk a práva správce	Nowe zadanie, skróty, wygląd, język i uprawnienia administratora
+Přepnout pohled podle pořadí v levém panelu	Przełącz widok według kolejności w lewym panelu
+Hledat; šipka dolů nebo Enter přejde do seznamu, Esc hledání vymaže	Szukaj; strzałka w dół lub Enter przechodzi do listy, Esc czyści wyszukiwanie
+Ukončit vybraný proces	Zakończ wybrany proces
+Podrobnosti vybraného procesu	Szczegóły wybranego procesu
+Zkopírovat vybrané řádky	Kopiuj wybrane wiersze
+Sbalit nebo rozbalit skupinu či větev	Zwiń lub rozwiń grupę albo gałąź
+Nabídka vybraného řádku	Menu wybranego wiersza
+Skočit v seznamu na řádek, který začíná psaným textem	Przejdź na liście do wiersza zaczynającego się od wpisanego tekstu
+Zavřít okno podrobností nebo událostí	Zamknij okno szczegółów lub zdarzeń
+Tento přehled	Ten przegląd
+Klávesové zkratky	Skróty klawiszowe
+Vždy navrchu	Zawsze na wierzchu
+Restartovat Průzkumníka…	Uruchom ponownie Eksploratora…
+Vlastnosti souboru	Właściwości pliku
+Zobrazit služby procesu	Pokaż usługi procesu
+Hledat online	Szukaj online
+Kopírovat název	Kopiuj nazwę
+Kopírovat hodnoty	Kopiuj wartości
+Kopírovat příkaz	Kopiuj polecenie
+Neodpovídá	Nie odpowiada

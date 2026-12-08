@@ -44,7 +44,7 @@ public sealed partial class MainWindow
         if (pendingReveal is not { } row || view != DesktopView.Processes || !slotsByRow.ContainsKey(row)) return;
         pendingReveal = null;
         SelectProcess(row);
-        if (processList.ContainerFromItem(processList.SelectedItem) is ListViewItem item) item.Focus(FocusState.Programmatic);
+        FocusViewList(false, FocusState.Programmatic);
     }
 
     private ProcessRow? pendingReveal;
