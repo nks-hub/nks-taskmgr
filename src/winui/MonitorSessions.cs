@@ -50,13 +50,17 @@ public sealed partial class MonitorModel
         return changed && sortColumn == 7;
     }
 
+    /// <summary>The GPU reading the rows show, so application totals use the same measurement as their processes.</summary>
+    internal ProcessGpu.Reading? GpuReading { get; private set; }
+
     /// <summary>Copies the newest per-PID GPU use to the rows; true when the GPU sort order may have changed.</summary>
     private bool ApplyProcessGpu()
     {
-        var values = ProcessGpu.Latest?.ByProcess; bool changed = false;
+        GpuReading = ProcessGpu.Latest;
+        var values = GpuReading?.ByProcess; bool changed = false;
         foreach (var row in processes.Values) {
-            // A process without a GPU engine instance uses no GPU.
-            var metric = values is null || row.Ended || row.Stale ? new Metric { State = SampleState.Unavailable }
+            // A process without a GPU engine instance uses no GPU; a stale row hides its value through GpuText.
+            var metric = values is null || row.Ended ? new Metric { State = SampleState.Unavailable }
                 : new Metric { Value = values.GetValueOrDefault(row.Key.Pid), State = SampleState.Valid, Source = MetricSource.PerformanceCounter };
             changed |= row.SetGpu(metric, ProcessVisualUpdates);
         }

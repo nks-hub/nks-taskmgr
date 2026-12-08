@@ -23,10 +23,10 @@ internal static partial class ProcessGpu
     /// <summary>Utilization by PID from the newest read; null while not measured or when Windows has no GPU engine counters.</summary>
     internal static Reading? Latest { get { lock (gate) return latest; } }
 
-    /// <summary>The busiest engine when the use of the given processes is added up per engine; null while not measured.</summary>
-    internal static double? Busiest(IEnumerable<uint> pids)
+    /// <summary>The busiest engine when the use of the given processes is added up per engine; null while not measured or for no process.</summary>
+    internal static double? Busiest(Reading? reading, IReadOnlyCollection<uint> pids)
     {
-        if (Latest is not { } reading) return null;
+        if (reading is null || pids.Count == 0) return null;
         var sums = new Dictionary<string, double>();
         foreach (uint pid in pids)
             if (reading.Engines.TryGetValue(pid, out var engines))
@@ -72,7 +72,10 @@ internal static partial class ProcessGpu
     {
         if (PdhCollectQueryData(query) != 0) return null;
         uint size = 0;
-        if (PdhGetFormattedCounterArrayW(counter, FormatDouble | NoCap100, ref size, out _, 0) != MoreData || size == 0) return new([], []);
+        uint status = PdhGetFormattedCounterArrayW(counter, FormatDouble | NoCap100, ref size, out _, 0);
+        // No instance at all means no process uses a GPU engine; any other failure means nothing was measured.
+        if (status == 0 && size == 0) return new([], []);
+        if (status != MoreData || size == 0) return null;
         nint buffer = Marshal.AllocHGlobal((int)size);
         try {
             if (PdhGetFormattedCounterArrayW(counter, FormatDouble | NoCap100, ref size, out uint count, buffer) != 0) return null;

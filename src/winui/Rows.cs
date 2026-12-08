@@ -44,7 +44,7 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     public string HandlesText => Ended ? "" : Handles.ToString("N0", Loc.Culture);
     /// <summary>Busiest GPU engine of the process in percent, from <see cref="ProcessGpu"/>.</summary>
     public Metric Gpu { get; private set; }
-    public string GpuText => Ended || Gpu.State != SampleState.Valid ? "—" : Display.Number(Gpu.Value, " %");
+    public string GpuText => Ended || Stale || Gpu.State != SampleState.Valid ? "—" : Display.Number(Gpu.Value, " %");
 
     internal bool SetGpu(Metric value, bool notify)
     {

@@ -72,7 +72,7 @@ public sealed partial class MainWindow
             userSortDescending = userSortColumn == column ? !userSortDescending : column >= 2; userSortColumn = column; RefreshUsers();
         });
         // Like Task Manager's Users tab, this table has no GPU column.
-        usersHeader.ColumnDefinitions[6].Width = new GridLength(0);
+        usersHeader.ColumnDefinitions[6].Width = new GridLength(0); userHeaders[6].Button.Visibility = Visibility.Collapsed;
         usersList.ContainerContentChanging += (_, args) => {
             if (!args.InRecycleQueue && args.ItemContainer.ContentTemplateRoot is Grid grid && grid.ColumnDefinitions.Count == GroupColumns.Length)
                 grid.ColumnDefinitions[6].Width = new GridLength(0);

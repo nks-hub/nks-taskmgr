@@ -35,7 +35,8 @@ public sealed partial class MainWindow
         appsHeader = GroupHeader(Loc.T("Aplikace"), tips, appHeaders, column => {
             appSortDescending = appSortColumn == column ? !appSortDescending : column >= 2; appSortColumn = column; RefreshAppTable();
         });
-        appsHeader.ColumnDefinitions[1].Width = new GridLength(0);
+        // The hidden Stav column keeps no header button that Tab or a screen reader could reach.
+        appsHeader.ColumnDefinitions[1].Width = new GridLength(0); appHeaders[1].Button.Visibility = Visibility.Collapsed;
         appsPane.Children.Add(appsHeader);
         ConfigureGroupList(appsList, appItems);
         appsList.ContainerContentChanging += (_, args) => {
@@ -138,7 +139,7 @@ public sealed partial class MainWindow
             name + " · " + group.Summary + NetworkTip(live) + (windows.Length > 0 ? "\n" + Loc.T("Okna:") + "\n" + windows : ""),
             $"{name}{hung}, {Plural(group.Members.Length, Loc.T("proces"), Loc.T("procesy"), Loc.T("procesů"))}, {(expanded ? Loc.T("rozbaleno") : Loc.T("sbaleno"))}");
         line.SetSort(name, cpu.Length == 0 ? -1 : cpuValue, working, diskKnown == 0 ? -1 : disk, traffic.SortValue);
-        double? gpu = ProcessGpu.Busiest(live.Select(row => row.Key.Pid));
+        double? gpu = ProcessGpu.Busiest(model.GpuReading, live.Select(row => row.Key.Pid).ToArray());
         line.SetGpu(gpu is { } busiest ? Display.Number(busiest, " %") : "—", gpu ?? -1);
         return line;
     }
