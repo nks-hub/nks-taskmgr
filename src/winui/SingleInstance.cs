@@ -106,6 +106,7 @@ internal static partial class SingleInstance
     private static EventWaitHandle? signal;
     private static RegisteredWaitHandle? registration;
     private static MemoryMappedFile? viewRequest;
+    private static nint adminNamespace;
 
     /// <summary>Returns true for the first instance; otherwise asks it to activate its window and returns false.</summary>
     internal static bool TryBecomePrimary()
@@ -113,7 +114,8 @@ internal static partial class SingleInstance
         try {
             using var identity = WindowsIdentity.GetCurrent();
             bool elevated = LaunchArguments.IsElevated();
-            string name = $@"Local\NksTaskMgr.Gui.{identity.User?.Value}.{(elevated ? "admin" : "user")}";
+            using var current = System.Diagnostics.Process.GetCurrentProcess();
+            string name = $"{(elevated ? AdminPrefix() : @"Local\")}NksTaskMgr.Gui.{identity.User?.Value}.{current.SessionId}.{(elevated ? "admin" : "user")}";
             var handle = new EventWaitHandle(false, EventResetMode.AutoReset, name, out bool created);
             if (created) {
                 signal = handle;
@@ -144,6 +146,24 @@ internal static partial class SingleInstance
         }
     }
 
+    /// <summary>
+    /// The name prefix for the elevated copy. Its private namespace is bound to the Administrators group, which a standard-rights
+    /// program can neither create nor open, so such a program cannot take the name first and stop the administrator's copy.
+    /// </summary>
+    private static string AdminPrefix()
+    {
+        nint boundary = CreateBoundaryDescriptor(NamespaceName, 0);
+        if (boundary == 0) return @"Local\";
+        try {
+            Span<byte> administrators = stackalloc byte[68]; // SECURITY_MAX_SID_SIZE
+            uint size = (uint)administrators.Length;
+            if (!CreateWellKnownSid(WinBuiltinAdministratorsSid, 0, administrators, ref size) || !AddSIDToBoundaryDescriptor(ref boundary, administrators)) return @"Local\";
+            adminNamespace = CreatePrivateNamespace(0, boundary, NamespaceName);
+            if (adminNamespace == 0 && Marshal.GetLastPInvokeError() == ErrorAlreadyExists) adminNamespace = OpenPrivateNamespace(boundary, NamespaceName);
+            return adminNamespace == 0 ? @"Local\" : NamespaceName + @"\";
+        } finally { DeleteBoundaryDescriptor(boundary); }
+    }
+
     /// <summary>The view a later launch asked for, consumed once.</summary>
     internal static DesktopView? TakeRequestedView()
     {
@@ -171,7 +191,36 @@ internal static partial class SingleInstance
         signal = null;
         viewRequest?.Dispose();
         viewRequest = null;
+        if (adminNamespace != 0) ClosePrivateNamespace(adminNamespace, 0);
+        adminNamespace = 0;
     }
+
+    private const string NamespaceName = "NksTaskMgr";
+    private const int WinBuiltinAdministratorsSid = 26, ErrorAlreadyExists = 183;
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateBoundaryDescriptorW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint CreateBoundaryDescriptor(string name, uint flags);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AddSIDToBoundaryDescriptor(ref nint boundary, ReadOnlySpan<byte> sid);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial void DeleteBoundaryDescriptor(nint boundary);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreatePrivateNamespaceW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint CreatePrivateNamespace(nint attributes, nint boundary, string prefix);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "OpenPrivateNamespaceW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint OpenPrivateNamespace(nint boundary, string prefix);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ClosePrivateNamespace(nint handle, uint flags);
+
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CreateWellKnownSid(int type, nint domain, Span<byte> sid, ref uint size);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

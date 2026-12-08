@@ -262,6 +262,18 @@ public sealed partial class MainWindow
         return started;
     }
 
+    /// <summary>
+    /// Starts a Windows tool by its full System32 path. An elevated copy starts it without the shell, because file associations and
+    /// the search path come from places a standard-rights program can change.
+    /// </summary>
+    private void OpenSystemTool(string file, string arguments)
+    {
+        try {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, file), arguments) {
+                UseShellExecute = !RunningElevated, WorkingDirectory = Environment.SystemDirectory })?.Dispose();
+        } catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { Note(error.Message); }
+    }
+
     private void ShellOpen(string target)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true })?.Dispose(); }
@@ -407,7 +419,8 @@ public sealed partial class MainWindow
                 try {
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file, arguments) {
                         UseShellExecute = true, Verb = elevated.IsChecked == true && !RunningElevated ? "runas" : "",
-                        WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+                        // An elevated start must not find a program planted in the user's folder before the system one.
+                        WorkingDirectory = RunningElevated || elevated.IsChecked == true ? Environment.SystemDirectory : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
                     })?.Dispose();
                 } catch (System.ComponentModel.Win32Exception error) when (error.NativeErrorCode == 1223) {
                     // The UAC prompt was declined; the dialog stays open with the typed command.
@@ -474,7 +487,7 @@ public sealed partial class MainWindow
         }
         menu.Items.Add(startType);
         menu.Items.Add(ContextItem(Loc.T("Kopírovat název"), "context-service-copy", true, () => CopyText(row.Name)));
-        menu.Items.Add(ContextItem(Loc.T("Otevřít Služby Windows"), "context-service-console", true, () => ShellOpen("services.msc")));
+        menu.Items.Add(ContextItem(Loc.T("Otevřít Služby Windows"), "context-service-console", true, () => OpenSystemTool("mmc.exe", "\"" + Path.Combine(Environment.SystemDirectory, "services.msc") + "\"")));
         ShowContextMenu(menu, serviceList, args);
     }
 
@@ -571,7 +584,7 @@ public sealed partial class MainWindow
                 if (cell.Children is [TextBlock caption, TextBlock value]) text.Append("\r\n").Append(caption.Text).Append('\t').Append(value.Text);
             CopyText(text.ToString());
         }));
-        menu.Items.Add(ContextItem(Loc.T("Sledování prostředků"), "context-performance-resmon", true, () => ShellOpen("resmon.exe")));
+        menu.Items.Add(ContextItem(Loc.T("Sledování prostředků"), "context-performance-resmon", true, () => OpenSystemTool("resmon.exe", "")));
         return menu;
     }
 }

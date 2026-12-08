@@ -60,17 +60,7 @@ internal static class Loc
     {
         if (preference != SystemPreference && !Languages.Contains(preference)) throw new ArgumentOutOfRangeException(nameof(preference));
         Preference = preference;
-        string temporary = preferencePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try {
-            Directory.CreateDirectory(Path.GetDirectoryName(preferencePath)!);
-            File.WriteAllText(temporary, preference, new UTF8Encoding(false));
-            File.Move(temporary, preferencePath, true);
-            return true;
-        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
-        finally {
-            try { if (File.Exists(temporary)) File.Delete(temporary); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        }
+        return SettingsFile.Write(preferencePath, preference);
     }
 
     private static string ReadPreference()

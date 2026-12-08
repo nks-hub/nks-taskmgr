@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -269,7 +270,7 @@ public sealed partial class MainWindow
         var detailCommands = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         foreach (var button in new[] { startupToggle, startupOpen }) { button.Height = 30; detailCommands.Children.Add(button); }
         startupToggle.Click += async (_, _) => { if (SelectedStartup() is { } row) await SetStartupEnabledAsync(row, row.Entry.State != StartupState.Enabled); };
-        startupOpen.Click += (_, _) => { if (SelectedStartup() is { Entry.Target.Length: > 0 } row) OpenFileLocation(row.Entry.Target); };
+        startupOpen.Click += (_, _) => { if (SelectedStartup() is { } row && LocalFile(row.Entry.Target)) OpenFileLocation(row.Entry.Target); };
         AutomationProperties.SetAutomationId(startupToggle, "startup-toggle"); AutomationProperties.SetAutomationId(startupOpen, "startup-open");
         Grid.SetRow(detailCommands, 1); startupDetail.Children.Add(detailCommands);
         var facts = new ScrollViewer { Content = startupFacts, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -437,7 +438,7 @@ public sealed partial class MainWindow
         if (!row.Policy) ToolTipService.SetToolTip(startupToggle, !row.Switchable ? Loc.T("Jednorázovou položku nelze vypnout.")
             : row.Entry.Source is StartupSource.ScheduledTask or StartupSource.PackagedApp ? Loc.T("Zapne nebo vypne spuštění tak, jak to dělá Windows; nic se nemaže.")
             : Loc.T("Změní jen značku Windows (StartupApproved); položka se nemaže.") + (row.NeedsAdministrator && !RunningElevated ? Loc.T(" Položka pro celý počítač vyžaduje správce, nabídne se výzva UAC.") : ""));
-        startupOpen.IsEnabled = row.Entry.Target.Length > 0;
+        startupOpen.IsEnabled = LocalFile(row.Entry.Target);
         startupFacts.Children.Clear();
         void Fact(string label, string value) {
             if (value.Length == 0) return;
@@ -461,7 +462,7 @@ public sealed partial class MainWindow
     private async Task SetStartupIconAsync(StartupRow row, Image image)
     {
         string path = row.Entry.Target;
-        if (path.Length == 0 || !File.Exists(path)) return;
+        if (!LocalFile(path) || !File.Exists(path)) return;
         if (!startupIcons.TryGetValue(path, out var task)) startupIcons[path] = task = LoadFileIconAsync(path);
         if (await task is { } source) image.Source = source;
     }
@@ -478,11 +479,30 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// True for a full path on a local fixed disk. Startup entries can come from other accounts' tasks, and touching a network path
+    /// would send this user's credentials to its server or stall the UI.
+    /// </summary>
+    internal static bool LocalFile(string path)
+    {
+        if (path.Length < 4 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\') return false;
+        try { return new DriveInfo(path[..3]).DriveType == DriveType.Fixed; }
+        catch (ArgumentException) { return false; }
+    }
+
+    /// <summary>Opens the folder and selects the file through the shell, without building an Explorer command line from the path.</summary>
     private static void OpenFileLocation(string path)
     {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "/select,\"" + path + "\"") { UseShellExecute = false })?.Dispose(); }
-        catch (System.ComponentModel.Win32Exception) { }
+        if (SHParseDisplayName(path, 0, out nint item, 0, out _) < 0) return;
+        try { SHOpenFolderAndSelectItems(item, 0, 0, 0); }
+        finally { Marshal.FreeCoTaskMem(item); }
     }
+
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int SHParseDisplayName(string name, nint bindContext, out nint item, uint attributesIn, out uint attributesOut);
+
+    [LibraryImport("shell32.dll")]
+    private static partial int SHOpenFolderAndSelectItems(nint folder, uint count, nint items, uint flags);
 
     private string StartupPublisher(StartupRow row) => row.Entry.Target.Length == 0 ? Loc.T("Soubor nezjištěn")
         : startupPublishers.TryGetValue(row.Entry.Target, out var publisher) ? publisher : Loc.T("Ověřuji podpis…");
@@ -539,8 +559,8 @@ public sealed partial class MainWindow
             menu.Items.Add(new MenuFlyoutItem { Text = Loc.T("Jednorázovou položku nelze vypnout"), IsEnabled = false });
         }
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(ContextItem(Loc.T("Otevřít umístění"), "context-startup-location", row.Entry.Target.Length > 0, () => OpenFileLocation(row.Entry.Target)));
-        menu.Items.Add(ContextItem(Loc.T("Vlastnosti souboru"), "context-startup-properties", File.Exists(row.Entry.Target),
+        menu.Items.Add(ContextItem(Loc.T("Otevřít umístění"), "context-startup-location", LocalFile(row.Entry.Target), () => OpenFileLocation(row.Entry.Target)));
+        menu.Items.Add(ContextItem(Loc.T("Vlastnosti souboru"), "context-startup-properties", LocalFile(row.Entry.Target) && File.Exists(row.Entry.Target),
             () => SHObjectProperties(windowHandle, 2, row.Entry.Target, null)));
         menu.Items.Add(ContextItem(Loc.T("Kopírovat příkaz"), "context-startup-copy", row.Entry.Command.Length > 0, () => CopyText(row.Entry.Command)));
         // An elevated instance would start the browser elevated as well.

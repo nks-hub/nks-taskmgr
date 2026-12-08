@@ -58,17 +58,5 @@ internal static class NetworkViewPreference
             return reader.EndOfStream ? Parse(new string(value[..count])) : default;
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return default; }
     }
-    internal static bool Save(NetworkFilterOptions value)
-    {
-        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(temporary, Format(value), new UTF8Encoding(false));
-            File.Move(temporary, path, true); return true;
-        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
-        finally {
-            try { if (File.Exists(temporary)) File.Delete(temporary); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        }
-    }
+    internal static bool Save(NetworkFilterOptions value) => SettingsFile.Write(path, Format(value));
 }

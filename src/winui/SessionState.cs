@@ -35,18 +35,8 @@ internal static class SessionState
 
     internal static void Save(Dictionary<string, string> values)
     {
-        if (!Enabled) return;
-        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllLines(temporary, values.Select(pair => pair.Key + "=" + pair.Value), new UTF8Encoding(false));
-            File.Move(temporary, path, true);
-        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
-            // A session that cannot be saved only means default values on the next start.
-        } finally {
-            try { if (File.Exists(temporary)) File.Delete(temporary); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        }
+        // A session that cannot be saved only means default values on the next start.
+        if (Enabled) SettingsFile.Write(path, string.Concat(values.Select(pair => pair.Key + "=" + pair.Value + Environment.NewLine)));
     }
 
     internal static int[] Numbers(string? text)
@@ -159,4 +149,38 @@ public sealed partial class MainWindow
         if (sessionBounds is { } bounds) values["window"] = FormattableString.Invariant($"{bounds.X},{bounds.Y},{bounds.Width},{bounds.Height}");
         SessionState.Save(values);
     }
+}
+
+/// <summary>Writes the small settings files in the user's NksTaskMgr folder.</summary>
+internal static partial class SettingsFile
+{
+    /// <summary>
+    /// Replaces the file through a temporary file and returns false when it could not. An elevated copy first opens the folder
+    /// without delete sharing and refuses a junction: the user owns the folder, and swapping it during the move would let a
+    /// standard-rights program place the file anywhere.
+    /// </summary>
+    internal static bool Write(string path, string text)
+    {
+        string folder = Path.GetDirectoryName(path)!;
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try {
+            Directory.CreateDirectory(folder);
+            using var guard = LaunchArguments.IsElevated() ? CreateFile(folder, ListDirectory | ReadAttributes, ShareReadWrite, 0, OpenExisting, BackupSemantics | OpenReparsePoint, 0) : null;
+            if (guard is not null && (guard.IsInvalid || File.GetAttributes(guard).HasFlag(FileAttributes.ReparsePoint))) return false;
+            File.WriteAllText(temporary, text, new UTF8Encoding(false));
+            File.Move(temporary, path, true);
+            return true;
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        finally {
+            // Cleanup must not turn a saved file into a failed save.
+            try { if (File.Exists(temporary)) File.Delete(temporary); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    // Share access is only recorded for a handle with data access, so the folder is opened for listing.
+    private const uint ListDirectory = 0x1, ReadAttributes = 0x80, ShareReadWrite = 0x3, OpenExisting = 3, BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
+
+    [System.Runtime.InteropServices.LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
+    private static partial Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name, uint access, uint share, nint security, uint disposition, uint flags, nint template);
 }
