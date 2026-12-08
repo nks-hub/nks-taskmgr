@@ -73,4 +73,22 @@ internal static class ThemePalette
         resources["NksTransmitBrush"] = Brush(0x80c5c0);
         resources["NksGripBrush"] = Brush(0x3b4851);
     }
+
+    /// <summary>
+    /// Buttons draw their rest fill from the palette, so the pointer-over and pressed fills must come from it too: the Windows
+    /// defaults are nearly invisible on the light palette, take the fill of a selected tab and grey the text out like a disabled button.
+    /// High contrast keeps the system values, which is why only the Light and Dark theme dictionaries are set; dialogs keep theirs too.
+    /// </summary>
+    internal static void AddButtonStates(ResourceDictionary resources)
+    {
+        foreach (string theme in new[] { "Light", "Dark" }) {
+            var states = new ResourceDictionary();
+            foreach (string control in new[] { "Button", "ToggleButton" }) {
+                states[control + "BackgroundPointerOver"] = Brush(0x263138);
+                states[control + "BackgroundPressed"] = Brush(0x222d34);
+                states[control + "ForegroundPointerOver"] = states[control + "ForegroundPressed"] = Brush(0xe9eef0);
+            }
+            resources.ThemeDictionaries[theme] = states;
+        }
+    }
 }

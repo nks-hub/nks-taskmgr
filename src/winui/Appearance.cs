@@ -79,6 +79,7 @@ internal static class Appearance
     {
         dispatcher ??= window.DispatcherQueue;
         Apply();
+        ThemePalette.AddButtonStates(content.Resources);
         void Update() {
             content.RequestedTheme = Theme;
             if (!AppWindowTitleBar.IsCustomizationSupported()) return;
