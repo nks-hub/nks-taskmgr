@@ -20,11 +20,13 @@ public sealed class HistorySeries
     public void Append(long time, Metric value)
     {
         if (count > 0 && time <= LastTime) return;
+        long previous = count > 0 ? LastTime : 0;
         if (times.Length == 0) { times = new long[Capacity]; values = new Metric[Capacity]; breaks = new bool[Capacity]; }
         int slot = (first + count) % Capacity;
         if (count == Capacity) first = (first + 1) % Capacity;
         else ++count;
-        times[slot] = time; values[slot] = value; breaks[slot] = breakNext; breakNext = false;
+        // The gap is judged against the refresh interval in force now, so older samples keep their lines after the interval changes.
+        times[slot] = time; values[slot] = value; breaks[slot] = breakNext || previous > 0 && time - previous > MonitorModel.GapAfterNs; breakNext = false;
     }
 
     public void BreakNext() => breakNext = true;
@@ -54,7 +56,8 @@ public sealed class HistorySeries
 
     public (long Time, Metric Value)? At(long time)
     {
-        if (count == 0 || time < FirstTime || time > LastTime + 1_250_000_000) return null;
+        long reach = MonitorModel.GapAfterNs / 2;
+        if (count == 0 || time < FirstTime || time > LastTime + reach) return null;
         int low = 0, high = count - 1;
         while (low < high) {
             int middle = (low + high) / 2;
@@ -66,7 +69,7 @@ public sealed class HistorySeries
             if (breaks[slot] && time > times[previous] && time < times[slot]) return null;
             if (Math.Abs(time - times[previous]) < Math.Abs(times[slot] - time)) slot = previous;
         }
-        return Math.Abs(times[slot] - time) <= 1_250_000_000 ? (times[slot], values[slot]) : null;
+        return Math.Abs(times[slot] - time) <= reach ? (times[slot], values[slot]) : null;
     }
 
     public Geometry Build(double width, double height, long now, int seconds, double maximum, bool fill = false)
@@ -93,7 +96,7 @@ public sealed class HistorySeries
             int slot = (first + i) % Capacity;
             if (times[slot] < start) continue;
             var value = values[slot];
-            if (breaks[slot] || value.State != SampleState.Valid || (prior > 0 && times[slot] - prior > 2_500_000_000)) Close();
+            if (breaks[slot] || value.State != SampleState.Valid) Close();
             prior = times[slot];
             if (value.State != SampleState.Valid) continue;
             last = new Point(Math.Clamp((double)(times[slot] - start) / duration, 0, 1) * width,

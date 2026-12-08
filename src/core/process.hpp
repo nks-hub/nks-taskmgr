@@ -56,7 +56,11 @@ struct ProcessCounters {
     std::uint64_t privateBytes{};
     std::uint32_t threads{};
     std::uint32_t handles{};
+    /// processSuspended when every thread waits with the Suspended reason, as Task Manager shows it.
+    std::uint32_t flags{};
 };
+
+constexpr std::uint32_t processSuspended = 1;
 
 struct ProcessRecord {
     ProcessIdentity identity;

@@ -15,6 +15,7 @@ public sealed partial class MainWindow
     };
     private readonly Grid performanceFacts = new() { ColumnSpacing = 16, RowSpacing = 8 };
     private readonly Grid performanceHeading = new() { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 2) };
+    private readonly Grid performanceInventory = new();
     private readonly StackPanel performanceReading = new() { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 190 };
     private readonly List<FrameworkElement> performanceFactCells = [];
     private readonly Dictionary<string, bool> performanceScales = [];
@@ -27,7 +28,8 @@ public sealed partial class MainWindow
     {
         performancePage.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(262) });
         performancePage.ColumnDefinitions.Add(new ColumnDefinition()); performancePage.ColumnSpacing = 18;
-        var inventory = new Grid { Padding = new Thickness(0, 0, 10, 0), BorderBrush = Display.Brush(0x2c363d), BorderThickness = new Thickness(0, 0, 1, 0) };
+        var inventory = performanceInventory;
+        inventory.Padding = new Thickness(0, 0, 10, 0); inventory.BorderBrush = Display.Brush(0x2c363d); inventory.BorderThickness = new Thickness(0, 0, 1, 0);
         inventory.RowDefinitions.Add(new RowDefinition { Height = new GridLength(28) });
         inventory.RowDefinitions.Add(new RowDefinition());
         var inventoryHeader = new Grid { Margin = new Thickness(8, 0, 8, 0) };
@@ -111,8 +113,8 @@ public sealed partial class MainWindow
     private void ResizePerformanceLayout(double width)
     {
         double inventoryWidth = width <= 780 ? 210 : width <= 1050 ? 234 : 262;
-        performancePage.ColumnDefinitions[0].Width = new GridLength(inventoryWidth);
-        performancePage.ColumnSpacing = width <= 780 ? 12 : 18;
+        performancePage.ColumnDefinitions[0].Width = new GridLength(compactView ? 0 : inventoryWidth);
+        performancePage.ColumnSpacing = compactView ? 0 : width <= 780 ? 12 : 18;
         ResizePerformanceDetail();
     }
 

@@ -87,12 +87,17 @@ bool verify(HANDLE process, Result& result, bool before)
 
 void metadata(HANDLE process, Result& result)
 {
-    result.flags &= ~static_cast<std::uint32_t>(priorityAvailable | affinityAvailable);
+    result.flags &= ~static_cast<std::uint32_t>(priorityAvailable | affinityAvailable | efficiencyAvailable | efficiencyOn);
     result.priority = result.group = 0; result.processMask = result.systemMask = 0;
     result.priorityError = result.affinityError = ERROR_NO_DATA;
     const auto priority = GetPriorityClass(process);
     if (priority) { result.priority = priority; result.priorityError = 0; result.flags |= priorityAvailable; }
     else result.priorityError = lastError();
+    PROCESS_POWER_THROTTLING_STATE throttling{PROCESS_POWER_THROTTLING_CURRENT_VERSION, 0, 0};
+    if (GetProcessInformation(process, ProcessPowerThrottling, &throttling, sizeof(throttling))) {
+        result.flags |= efficiencyAvailable;
+        if (throttling.ControlMask & throttling.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED) result.flags |= efficiencyOn;
+    }
     USHORT count = 1, group = 0;
     if (!GetProcessGroupAffinity(process, &count, &group)) {
         result.affinityError = count > 1 ? ERROR_NOT_SUPPORTED : lastError(); return;
@@ -344,6 +349,7 @@ void applyHeldAction(const Context& context, Command command, std::uint64_t argu
     }
     if (command == Command::affinity && (!argument || (argument & ~result.systemMask))) { refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return; }
     if (command == Command::priority && !priorityAllowed(argument)) { refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return; }
+    if (command == Command::efficiency && argument > 1) { refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return; }
     if (!parentAlive(context)) { refuse(result, Reason::parentUnavailable); return; }
     if (!verify(process, result, false) || protectedTarget(process, result)) return;
     if (command == Command::closeWindows) closeWindows(context, process, result);
@@ -372,6 +378,22 @@ void applyHeldAction(const Context& context, Command command, std::uint64_t argu
             if (confirmed) result.flags |= effectConfirmed;
             else { result.reason = Reason::readbackMismatch; result.error = ERROR_RETRY; }
         }
+    } else if (command == Command::efficiency) {
+        // Like Task Manager: EcoQoS execution-speed throttling together with the idle priority class, and back to normal when it ends.
+        result.flags |= mayHaveApplied;
+        PROCESS_POWER_THROTTLING_STATE throttling{PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+            argument ? PROCESS_POWER_THROTTLING_EXECUTION_SPEED : 0u};
+        const bool applied = SetProcessInformation(process, ProcessPowerThrottling, &throttling, sizeof(throttling)) != FALSE
+            && SetPriorityClass(process, argument ? IDLE_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS) != FALSE;
+        if (!applied) { result.outcome = Outcome::error; result.error = lastError(); }
+        else {
+            metadata(process, result);
+            const bool confirmed = (result.flags & efficiencyAvailable) && ((result.flags & efficiencyOn) != 0) == (argument != 0)
+                && (result.flags & priorityAvailable) && result.priority == static_cast<std::uint32_t>(argument ? IDLE_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS);
+            result.outcome = confirmed ? Outcome::applied : Outcome::unverified;
+            if (confirmed) result.flags |= effectConfirmed;
+            else { result.reason = Reason::readbackMismatch; result.error = ERROR_RETRY; }
+        }
     } else refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER);
     lifeAfter(process, command, result);
 }
@@ -383,7 +405,7 @@ void applyAction(const Context& context, Command command, std::uint64_t argument
     DWORD access = PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
     if (command == Command::terminate) access |= PROCESS_TERMINATE;
     if (command == Command::suspend || command == Command::resume) access |= PROCESS_SUSPEND_RESUME;
-    if (command == Command::priority || command == Command::affinity) access |= PROCESS_SET_INFORMATION;
+    if (command == Command::priority || command == Command::affinity || command == Command::efficiency) access |= PROCESS_SET_INFORMATION;
     Handle process(OpenProcess(access, FALSE, pid));
     if (!process) { const auto error = lastError(); refuse(result, error == ERROR_ACCESS_DENIED ? Reason::accessDenied : Reason::identityUnverifiable, error); return; }
     applyHeldAction(context, command, argument, group, process.get(), result);

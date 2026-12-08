@@ -106,8 +106,12 @@ void Monitor::setBackground(bool value)
 
 void Monitor::setInterval(unsigned milliseconds)
 {
-    if (milliseconds != 250 && milliseconds != 1000) throw std::invalid_argument("Refresh interval must be 250 or 1000 milliseconds");
-    intervalMilliseconds.store(milliseconds);
+    if (milliseconds != 250 && milliseconds != 1000 && milliseconds != 2000 && milliseconds != 5000)
+        throw std::invalid_argument("Refresh interval must be 250, 1000, 2000 or 5000 milliseconds");
+    if (intervalMilliseconds.exchange(milliseconds) == milliseconds) return;
+    // A sleeping collector would otherwise wait out the old, possibly five-second, interval.
+    { std::lock_guard lock(waitMutex); ++wakeVersion; }
+    wake.notify_all();
 }
 
 }

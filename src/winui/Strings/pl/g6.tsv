@@ -74,3 +74,48 @@ Kopírovat název	Kopiuj nazwę
 Kopírovat hodnoty	Kopiuj wartości
 Kopírovat příkaz	Kopiuj polecenie
 Neodpovídá	Nie odpowiada
+Pozastavit nebo obnovit sběr hodnot	Wstrzymaj lub wznów zbieranie wartości
+Zavřít okno podrobností nebo událostí, ukončit souhrnné zobrazení	Zamknij okno szczegółów lub zdarzeń, zakończ widok podsumowania
+Ukáže písmena pro přepnutí pohledu a otevření nastavení	Pokazuje litery do przełączania widoku i otwierania ustawień
+ · pozastaveno	 · wstrzymany
+Typ spouštění služby „{0}“ může změnit jen správce.	Typ uruchamiania usługi „{0}” może zmienić tylko administrator.
+Služba {0} se teď spouští: {1}	Usługa {0} uruchamia się teraz: {1}
+Typ spouštění nelze změnit: {0}	Nie można zmienić typu uruchamiania: {0}
+Typ spouštění	Typ uruchamiania
+Rychlost obnovy	Szybkość odświeżania
+Souhrnné zobrazení	Widok podsumowania
+Jak často se hodnoty obnovují: 250 ms, 1 s, 2 s nebo 5 s	Jak często odświeżają się wartości: 250 ms, 1 s, 2 s lub 5 s
+Zastaví nebo znovu spustí obnovování hodnot (Ctrl+P); data se při pauze nesbírají	Wstrzymuje lub wznawia odświeżanie wartości (Ctrl+P); podczas pauzy dane nie są zbierane
+{0}: režim efektivity {1}	{0}: tryb wydajności {1}
+nezjištěn	nieznany
+zapnutý	włączony
+vypnutý	wyłączony
+Režim efektivity	Tryb wydajności
+Režim efektivity sníží prioritu procesu a požádá Windows o úsporné plánování (EcoQoS), jako Správce úloh. Vypnutí vrátí normální prioritu.	Tryb wydajności obniża priorytet procesu i prosi Windows o oszczędne planowanie (EcoQoS), jak Menedżer zadań. Wyłączenie przywraca normalny priorytet.
+Zobrazit nadřazený proces v procesech	Pokaż proces nadrzędny w procesach
+Nadřazený proces už neběží.	Proces nadrzędny już nie działa.
+Žádný	Brak
+Vysoký	Wysoki
+Střední	Średni
+Nízký	Niski
+Neměřeno	Nie zmierzono
+Naplánovaná úloha	Zaplanowane zadanie
+Aplikace z obchodu	Aplikacja ze sklepu
+Dopad	Wpływ
+Dopad měří Windows při přihlášení (čas CPU a čtení z disku). Číst ho může jen správce.	Windows mierzy wpływ przy logowaniu (czas CPU i odczyty z dysku). Odczytać go może tylko administrator.
+Dopad měří Windows při přihlášení; číst ho může jen správce.	Windows mierzy wpływ przy logowaniu; odczytać go może tylko administrator.
+dopad {0}	wpływ {0}
+Stav určuje zásada organizace.	Stan określa zasada organizacji.
+Plánovač úloh · {0}	Harmonogram zadań · {0}
+Balíček {0}	Pakiet {0}
+Dopad na spuštění	Wpływ na uruchamianie
+Položku „{0}“ může změnit jen správce.	Element „{0}” może zmienić tylko administrator.
+Obnovit okno	Przywróć okno
+Ukončit	Zakończ
+Ikonu v oznamovací oblasti se nepodařilo přidat.	Nie udało się dodać ikony w obszarze powiadomień.
+Souhrnné zobrazení: dvojklik na název zařízení nebo Esc vrátí celé okno.	Widok podsumowania: dwukrotne kliknięcie nazwy urządzenia lub Esc przywraca pełne okno.
+Při minimalizaci skrýt do oznamovací oblasti	Po zminimalizowaniu ukryj w obszarze powiadomień
+Zakázat službu {0}?	Wyłączyć usługę {0}?
+Windows ji pak nespustí ani na žádost jiných služeb nebo aplikací. Typ spouštění jde později vrátit.	Windows nie uruchomi jej wtedy nawet na żądanie innych usług lub aplikacji. Typ uruchamiania można później przywrócić.
+Zakázat	Wyłącz
+Zapne nebo vypne spuštění tak, jak to dělá Windows; nic se nemaže.	Włącza lub wyłącza uruchamianie tak jak Windows; nic nie jest usuwane.

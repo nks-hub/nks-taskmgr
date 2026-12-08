@@ -11,7 +11,7 @@
 namespace nks {
 
 enum class StartupSource : std::uint32_t {
-    userRun, userRunOnce, machineRun, machineRunOnce, machineRun32, machineRunOnce32, userFolder, commonFolder
+    userRun, userRunOnce, machineRun, machineRunOnce, machineRun32, machineRunOnce32, userFolder, commonFolder, scheduledTask
 };
 enum class StartupState : std::uint32_t { enabled, disabled, runOnce };
 
@@ -31,6 +31,8 @@ struct StartupItem {
 struct StartupLocations {
     HKEY user{HKEY_CURRENT_USER}, machine{HKEY_LOCAL_MACHINE};
     std::wstring userFolder, commonFolder;
+    /// Task Scheduler tasks with a logon or boot trigger outside \Microsoft; tests leave it off.
+    bool scheduledTasks{};
 };
 
 StartupLocations defaultStartupLocations();
@@ -41,7 +43,7 @@ std::array<std::uint8_t, 12> startupApprovedValue(std::span<const std::uint8_t> 
 /// Extracts the executable from a Run command the way CreateProcess resolves an unquoted image path.
 std::wstring startupTarget(std::wstring_view command);
 std::vector<StartupItem> readStartupItems(const StartupLocations& locations);
-/// Changes only current-user Run and Startup folder items that exist; never deletes anything.
+/// Changes Run values and Startup folder items through StartupApproved and scheduled tasks through Task Scheduler; never deletes anything.
 DWORD setStartupItemEnabled(const StartupLocations& locations, StartupSource source, std::wstring_view name, bool enabled);
 
 }

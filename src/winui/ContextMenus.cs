@@ -162,8 +162,7 @@ public sealed partial class MainWindow
         menu.Items.Add(ContextItem(captureDumpCommand.Text, "context-process-dump", snapshot.Count == 1 && captureDumpCommand.IsEnabled,
             async () => { if (Current()) { RefreshProcessDump(); if (captureDumpCommand.IsEnabled) await CreateProcessDumpAsync(); } }));
         menu.Items.Add(new MenuFlyoutSeparator());
-        foreach (var command in new[] { ProcessActionCommand.CloseWindows, ProcessActionCommand.Terminate, ProcessActionCommand.TerminateTree,
-            ProcessActionCommand.Suspend, ProcessActionCommand.Resume, ProcessActionCommand.Priority, ProcessActionCommand.Affinity, ProcessActionCommand.CpuSets }) {
+        foreach (var command in MenuActions) {
             bool singleOnly = command is ProcessActionCommand.TerminateTree or ProcessActionCommand.Affinity or ProcessActionCommand.CpuSets;
             menu.Items.Add(ContextItem(ActionTitle(command) + "…", "context-process-" + command.ToString().ToLowerInvariant(),
                 ActionsAvailable() && (!singleOnly || snapshot.Count == 1), async () => {
@@ -260,6 +259,28 @@ public sealed partial class MainWindow
 
     [System.Runtime.InteropServices.LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
     private static partial nint FindWindow(string? className, string? windowName);
+
+    private async Task SetServiceStartTypeAsync(ServiceRow row, ServiceStartTypes.Choice choice)
+    {
+        if (serviceActionBusy || processActionBusy || runTaskOpen || shortcutsOpen) return;
+        serviceActionBusy = true; RefreshServiceActions();
+        try {
+            if (choice == ServiceStartTypes.Choice.Disabled) {
+                var confirm = Appearance.Dialog(new ContentDialog {
+                    Title = Loc.F("Zakázat službu {0}?", row.Title), XamlRoot = root.XamlRoot,
+                    Content = ServiceActionText(Loc.T("Windows ji pak nespustí ani na žádost jiných služeb nebo aplikací. Typ spouštění jde později vrátit."), 0xe9eef0),
+                    PrimaryButtonText = Loc.T("Zakázat"), CloseButtonText = Loc.T("Zrušit"), DefaultButton = ContentDialogButton.Close
+                });
+                if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+            }
+            uint error = await Task.Run(() => ServiceStartTypes.Change(row.Name, choice));
+            if (error == 5 && !RunningElevated) {
+                await OfferRestartElevatedAsync(Loc.F("Typ spouštění služby „{0}“ může změnit jen správce.", row.Title)); return;
+            }
+            Note(error == 0 ? Loc.F("Služba {0} se teď spouští: {1}", row.Title, ServiceStartTypes.Text(choice))
+                : Loc.F("Typ spouštění nelze změnit: {0}", new System.ComponentModel.Win32Exception((int)error).Message));
+        } finally { serviceActionBusy = false; RefreshServiceActions(); }
+    }
 
     private bool CopyText(string text)
     {
@@ -397,6 +418,16 @@ public sealed partial class MainWindow
                 && ReferenceEquals(servicesModel?.Host(model), host)) InvokeContextButton(serviceHost);
         }));
         menu.Items.Add(new MenuFlyoutSeparator());
+        var startType = new MenuFlyoutSubItem { Text = Loc.T("Typ spouštění") };
+        AutomationProperties.SetAutomationId(startType, "context-service-start-type");
+        var current = ServiceStartTypes.Of(row.Config);
+        foreach (var choice in new[] { ServiceStartTypes.Choice.Automatic, ServiceStartTypes.Choice.AutomaticDelayed, ServiceStartTypes.Choice.Manual, ServiceStartTypes.Choice.Disabled }) {
+            var item = new ToggleMenuFlyoutItem { Text = ServiceStartTypes.Text(choice), IsChecked = current == choice, IsEnabled = current is not null && !serviceActionBusy };
+            AutomationProperties.SetAutomationId(item, "context-service-start-" + choice.ToString().ToLowerInvariant());
+            item.Click += async (_, _) => { item.IsChecked = current == choice; if (Current() && current != choice) await SetServiceStartTypeAsync(row, choice); };
+            startType.Items.Add(item);
+        }
+        menu.Items.Add(startType);
         menu.Items.Add(ContextItem(Loc.T("Kopírovat název"), "context-service-copy", true, () => CopyText(row.Name)));
         menu.Items.Add(ContextItem(Loc.T("Otevřít Služby Windows"), "context-service-console", true, () => ShellOpen("services.msc")));
         ShowContextMenu(menu, serviceList, args);
@@ -433,9 +464,15 @@ public sealed partial class MainWindow
         menu.Items.Add(ContextItem(paused ? Loc.T("Pokračovat ve sběru") : Loc.T("Pozastavit sběr"), "context-performance-pause", pause.IsEnabled, () => {
             if (Current() && model.Paused == paused) InvokeContextButton(pause);
         }));
-        menu.Items.Add(ContextItem(refresh == 1000 ? Loc.T("Obnovovat každých 250 ms") : Loc.T("Obnovovat každou 1 s"), "context-performance-refresh", interval.IsEnabled, () => {
-            if (Current() && model.Interval == refresh) InvokeContextButton(interval);
-        }));
+        var speed = new MenuFlyoutSubItem { Text = Loc.T("Rychlost obnovy"), IsEnabled = interval.IsEnabled };
+        AutomationProperties.SetAutomationId(speed, "context-performance-refresh");
+        foreach (uint value in RefreshIntervals) {
+            var item = new ToggleMenuFlyoutItem { Text = IntervalText(value), IsChecked = refresh == value };
+            AutomationProperties.SetAutomationId(item, "context-performance-refresh-" + value);
+            item.Click += (_, _) => { if (Current()) SetRefreshInterval(value); };
+            speed.Items.Add(item);
+        }
+        menu.Items.Add(speed);
         menu.Items.Add(new MenuFlyoutSeparator());
         var range = new MenuFlyoutSubItem { Text = Loc.T("Časové okno") };
         foreach (int seconds in new[] { 60, 600 }) {
@@ -472,6 +509,10 @@ public sealed partial class MainWindow
             if (Current() && performanceTimeline.State == timeline) performanceTimeline.Clear();
         }));
         menu.Items.Add(new MenuFlyoutSeparator());
+        var summary = new ToggleMenuFlyoutItem { Text = Loc.T("Souhrnné zobrazení"), IsChecked = compactView };
+        AutomationProperties.SetAutomationId(summary, "context-performance-summary");
+        summary.Click += (_, _) => SetCompactView(!compactView);
+        menu.Items.Add(summary);
         menu.Items.Add(ContextItem(Loc.T("Kopírovat hodnoty"), "context-performance-copy", true, () => {
             if (!Current()) return;
             var text = new System.Text.StringBuilder(resourceTitle.Text).Append('\t').Append(resourceValue.Text);

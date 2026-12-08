@@ -118,6 +118,26 @@ int main() {
             require(records[0].counters.workingSetBytes == 4096 && records[0].counters.privateBytes == 8192, "Working set and private memory were confused");
             require(records[0].sessionId == 3, "Session identifier was lost");
         }},
+        {"suspended only when every thread waits suspended", [] {
+            auto parse = [](
+std::initializer_list<std::pair<KTHREAD_STATE, KWAIT_REASON>> states) {
+                const std::size_t threads = offsetof(SYSTEM_PROCESS_INFORMATION, Threads);
+                NativeEntry entry;
+                entry.bytes.resize(threads + states.size() * sizeof(SYSTEM_THREAD_INFORMATION) + 64);
+                std::size_t index = 0;
+                for (const auto& [state, reason] : states) {
+                    SYSTEM_THREAD_INFORMATION thread{}; thread.ThreadState = state; thread.WaitReason = reason;
+                    std::memcpy(entry.bytes.data() + threads + index++ * sizeof(thread), &thread, sizeof(thread));
+                }
+                entry.named(L"s.exe", threads + states.size() * sizeof(SYSTEM_THREAD_INFORMATION));
+                entry.set([&](auto& raw) { raw.UniqueProcessId = reinterpret_cast<HANDLE>(42); raw.NumberOfThreads = static_cast<ULONG>(states.size()); });
+                return nks::parseProcesses(entry.bytes, {}).front().counters.flags;
+            };
+            require(parse({{Waiting, Suspended}, {Waiting, Suspended}}) == nks::processSuspended, "A fully suspended process was not marked");
+            require(parse({{Waiting, Suspended}, {Running, Executive}}) == 0, "A running thread did not clear the suspended mark");
+            require(parse({{Waiting, UserRequest}}) == 0, "An ordinary wait was taken for a suspension");
+            require(parse({}) == 0, "A process without threads was marked suspended");
+        }},
         {"truncated fixed header", [] { try { (void)nks::parseProcesses({}, {}); } catch (const std::runtime_error&) { return; } throw std::runtime_error("Empty buffer accepted"); }},
         {"next offset inside header", [] { rejected([](auto& e) { e.set([](auto& r) { r.NextEntryOffset = 8; }); }); }},
         {"next offset outside buffer", [] { rejected([](auto& e) { e.set([](auto& r) { r.NextEntryOffset = 0xfffffff8; }); }); }},

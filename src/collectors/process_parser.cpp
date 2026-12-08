@@ -65,6 +65,14 @@ std::vector<ProcessRecord> parseProcesses(std::span<const std::byte> buffer, Boo
             static_cast<std::uint64_t>(raw.ReadTransferCount.QuadPart),
             static_cast<std::uint64_t>(raw.WriteTransferCount.QuadPart), raw.WorkingSetSize,
             raw.PrivatePageCount, raw.NumberOfThreads, raw.HandleCount};
+        // A process counts as suspended only when it has threads and every one of them waits suspended.
+        bool suspended = raw.NumberOfThreads != 0 && pid != 0;
+        for (ULONG i = 0; suspended && i < raw.NumberOfThreads; ++i) {
+            SYSTEM_THREAD_INFORMATION thread{};
+            std::memcpy(&thread, buffer.data() + offset + fixedSize + i * sizeof(SYSTEM_THREAD_INFORMATION), sizeof(thread));
+            suspended = thread.ThreadState == Waiting && thread.WaitReason == Suspended;
+        }
+        if (suspended) record.counters.flags |= processSuspended;
         records.push_back(std::move(record));
         if (!raw.NextEntryOffset)
             return records;

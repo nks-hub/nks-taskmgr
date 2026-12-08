@@ -22,15 +22,13 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(processActionsButton, Loc.T("Akce s vybranými živými procesy"));
         AutomationProperties.SetAutomationId(processActionsButton, "process-actions");
         var menu = new MenuFlyout();
-        foreach (var command in new[] { ProcessActionCommand.CloseWindows, ProcessActionCommand.Terminate, ProcessActionCommand.TerminateTree,
-            ProcessActionCommand.Suspend, ProcessActionCommand.Resume, ProcessActionCommand.Priority, ProcessActionCommand.Affinity, ProcessActionCommand.CpuSets }) {
+        foreach (var command in MenuActions) {
             var item = new MenuFlyoutItem { Text = ActionTitle(command) + "…" };
             item.Click += async (_, _) => await StartProcessActionAsync(command); menu.Items.Add(item);
         }
         processActionsButton.Flyout = menu;
         var administrator = new MenuFlyoutSubItem { Text = Loc.T("Se zvýšenými právy správce") };
-        foreach (var command in new[] { ProcessActionCommand.CloseWindows, ProcessActionCommand.Terminate, ProcessActionCommand.TerminateTree,
-            ProcessActionCommand.Suspend, ProcessActionCommand.Resume, ProcessActionCommand.Priority, ProcessActionCommand.Affinity, ProcessActionCommand.CpuSets }) {
+        foreach (var command in MenuActions) {
             var item = new MenuFlyoutItem { Text = Loc.F("{0} jako správce…", ActionTitle(command)) };
             item.Click += async (_, _) => await StartProcessActionAsync(command, elevated: true); administrator.Items.Add(item);
         }
@@ -39,6 +37,10 @@ public sealed partial class MainWindow
             processActionsClosed = true; processActionOperation?.Cancel(); processActionDialog?.Hide(); processActionsClient.Dispose(); elevationBrokerClient.Dispose();
         };
     }
+
+    /// <summary>The process commands of the Akce button and the row menu, in menu order.</summary>
+    private static readonly ProcessActionCommand[] MenuActions = [ProcessActionCommand.CloseWindows, ProcessActionCommand.Terminate, ProcessActionCommand.TerminateTree,
+        ProcessActionCommand.Suspend, ProcessActionCommand.Resume, ProcessActionCommand.Priority, ProcessActionCommand.Efficiency, ProcessActionCommand.Affinity, ProcessActionCommand.CpuSets];
 
     private ProcessRow[] ActionSelection() => processList.SelectedItems.OfType<ProcessSlot>().Select(slot => slot.Row).ToArray();
     private bool Actionable(ProcessRow row) => model.IsCurrent(row) && !row.Stale && !row.Key.Boot.IsEmpty
@@ -65,33 +67,42 @@ public sealed partial class MainWindow
 
     private async Task StartProcessActionAsync(ProcessActionCommand command, bool elevated = false)
     {
-        if (processActionBusy || processActionsClosed) return;
+        // A setting that could not even be read without elevation is offered once more through the elevation broker.
+        if (await RunProcessActionAsync(command, elevated) && !processActionsClosed) await RunProcessActionAsync(command, true);
+    }
+
+    /// <summary>Runs one process command; true when the user asked to repeat it with administrator rights.</summary>
+    private async Task<bool> RunProcessActionAsync(ProcessActionCommand command, bool elevated)
+    {
+        if (processActionBusy || processActionsClosed) return false;
         var rows = ActionSelection();
-        if (rows.Length is < 1 or > 64 || !rows.All(Actionable)) return;
+        if (rows.Length is < 1 or > 64 || !rows.All(Actionable)) return false;
         processActionBusy = true; processActionTargets = rows;
         using var operation = new CancellationTokenSource(); processActionOperation = operation; RefreshProcessActions();
         try {
             if (command == ProcessActionCommand.TerminateTree && rows.Length != 1) {
-                await ActionMessageAsync(Loc.T("Ukončit strom procesů"), rows, Loc.T("Vyberte jeden živý kořen. Potomky znovu zjistí a ověří pracovník.")); return;
+                await ActionMessageAsync(Loc.T("Ukončit strom procesů"), rows, Loc.T("Vyberte jeden živý kořen. Potomky znovu zjistí a ověří pracovník.")); return false;
             }
             if (command is ProcessActionCommand.Affinity or ProcessActionCommand.CpuSets && rows.Length != 1) {
-                await ActionMessageAsync(ActionTitle(command), rows, Loc.T("Vyberte jeden proces. Každý proces má vlastní přiřazení procesorů.")); return;
+                await ActionMessageAsync(ActionTitle(command), rows, Loc.T("Vyberte jeden proces. Každý proces má vlastní přiřazení procesorů.")); return false;
             }
             ProcessActionsBatch? query = null;
-            if (command is ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.CpuSets) {
+            if (command is ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.CpuSets or ProcessActionCommand.Efficiency) {
                 bool cpuSets = command == ProcessActionCommand.CpuSets;
                 footer.Text = cpuSets ? Loc.T("Načítám výchozí CPU sets a dostupné logické procesory…") : Loc.T("Načítám současnou prioritu a spřažení vybraných procesů…");
                 query = await ExecuteActionRequestAsync(ActionRequest(cpuSets ? ProcessActionCommand.QueryCpuSets : ProcessActionCommand.Query, rows), elevated, operation.Token);
                 if (query.Frame != (cpuSets ? ProcessActionFrame.CpuSets : ProcessActionFrame.Results)
                     || query.Results.Any(row => row.Outcome != ProcessActionOutcome.Inspected) || cpuSets && query.CpuSets?.Valid != true) {
-                    await ActionResultsAsync(Loc.T("Nastavení procesu není dostupné"), rows, query); return;
+                    bool refused = !elevated && !RunningElevated && query.Frame == ProcessActionFrame.Results
+                        && query.Results.Any(item => item.Reason is ProcessActionReason.OwnerMismatch or ProcessActionReason.AccessDenied);
+                    return await ActionResultsAsync(Loc.T("Nastavení procesu není dostupné"), rows, query, refused);
                 }
             }
-            if (!ActionSelectionUnchanged(rows) || operation.IsCancellationRequested) return;
+            if (!ActionSelectionUnchanged(rows) || operation.IsCancellationRequested) return false;
             var request = await ConfirmProcessActionAsync(command, rows, query);
-            if (request is null || processActionsClosed) return;
+            if (request is null || processActionsClosed) return false;
             if (!ActionSelectionUnchanged(rows) || operation.IsCancellationRequested) {
-                await ActionMessageAsync(Loc.T("Výběr se změnil"), rows, Loc.T("Akce nebyla odeslána. Vyberte znovu živý proces.")); return;
+                await ActionMessageAsync(Loc.T("Výběr se změnil"), rows, Loc.T("Akce nebyla odeslána. Vyberte znovu živý proces.")); return false;
             }
             await ExecuteProcessActionAsync(request, rows, operation, elevated);
         } catch (Exception error) when (error is IOException or InvalidDataException or TimeoutException or OperationCanceledException) {
@@ -101,6 +112,7 @@ public sealed partial class MainWindow
             processActionOperation = null; processActionTargets = []; processActionDialog = null; processActionInputReady = null;
             processActionBusy = processActionDispatched = false; if (!processActionsClosed) RefreshProcessActions();
         }
+        return false;
     }
 
     private static ProcessActionsRequest ActionRequest(ProcessActionCommand command, ProcessRow[] rows, ulong argument = 0, uint group = 0)
@@ -129,6 +141,18 @@ public sealed partial class MainWindow
             priority.SelectedItem = priority.Items.OfType<ActionPriority>().FirstOrDefault(option => option.Value == current);
             AutomationProperties.SetName(priority, Loc.T("Nová priorita procesu")); content.Children.Add(priority);
             content.Children.Add(ActionText(Loc.T("Vysoká priorita může omezit odezvu ostatních aplikací.")));
+        } else if (command == ProcessActionCommand.Efficiency) {
+            priority = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
+            var on = new ActionPriority(1, Loc.T("Zapnout")); var off = new ActionPriority(0, Loc.T("Vypnout"));
+            priority.Items.Add(on); priority.Items.Add(off);
+            foreach (var result in query!.Results) {
+                var name = rows.First(row => row.Key == result.Target.Key);
+                content.Children.Add(ActionText(Loc.F("{0}: režim efektivity {1}", ActionTargetName(name), !result.Flags.HasFlag(ProcessActionFlags.EfficiencyAvailable)
+                    ? Loc.T("nezjištěn") : result.Flags.HasFlag(ProcessActionFlags.EfficiencyOn) ? Loc.T("zapnutý") : Loc.T("vypnutý"))));
+            }
+            // The choice starts at the opposite of the current state, which is what the user usually wants.
+            priority.SelectedItem = query.Results.All(result => result.Flags.HasFlag(ProcessActionFlags.EfficiencyOn)) ? off : on;
+            AutomationProperties.SetName(priority, Loc.T("Režim efektivity")); content.Children.Add(priority);
         } else if (command == ProcessActionCommand.Affinity) {
             var result = query!.Results[0];
             if (!result.Flags.HasFlag(ProcessActionFlags.AffinityAvailable)) {
@@ -225,7 +249,7 @@ public sealed partial class MainWindow
     {
         if (result.Frame != ProcessActionFrame.Results || result.Error != 0 || result.Results.Length != rows.Length
             || result.Command is not (ProcessActionCommand.Terminate or ProcessActionCommand.Suspend or ProcessActionCommand.Resume
-                or ProcessActionCommand.Priority or ProcessActionCommand.Affinity)) return false;
+                or ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.Efficiency)) return false;
         bool pending = false;
         foreach (var item in result.Results) {
             bool requested = result.Command == ProcessActionCommand.Terminate && item.Outcome == ProcessActionOutcome.TerminationRequested;
@@ -233,7 +257,8 @@ public sealed partial class MainWindow
             bool exited = result.Command == ProcessActionCommand.Terminate && item.Outcome == ProcessActionOutcome.AlreadyExited;
             if (item.Outcome != ProcessActionOutcome.Applied && !requested && !accepted && !exited) return false;
             if (item.Error != 0 || item.NtStatus != 0 || item.Reason is not (ProcessActionReason.None or ProcessActionReason.AlreadySame)) return false;
-            if (item.Flags.HasFlag(ProcessActionFlags.MayHaveApplied) && !requested) return false;
+            // A change confirmed by reading it back is done even though the request could have applied before the confirmation.
+            if (item.Flags.HasFlag(ProcessActionFlags.MayHaveApplied) && !requested && !item.Flags.HasFlag(ProcessActionFlags.EffectConfirmed)) return false;
             pending |= requested;
         }
         for (int wait = 0; pending && wait < 30 && !processActionsClosed; ++wait) {
@@ -251,11 +276,15 @@ public sealed partial class MainWindow
         processActionDialog = ActionDialog(title, content); await processActionDialog.ShowAsync(); processActionDialog = null;
     }
 
-    private async Task ActionResultsAsync(string title, ProcessRow[] rows, ProcessActionsBatch result)
+    /// <summary>Shows the results; true when <paramref name="offerElevation"/> added the retry button and the user chose it.</summary>
+    private async Task<bool> ActionResultsAsync(string title, ProcessRow[] rows, ProcessActionsBatch result, bool offerElevation = false)
     {
-        if (processActionsClosed) return;
+        if (processActionsClosed) return false;
         var content = new StackPanel { Spacing = 10 }; AddActionResults(content, rows, result);
-        processActionDialog = ActionDialog(title, content); await processActionDialog.ShowAsync(); processActionDialog = null;
+        processActionDialog = ActionDialog(title, content);
+        if (offerElevation) processActionDialog.PrimaryButtonText = Loc.T("Zkusit jako správce");
+        bool retry = await processActionDialog.ShowAsync() == ContentDialogResult.Primary; processActionDialog = null;
+        return retry && offerElevation;
     }
 
     private ContentDialog ActionDialog(string title, StackPanel content) => Appearance.Dialog(new ContentDialog {
@@ -278,6 +307,7 @@ public sealed partial class MainWindow
         ProcessActionCommand.TerminateTree => Loc.T("Ukončit strom procesů"),
         ProcessActionCommand.Suspend => Loc.T("Pozastavit proces"), ProcessActionCommand.Resume => Loc.T("Obnovit běh procesu"),
         ProcessActionCommand.Priority => Loc.T("Změnit prioritu"), ProcessActionCommand.Affinity => Loc.T("Spřažení procesorů"),
+        ProcessActionCommand.Efficiency => Loc.T("Režim efektivity"),
         ProcessActionCommand.CpuSets or ProcessActionCommand.QueryCpuSets => Loc.T("Výchozí CPU sets"),
         ProcessActionCommand.CloseHandle => Loc.T("Zavřít handle v procesu"),
         ProcessActionCommand.TaskManager => Loc.T("Správce úloh Windows"), _ => Loc.T("Nastavení procesu")
@@ -290,6 +320,7 @@ public sealed partial class MainWindow
         ProcessActionCommand.Resume => Loc.T("Požádá systém o obnovení procesu. Výsledek nezaručuje běh všech vláken pozastavených jinými nástroji."),
         ProcessActionCommand.Priority => Loc.T("Nastaví prioritu plánování času CPU u vybraných procesů. Priorita V reálném čase není v nabídce."),
         ProcessActionCommand.Affinity => Loc.T("Omezí proces na vybrané logické procesory v jediné skupině."),
+        ProcessActionCommand.Efficiency => Loc.T("Režim efektivity sníží prioritu procesu a požádá Windows o úsporné plánování (EcoQoS), jako Správce úloh. Vypnutí vrátí normální prioritu."),
         ProcessActionCommand.CpuSets => Loc.T("Nastaví výchozí výběr logických procesorů i napříč skupinami. Výslovné volby jednotlivých vláken a pevné spřažení mají přednost. Potvrzení nastavení neříká, na kterém procesoru vlákno skutečně běží."), _ => ""
     };
     private static string WindowsError(uint error) => error == 0 ? "" : " Windows " + error + " (0x" + error.ToString("X8") + ").";
@@ -328,7 +359,8 @@ public sealed partial class MainWindow
         if (result.Reason != ProcessActionReason.None) text += " " + ActionReasonText(result.Reason);
         text += WindowsError(result.Error);
         if (result.NtStatus != 0) text += " NTSTATUS 0x" + unchecked((uint)result.NtStatus).ToString("X8") + ".";
-        if (result.Flags.HasFlag(ProcessActionFlags.MayHaveApplied) && result.Outcome != ProcessActionOutcome.Unverified) text += " " + Loc.T("Akce se mohla provést.");
+        if (result.Flags.HasFlag(ProcessActionFlags.MayHaveApplied) && result.Outcome != ProcessActionOutcome.Unverified
+            && !result.Flags.HasFlag(ProcessActionFlags.EffectConfirmed)) text += " " + Loc.T("Akce se mohla provést.");
         if (command == ProcessActionCommand.CloseWindows) text += " " + Loc.F("Odesláno oknům: {0}, chyby odeslání: {1}.", result.WindowsPosted, result.WindowsFailed);
         return text;
     }

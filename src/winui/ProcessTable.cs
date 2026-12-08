@@ -342,7 +342,7 @@ public sealed partial class ProcessNameCell : Grid
     }
     private void UpdateLabel()
     {
-        string text = row is null ? "" : row.Name + (row.Ended ? Loc.T(" · ukončeno") : row.Stale ? Loc.T(" · zastaralé") : "");
+        string text = row is null ? "" : row.Name + row.StatusSuffix;
         if (name.Text != text) name.Text = text;
         double opacity = row?.HasChildren == true ? 1 : 0;
         if (branch.Opacity != opacity) branch.Opacity = opacity;

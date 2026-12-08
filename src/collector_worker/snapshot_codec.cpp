@@ -52,13 +52,17 @@ ProcessIdentity identity(Reader& in) {
 void counters(Writer& out, const ProcessCounters& value) {
     out.number(value.kernel100ns); out.number(value.user100ns); out.number(value.readIoBytes); out.number(value.writeIoBytes);
     out.number(value.workingSetBytes); out.number(value.privateBytes); out.number(value.threads); out.number(value.handles);
+    out.number(value.flags);
 }
 ProcessCounters counters(Reader& in) {
     ProcessCounters value;
     value.kernel100ns = in.number<std::uint64_t>(); value.user100ns = in.number<std::uint64_t>();
     value.readIoBytes = in.number<std::uint64_t>(); value.writeIoBytes = in.number<std::uint64_t>();
     value.workingSetBytes = in.number<std::uint64_t>(); value.privateBytes = in.number<std::uint64_t>();
-    value.threads = in.number<std::uint32_t>(); value.handles = in.number<std::uint32_t>(); return value;
+    value.threads = in.number<std::uint32_t>(); value.handles = in.number<std::uint32_t>();
+    value.flags = in.number<std::uint32_t>();
+    if (value.flags & ~processSuspended) throw std::invalid_argument("Unknown process flags");
+    return value;
 }
 void memory(Writer& out, const SystemMemory& value) {
     out.number(value.physicalBytes); out.number(value.availableBytes); out.number(value.committedBytes); out.number(value.commitLimitBytes);

@@ -2,7 +2,8 @@ using System.Runtime.InteropServices;
 
 namespace NksTaskMgr.Native;
 
-public enum StartupSource : uint { UserRun, UserRunOnce, MachineRun, MachineRunOnce, MachineRun32, MachineRunOnce32, UserFolder, CommonFolder }
+/// <summary>ScheduledTask comes from Task Scheduler; PackagedApp is read by the UI from the packages of the current user.</summary>
+public enum StartupSource : uint { UserRun, UserRunOnce, MachineRun, MachineRunOnce, MachineRun32, MachineRunOnce32, UserFolder, CommonFolder, ScheduledTask, PackagedApp }
 public enum StartupState : uint { Enabled, Disabled, RunOnce }
 
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -37,7 +38,7 @@ public static partial class NativeStartup
             var result = new StartupEntry[view.ItemCount];
             for (int i = 0; i < result.Length; ++i) {
                 var item = view.Items[i];
-                if (item.Source > StartupSource.CommonFolder || item.State > StartupState.RunOnce) throw new NativeMonitorException(NativeResult.AbiMismatch);
+                if (item.Source > StartupSource.ScheduledTask || item.State > StartupState.RunOnce) throw new NativeMonitorException(NativeResult.AbiMismatch);
                 result[i] = new(item.Source, item.State, item.ChangedFileTime, item.Name.Copy(), item.Command.Copy(), item.Location.Copy(), item.Target.Copy());
             }
             return result;

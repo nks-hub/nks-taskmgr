@@ -8,7 +8,10 @@ internal readonly record struct NetworkTotals(ulong ReceivedBytes, ulong SentByt
 
 public sealed partial class MonitorModel : IDisposable
 {
-    internal const long StaleAfterNs = 3_000_000_000;
+    /// <summary>Data older than three refresh intervals, and at least three seconds, counts as stale.</summary>
+    internal static long StaleAfterNs { get; private set; } = 3_000_000_000;
+    /// <summary>Samples further apart than this break the chart line.</summary>
+    internal static long GapAfterNs { get; private set; } = 2_500_000_000;
     private readonly NativeMonitor monitor = NativeMonitor.Open();
     private readonly Dictionary<ProcessKey, ProcessRow> processes = [];
     private readonly Dictionary<string, ResourceRow> resources = new(StringComparer.Ordinal);
@@ -83,7 +86,11 @@ public sealed partial class MonitorModel : IDisposable
         Rebuild(true);
         foreach (var row in VisibleProcesses) row.NotifyUpdated();
     }
-    public void SetInterval(uint value) { monitor.SetInterval(value); Interval = value; }
+    public void SetInterval(uint value)
+    {
+        monitor.SetInterval(value); Interval = value;
+        StaleAfterNs = Math.Max(3_000_000_000L, 3L * value * 1_000_000); GapAfterNs = Math.Max(2_500_000_000L, 5L * value * 500_000);
+    }
     public bool Background { get; private set; }
     public void SetBackground(bool value) { if (Background == value) return; monitor.SetBackground(value); Background = value; }
     public void SetQuery(string value) { held = false; query = value; Rebuild(true); }

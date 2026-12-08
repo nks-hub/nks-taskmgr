@@ -246,8 +246,8 @@ public sealed partial class MainWindow
             userProcessItems[row.Key] = line = new GroupLine(session, row, row);
         }
         string disk = DiskText(row, out double diskValue);
-        line.Set("", row.Name, "", row.CpuText, Display.Bytes(row.WorkingBytes), MemoryTip(Loc.T("Pracovní sada"), row.WorkingBytes, row.PrivateBytes),
-            disk, row.NetworkText, $"{row.Name} · PID {row.PidText}" + NetworkTip([row]), $"{row.Name}, PID {row.PidText}");
+        line.Set("", row.Name + row.StatusSuffix, "", row.CpuText, Display.Bytes(row.WorkingBytes), MemoryTip(Loc.T("Pracovní sada"), row.WorkingBytes, row.PrivateBytes),
+            disk, row.NetworkText, $"{row.Name} · PID {row.PidText}" + NetworkTip([row]), $"{row.Name}{row.StatusSuffix}, PID {row.PidText}");
         line.SetSort(row.Name, row.Cpu.State == SampleState.Valid ? row.Cpu.Value : -1, row.WorkingBytes,
             diskValue, row.Network.SortValue);
         return line;

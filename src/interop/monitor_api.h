@@ -74,12 +74,15 @@ typedef struct NksMetric {
     uint32_t source;
 } NksMetric;
 
+#define NKS_PROCESS_SUSPENDED 1u
+
 typedef struct NksProcess {
     // Legacy wall-clock metadata. Use nks_frame_get_boot_data for identity.
     uint64_t boot_time;
     uint32_t pid, parent_pid;
     uint64_t generation;
-    uint32_t generation_kind, threads, handles, reserved;
+    // flags: NKS_PROCESS_SUSPENDED when every thread of the process waits suspended.
+    uint32_t generation_kind, threads, handles, flags;
     uint64_t working_set_bytes, private_bytes;
     uint64_t kernel_100ns, user_100ns, read_io_bytes, write_io_bytes;
     NksMetric cpu_percent, read_io_bytes_per_second, write_io_bytes_per_second;

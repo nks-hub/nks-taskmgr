@@ -112,7 +112,7 @@ void NksFrame::build()
         for (const auto& item : source.processes) {
             const auto& c = item.counters;
             processes.push_back({source.bootTime, item.identity.pid, item.parentPid, item.identity.generation,
-                static_cast<uint32_t>(item.identity.generationKind), c.threads, c.handles, 0,
+                static_cast<uint32_t>(item.identity.generationKind), c.threads, c.handles, c.flags,
                 c.workingSetBytes, c.privateBytes, c.kernel100ns, c.user100ns, c.readIoBytes, c.writeIoBytes,
                 metric(item.cpuPercent), metric(item.readIoBytesPerSecond), metric(item.writeIoBytesPerSecond), string(item.name)});
             processCreation.push_back({item.identity.pid, static_cast<uint32_t>(item.identity.generationKind), item.identity.generation,

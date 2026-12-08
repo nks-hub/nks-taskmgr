@@ -74,3 +74,48 @@ Kopírovat název	Copy name
 Kopírovat hodnoty	Copy values
 Kopírovat příkaz	Copy command
 Neodpovídá	Not responding
+Pozastavit nebo obnovit sběr hodnot	Pause or resume collecting values
+Zavřít okno podrobností nebo událostí, ukončit souhrnné zobrazení	Close the details or events window, leave the summary view
+Ukáže písmena pro přepnutí pohledu a otevření nastavení	Shows letters that switch the view and open the settings
+ · pozastaveno	 · suspended
+Typ spouštění služby „{0}“ může změnit jen správce.	Only an administrator can change the startup type of the service “{0}”.
+Služba {0} se teď spouští: {1}	Service {0} now starts: {1}
+Typ spouštění nelze změnit: {0}	The startup type cannot be changed: {0}
+Typ spouštění	Startup type
+Rychlost obnovy	Refresh speed
+Souhrnné zobrazení	Summary view
+Jak často se hodnoty obnovují: 250 ms, 1 s, 2 s nebo 5 s	How often the values refresh: 250 ms, 1 s, 2 s or 5 s
+Zastaví nebo znovu spustí obnovování hodnot (Ctrl+P); data se při pauze nesbírají	Stops or resumes the refresh of values (Ctrl+P); no data is collected while paused
+{0}: režim efektivity {1}	{0}: efficiency mode {1}
+nezjištěn	unknown
+zapnutý	on
+vypnutý	off
+Režim efektivity	Efficiency mode
+Režim efektivity sníží prioritu procesu a požádá Windows o úsporné plánování (EcoQoS), jako Správce úloh. Vypnutí vrátí normální prioritu.	Efficiency mode lowers the process priority and asks Windows for power-saving scheduling (EcoQoS), as Task Manager does. Turning it off restores normal priority.
+Zobrazit nadřazený proces v procesech	Show the parent process in Processes
+Nadřazený proces už neběží.	The parent process no longer runs.
+Žádný	None
+Vysoký	High
+Střední	Medium
+Nízký	Low
+Neměřeno	Not measured
+Naplánovaná úloha	Scheduled task
+Aplikace z obchodu	Store app
+Dopad	Impact
+Dopad měří Windows při přihlášení (čas CPU a čtení z disku). Číst ho může jen správce.	Windows measures the impact at sign-in (CPU time and disk reads). Only an administrator can read it.
+Dopad měří Windows při přihlášení; číst ho může jen správce.	Windows measures the impact at sign-in; only an administrator can read it.
+dopad {0}	impact {0}
+Stav určuje zásada organizace.	An organization policy sets the state.
+Plánovač úloh · {0}	Task Scheduler · {0}
+Balíček {0}	Package {0}
+Dopad na spuštění	Startup impact
+Položku „{0}“ může změnit jen správce.	Only an administrator can change the item “{0}”.
+Obnovit okno	Restore window
+Ukončit	Exit
+Ikonu v oznamovací oblasti se nepodařilo přidat.	The notification area icon could not be added.
+Souhrnné zobrazení: dvojklik na název zařízení nebo Esc vrátí celé okno.	Summary view: double-click the device name or press Esc to return to the full window.
+Při minimalizaci skrýt do oznamovací oblasti	Hide in the notification area when minimized
+Zakázat službu {0}?	Disable the service {0}?
+Windows ji pak nespustí ani na žádost jiných služeb nebo aplikací. Typ spouštění jde později vrátit.	Windows will then not start it even when other services or apps ask for it. The startup type can be changed back later.
+Zakázat	Disable
+Zapne nebo vypne spuštění tak, jak to dělá Windows; nic se nemaže.	Turns the startup on or off the way Windows does; nothing is deleted.

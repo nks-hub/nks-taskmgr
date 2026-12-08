@@ -33,6 +33,12 @@ public sealed partial class MainWindow
                         row.Created100ns, ExecuteActionRequestAsync, () => model.IsCurrent(row) ? row : null,
                         pid => model.Processes.FirstOrDefault(process => process.Key.Pid == pid)?.Name);
                     window.RequestElevation = () => _ = OfferRestartElevatedAsync(Loc.T("Podrobnosti procesů jiných uživatelů a systému vyžadují práva správce."));
+                    // A parent PID is only trusted while a process with it started no later than the child.
+                    window.RevealParent = pid => {
+                        if (model.Processes.FirstOrDefault(process => process.Key.Pid == pid && model.IsCurrent(process)
+                            && process.Created100ns != 0 && process.Created100ns <= row.Created100ns) is not { } parent) return false;
+                        RevealProcess(parent); Activate(); return true;
+                    };
                     processDetailsWindow = window;
                     window.Closed += (_, _) => { if (ReferenceEquals(processDetailsWindow, window)) processDetailsWindow = null; };
                 }

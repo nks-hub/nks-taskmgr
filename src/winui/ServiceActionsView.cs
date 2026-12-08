@@ -4,6 +4,54 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace NksTaskMgr.WinUI;
 
+/// <summary>Changes the start type of one service through the service control manager, as services.msc does.</summary>
+internal static partial class ServiceStartTypes
+{
+    internal enum Choice { Automatic, AutomaticDelayed, Manual, Disabled }
+
+    /// <summary>The choice that matches a service configuration, or null for boot, system or unreadable start types.</summary>
+    internal static Choice? Of(ServiceConfiguration config) => config.Error != 0 ? null : config.StartType switch {
+        2 => config.Delayed ? Choice.AutomaticDelayed : Choice.Automatic, 3 => Choice.Manual, 4 => Choice.Disabled, _ => null };
+
+    internal static string Text(Choice choice) => choice switch {
+        Choice.Automatic => Loc.T("Automaticky"), Choice.AutomaticDelayed => Loc.T("Automaticky (odloženě)"),
+        Choice.Manual => Loc.T("Ručně"), _ => Loc.T("Zakázáno") };
+
+    /// <summary>Returns zero or the Windows error; a standard user gets ERROR_ACCESS_DENIED for nearly every service.</summary>
+    internal static unsafe uint Change(string name, Choice choice)
+    {
+        nint manager = OpenSCManager(null, null, 0x0001);
+        if (manager == 0) return (uint)System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+        try {
+            nint service = OpenService(manager, name, 0x0002 | 0x0001);
+            if (service == 0) return (uint)System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+            try {
+                uint start = choice switch { Choice.Automatic or Choice.AutomaticDelayed => 2u, Choice.Manual => 3u, _ => 4u };
+                if (!ChangeServiceConfig(service, uint.MaxValue, start, uint.MaxValue, null, null, 0, null, null, null, null))
+                    return (uint)System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+                if (start != 2) return 0;
+                int delayed = choice == Choice.AutomaticDelayed ? 1 : 0;
+                return ChangeServiceConfig2(service, 3, &delayed) ? 0 : (uint)System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+            } finally { CloseServiceHandle(service); }
+        } finally { CloseServiceHandle(manager); }
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("advapi32.dll", EntryPoint = "OpenSCManagerW", SetLastError = true, StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
+    private static partial nint OpenSCManager(string? machine, string? database, uint access);
+    [System.Runtime.InteropServices.LibraryImport("advapi32.dll", EntryPoint = "OpenServiceW", SetLastError = true, StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
+    private static partial nint OpenService(nint manager, string name, uint access);
+    [System.Runtime.InteropServices.LibraryImport("advapi32.dll", EntryPoint = "ChangeServiceConfigW", SetLastError = true, StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool ChangeServiceConfig(nint service, uint type, uint start, uint errorControl, string? path, string? group, nint tag,
+        string? dependencies, string? account, string? password, string? display);
+    [System.Runtime.InteropServices.LibraryImport("advapi32.dll", EntryPoint = "ChangeServiceConfig2W", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static unsafe partial bool ChangeServiceConfig2(nint service, uint level, void* info);
+    [System.Runtime.InteropServices.LibraryImport("advapi32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool CloseServiceHandle(nint handle);
+}
+
 public sealed partial class MainWindow
 {
     private readonly Button serviceActionsButton = Button(Loc.T("Akce"));

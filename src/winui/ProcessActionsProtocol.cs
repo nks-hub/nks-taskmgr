@@ -5,7 +5,7 @@ using NksTaskMgr.Native;
 
 namespace NksTaskMgr.WinUI;
 
-internal enum ProcessActionCommand : ushort { Query, CloseWindows, Terminate, Suspend, Resume, Priority, Affinity, TerminateTree, QueryCpuSets, CpuSets, CloseHandle, TaskManager }
+internal enum ProcessActionCommand : ushort { Query, CloseWindows, Terminate, Suspend, Resume, Priority, Affinity, TerminateTree, QueryCpuSets, CpuSets, CloseHandle, TaskManager, Efficiency }
 internal enum ProcessActionFrame : uint { Accepted, Results, Rejected, Failed, TreePlan, TreeResults, CpuSets }
 internal enum ProcessActionOutcome : uint {
     Inspected, Applied, CloseRequested, TerminationRequested, NativeRequestAccepted, Refused,
@@ -20,7 +20,8 @@ internal enum ProcessActionReason : uint {
 [Flags]
 internal enum ProcessActionFlags : uint {
     IdentityVerified = 1, AliveBefore = 2, AliveAfter = 4, ExitedAfter = 8,
-    PriorityAvailable = 16, AffinityAvailable = 32, EffectConfirmed = 64, MayHaveApplied = 128, ObjectMatched = 256
+    PriorityAvailable = 16, AffinityAvailable = 32, EffectConfirmed = 64, MayHaveApplied = 128, ObjectMatched = 256,
+    EfficiencyAvailable = 512, EfficiencyOn = 1024
 }
 // Name null leaves the object name unchecked; an empty name requires an unnamed object.
 internal sealed record ProcessHandleSpec(ulong Value, uint GrantedAccess, uint TypeIndex, string Type, string? Name, ProcessHandleFingerprint Fingerprint);
@@ -53,7 +54,8 @@ internal static partial class ProcessActionsProtocol
                 throw new ArgumentException(Loc.T("Náhrada Správce úloh vyžaduje jediný cíl, volbu 1 nebo 2 a žádnou skupinu."), nameof(request));
         } else if (request.CpuSets is not null) throw new ArgumentException(Loc.T("Výběr CPU sets nepatří k této akci."), nameof(request));
         if (request.Handle is not null) throw new ArgumentException(Loc.T("Handle nepatří k této akci."), nameof(request));
-        if (request.Command != ProcessActionCommand.TaskManager && (ushort)request.Command > (ushort)ProcessActionCommand.TerminateTree || request.Targets.Length is < 1 or > 64)
+        if (request.Command is not (ProcessActionCommand.TaskManager or ProcessActionCommand.Efficiency) && (ushort)request.Command > (ushort)ProcessActionCommand.TerminateTree
+            || request.Targets.Length is < 1 or > 64)
             throw new ArgumentException(Loc.T("Akce vyžaduje 1 až 64 vybraných procesů."), nameof(request));
         if (request.Command == ProcessActionCommand.TerminateTree && request.Targets.Length != 1)
             throw new ArgumentException(Loc.T("Ukončení stromu vyžaduje jeden potvrzený kořen."), nameof(request));
@@ -61,7 +63,8 @@ internal static partial class ProcessActionsProtocol
             if (request.Targets.Length != 1 || request.Argument == 0 || request.Group > ushort.MaxValue)
                 throw new ArgumentException(Loc.T("Spřažení vyžaduje jeden proces, neprázdnou masku a jednu skupinu procesorů."), nameof(request));
         } else if (request.Command != ProcessActionCommand.TaskManager && (request.Group != 0 || (request.Command == ProcessActionCommand.Priority
-            ? !PriorityAllowed(request.Argument) : request.Argument != 0))) throw new ArgumentException(Loc.T("Neplatná hodnota akce."), nameof(request));
+            ? !PriorityAllowed(request.Argument) : request.Command == ProcessActionCommand.Efficiency ? request.Argument > 1 : request.Argument != 0)))
+            throw new ArgumentException(Loc.T("Neplatná hodnota akce."), nameof(request));
         var bytes = new byte[64 + 48 * request.Targets.Length];
         BinaryPrimitives.WriteUInt32LittleEndian(bytes, Magic);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), 1);
@@ -117,7 +120,8 @@ internal static partial class ProcessActionsProtocol
             if (!row[..40].SequenceEqual(expected[..40]) || UInt(row, 108) != 0 || (uint)outcome > (uint)ProcessActionOutcome.Unverified
                 || (uint)reason > (uint)ProcessActionReason.NativeUnavailable && !(command == ProcessActionCommand.CloseHandle
                     && reason is >= ProcessActionReason.HandleMissing and <= ProcessActionReason.HandleProtected)
-                || ((uint)flags & ~(command == ProcessActionCommand.CloseHandle ? 511u : 255u)) != 0
+                || ((uint)flags & ~(command == ProcessActionCommand.CloseHandle ? 511u : 255u) & ~1536u) != 0
+                || flags.HasFlag(ProcessActionFlags.EfficiencyOn) && !flags.HasFlag(ProcessActionFlags.EfficiencyAvailable)
                 || flags.HasFlag(ProcessActionFlags.ObjectMatched) && outcome != ProcessActionOutcome.Applied
                 || flags.HasFlag(ProcessActionFlags.AliveAfter) && flags.HasFlag(ProcessActionFlags.ExitedAfter)
                 || flags.HasFlag(ProcessActionFlags.IdentityVerified) && ULong(row, 40) != ULong(expected, 32)
@@ -133,7 +137,7 @@ internal static partial class ProcessActionsProtocol
                 || outcome is ProcessActionOutcome.CloseRequested or ProcessActionOutcome.TerminationRequested or ProcessActionOutcome.NativeRequestAccepted
                     && (flags & (ProcessActionFlags.IdentityVerified | ProcessActionFlags.AliveBefore | ProcessActionFlags.MayHaveApplied))
                         != (ProcessActionFlags.IdentityVerified | ProcessActionFlags.AliveBefore | ProcessActionFlags.MayHaveApplied)
-                || outcome == ProcessActionOutcome.Applied && (command is not (ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.Terminate or ProcessActionCommand.CpuSets or ProcessActionCommand.CloseHandle or ProcessActionCommand.TaskManager)
+                || outcome == ProcessActionOutcome.Applied && (command is not (ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.Terminate or ProcessActionCommand.CpuSets or ProcessActionCommand.CloseHandle or ProcessActionCommand.TaskManager or ProcessActionCommand.Efficiency)
                     // A registry change reports no target process state, only that the change was made.
                     || (flags & (ProcessActionFlags.IdentityVerified | ProcessActionFlags.AliveBefore | ProcessActionFlags.EffectConfirmed | ProcessActionFlags.MayHaveApplied))
                         != (command == ProcessActionCommand.TaskManager ? ProcessActionFlags.EffectConfirmed

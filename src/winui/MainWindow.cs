@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Window
     private readonly Grid root = new() { Background = Display.Brush(0x171d21) };
     private readonly Grid page = new();
     private readonly Grid sidebar = new() { Background = Display.Brush(0x12181c), Width = 68 };
+    private readonly Border statusBar = new();
     private double sidebarWidth = 68;
     private readonly TextBlock heading = Label(Loc.T("Výkon"), 16, 0xe9eef0);
     private readonly Grid shellHeader = new();
@@ -151,7 +152,16 @@ public sealed partial class MainWindow : Window
             }
         };
         pause.Click += (_, _) => { model.SetPaused(!model.Paused); pause.Content = model.Paused ? Loc.T("Pokračovat") : Loc.T("Pozastavit"); };
-        interval.Click += (_, _) => { model.SetInterval(model.Interval == 1000 ? 250u : 1000u); interval.Content = model.Interval == 1000 ? "1 s" : "250 ms"; };
+        var intervalMenu = new MenuFlyout();
+        var intervalChoices = new List<(uint Value, RadioMenuFlyoutItem Item)>();
+        foreach (uint value in RefreshIntervals) {
+            var item = new RadioMenuFlyoutItem { Text = IntervalText(value), GroupName = "refresh-interval" };
+            AutomationProperties.SetAutomationId(item, "interval-" + value);
+            item.Click += (_, _) => SetRefreshInterval(value);
+            intervalChoices.Add((value, item)); intervalMenu.Items.Add(item);
+        }
+        intervalMenu.Opening += (_, _) => { foreach (var (value, item) in intervalChoices) item.IsChecked = value == model.Interval; };
+        interval.Flyout = intervalMenu;
         search.TextChanged += (_, _) => {
             if (navigationSearchText is { } expected) {
                 navigationSearchText = null;
@@ -176,29 +186,32 @@ public sealed partial class MainWindow : Window
         root.PreviewKeyDown += (_, args) => {
             if (args.Handled) return;
             if (args.Key == VirtualKey.F1) { _ = ShowShortcutsAsync(); args.Handled = true; return; }
+            if (args.Key == VirtualKey.Escape && compactView) { SetCompactView(false); args.Handled = true; return; }
             if (args.Key == VirtualKey.F5 && view == DesktopView.Startup) { InvokeContextButton(startupReload); args.Handled = true; return; }
             bool viewKey = args.Key is >= VirtualKey.Number1 and <= VirtualKey.Number7;
-            if (!(viewKey || args.Key is VirtualKey.F or VirtualKey.N)) return;
+            if (!(viewKey || args.Key is VirtualKey.F or VirtualKey.N or VirtualKey.P)) return;
             static bool IsDown(VirtualKey key) => (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) != 0;
             if (!IsDown(VirtualKey.Control) || IsDown(VirtualKey.Shift) || IsDown(VirtualKey.Menu)
                 || IsDown(VirtualKey.LeftWindows) || IsDown(VirtualKey.RightWindows)) return;
             if (viewKey) { ShowView(viewKeys[args.Key - VirtualKey.Number1]); FocusViewList(false); }
             else if (args.Key == VirtualKey.N) _ = RunNewTaskAsync();
+            else if (args.Key == VirtualKey.P) InvokeContextButton(pause);
             else {
                 if (view is DesktopView.Performance or DesktopView.Hardware or DesktopView.Startup or DesktopView.Users) ShowView(false);
                 search.Focus(FocusState.Keyboard);
             }
             args.Handled = true;
         };
-        ToolTipService.SetToolTip(interval, Loc.T("Jak často se hodnoty obnovují; klepnutím přepnete mezi 1 s a 250 ms"));
-        ToolTipService.SetToolTip(pause, Loc.T("Zastaví nebo znovu spustí obnovování hodnot; data se při pauze nesbírají"));
+        ToolTipService.SetToolTip(interval, Loc.T("Jak často se hodnoty obnovují: 250 ms, 1 s, 2 s nebo 5 s"));
+        ToolTipService.SetToolTip(pause, Loc.T("Zastaví nebo znovu spustí obnovování hodnot (Ctrl+P); data se při pauze nesbírají"));
+        AutomationProperties.SetAcceleratorKey(pause, "Ctrl+P");
         AutomationProperties.SetAcceleratorKey(search, "Ctrl+F");
         ToolTipService.SetToolTip(search, Loc.T("Hledat (Ctrl+F)"));
         root.SizeChanged += (_, _) => Resize();
         timer = DispatcherQueue.CreateTimer(); timer.Interval = TimeSpan.FromMilliseconds(VisibleTickMs);
         timer.Tick += (_, _) => Tick(); timer.Start();
         Closed += (_, _) => { SaveSession(); timer.Stop(); IconWorkers.Stop(); servicesModel?.Dispose(); model.Dispose(); };
-        AppWindow.Changed += (_, _) => { TrackSessionBounds(); Resize(); PaceTimer(); };
+        AppWindow.Changed += (_, _) => { TrackSessionBounds(); Resize(); PaceTimer(); HideWhenMinimized(); };
         smokePath = App.SmokePath;
         ConfigureGapDiagnostics();
         var savedView = RestoreSession(); TrackSessionBounds();
@@ -218,6 +231,7 @@ public sealed partial class MainWindow : Window
         // Only the startup focus is redirected; a later Tab or click onto Aplikace must keep its focus.
         var focusWindow = DispatcherQueue.CreateTimer(); focusWindow.Interval = TimeSpan.FromSeconds(3); focusWindow.IsRepeating = false;
         focusWindow.Tick += (_, _) => applicationNav.GotFocus -= initialFocus; focusWindow.Start();
+        AssignAccessKeys();
         App.Trace("Window initialized");
     }
 
@@ -324,7 +338,8 @@ public sealed partial class MainWindow : Window
         tools.Children.Add(search); tools.Children.Add(interval); tools.Children.Add(pause); Grid.SetColumn(tools, 1); shellHeader.Children.Add(tools);
         Grid.SetRow(shellHeader, 1); Grid.SetColumn(shellHeader, 1); root.Children.Add(shellHeader);
         page.Margin = new Thickness(16, 0, 16, 8); Grid.SetRow(page, 2); Grid.SetColumn(page, 1); root.Children.Add(page);
-        var status = new Border { BorderBrush = Display.Brush(0x2c363d), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(16, 3, 10, 0), Child = footer };
+        var status = statusBar; status.BorderBrush = Display.Brush(0x2c363d); status.BorderThickness = new Thickness(0, 1, 0, 0);
+        status.Padding = new Thickness(16, 3, 10, 0); status.Child = footer;
         Grid.SetRow(status, 3); Grid.SetColumn(status, 1); root.Children.Add(status);
     }
 
@@ -416,6 +431,26 @@ public sealed partial class MainWindow : Window
         retry.Start();
     }
 
+    /// <summary>Alt shows one letter per navigation button, taken from its translated name so it works in every language.</summary>
+    private void AssignAccessKeys()
+    {
+        var used = new HashSet<char>();
+        foreach (var button in new[] { applicationNav, processesNav, performanceNav, servicesNav, usersNav, hardwareNav, startupNav, appearance, updatesButton }) {
+            string name = AutomationProperties.GetName(button) is { Length: > 0 } label ? label : button.Content as string ?? "";
+            char key = name.FirstOrDefault(letter => char.IsLetter(letter) && used.Add(char.ToUpper(letter, Loc.Culture)));
+            if (key != default) button.AccessKey = char.ToUpper(key, Loc.Culture).ToString();
+        }
+    }
+
+    private static readonly uint[] RefreshIntervals = [250, 1000, 2000, 5000];
+    private static string IntervalText(uint value) => value < 1000 ? value + " ms" : value / 1000 + " s";
+
+    private void SetRefreshInterval(uint value)
+    {
+        if (!RefreshIntervals.Contains(value)) return;
+        model.SetInterval(value); interval.Content = IntervalText(value);
+    }
+
     internal void ActivateExisting()
     {
         if (SingleInstance.TakeRequestedView() is { } requested) ShowView(requested);
@@ -428,6 +463,7 @@ public sealed partial class MainWindow : Window
     private void ShowView(DesktopView next)
     {
         pendingReveal = null;
+        if (compactView && next != DesktopView.Performance) SetCompactView(false);
         if (view == DesktopView.Processes && model.Mode != ProcessMode.Applications && next != DesktopView.Processes && next != DesktopView.Applications) {
             var state = CaptureProcessNavigation(); CancelNavigationRestore();
             processNavigation = pendingNavigationRestore = state;
@@ -480,7 +516,7 @@ public sealed partial class MainWindow : Window
         if (IsIconic(windowHandle)) return;
         if (root.ActualWidth <= 0) return;
         double width = root.ActualWidth;
-        root.ColumnDefinitions[0].Width = new GridLength(sidebarWidth); sidebar.Width = sidebarWidth;
+        root.ColumnDefinitions[0].Width = new GridLength(compactView ? 0 : sidebarWidth); sidebar.Width = sidebarWidth;
         ResizeSidebarActions(true);
         shellHeader.Padding = new Thickness(16, 0, 16, 0);
         page.Margin = new Thickness(16, 0, 16, 8);
@@ -545,6 +581,7 @@ public sealed partial class MainWindow : Window
                 }
                 if (performance) RefreshPerformance(); else if (view is DesktopView.Processes or DesktopView.Applications) RefreshProcesses(); else if (view == DesktopView.Hardware) RefreshHardware(); else if (view == DesktopView.Users) RefreshUsers();
             }
+            if (secondTick) UpdateTrayTip();
             ++ticks;
             if (secondTick && !minimized && nowMs >= footerNoteUntil) {
                 footer.Text = view == DesktopView.Services ? ServicesFooter() : Loc.F("{0} · {1} procesů · stáří {2}", model.Paused ? Loc.T("Pozastaveno") : Loc.T("Živá data"),
@@ -669,7 +706,7 @@ public sealed partial class MainWindow : Window
             smokeBranchValues.GetAwaiter().GetResult();
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
-            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check();
+            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

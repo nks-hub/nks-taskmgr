@@ -31,6 +31,8 @@ internal sealed partial class ProcessDetailsView
     private readonly Button elevate = Command(Loc.T("Spustit jako správce"));
     /// <summary>Set by the main window: restarts the application elevated after an access-denied read.</summary>
     internal Action? RequestElevation { get; set; }
+    /// <summary>Shows the parent PID in the main window; false when it no longer runs as the parent of this process.</summary>
+    internal Func<uint, bool>? RevealParent { get; set; }
 
     private void ShowAccessDenied(bool denied)
     {
@@ -159,7 +161,13 @@ internal sealed partial class ProcessDetailsView
         Fact(Loc.T("Příkazový řádek"), facts.CommandLine.Length > 0 ? facts.CommandLine : hidden);
         Fact(Loc.T("Uživatel"), facts.User.Length > 0 ? facts.User : hidden);
         uint parent = row?.ParentPid ?? 0;
-        Fact(Loc.T("Nadřazený proces"), parent == 0 ? "" : (processNameOf?.Invoke(parent) is { Length: > 0 } name ? name + " · " : "") + "PID " + parent.ToString(Loc.Culture));
+        Button? showParent = null;
+        if (parent != 0 && RevealParent is { } reveal) {
+            showParent = Command(Loc.T("Zobrazit v procesech")); showParent.HorizontalAlignment = HorizontalAlignment.Left;
+            Identify(showParent, "process-details-parent", Loc.T("Zobrazit nadřazený proces v procesech"));
+            showParent.Click += (_, _) => { if (!reveal(parent)) { showParent.IsEnabled = false; ToolTipService.SetToolTip(showParent, Loc.T("Nadřazený proces už neběží.")); } };
+        }
+        Fact(Loc.T("Nadřazený proces"), parent == 0 ? "" : (processNameOf?.Invoke(parent) is { Length: > 0 } name ? name + " · " : "") + "PID " + parent.ToString(Loc.Culture), showParent);
         Fact(Loc.T("Spuštěno"), created100ns is > 0 and <= long.MaxValue ? StartedText(DateTime.FromFileTimeUtc((long)created100ns).ToLocalTime()) : "");
         Fact(Loc.T("Podpis"), Loc.T("Ověřuji…"));
         var signatureBlock = (StackPanel)overviewFacts.Children[^1];

@@ -74,3 +74,48 @@ Kopírovat název	Namen kopieren
 Kopírovat hodnoty	Werte kopieren
 Kopírovat příkaz	Befehl kopieren
 Neodpovídá	Reagiert nicht
+Pozastavit nebo obnovit sběr hodnot	Erfassung der Werte anhalten oder fortsetzen
+Zavřít okno podrobností nebo událostí, ukončit souhrnné zobrazení	Detail- oder Ereignisfenster schließen, Zusammenfassungsansicht beenden
+Ukáže písmena pro přepnutí pohledu a otevření nastavení	Zeigt Buchstaben zum Wechseln der Ansicht und zum Öffnen der Einstellungen
+ · pozastaveno	 · angehalten
+Typ spouštění služby „{0}“ může změnit jen správce.	Nur ein Administrator kann den Starttyp des Dienstes „{0}“ ändern.
+Služba {0} se teď spouští: {1}	Dienst {0} startet jetzt: {1}
+Typ spouštění nelze změnit: {0}	Der Starttyp kann nicht geändert werden: {0}
+Typ spouštění	Starttyp
+Rychlost obnovy	Aktualisierungsgeschwindigkeit
+Souhrnné zobrazení	Zusammenfassungsansicht
+Jak často se hodnoty obnovují: 250 ms, 1 s, 2 s nebo 5 s	Wie oft die Werte aktualisiert werden: 250 ms, 1 s, 2 s oder 5 s
+Zastaví nebo znovu spustí obnovování hodnot (Ctrl+P); data se při pauze nesbírají	Hält die Aktualisierung der Werte an oder setzt sie fort (Strg+P); in der Pause werden keine Daten erfasst
+{0}: režim efektivity {1}	{0}: Effizienzmodus {1}
+nezjištěn	unbekannt
+zapnutý	ein
+vypnutý	aus
+Režim efektivity	Effizienzmodus
+Režim efektivity sníží prioritu procesu a požádá Windows o úsporné plánování (EcoQoS), jako Správce úloh. Vypnutí vrátí normální prioritu.	Der Effizienzmodus senkt die Prozesspriorität und bittet Windows um stromsparende Planung (EcoQoS), wie der Task-Manager. Ausschalten stellt die normale Priorität wieder her.
+Zobrazit nadřazený proces v procesech	Übergeordneten Prozess in Prozesse anzeigen
+Nadřazený proces už neběží.	Der übergeordnete Prozess läuft nicht mehr.
+Žádný	Keine
+Vysoký	Hoch
+Střední	Mittel
+Nízký	Niedrig
+Neměřeno	Nicht gemessen
+Naplánovaná úloha	Geplante Aufgabe
+Aplikace z obchodu	Store-App
+Dopad	Auswirkung
+Dopad měří Windows při přihlášení (čas CPU a čtení z disku). Číst ho může jen správce.	Windows misst die Auswirkung bei der Anmeldung (CPU-Zeit und Datenträgerlesevorgänge). Nur ein Administrator kann sie lesen.
+Dopad měří Windows při přihlášení; číst ho může jen správce.	Windows misst die Auswirkung bei der Anmeldung; nur ein Administrator kann sie lesen.
+dopad {0}	Auswirkung {0}
+Stav určuje zásada organizace.	Eine Richtlinie der Organisation legt den Status fest.
+Plánovač úloh · {0}	Aufgabenplanung · {0}
+Balíček {0}	Paket {0}
+Dopad na spuštění	Startauswirkung
+Položku „{0}“ může změnit jen správce.	Nur ein Administrator kann das Element „{0}“ ändern.
+Obnovit okno	Fenster wiederherstellen
+Ukončit	Beenden
+Ikonu v oznamovací oblasti se nepodařilo přidat.	Das Symbol im Infobereich konnte nicht hinzugefügt werden.
+Souhrnné zobrazení: dvojklik na název zařízení nebo Esc vrátí celé okno.	Zusammenfassungsansicht: Doppelklick auf den Gerätenamen oder Esc kehrt zum ganzen Fenster zurück.
+Při minimalizaci skrýt do oznamovací oblasti	Beim Minimieren im Infobereich ausblenden
+Zakázat službu {0}?	Dienst {0} deaktivieren?
+Windows ji pak nespustí ani na žádost jiných služeb nebo aplikací. Typ spouštění jde později vrátit.	Windows startet ihn dann auch nicht mehr auf Anforderung anderer Dienste oder Apps. Der Starttyp lässt sich später zurücksetzen.
+Zakázat	Deaktivieren
+Zapne nebo vypne spuštění tak, jak to dělá Windows; nic se nemaže.	Schaltet den Start so ein oder aus, wie Windows es tut; nichts wird gelöscht.

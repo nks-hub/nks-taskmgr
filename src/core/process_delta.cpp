@@ -13,7 +13,7 @@ bool equal(const ProcessRecord& left, const ProcessRecord& right) {
     return left.identity == right.identity && left.parentPid == right.parentPid && left.name == right.name
         && left.created100ns == right.created100ns && left.sessionId == right.sessionId && a.kernel100ns == b.kernel100ns && a.user100ns == b.user100ns
         && a.readIoBytes == b.readIoBytes && a.writeIoBytes == b.writeIoBytes && a.workingSetBytes == b.workingSetBytes
-        && a.privateBytes == b.privateBytes && a.threads == b.threads && a.handles == b.handles
+        && a.privateBytes == b.privateBytes && a.threads == b.threads && a.handles == b.handles && a.flags == b.flags
         && metricEqual(left.cpuPercent, right.cpuPercent) && metricEqual(left.readIoBytesPerSecond, right.readIoBytesPerSecond)
         && metricEqual(left.writeIoBytesPerSecond, right.writeIoBytesPerSecond);
 }

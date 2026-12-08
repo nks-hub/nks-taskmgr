@@ -74,3 +74,48 @@ Kopírovat název	Kopírovať názov
 Kopírovat hodnoty	Kopírovať hodnoty
 Kopírovat příkaz	Kopírovať príkaz
 Neodpovídá	Neodpovedá
+Pozastavit nebo obnovit sběr hodnot	Pozastaviť alebo obnoviť zber hodnôt
+Zavřít okno podrobností nebo událostí, ukončit souhrnné zobrazení	Zavrieť okno podrobností alebo udalostí, ukončiť súhrnné zobrazenie
+Ukáže písmena pro přepnutí pohledu a otevření nastavení	Ukáže písmená na prepnutie pohľadu a otvorenie nastavení
+ · pozastaveno	 · pozastavené
+Typ spouštění služby „{0}“ může změnit jen správce.	Typ spúšťania služby „{0}“ môže zmeniť len správca.
+Služba {0} se teď spouští: {1}	Služba {0} sa teraz spúšťa: {1}
+Typ spouštění nelze změnit: {0}	Typ spúšťania nemožno zmeniť: {0}
+Typ spouštění	Typ spúšťania
+Rychlost obnovy	Rýchlosť obnovy
+Souhrnné zobrazení	Súhrnné zobrazenie
+Jak často se hodnoty obnovují: 250 ms, 1 s, 2 s nebo 5 s	Ako často sa hodnoty obnovujú: 250 ms, 1 s, 2 s alebo 5 s
+Zastaví nebo znovu spustí obnovování hodnot (Ctrl+P); data se při pauze nesbírají	Zastaví alebo znova spustí obnovovanie hodnôt (Ctrl+P); počas pauzy sa údaje nezbierajú
+{0}: režim efektivity {1}	{0}: režim efektivity {1}
+nezjištěn	nezistený
+zapnutý	zapnutý
+vypnutý	vypnutý
+Režim efektivity	Režim efektivity
+Režim efektivity sníží prioritu procesu a požádá Windows o úsporné plánování (EcoQoS), jako Správce úloh. Vypnutí vrátí normální prioritu.	Režim efektivity zníži prioritu procesu a požiada Windows o úsporné plánovanie (EcoQoS), ako Správca úloh. Vypnutie vráti normálnu prioritu.
+Zobrazit nadřazený proces v procesech	Zobraziť nadradený proces v procesoch
+Nadřazený proces už neběží.	Nadradený proces už nebeží.
+Žádný	Žiadny
+Vysoký	Vysoký
+Střední	Stredný
+Nízký	Nízky
+Neměřeno	Nemerané
+Naplánovaná úloha	Naplánovaná úloha
+Aplikace z obchodu	Aplikácia z obchodu
+Dopad	Dopad
+Dopad měří Windows při přihlášení (čas CPU a čtení z disku). Číst ho může jen správce.	Dopad meria Windows pri prihlásení (čas CPU a čítanie z disku). Čítať ho môže len správca.
+Dopad měří Windows při přihlášení; číst ho může jen správce.	Dopad meria Windows pri prihlásení; čítať ho môže len správca.
+dopad {0}	dopad {0}
+Stav určuje zásada organizace.	Stav určuje politika organizácie.
+Plánovač úloh · {0}	Plánovač úloh · {0}
+Balíček {0}	Balík {0}
+Dopad na spuštění	Dopad na spustenie
+Položku „{0}“ může změnit jen správce.	Položku „{0}“ môže zmeniť len správca.
+Obnovit okno	Obnoviť okno
+Ukončit	Ukončiť
+Ikonu v oznamovací oblasti se nepodařilo přidat.	Ikonu v oznamovacej oblasti sa nepodarilo pridať.
+Souhrnné zobrazení: dvojklik na název zařízení nebo Esc vrátí celé okno.	Súhrnné zobrazenie: dvojklik na názov zariadenia alebo Esc vráti celé okno.
+Při minimalizaci skrýt do oznamovací oblasti	Pri minimalizácii skryť do oznamovacej oblasti
+Zakázat službu {0}?	Zakázať službu {0}?
+Windows ji pak nespustí ani na žádost jiných služeb nebo aplikací. Typ spouštění jde později vrátit.	Windows ju potom nespustí ani na žiadosť iných služieb alebo aplikácií. Typ spúšťania sa dá neskôr vrátiť.
+Zakázat	Zakázať
+Zapne nebo vypne spuštění tak, jak to dělá Windows; nic se nemaže.	Zapne alebo vypne spustenie tak, ako to robí Windows; nič sa nemaže.

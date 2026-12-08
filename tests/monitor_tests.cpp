@@ -41,6 +41,11 @@ void liveMonitor()
     bool rejected = false;
     try { monitor.setInterval(0); } catch (const std::invalid_argument&) { rejected = true; }
     require(rejected && monitor.interval() == 250, "An invalid refresh interval changed the monitor cadence");
+    monitor.setInterval(5000); monitor.setInterval(2000);
+    rejected = false;
+    try { monitor.setInterval(3000); } catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected && monitor.interval() == 2000, "The longer refresh intervals were not accepted exactly");
+    monitor.setInterval(250);
     monitor.setPaused(true);
     monitor.start();
     std::this_thread::sleep_for(300ms);

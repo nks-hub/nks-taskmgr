@@ -9,17 +9,27 @@ using NksTaskMgr.Native;
 
 namespace NksTaskMgr.WinUI;
 
-internal sealed class StartupRow(StartupEntry entry)
+internal sealed class StartupRow(StartupEntry entry, string? packageTitle = null, bool policy = false)
 {
     internal StartupEntry Entry { get; } = entry;
     internal TextBlock? PublisherLabel { get; set; }
-    /// <summary>Run, Run32 and Startup folder items switch through StartupApproved like Windows; RunOnce items cannot be switched.</summary>
-    internal bool Switchable => Entry.Source is StartupSource.UserRun or StartupSource.UserFolder or StartupSource.MachineRun
-        or StartupSource.MachineRun32 or StartupSource.CommonFolder;
+    /// <summary>Impact measured by Windows at the last sign-in; null when nothing was measured or could be read.</summary>
+    internal StartupImpact.Level? Impact { get; set; }
+    /// <summary>
+    /// Run, Run32 and Startup folder items switch through StartupApproved like Windows, scheduled tasks through Task Scheduler and
+    /// packaged apps through their stored startup task state; RunOnce items and states set by policy cannot be switched.
+    /// </summary>
+    internal bool Switchable => !policy && Entry.Source is StartupSource.UserRun or StartupSource.UserFolder or StartupSource.MachineRun
+        or StartupSource.MachineRun32 or StartupSource.CommonFolder or StartupSource.ScheduledTask or StartupSource.PackagedApp;
+    internal bool Policy => policy;
     /// <summary>Machine-wide items need an administrator; a standard user is offered a restart through UAC.</summary>
     internal bool NeedsAdministrator => Entry.Source is StartupSource.MachineRun or StartupSource.MachineRun32 or StartupSource.CommonFolder;
-    internal string Title => Entry.Name.Length == 0 ? Loc.T("(výchozí hodnota)")
-        : Entry.Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? Entry.Name[..^4] : Entry.Name;
+    internal string Title => packageTitle ?? (Entry.Name.Length == 0 ? Loc.T("(výchozí hodnota)")
+        : Entry.Source == StartupSource.ScheduledTask ? Entry.Name[(Entry.Name.LastIndexOf('\\') + 1)..]
+        : Entry.Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? Entry.Name[..^4] : Entry.Name);
+    internal string ImpactText => Entry.State != StartupState.Enabled ? Loc.T("Žádný") : Impact switch {
+        StartupImpact.Level.High => Loc.T("Vysoký"), StartupImpact.Level.Medium => Loc.T("Střední"), StartupImpact.Level.Low => Loc.T("Nízký"),
+        _ => Loc.T("Neměřeno") };
     internal string StateText => Entry.State switch {
         StartupState.Enabled => Loc.T("Povoleno"), StartupState.Disabled => Loc.T("Zakázáno"), _ => Loc.T("Jednorázově")
     };
@@ -29,7 +39,151 @@ internal sealed class StartupRow(StartupEntry entry)
         StartupState.RunOnce => Loc.T("Spustí se jednou při příštím přihlášení a Windows položku pak odstraní."),
         _ => StateText
     };
-    internal string Scope => Entry.Source is StartupSource.UserRun or StartupSource.UserRunOnce or StartupSource.UserFolder ? Loc.T("Uživatel") : Loc.T("Celý počítač");
+    internal string Scope => Entry.Source switch {
+        StartupSource.UserRun or StartupSource.UserRunOnce or StartupSource.UserFolder => Loc.T("Uživatel"),
+        StartupSource.ScheduledTask => Loc.T("Naplánovaná úloha"), StartupSource.PackagedApp => Loc.T("Aplikace z obchodu"), _ => Loc.T("Celý počítač") };
+}
+
+/// <summary>Startup tasks that packaged apps declare in their manifest, with the state Windows keeps for the current user.</summary>
+internal static class PackagedStartup
+{
+    private const string StateRoot = @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData";
+    internal sealed record Item(StartupEntry Entry, string Title, bool Policy);
+
+    /// <summary>Reads every package of the current user; slow enough to run off the UI thread.</summary>
+    internal static List<Item> Read()
+    {
+        var result = new List<Item>();
+        IEnumerable<Windows.ApplicationModel.Package> packages;
+        try { packages = new Windows.Management.Deployment.PackageManager().FindPackagesForUser(string.Empty); }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { return result; }
+        foreach (var package in packages) {
+            string root, family, name;
+            try {
+                if (package is null) continue;
+                if (package.IsFramework || package.IsResourcePackage) continue;
+                root = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) ? package.InstalledPath : package.InstalledLocation.Path;
+                family = package.Id.FamilyName; name = package.DisplayName;
+            } catch (Exception error) when (error is System.Runtime.InteropServices.COMException or FileNotFoundException or UnauthorizedAccessException) { continue; }
+            foreach (var (taskId, enabledByDefault, executable, display) in Manifest(Path.Combine(root, "AppxManifest.xml"))) {
+                int? state = null;
+                try {
+                    using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey($@"{StateRoot}\{family}\{taskId}");
+                    state = key?.GetValue("State") as int?;
+                } catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+                bool enabled = state is null ? enabledByDefault : state is 2 or 4;
+                string target = executable.Length > 0 ? Path.Combine(root, executable) : "";
+                string title = display.Length > 0 && !display.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase) ? display : name;
+                result.Add(new(new StartupEntry(StartupSource.PackagedApp, enabled ? StartupState.Enabled : StartupState.Disabled, 0,
+                    family + "!" + taskId, target, family, target), title, state is 3 or 4));
+            }
+        }
+        return result;
+    }
+
+    /// <summary>The windows.startupTask extensions of one manifest: task id, default state, executable and display name.</summary>
+    internal static List<(string TaskId, bool Enabled, string Executable, string Display)> Manifest(string path)
+    {
+        var tasks = new List<(string, bool, string, string)>();
+        try {
+            using var stream = File.OpenRead(path);
+            Read(System.Xml.XmlReader.Create(stream, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null }), tasks);
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Xml.XmlException) { }
+        return tasks;
+    }
+
+    internal static void Read(System.Xml.XmlReader reader, List<(string, bool, string, string)> tasks)
+    {
+        string application = "", extension = "";
+        using (reader) {
+            while (reader.Read()) {
+                if (reader.NodeType != System.Xml.XmlNodeType.Element) continue;
+                if (reader.LocalName == "Application") application = reader.GetAttribute("Executable") ?? "";
+                else if (reader.LocalName == "Extension") extension = reader.GetAttribute("Category") == "windows.startupTask" ? reader.GetAttribute("Executable") ?? application : "";
+                else if (reader.LocalName == "StartupTask" && reader.GetAttribute("TaskId") is { Length: > 0 and <= 255 } id
+                    && id.IndexOfAny(['\\', '/']) < 0)
+                    tasks.Add((id, string.Equals(reader.GetAttribute("Enabled"), "true", StringComparison.OrdinalIgnoreCase),
+                        extension.Length > 0 ? extension : application, reader.GetAttribute("DisplayName") ?? ""));
+            }
+        }
+    }
+
+    /// <summary>Writes the state Windows reads at sign-in (1 disabled by the user, 2 enabled); returns zero or the Windows error.</summary>
+    internal static uint SetEnabled(string name, bool enabled)
+    {
+        int split = name.IndexOf('!');
+        if (split <= 0 || split == name.Length - 1 || name.IndexOf('\\') >= 0) return 87;
+        try {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey($@"{StateRoot}\{name[..split]}\{name[(split + 1)..]}");
+            key.SetValue("State", enabled ? 2 : 1, Microsoft.Win32.RegistryValueKind.DWord);
+            return 0;
+        } catch (UnauthorizedAccessException) { return 5; }
+        catch (Exception error) when (error is IOException or System.Security.SecurityException) { return 1359; }
+    }
+}
+
+/// <summary>The startup impact Windows measures at sign-in and keeps under wdi\\LogFiles\\StartupInfo, readable by administrators only.</summary>
+internal static class StartupImpact
+{
+    internal enum Level { Low, Medium, High }
+
+    /// <summary>Microsoft's thresholds: high above 1 s CPU or 3 MB disk, medium above 300 ms or 300 KB.</summary>
+    internal static Level Classify(double cpuMicroseconds, double diskBytes) =>
+        cpuMicroseconds > 1_000_000 || diskBytes > 3_000_000 ? Level.High : cpuMicroseconds > 300_000 || diskBytes > 300_000 ? Level.Medium : Level.Low;
+
+    /// <summary>Impact by image path from the newest measurement of the current user; null when the folder cannot be read.</summary>
+    internal static Dictionary<string, Level>? Read()
+    {
+        try {
+            string? sid = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value;
+            var folder = new DirectoryInfo(Path.Combine(Environment.SystemDirectory, @"wdi\LogFiles\StartupInfo"));
+            if (sid is null) return null;
+            var newest = folder.GetFiles(sid + "_StartupInfo*.xml").OrderByDescending(file => file.LastWriteTimeUtc).FirstOrDefault();
+            if (newest is null || newest.Length > 4 * 1024 * 1024) return [];
+            using var stream = newest.OpenRead();
+            return Parse(System.Xml.XmlReader.Create(stream, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null }));
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Xml.XmlException or System.Security.SecurityException) { return null; }
+    }
+
+    internal static Dictionary<string, Level> Parse(System.Xml.XmlReader reader)
+    {
+        var cpu = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase); var disk = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        string? process = null;
+        using (reader) {
+            reader.MoveToContent();
+            while (!reader.EOF) {
+                if (reader.NodeType != System.Xml.XmlNodeType.Element) { reader.Read(); continue; }
+                if (reader.LocalName == "Process") process = reader.GetAttribute("Name");
+                if (process is null || reader.LocalName is not ("CpuUsage" or "DiskUsage")) { reader.Read(); continue; }
+                string units = reader.GetAttribute("Units") ?? ""; bool isCpu = reader.LocalName == "CpuUsage";
+                // ReadElementContentAsString leaves the reader on the next node, which the loop must not skip.
+                if (!double.TryParse(reader.ReadElementContentAsString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value)) continue;
+                if (isCpu) value *= units == "ms" ? 1000 : units == "s" ? 1_000_000 : 1;
+                var target = isCpu ? cpu : disk;
+                // One image can start several times; the impact counts all of them.
+                target[process] = target.GetValueOrDefault(process) + value;
+            }
+        }
+        return cpu.Keys.Union(disk.Keys, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(path => path, path => Classify(cpu.GetValueOrDefault(path), disk.GetValueOrDefault(path)), StringComparer.OrdinalIgnoreCase);
+    }
+
+    internal static void Check()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        const string sample = "<StartupData><Process Name=\"C:\\A\\a.exe\"><DiskUsage Units=\"bytes\">10240</DiskUsage><CpuUsage Units=\"us\">113798</CpuUsage></Process>"
+            + "<Process Name=\"C:\\B\\b.exe\"><DiskUsage Units=\"bytes\">4000000</DiskUsage><CpuUsage Units=\"us\">1</CpuUsage></Process>"
+            + "<Process Name=\"c:\\a\\A.EXE\"><DiskUsage Units=\"bytes\">0</DiskUsage><CpuUsage Units=\"us\">300000</CpuUsage></Process></StartupData>";
+        var parsed = Parse(System.Xml.XmlReader.Create(new StringReader(sample)));
+        Require(parsed.Count == 2 && parsed[@"C:\A\a.exe"] == Level.Medium && parsed[@"c:\b\B.exe"] == Level.High, "Startup impact was not parsed.");
+        var tasks = new List<(string, bool, string, string)>();
+        PackagedStartup.Read(System.Xml.XmlReader.Create(new StringReader("<Package><Applications><Application Id=\"App\" Executable=\"app.exe\"><Extensions>"
+            + "<Extension Category=\"windows.startupTask\" Executable=\"bin\\run.exe\"><StartupTask TaskId=\"Login\" Enabled=\"false\" DisplayName=\"Run\"/></Extension>"
+            + "<Extension Category=\"windows.startupTask\"><StartupTask TaskId=\"Second\" Enabled=\"true\"/></Extension>"
+            + "<Extension Category=\"windows.startupTask\"><StartupTask TaskId=\"..\\x\" Enabled=\"true\"/></Extension>"
+            + "</Extensions></Application></Applications></Package>")), tasks);
+        Require(tasks is [("Login", false, @"bin\run.exe", "Run"), ("Second", true, "app.exe", "")], "Package startup tasks were not read.");
+    }
 }
 
 public sealed partial class MainWindow
@@ -48,7 +202,10 @@ public sealed partial class MainWindow
     private List<StartupRow> startupRows = [];
     private int startupGeneration;
     private bool startupLoaded;
-    private static readonly GridLength[] StartupColumns = [new(1, GridUnitType.Star), new(200), new(96)];
+    private static readonly GridLength[] StartupColumns = [new(1, GridUnitType.Star), new(180), new(88), new(84)];
+    private int startupSortColumn;
+    private bool startupSortDescending;
+    private readonly List<Button> startupHeaders = [];
 
     private void BuildStartup()
     {
@@ -74,8 +231,17 @@ public sealed partial class MainWindow
 
         var table = new Grid(); table.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) }); table.RowDefinitions.Add(new RowDefinition());
         var header = StartupGrid(); header.BorderBrush = Display.Brush(0x2c363d); header.BorderThickness = new Thickness(0, 0, 0, 1);
-        string[] headings = [Loc.T("Název"), Loc.T("Vydavatel"), Loc.T("Stav")];
-        for (int i = 0; i < headings.Length; ++i) StartupCell(header, i, headings[i], 0x95a4ad).Margin = new Thickness(i == 0 ? 26 : 0, 0, 0, 0);
+        string[] headings = [Loc.T("Název"), Loc.T("Vydavatel"), Loc.T("Stav"), Loc.T("Dopad")];
+        for (int i = 0; i < headings.Length; ++i) {
+            int column = i;
+            var button = Button(headings[i]); button.BorderThickness = new Thickness(0); button.Padding = new Thickness(i == 0 ? 26 : 0, 0, 0, 0);
+            button.FontSize = 11; button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            button.Background = null; button.Click += (_, _) => SortStartup(column);
+            AutomationProperties.SetAutomationId(button, "startup-sort-" + i);
+            Grid.SetColumn(button, i); header.Children.Add(button); startupHeaders.Add(button);
+        }
+        UpdateStartupHeaders();
+        ToolTipService.SetToolTip(startupHeaders[3], Loc.T("Dopad měří Windows při přihlášení (čas CPU a čtení z disku). Číst ho může jen správce."));
         table.Children.Add(header);
         var style = new Style { TargetType = typeof(ListViewItem) };
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0))); style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 34d));
@@ -113,6 +279,37 @@ public sealed partial class MainWindow
         var detailCard = Card(startupDetail); Grid.SetColumn(detailCard, 1); body.Children.Add(detailCard);
         Grid.SetRow(body, 1); startupPage.Children.Add(body);
         startupPage.Visibility = Visibility.Collapsed; page.Children.Add(startupPage);
+    }
+
+    private bool startupImpactReadable;
+
+    private void SortStartup(int column)
+    {
+        startupSortDescending = startupSortColumn == column && !startupSortDescending; startupSortColumn = column;
+        UpdateStartupHeaders(); SortStartupRows();
+        RenderStartup(SelectedStartup() is { } current ? current.Entry.Source + "|" + current.Entry.Name : null);
+    }
+
+    private void SortStartupRows()
+    {
+        Comparison<StartupRow> order = startupSortColumn switch {
+            1 => (a, b) => string.Compare(StartupPublisher(a), StartupPublisher(b), StringComparison.CurrentCultureIgnoreCase),
+            2 => (a, b) => a.Entry.State.CompareTo(b.Entry.State),
+            3 => (a, b) => (b.Entry.State == StartupState.Enabled ? (int?)b.Impact ?? -1 : -2).CompareTo(a.Entry.State == StartupState.Enabled ? (int?)a.Impact ?? -1 : -2),
+            _ => (a, b) => string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase)
+        };
+        int sign = startupSortDescending ? -1 : 1;
+        startupRows.Sort((a, b) => { int value = sign * order(a, b); return value != 0 ? value : string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase); });
+    }
+
+    private void UpdateStartupHeaders()
+    {
+        string[] names = [Loc.T("Název"), Loc.T("Vydavatel"), Loc.T("Stav"), Loc.T("Dopad")];
+        for (int i = 0; i < startupHeaders.Count; ++i) {
+            string arrow = i == startupSortColumn ? startupSortDescending ? " ↓" : " ↑" : "";
+            startupHeaders[i].Content = names[i] + arrow;
+            AutomationProperties.SetName(startupHeaders[i], Loc.F("Řadit podle: {0}", names[i]) + (arrow.Length > 0 ? startupSortDescending ? Loc.T(", sestupně") : Loc.T(", vzestupně") : ""));
+        }
     }
 
     private StartupRow? SelectedStartup() => (startupList.SelectedItem as ListViewItem)?.Tag as StartupRow;
@@ -153,7 +350,18 @@ public sealed partial class MainWindow
             startupEmpty.Text = Loc.F("Seznam nelze načíst: {0}", error.Message); RefreshStartupDetail(); return;
         }
         if (generation != startupGeneration) return;
-        startupRows = entries.Select(entry => new StartupRow(entry)).OrderBy(row => row.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+        List<PackagedStartup.Item> packaged; Dictionary<string, StartupImpact.Level>? impact;
+        try { (packaged, impact) = await Task.Run(() => (PackagedStartup.Read(), StartupImpact.Read())); }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException or InvalidOperationException) {
+            // The classic items still show when the package inventory fails.
+            (packaged, impact) = ([], null);
+        }
+        if (generation != startupGeneration) return;
+        startupRows = entries.Select(entry => new StartupRow(entry)).Concat(packaged.Select(task => new StartupRow(task.Entry, task.Title, task.Policy))).ToList();
+        foreach (var row in startupRows)
+            if (impact is not null && row.Entry.Target.Length > 0 && impact.TryGetValue(row.Entry.Target, out var level)) row.Impact = level;
+        startupImpactReadable = impact is not null;
+        SortStartupRows();
         RenderStartup(selected);
         await VerifyStartupPublishersAsync(generation);
     }
@@ -171,9 +379,11 @@ public sealed partial class MainWindow
             _ = SetStartupIconAsync(row, icon);
             row.PublisherLabel = StartupCell(grid, 1, StartupPublisher(row), 0x95a4ad);
             StartupCell(grid, 2, row.StateText, row.Entry.State == StartupState.Enabled ? 0x83bca0u : 0x95a4adu, row.StateDetail);
+            StartupCell(grid, 3, row.ImpactText, 0x95a4ad, row.Impact is null && row.Entry.State == StartupState.Enabled && !startupImpactReadable
+                ? Loc.T("Dopad měří Windows při přihlášení; číst ho může jen správce.") : null);
             ToolTipService.SetToolTip(grid, row.Entry.Command);
             var item = new ListViewItem { Content = grid, Tag = row };
-            AutomationProperties.SetName(item, row.Title + ", " + row.StateText + ", " + row.Scope);
+            AutomationProperties.SetName(item, row.Title + ", " + row.StateText + ", " + row.Scope + ", " + Loc.F("dopad {0}", row.ImpactText));
             startupList.Items.Add(item);
             if (selected == row.Entry.Source + "|" + row.Entry.Name) reselect = item;
         }
@@ -193,8 +403,10 @@ public sealed partial class MainWindow
         startupDetailIcon.Source = null; _ = SetStartupIconAsync(row, startupDetailIcon);
         startupToggle.Content = row.Entry.State == StartupState.Enabled ? Loc.T("Vypnout") : Loc.T("Zapnout");
         startupToggle.IsEnabled = row.Switchable && row.Entry.State != StartupState.RunOnce;
+        if (row.Policy) ToolTipService.SetToolTip(startupToggle, Loc.T("Stav určuje zásada organizace."));
         if (row.NeedsAdministrator && !RunningElevated) startupToggle.Content += Loc.T(" (správce)");
-        ToolTipService.SetToolTip(startupToggle, !row.Switchable ? Loc.T("Jednorázovou položku nelze vypnout.")
+        if (!row.Policy) ToolTipService.SetToolTip(startupToggle, !row.Switchable ? Loc.T("Jednorázovou položku nelze vypnout.")
+            : row.Entry.Source is StartupSource.ScheduledTask or StartupSource.PackagedApp ? Loc.T("Zapne nebo vypne spuštění tak, jak to dělá Windows; nic se nemaže.")
             : Loc.T("Změní jen značku Windows (StartupApproved); položka se nemaže.") + (row.NeedsAdministrator && !RunningElevated ? Loc.T(" Položka pro celý počítač vyžaduje správce, nabídne se výzva UAC.") : ""));
         startupOpen.IsEnabled = row.Entry.Target.Length > 0;
         startupFacts.Children.Clear();
@@ -208,7 +420,9 @@ public sealed partial class MainWindow
         Fact(Loc.T("Vydavatel"), StartupPublisher(row));
         Fact(Loc.T("Soubor"), row.Entry.Target);
         Fact(Loc.T("Příkaz"), row.Entry.Command);
-        Fact(Loc.T("Umístění"), row.Entry.Location);
+        Fact(Loc.T("Umístění"), row.Entry.Source == StartupSource.ScheduledTask ? Loc.F("Plánovač úloh · {0}", row.Entry.Name)
+            : row.Entry.Source == StartupSource.PackagedApp ? Loc.F("Balíček {0}", row.Entry.Location) : row.Entry.Location);
+        Fact(Loc.T("Dopad na spuštění"), row.ImpactText);
     }
 
     /// <summary>Shows the target file's shell icon; items without a file keep an empty slot so names stay aligned.</summary>
@@ -306,7 +520,13 @@ public sealed partial class MainWindow
             return;
         }
         uint error;
-        try { error = await Task.Run(() => NativeStartup.SetEnabled(row.Entry.Source, row.Entry.Name, enabled)); }
+        try {
+            error = await Task.Run(() => row.Entry.Source == StartupSource.PackagedApp ? PackagedStartup.SetEnabled(row.Entry.Name, enabled)
+                : NativeStartup.SetEnabled(row.Entry.Source, row.Entry.Name, enabled));
+            if (error == 5 && !RunningElevated) {
+                await OfferRestartElevatedAsync(Loc.F("Položku „{0}“ může změnit jen správce.", row.Title)); return;
+            }
+        }
         catch (NativeMonitorException failure) { startupStatus.Text = Loc.F("Změnu nelze provést: {0}", failure.Message); await LoadStartupAsync(); return; }
         startupStatus.Text = error == 0 ? (enabled ? Loc.F("{0} se po přihlášení spustí.", row.Title) : Loc.F("{0} se po přihlášení nespustí.", row.Title))
             : Loc.F("Změnu nelze provést, Windows vrátil chybu {0}.", error.ToString(CultureInfo.InvariantCulture));

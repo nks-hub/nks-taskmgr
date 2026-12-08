@@ -122,6 +122,7 @@ public sealed partial class MainWindow
                 ("Ctrl+1 … Ctrl+7", Loc.T("Přepnout pohled podle pořadí v levém panelu")),
                 ("Ctrl+F", Loc.T("Hledat; šipka dolů nebo Enter přejde do seznamu, Esc hledání vymaže")),
                 ("Ctrl+N", Loc.T("Spustit novou úlohu")),
+                ("Ctrl+P", Loc.T("Pozastavit nebo obnovit sběr hodnot")),
                 ("Delete", Loc.T("Ukončit vybraný proces")),
                 ("Enter", Loc.T("Podrobnosti vybraného procesu")),
                 ("Ctrl+C", Loc.T("Zkopírovat vybrané řádky")),
@@ -129,7 +130,8 @@ public sealed partial class MainWindow
                 ("Shift+F10", Loc.T("Nabídka vybraného řádku")),
                 ("A … Z", Loc.T("Skočit v seznamu na řádek, který začíná psaným textem")),
                 ("F5", Loc.T("Znovu načíst položky po spuštění")),
-                ("Esc", Loc.T("Zavřít okno podrobností nebo událostí")),
+                ("Esc", Loc.T("Zavřít okno podrobností nebo událostí, ukončit souhrnné zobrazení")),
+                ("Alt", Loc.T("Ukáže písmena pro přepnutí pohledu a otevření nastavení")),
                 ("F1", Loc.T("Tento přehled"))
             ];
             var grid = new Grid { ColumnSpacing = 24, RowSpacing = 6 };
@@ -164,6 +166,7 @@ public sealed partial class MainWindow
         AutomationProperties.SetAutomationId(onTop, "always-on-top");
         onTop.Click += (_, _) => windowPresenter.IsAlwaysOnTop = onTop.IsChecked;
         menu.Items.Add(onTop);
+        ConfigureTray(menu);
         var shortcuts = new MenuFlyoutItem { Text = Loc.T("Klávesové zkratky"), KeyboardAcceleratorTextOverride = "F1" };
         AutomationProperties.SetAutomationId(shortcuts, "shortcuts");
         shortcuts.Click += async (_, _) => await ShowShortcutsAsync();

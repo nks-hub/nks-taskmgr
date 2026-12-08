@@ -77,7 +77,7 @@ internal static class ProcessTreeActionsProtocol
             const ProcessActionFlags mutation = ProcessActionFlags.IdentityVerified | ProcessActionFlags.AliveBefore | ProcessActionFlags.MayHaveApplied;
             if (!row[..40].SequenceEqual(expected[..40]) || UInt(row, 108) != 0 || (uint)reason > (uint)ProcessActionReason.TreeUncertain
                 || outcome is ProcessActionOutcome.Inspected or ProcessActionOutcome.CloseRequested or ProcessActionOutcome.NativeRequestAccepted
-                || (uint)outcome > (uint)ProcessActionOutcome.NotPerformed || ((uint)flags & ~255u) != 0 || UInt(row, 100) != 0 || UInt(row, 104) != 0
+                || (uint)outcome > (uint)ProcessActionOutcome.NotPerformed || ((uint)flags & ~(255u | 1536u)) != 0 || UInt(row, 100) != 0 || UInt(row, 104) != 0
                 || flags.HasFlag(ProcessActionFlags.AliveAfter) && flags.HasFlag(ProcessActionFlags.ExitedAfter)
                 || flags.HasFlag(ProcessActionFlags.IdentityVerified) && ULong(row, 40) != node.Target.Created100ns
                 || flags.HasFlag(ProcessActionFlags.PriorityAvailable) && (UInt(row, 68) == 0 || UInt(row, 92) != 0)

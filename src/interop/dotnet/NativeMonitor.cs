@@ -51,7 +51,9 @@ public struct ProcessInfo
     public uint Pid, ParentPid;
     public ulong Generation;
     public GenerationKind GenerationKind;
-    public uint Threads, Handles, Reserved;
+    public uint Threads, Handles;
+    /// <summary>Bit 1: every thread of the process waits suspended.</summary>
+    public uint Flags;
     public ulong WorkingSetBytes, PrivateBytes, Kernel100ns, User100ns, ReadIoBytes, WriteIoBytes;
     public Metric CpuPercent, ReadIoBytesPerSecond, WriteIoBytesPerSecond;
     public String16 Name;

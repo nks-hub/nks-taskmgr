@@ -33,6 +33,7 @@ const wchar_t* actionName(actions::Command command)
     case Command::cpuSets: return L"Změnit výchozí CPU sets procesu";
     case Command::taskManager: return L"Změnit náhradu Správce úloh Windows";
     case Command::closeHandle: return L"Zavřít handle v cizím procesu";
+    case Command::efficiency: return L"Změnit režim efektivity";
     }
     return L"Neplatná akce";
 }
@@ -85,7 +86,7 @@ bool Consent::prepare(actions::Command command, std::span<actions::Result> resul
         DWORD access = PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
         if (command == Command::terminate || command == Command::terminateTree) access |= PROCESS_TERMINATE;
         if (command == Command::suspend || command == Command::resume) access |= 0x0800;
-        if (command == Command::priority || command == Command::affinity) access |= PROCESS_SET_INFORMATION;
+        if (command == Command::priority || command == Command::affinity || command == Command::efficiency) access |= PROCESS_SET_INFORMATION;
         if (command == Command::cpuSets) access |= PROCESS_SET_LIMITED_INFORMATION;
         if (command == Command::closeHandle) access |= PROCESS_QUERY_INFORMATION | PROCESS_DUP_HANDLE;
         if (!key.pid || key.pid == 4 || key.pid == context_.ownPid || key.pid == gui_.key.pid || key.pid == bridge_.key.pid) {
@@ -173,6 +174,7 @@ bool Consent::confirm(actions::Command command, std::uint64_t argument, std::uin
     std::wstring content = replacing ? std::wstring() : L"Povolujete jeden konkrétní požadavek se zvýšenými právy. Nejde o trvalé povolení.\n"
         L"Zakázané, systémové, kritické a chráněné procesy se nemění. Zrušení čekání nevrací zásah.\n";
     if (command == actions::Command::priority) content += L"Priorita: " + std::to_wstring(argument) + L"\n";
+    if (command == actions::Command::efficiency) content += argument ? L"Zapnout režim efektivity (EcoQoS a nízká priorita)\n" : L"Vypnout režim efektivity\n";
     if (command == actions::Command::affinity) content += L"Skupina: " + std::to_wstring(group) + L", maska: " + std::to_wstring(argument) + L"\n";
     if (command == actions::Command::terminateTree) content += L"Rozsah: tento kořen a nově ověření potomci, nejvýše 256 cílů / 3 průchody / 5 s. Strom není atomický.\n";
     std::wstring cpuDetails;

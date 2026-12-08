@@ -125,7 +125,8 @@ public sealed partial class MainWindow
         string name = (group.IconRow is { } root ? ApplicationNames.Get(root, DispatcherQueue, RefreshAppTable) : null) ?? group.IconRow?.Name ?? group.Title;
         bool expanded = expandedApps.Contains(group.Key);
         // Windows marks a window as hung once its thread has not taken messages for five seconds.
-        string hung = group.Windows.Any(window => IsHungAppWindow((nint)window.Window)) ? " · " + Loc.T("Neodpovídá") : "";
+        string hung = group.Windows.Any(window => IsHungAppWindow((nint)window.Window)) ? " · " + Loc.T("Neodpovídá")
+            : live.Length > 0 && live.All(row => row.Suspended) ? Loc.T(" · pozastaveno") : "";
         string windows = string.Join("\n", group.Windows.Where(window => window.Title.Length > 0).Take(8).Select(window => "• " + GlobalObjectSearchText.Flat(window.Title, 120)));
         line.Set(expanded ? "⌄" : "›", $"{name} ({group.Members.Length}){hung}", "",
             cpu.Length == 0 ? "—" : partial(cpu.Length) + Display.Number(cpuValue, " %"),
@@ -148,8 +149,8 @@ public sealed partial class MainWindow
             appProcessItems[row.Key] = line = new GroupLine(group, row, row);
         }
         string disk = DiskText(row, out double diskValue);
-        line.Set("", row.Name, "", row.CpuText, Display.Bytes(row.WorkingBytes), MemoryTip(Loc.T("Pracovní sada"), row.WorkingBytes, row.PrivateBytes),
-            disk, row.NetworkText, $"{row.Name} · PID {row.PidText}" + NetworkTip([row]), $"{row.Name}, PID {row.PidText}");
+        line.Set("", row.Name + row.StatusSuffix, "", row.CpuText, Display.Bytes(row.WorkingBytes), MemoryTip(Loc.T("Pracovní sada"), row.WorkingBytes, row.PrivateBytes),
+            disk, row.NetworkText, $"{row.Name} · PID {row.PidText}" + NetworkTip([row]), $"{row.Name}{row.StatusSuffix}, PID {row.PidText}");
         line.SetSort(row.Name, row.Cpu.State == SampleState.Valid ? row.Cpu.Value : -1, row.WorkingBytes, diskValue, row.Network.SortValue);
         return line;
     }

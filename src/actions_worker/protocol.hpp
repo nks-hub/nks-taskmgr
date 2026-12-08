@@ -14,7 +14,7 @@ constexpr std::size_t maximumCpuSetsResponse = resultBytes + cpuSetsPrefixBytes 
 constexpr std::size_t handleSpecBytes = 48, maximumHandleTypeChars = 128, maximumHandleNameChars = 32767;
 constexpr std::uint32_t verifyHandleName = 1;
 
-enum class Command : std::uint16_t { query, closeWindows, terminate, suspend, resume, priority, affinity, terminateTree, queryCpuSets = 8, cpuSets = 9, closeHandle = 10, taskManager = 11 };
+enum class Command : std::uint16_t { query, closeWindows, terminate, suspend, resume, priority, affinity, terminateTree, queryCpuSets = 8, cpuSets = 9, closeHandle = 10, taskManager = 11, efficiency = 12 };
 enum class FrameKind : std::uint32_t { accepted, results, rejected, failed, treePlan, treeResults, cpuSets = 6 };
 enum class Outcome : std::uint32_t {
     inspected, applied, closeRequested, terminationRequested, nativeRequestAccepted, refused,
@@ -31,7 +31,8 @@ enum TreeFlag : std::uint32_t { nonAtomic = 1, targetLimit = 2, timeLimit = 4, p
 enum Flag : std::uint32_t {
     identityVerified = 1, aliveBefore = 2, aliveAfter = 4, exitedAfter = 8,
     priorityAvailable = 16, affinityAvailable = 32, effectConfirmed = 64, mayHaveApplied = 128,
-    objectMatched = 256 // closeHandle only: a non-empty name or a fingerprint tied the closed object to the confirmed one
+    objectMatched = 256, // closeHandle only: a non-empty name or a fingerprint tied the closed object to the confirmed one
+    efficiencyAvailable = 512, efficiencyOn = 1024 // the EcoQoS execution-speed throttling of the process could be read / is on
 };
 
 inline std::uint64_t read(std::span<const std::byte> bytes, std::size_t at, std::size_t size)

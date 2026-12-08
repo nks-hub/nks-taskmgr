@@ -1,6 +1,7 @@
 #include "startup_items.hpp"
 #include <shlobj.h>
 #include <shobjidl.h>
+#include <taskschd.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <utility>
@@ -127,6 +128,123 @@ void readFolder(const std::wstring& folder, StartupSource source, HKEY approvalR
     FindClose(find);
 }
 
+class Bstr {
+public:
+    explicit Bstr(const wchar_t* value = nullptr) : text(value ? SysAllocString(value) : nullptr) {}
+    ~Bstr() { SysFreeString(text); }
+    Bstr(const Bstr&) = delete;
+    Bstr& operator=(const Bstr&) = delete;
+    BSTR* out() { SysFreeString(text); text = nullptr; return &text; }
+    operator BSTR() const { return text; }
+    std::wstring value() const { return text ? std::wstring(text, SysStringLen(text)) : std::wstring(); }
+private:
+    BSTR text{};
+};
+
+Microsoft::WRL::ComPtr<ITaskService> taskService()
+{
+    Microsoft::WRL::ComPtr<ITaskService> service;
+    VARIANT empty{};
+    if (FAILED(CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&service)))
+        || FAILED(service->Connect(empty, empty, empty, empty))) return nullptr;
+    return service;
+}
+
+/// A task belongs to the startup list when one of its triggers fires at logon or at boot.
+bool startsWithWindows(IRegisteredTask* task, std::wstring& command)
+{
+    Microsoft::WRL::ComPtr<ITaskDefinition> definition;
+    Microsoft::WRL::ComPtr<ITriggerCollection> triggers;
+    LONG count{};
+    if (FAILED(task->get_Definition(&definition)) || FAILED(definition->get_Triggers(&triggers)) || FAILED(triggers->get_Count(&count))) return false;
+    bool startup = false;
+    for (LONG i = 1; i <= count && !startup; ++i) {
+        Microsoft::WRL::ComPtr<ITrigger> trigger;
+        TASK_TRIGGER_TYPE2 type{};
+        if (SUCCEEDED(triggers->get_Item(i, &trigger)) && SUCCEEDED(trigger->get_Type(&type)))
+            startup = type == TASK_TRIGGER_LOGON || type == TASK_TRIGGER_BOOT;
+    }
+    if (!startup) return false;
+    Microsoft::WRL::ComPtr<IActionCollection> actions;
+    if (FAILED(definition->get_Actions(&actions)) || FAILED(actions->get_Count(&count))) return true;
+    for (LONG i = 1; i <= count && command.empty(); ++i) {
+        Microsoft::WRL::ComPtr<IAction> action;
+        Microsoft::WRL::ComPtr<IExecAction> exec;
+        TASK_ACTION_TYPE type{};
+        if (FAILED(actions->get_Item(i, &action)) || FAILED(action->get_Type(&type)) || type != TASK_ACTION_EXEC || FAILED(action.As(&exec))) continue;
+        Bstr path, arguments;
+        exec->get_Path(path.out()); exec->get_Arguments(arguments.out());
+        const auto image = path.value(), extra = arguments.value();
+        if (!image.empty()) command = (image.front() == L'"' ? image : L"\"" + image + L"\"") + (extra.empty() ? L"" : L" " + extra);
+    }
+    return true;
+}
+
+void readTaskFolder(ITaskFolder* folder, std::vector<StartupItem>& items, int depth)
+{
+    Microsoft::WRL::ComPtr<IRegisteredTaskCollection> tasks;
+    LONG count{};
+    if (SUCCEEDED(folder->GetTasks(TASK_ENUM_HIDDEN, &tasks)) && SUCCEEDED(tasks->get_Count(&count))) {
+        for (LONG i = 1; i <= count && items.size() < maximumItems; ++i) {
+            Microsoft::WRL::ComPtr<IRegisteredTask> task;
+            VARIANT index{}; index.vt = VT_I4; index.lVal = i;
+            Bstr path;
+            VARIANT_BOOL enabled{};
+            std::wstring command;
+            if (FAILED(tasks->get_Item(index, &task)) || FAILED(task->get_Path(path.out())) || FAILED(task->get_Enabled(&enabled))
+                || !startsWithWindows(task.Get(), command)) continue;
+            StartupItem item{StartupSource::scheduledTask, enabled ? StartupState::enabled : StartupState::disabled, 0, path.value(), command,
+                L"Task Scheduler", {}};
+            item.target = command.empty() ? std::wstring() : startupTarget(command);
+            items.push_back(std::move(item));
+        }
+    }
+    Microsoft::WRL::ComPtr<ITaskFolderCollection> folders;
+    if (depth > 16 || FAILED(folder->GetFolders(0, &folders)) || FAILED(folders->get_Count(&count))) return;
+    for (LONG i = 1; i <= count && items.size() < maximumItems; ++i) {
+        Microsoft::WRL::ComPtr<ITaskFolder> child;
+        VARIANT index{}; index.vt = VT_I4; index.lVal = i;
+        Bstr path;
+        if (FAILED(folders->get_Item(index, &child)) || FAILED(child->get_Path(path.out()))) continue;
+        // Windows' own maintenance tasks are not startup apps; Task Manager and Autoruns hide them as well.
+        if (same(path.value(), L"\\Microsoft")) continue;
+        readTaskFolder(child.Get(), items, depth + 1);
+    }
+}
+
+void readScheduledTasks(std::vector<StartupItem>& items)
+{
+    const auto service = taskService();
+    Microsoft::WRL::ComPtr<ITaskFolder> root;
+    Bstr rootPath(L"\\");
+    if (service && SUCCEEDED(service->GetFolder(rootPath, &root))) readTaskFolder(root.Get(), items, 0);
+}
+
+DWORD win32(HRESULT result)
+{
+    if (SUCCEEDED(result)) return ERROR_SUCCESS;
+    return HRESULT_FACILITY(result) == FACILITY_WIN32 ? HRESULT_CODE(result) : result == E_ACCESSDENIED ? ERROR_ACCESS_DENIED : ERROR_GEN_FAILURE;
+}
+
+DWORD setScheduledTaskEnabled(const std::wstring& path, bool enabled)
+{
+    if (path.size() < 2 || path.front() != L'\\') return ERROR_INVALID_PARAMETER;
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    DWORD error = ERROR_GEN_FAILURE;
+    {
+        const auto service = taskService();
+        Microsoft::WRL::ComPtr<ITaskFolder> root;
+        Microsoft::WRL::ComPtr<IRegisteredTask> task;
+        Bstr rootPath(L"\\"), taskPath(path.c_str());
+        if (!service) error = ERROR_SERVICE_NOT_ACTIVE;
+        else if (const auto found = service->GetFolder(rootPath, &root); FAILED(found)) error = win32(found);
+        else if (const auto opened = root->GetTask(taskPath, &task); FAILED(opened)) error = win32(opened);
+        else error = win32(task->put_Enabled(enabled ? VARIANT_TRUE : VARIANT_FALSE));
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return error;
+}
+
 std::wstring knownFolder(REFKNOWNFOLDERID id)
 {
     PWSTR path{};
@@ -143,6 +261,7 @@ StartupLocations defaultStartupLocations()
     StartupLocations locations;
     locations.userFolder = knownFolder(FOLDERID_Startup);
     locations.commonFolder = knownFolder(FOLDERID_CommonStartup);
+    locations.scheduledTasks = true;
     return locations;
 }
 
@@ -213,6 +332,7 @@ std::vector<StartupItem> readStartupItems(const StartupLocations& locations)
     const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     readFolder(locations.userFolder, StartupSource::userFolder, locations.user, items);
     readFolder(locations.commonFolder, StartupSource::commonFolder, locations.machine, items);
+    if (locations.scheduledTasks && items.size() < maximumItems) readScheduledTasks(items);
     if (SUCCEEDED(com)) CoUninitialize();
     return items;
 }
@@ -221,6 +341,8 @@ DWORD setStartupItemEnabled(const StartupLocations& locations, StartupSource sou
 {
     if (name.empty() || name.size() > 16383 || name.find(L'\0') != std::wstring_view::npos) return ERROR_INVALID_PARAMETER;
     const std::wstring value(name);
+    // Tasks of other users or of the machine need an elevated caller; Task Scheduler then answers ERROR_ACCESS_DENIED.
+    if (source == StartupSource::scheduledTask) return locations.scheduledTasks ? setScheduledTaskEnabled(value, enabled) : ERROR_NOT_SUPPORTED;
     const wchar_t* subkey{};
     // Machine-wide items use the same StartupApproved values under HKLM; writing them needs an elevated token,
     // so a standard user gets ERROR_ACCESS_DENIED and the UI offers to restart as administrator.

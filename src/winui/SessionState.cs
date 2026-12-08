@@ -95,7 +95,8 @@ public sealed partial class MainWindow
     /// <summary>Remembers the last bounds the window had while neither maximized nor minimized.</summary>
     private void TrackSessionBounds()
     {
-        if (windowPresenter.State == OverlappedPresenterState.Minimized) return;
+        // The small summary window is not the layout to restore next time.
+        if (windowPresenter.State == OverlappedPresenterState.Minimized || compactView) return;
         sessionMaximized = windowPresenter.State == OverlappedPresenterState.Maximized;
         if (!sessionMaximized) sessionBounds = new RectInt32(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
     }
@@ -112,7 +113,7 @@ public sealed partial class MainWindow
         }
         // Maximizing before the first activation is lost when the window is shown, so it runs right after it.
         if (saved.GetValueOrDefault("maximized") == "1") DispatcherQueue.TryEnqueue(() => windowPresenter.Maximize());
-        if (saved.GetValueOrDefault("interval") == "250") { model.SetInterval(250); interval.Content = "250 ms"; }
+        if (SessionState.Numbers(saved.GetValueOrDefault("interval")) is [int refresh and (250 or 2000 or 5000)]) SetRefreshInterval((uint)refresh);
         if (saved.TryGetValue("columns", out var layout)) processTable.Columns.Restore(layout);
         var mode = saved.GetValueOrDefault("mode") switch { "active" => ProcessMode.Active, "tree" => ProcessMode.Tree, _ => ProcessMode.All };
         if (SessionState.Numbers(saved.GetValueOrDefault("sort")) is [int column, int reverse and (0 or 1)] && column >= 0 && column < processTable.Columns.Items.Count)
@@ -121,6 +122,7 @@ public sealed partial class MainWindow
         if (saved.GetValueOrDefault("range") == "600") rangeSeconds = 600;
         if (SessionState.Numbers(saved.GetValueOrDefault("cpu")) is [int cpu and >= 0 and <= 2]) cpuMode = cpu;
         if (saved.GetValueOrDefault("top") == "1") windowPresenter.IsAlwaysOnTop = true;
+        if (saved.GetValueOrDefault("tray") == "1") SetTrayEnabled(true);
         // Services load on first visit, so their saved filter and sort wait until then.
         savedServices = saved.GetValueOrDefault("services");
         if (SessionState.Numbers(saved.GetValueOrDefault("apps")) is [int appColumn and >= 0 and <= 5, int appReverse and (0 or 1)]) { appSortColumn = appColumn; appSortDescending = appReverse == 1; }
@@ -140,7 +142,7 @@ public sealed partial class MainWindow
             ["mode"] = mode == ProcessMode.Active ? "active" : mode == ProcessMode.Tree ? "tree" : "all",
             ["columns"] = processTable.Columns.Serialize(), ["range"] = rangeSeconds.ToString(CultureInfo.InvariantCulture),
             ["cpu"] = cpuMode.ToString(CultureInfo.InvariantCulture), ["maximized"] = sessionMaximized ? "1" : "0",
-            ["top"] = windowPresenter.IsAlwaysOnTop ? "1" : "0",
+            ["top"] = windowPresenter.IsAlwaysOnTop ? "1" : "0", ["tray"] = trayEnabled ? "1" : "0",
             ["apps"] = FormattableString.Invariant($"{appSortColumn},{(appSortDescending ? 1 : 0)}")
         };
         if (servicesModel is { } services)
