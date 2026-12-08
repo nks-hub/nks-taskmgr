@@ -180,10 +180,29 @@ internal static class SystemFacts
     private static Dictionary<string, string>? fixedFacts;
 
     /// <summary>Time since Windows started, as days:hours:minutes:seconds like Task Manager.</summary>
-    internal static string Uptime()
+    internal static string Uptime() => Uptime(TimeSpan.FromMilliseconds(Environment.TickCount64));
+
+    internal static string Uptime(TimeSpan time) => $"{(int)time.TotalDays}:{time.Hours:00}:{time.Minutes:00}:{time.Seconds:00}";
+
+    /// <summary>ProductName still says Windows 10 on Windows 11; build 22000 is the first Windows 11 release.</summary>
+    internal static string ProductName(string product, string build) =>
+        int.TryParse(build, out int number) && number >= 22000 && product.StartsWith("Windows 10", StringComparison.Ordinal) ? "Windows 11" + product[10..] : product;
+
+    internal static void Check()
     {
-        var time = TimeSpan.FromMilliseconds(Environment.TickCount64);
-        return $"{(int)time.TotalDays}:{time.Hours:00}:{time.Minutes:00}:{time.Seconds:00}";
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        Require(Uptime(new TimeSpan(2, 3, 4, 5)) == "2:03:04:05" && Uptime(TimeSpan.FromMinutes(59)) == "0:00:59:00" && Uptime(TimeSpan.FromDays(100)) == "100:00:00:00",
+            "The uptime was not formatted as days:hours:minutes:seconds.");
+        Require(ProductName("Windows 10 Pro", "22631") == "Windows 11 Pro" && ProductName("Windows 10 Pro", "19045") == "Windows 10 Pro"
+            && ProductName("Windows 10 Pro", "22000") == "Windows 11 Pro" && ProductName("Windows 10 Pro", "21999") == "Windows 10 Pro"
+            && ProductName("Windows Server 2022", "22631") == "Windows Server 2022" && ProductName("Windows 10 Pro", "") == "Windows 10 Pro",
+            "The Windows 10 product name was not mapped to Windows 11 from build 22000.");
+        Require(MainWindow.HardwareValue("Mezipaměť L3", "32768 KiB") == "32 MiB" && MainWindow.HardwareValue("Mezipaměť L1", "512 KiB") == "512 KiB"
+            && MainWindow.HardwareValue("Mezipaměť L3", "garbage KiB") == "garbage KiB" && MainWindow.HardwareValue("Model", "32768 KiB") == "32768 KiB",
+            "A cache size was not converted to MiB.");
+        Require(MainWindow.HardwareValue("Datum BIOS", "03/07/2024") == new DateTime(2024, 3, 7).ToString("d", Loc.Culture)
+            && MainWindow.HardwareValue("Datum BIOS", "13/45/2024") == "13/45/2024" && MainWindow.HardwareValue("Verze BIOS", "03/07/2024") == "03/07/2024",
+            "The BIOS date was not shown in the UI culture.");
     }
 
     internal static Dictionary<string, string> Read()
@@ -202,8 +221,7 @@ internal static class SystemFacts
         try {
             using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
             string product = key?.GetValue("ProductName") as string ?? "", build = key?.GetValue("CurrentBuildNumber") as string ?? "";
-            // ProductName still says Windows 10 on Windows 11; build 22000 is the first Windows 11 release.
-            if (int.TryParse(build, out int number) && number >= 22000 && product.StartsWith("Windows 10", StringComparison.Ordinal)) product = "Windows 11" + product[10..];
+            product = ProductName(product, build);
             if (product.Length > 0) facts["Windows"] = product;
             if ((key?.GetValue("DisplayVersion") ?? key?.GetValue("ReleaseId")) is string version) facts["Verze"] = version;
             if (build.Length > 0) facts["Sestavení"] = key?.GetValue("UBR") is int revision ? build + "." + revision : build;

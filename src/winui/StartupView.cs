@@ -180,6 +180,13 @@ internal static class StartupImpact
             + "<Process Name=\"c:\\a\\A.EXE\"><DiskUsage Units=\"bytes\">0</DiskUsage><CpuUsage Units=\"us\">300000</CpuUsage></Process></StartupData>";
         var parsed = Parse(System.Xml.XmlReader.Create(new StringReader(sample)));
         Require(parsed.Count == 2 && parsed[@"C:\A\a.exe"] == Level.Medium && parsed[@"c:\b\B.exe"] == Level.High, "Startup impact was not parsed.");
+        Require(Classify(1_000_000, 0) == Level.Medium && Classify(1_000_001, 0) == Level.High && Classify(0, 3_000_000) == Level.Medium
+            && Classify(0, 3_000_001) == Level.High && Classify(300_000, 300_000) == Level.Low && Classify(300_001, 0) == Level.Medium
+            && Classify(0, 300_001) == Level.Medium, "Startup impact thresholds changed.");
+        Level Impact(string units, string cpu) => Parse(System.Xml.XmlReader.Create(new StringReader(
+            "<D><Process Name=\"x.exe\"><CpuUsage Units=\"" + units + "\">" + cpu + "</CpuUsage></Process></D>")))["x.exe"];
+        Require(Impact("ms", "400") == Level.Medium && Impact("ms", "250") == Level.Low && Impact("s", "2") == Level.High && Impact("s", "0.5") == Level.Medium,
+            "Startup CPU units were not converted to microseconds.");
         var tasks = new List<(string, bool, string, string)>();
         PackagedStartup.Read(System.Xml.XmlReader.Create(new StringReader("<Package><Applications><Application Id=\"App\" Executable=\"app.exe\"><Extensions>"
             + "<Extension Category=\"windows.startupTask\" Executable=\"bin\\run.exe\"><StartupTask TaskId=\"Login\" Enabled=\"false\" DisplayName=\"Run\"/></Extension>"

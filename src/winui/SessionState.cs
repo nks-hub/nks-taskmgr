@@ -70,6 +70,13 @@ internal static class SessionState
         var legacy = new ProcessColumns();
         Require(legacy.Restore("0:260:1,1:70:1,2:86:1,3:120:1,4:126:1,5:108:1,6:108:1,7:104:1,8:80:0,9:100:0;fill")
             && legacy.MinimumWidth == new ProcessColumns().MinimumWidth, "A default layout saved before the GPU column got wider than the new default.");
+        var custom = new ProcessColumns();
+        Require(custom.Restore("2:90:1,0:300:1,1:70:0,3:120:1,4:126:1,5:108:1,6:108:1,7:104:1,8:80:1,9:100:0")
+            && custom.Items.Select(column => column.Id).SequenceEqual([2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10])
+            && custom.Items[0].Width == 90 && custom.Items[1].Width == 300 && custom.Items[2] is { Width: 66, Visible: false }
+            && custom.Items[3].Width == 110 && custom.Items[4].Width == 118 && custom.Items[8] is { Id: 8, Visible: true } && custom.Items[9] is { Id: 9, Visible: false }
+            && custom.Items[10] is { Id: 10, Visible: true, Width: 70 },
+            "A customised ten-column layout lost its order, widths or visibility, or did not gain the GPU column.");
         Require(MainWindow.SplitCommand(" notepad.exe a b ") == ("notepad.exe", "a b") && MainWindow.SplitCommand("calc") == ("calc", "")
             && MainWindow.SplitCommand("\"C:\\Program Files\\x.exe\"  -v").Arguments == "-v"
             && MainWindow.SplitCommand("\"C:\\Program Files\\x.exe\"  -v").File.EndsWith("x.exe", StringComparison.Ordinal)

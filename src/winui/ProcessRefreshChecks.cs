@@ -11,6 +11,7 @@ public static partial class WinUiChecks
         UnchangedProcessTree();
         SequenceProcessTree();
         CollectedHistoryTopology();
+        ProcessStateFlags();
         App.Trace("Process tree refresh passed: unchanged expanded/collapsed trees, search, flat mode and independent raw creation times");
     }
 
@@ -66,6 +67,23 @@ public static partial class WinUiChecks
         Require(model.VisibleProcesses.Count == 2 && rows.All(row => row.Depth == 0 && !row.HasChildren && !row.Collapsed),
             "Flat process mode retained tree indentation or branch state.");
         foreach (var row in rows) row.PropertyChanged -= observe;
+    }
+
+    private static void ProcessStateFlags()
+    {
+        using var model = new MonitorModel();
+        uint[] flags = [0, 1, 3, 2];
+        var rows = flags.Select((value, index) => { var info = Process(10u * (uint)(index + 1), 100ul + (ulong)index, 1); info.Flags = value; return info; }).ToArray();
+        ApplyProcesses(model, rows);
+        ProcessRow Row(uint pid) => model.Processes.Single(row => row.Key.Pid == pid);
+        string suspended = Loc.T(" · pozastaveno"), efficiency = Loc.T(" · režim efektivity");
+        Require(Row(10) is { Suspended: false, Efficiency: false, StatusSuffix: "" } && Row(10).AccessibleName == ", PID 10",
+            "A process without state flags got a state suffix.");
+        Require(Row(20) is { Suspended: true, Efficiency: false } && Row(20).StatusSuffix == suspended && Row(20).AccessibleName.Contains(suspended),
+            "The suspended flag was not decoded.");
+        Require(Row(30) is { Suspended: true, Efficiency: true } && Row(30).StatusSuffix == suspended, "Suspended did not win over efficiency mode.");
+        Require(Row(40) is { Suspended: false, Efficiency: true } && Row(40).StatusSuffix == efficiency && Row(40).AccessibleName.Contains(efficiency),
+            "The efficiency flag was not decoded.");
     }
 
     private static void SequenceProcessTree()

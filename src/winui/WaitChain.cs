@@ -80,6 +80,11 @@ internal static partial class WaitChain
         if (Marshal.SizeOf<Node>() != 280) throw new InvalidOperationException("WAITCHAIN_NODE_INFO layout changed.");
         var self = Analyze((uint)Environment.ProcessId);
         if (self.Threads == 0 || self.Waiting.Any(item => item.Chain.Count == 0)) throw new InvalidOperationException("Wait chain of the own process was not read.");
+        var synthetic = new Result(2, [
+            new(1, [new("", 7, 70), new("mutex", 0, 0), new("", 7, 71), new("", 5, 50)], false),
+            new(2, [new("", 5, 51)], false)], 0);
+        if (!BlockingProcesses(synthetic, 5).SequenceEqual([7u]) || BlockingProcesses(new(0, [], 0), 5).Length != 0)
+            throw new InvalidOperationException("Blocking processes were not taken from the wait chains.");
     }
 
     [LibraryImport("advapi32.dll", SetLastError = true)]
