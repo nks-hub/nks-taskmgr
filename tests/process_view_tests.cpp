@@ -204,6 +204,22 @@ void verifySequenceTree(nks::ProcessTable& table)
     table.update(otherBoot);
     check(table.depth(0) == 0 && table.depth(1) == 0, "A tree parent from another verified boot was accepted");
 }
+
+void verifyFlagDelta()
+{
+    nks::ProcessSnapshot before;
+    before.boot = {{5, 6}, nks::SampleState::valid};
+    before.processes = {process(L"A.exe", 100, 0, 10), process(L"B.exe", 200, 0, 20), process(L"C.exe", 300, 0, 30)};
+    for (const auto flags : {nks::processSuspended, nks::processEfficiency, nks::processSuspended | nks::processEfficiency}) {
+        auto after = before;
+        after.processes[1].counters.flags = flags;
+        const auto changes = nks::processChanges(&before, after);
+        check(!changes.reset && changes.entries.size() == 1, "A flags-only change did not produce exactly one delta entry");
+        check(changes.entries[0].kind == nks::ProcessChangeKind::updated && changes.entries[0].pid == 200 && changes.entries[0].index == 1,
+            "A flags-only change was not reported as an update of that process");
+    }
+    check(nks::processChanges(&before, before).entries.empty(), "An identical snapshot produced delta entries");
+}
 }
 
 int main()
@@ -218,6 +234,7 @@ int main()
         table.create(parent, static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT)));
         verify(table);
         verifySequenceTree(table);
+        verifyFlagDelta();
         DestroyWindow(parent);
         std::cout << checks << " process-view checks passed\n";
         return 0;

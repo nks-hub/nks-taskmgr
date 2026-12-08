@@ -2,6 +2,7 @@
 #include "core/history_stream.hpp"
 #include "core/process_sampler.hpp"
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <stdexcept>
 
@@ -214,6 +215,10 @@ void churnPreservesSystemSamples()
             const bool cpu = batch->definitions[point.series - 1].resourceId == L"cpu";
             require(point.metric.state == (tick == 1 && cpu ? nks::SampleState::first : nks::SampleState::valid),
                 "Churn inserted an invalid system history point");
+            const auto& definition = batch->definitions[point.series - 1];
+            if (tick > 1 && definition.resourceId == L"cpu" && definition.channel == nks::HistoryChannel::kernel)
+                // Kernel share is the kernel delta less idle over kernel plus user: (10M - 2M) / 14M.
+                require(std::abs(point.metric.value - 8. / 14 * 100) < .001, "Churn changed the kernel history value");
         }
     }
     ++cases;

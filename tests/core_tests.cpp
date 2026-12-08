@@ -120,7 +120,7 @@ int main() {
         }},
         {"suspended only when every thread waits suspended", [] {
             auto parse = [](
-std::initializer_list<std::pair<KTHREAD_STATE, KWAIT_REASON>> states) {
+std::initializer_list<std::pair<KTHREAD_STATE, KWAIT_REASON>> states, std::uintptr_t pid = 42) {
                 const std::size_t threads = offsetof(SYSTEM_PROCESS_INFORMATION, Threads);
                 NativeEntry entry;
                 entry.bytes.resize(threads + states.size() * sizeof(SYSTEM_THREAD_INFORMATION) + 64);
@@ -130,13 +130,14 @@ std::initializer_list<std::pair<KTHREAD_STATE, KWAIT_REASON>> states) {
                     std::memcpy(entry.bytes.data() + threads + index++ * sizeof(thread), &thread, sizeof(thread));
                 }
                 entry.named(L"s.exe", threads + states.size() * sizeof(SYSTEM_THREAD_INFORMATION));
-                entry.set([&](auto& raw) { raw.UniqueProcessId = reinterpret_cast<HANDLE>(42); raw.NumberOfThreads = static_cast<ULONG>(states.size()); });
+                entry.set([&](auto& raw) { raw.UniqueProcessId = reinterpret_cast<HANDLE>(pid); raw.NumberOfThreads = static_cast<ULONG>(states.size()); });
                 return nks::parseProcesses(entry.bytes, {}).front().counters.flags;
             };
             require(parse({{Waiting, Suspended}, {Waiting, Suspended}}) == nks::processSuspended, "A fully suspended process was not marked");
             require(parse({{Waiting, Suspended}, {Running, Executive}}) == 0, "A running thread did not clear the suspended mark");
             require(parse({{Waiting, UserRequest}}) == 0, "An ordinary wait was taken for a suspension");
             require(parse({}) == 0, "A process without threads was marked suspended");
+            require(parse({{Waiting, Suspended}}, 0) == 0, "The idle process (pid 0) was marked suspended");
         }},
         {"truncated fixed header", [] { try { (void)nks::parseProcesses({}, {}); } catch (const std::runtime_error&) { return; } throw std::runtime_error("Empty buffer accepted"); }},
         {"next offset inside header", [] { rejected([](auto& e) { e.set([](auto& r) { r.NextEntryOffset = 8; }); }); }},
@@ -325,6 +326,14 @@ std::initializer_list<std::pair<KTHREAD_STATE, KWAIT_REASON>> states) {
         {"failed processor group invalidates the complete sample",[] { failSecondGroup = true; const std::array<nks::ProcessorGroup, 2> groups{{{0, 2}, {1, 3}}}; const auto result = nks::queryProcessorTimes(groups, fakeGroup); require(result.state != nks::SampleState::valid && result.kernel100ns == 0, "Partial processor groups were reported as a whole machine"); }},
         {"system kernel time includes idle", [] { nks::ProcessSampler s; auto a = sample(); a.processorState = nks::SampleState::valid; a.systemKernel100ns = 100; a.systemUser100ns = 100; a.systemIdle100ns = 40; s.apply(a); auto b = a; b.measuredAt += std::chrono::seconds(1); b.systemKernel100ns += 100; b.systemUser100ns += 100; b.systemIdle100ns += 40; s.apply(b); require(b.systemCpuPercent.valid() && std::abs(b.systemCpuPercent.value - 80) < .001, "Idle was subtracted from the wrong system total");
             require(b.systemKernelPercent.valid() && std::abs(b.systemKernelPercent.value - 30) < .001, "Kernel share did not leave out idle time"); }},
+        {"kernel time below idle time leaves total CPU valid and kernel share a gap", [] {
+            nks::ProcessSampler s; auto a = sample(); a.processorState = nks::SampleState::valid;
+            a.systemKernel100ns = 100; a.systemUser100ns = 100; a.systemIdle100ns = 40; s.apply(a);
+            auto b = a; b.measuredAt += std::chrono::seconds(1);
+            b.systemKernel100ns += 30; b.systemUser100ns += 100; b.systemIdle100ns += 40; s.apply(b);
+            require(b.systemCpuPercent.valid() && std::abs(b.systemCpuPercent.value - 90. / 130 * 100) < .001, "Total CPU was lost when idle exceeded kernel time");
+            require(b.systemKernelPercent.state == nks::SampleState::gap && b.systemKernelPercent.value == 0, "A negative kernel share was published instead of a gap");
+        }},
         {"stationary logical core does not break valid total CPU", [] {
             nks::ProcessSampler sampler;
             auto before = sample(); before.processorState = nks::SampleState::valid;

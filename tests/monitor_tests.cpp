@@ -82,6 +82,41 @@ void liveMonitor()
     require(!monitor.takeProcesses(processError) && !monitor.takeResources(resourceError), "A stopped monitor continued publishing samples");
 }
 
+// A long interval must hold the collector back, and a switch to a short one must wake it at once instead of after the old sleep.
+void intervalCadence()
+{
+    using namespace std::chrono_literals;
+    using Clock = std::chrono::steady_clock;
+    nks::Monitor monitor;
+    monitor.setInterval(1000);
+    require(monitor.interval() == 1000, "The 1000 ms interval was not accepted");
+    monitor.start();
+    std::wstring error;
+    const auto next = [&](Clock::duration limit) {
+        std::shared_ptr<const nks::ProcessSnapshot> sample;
+        for (const auto end = Clock::now() + limit; Clock::now() < end && !(sample = monitor.takeProcesses(error)); std::this_thread::sleep_for(10ms))
+            require(error.empty(), "The monitor reported a collection failure");
+        return sample;
+    };
+    require(static_cast<bool>(next(8s)), "No first process sample at the 1000 ms interval");
+
+    // Changing the interval wakes a sleeping collector once, so samples are drained until they stop for 1.5 seconds.
+    monitor.setInterval(5000);
+    require(monitor.interval() == 5000, "The 5000 ms interval was not accepted");
+    auto last = Clock::now();
+    const auto settleLimit = last + 10s;
+    while (Clock::now() - last < 1500ms) {
+        require(Clock::now() < settleLimit, "Samples kept arriving after the interval was raised to 5000 ms");
+        if (next(20ms)) last = Clock::now();
+    }
+    require(!static_cast<bool>(next(1200ms)), "A sample arrived well inside the 5000 ms interval");
+
+    monitor.setInterval(250);
+    require(static_cast<bool>(next(1500ms)), "Switching to 250 ms did not wake the collector sleeping on the 5000 ms interval");
+    require(static_cast<bool>(next(1500ms)), "The 250 ms interval did not keep producing samples");
+    monitor.stop();
+}
+
 // In the background the full process list arrives about every Monitor::backgroundProcessInterval while processor history keeps the 1 s cadence;
 // returning to the foreground delivers a full list at once.
 void backgroundMonitor()
@@ -132,7 +167,7 @@ void backgroundMonitor()
 int main()
 {
     try {
-        latestSample(); liveMonitor(); backgroundMonitor();
+        latestSample(); liveMonitor(); intervalCadence(); backgroundMonitor();
         std::cout << "Mailbox coalescing, pause, resume, real process identity and shutdown passed\n";
         return 0;
     } catch (const std::exception& error) {

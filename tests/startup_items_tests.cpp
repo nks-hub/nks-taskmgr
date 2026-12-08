@@ -151,6 +151,30 @@ void inventory(const fs::path& temp, const fs::path& tool)
     RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\NksTaskMgrTests");
 }
 
+void scheduledTasks()
+{
+    nks::StartupLocations off;
+    require(!off.scheduledTasks, "Task Scheduler access is on by default in the test locations");
+    require(nks::setStartupItemEnabled(off, nks::StartupSource::scheduledTask, L"\\NksTaskMgrTests-NoSuchTask", false) == ERROR_NOT_SUPPORTED,
+        "A scheduled task was toggled although Task Scheduler access is off");
+    nks::StartupLocations on = off; on.scheduledTasks = true;
+    // Malformed paths are rejected before Task Scheduler is contacted, so nothing on the machine changes.
+    for (const wchar_t* malformed : {L"NoSlash", L"\\", L"Dir\\Task"})
+        require(nks::setStartupItemEnabled(on, nks::StartupSource::scheduledTask, malformed, false) == ERROR_INVALID_PARAMETER,
+            "A malformed scheduled task path was not rejected");
+    require(nks::setStartupItemEnabled(on, nks::StartupSource::scheduledTask, L"", false) == ERROR_INVALID_PARAMETER, "An empty task name was accepted");
+
+    // Read-only on the real machine: the list holds only absolute task paths outside the Windows maintenance folder.
+    std::size_t listed = 0;
+    for (const auto& item : nks::readStartupItems(on)) {
+        if (item.source != nks::StartupSource::scheduledTask) continue;
+        ++listed;
+        require(!item.name.empty() && item.name.front() == L'\\', "A scheduled task name is not an absolute task path");
+        require(_wcsnicmp(item.name.c_str(), L"\\Microsoft\\", 11) != 0, "A Windows maintenance task was listed as a startup item");
+    }
+    std::cout << "Scheduled startup tasks checked: " << listed << " listed\n";
+}
+
 void fileSignature()
 {
     wchar_t system[MAX_PATH]{};
@@ -205,6 +229,7 @@ int main()
         approvedValues();
         targets(tool);
         inventory(temp, tool);
+        scheduledTasks();
         fileSignature();
         wow64Modules();
         std::cout << "Startup inventory tests passed\n";

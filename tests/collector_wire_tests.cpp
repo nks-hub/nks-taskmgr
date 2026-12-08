@@ -1,4 +1,4 @@
-#include "collector_worker/wire.hpp"
+#include "collector_worker/snapshot_codec.hpp"
 #include <algorithm>
 #include <iostream>
 
@@ -190,13 +190,50 @@ void payloadBounds()
     rejects<std::length_error>([&] { out.number<std::uint32_t>(1); }, "Oversized public writer buffer bypassed the payload limit");
 }
 
+nks::ProcessSnapshot flaggedSnapshot()
+{
+    nks::ProcessSnapshot snapshot;
+    for (std::uint32_t i = 0; i < 256; ++i) {
+        nks::ProcessRecord record;
+        record.identity.pid = i + 1; record.identity.generationKind = nks::GenerationKind::creationTime; record.identity.generation = 1000 + i;
+        record.parentPid = i; record.name = L"proc" + std::to_wstring(i);
+        record.counters.flags = i % 4; // 0, suspended, efficiency, both
+        record.counters.threads = i; record.counters.kernel100ns = i * 10;
+        snapshot.processes.push_back(std::move(record));
+    }
+    return snapshot;
+}
+
+void processFlagsRoundTrip()
+{
+    const auto snapshot = flaggedSnapshot();
+    const auto decoded = nks::collector::decodeProcesses(nks::collector::encode(snapshot));
+    require(decoded.processes.size() == snapshot.processes.size(), "Process count changed on the wire");
+    std::uint32_t seen = 0;
+    for (std::size_t i = 0; i < snapshot.processes.size(); ++i) {
+        const auto& before = snapshot.processes[i].counters; const auto& after = decoded.processes[i].counters;
+        require(after.flags == before.flags, "Process flags changed on the wire");
+        require(decoded.processes[i].identity == snapshot.processes[i].identity && decoded.processes[i].name == snapshot.processes[i].name
+            && after.threads == before.threads && after.kernel100ns == before.kernel100ns, "Process fields next to the flags shifted");
+        seen |= 1u << after.flags;
+    }
+    require(seen == 0xf, "The fixture does not cover every flag combination");
+    require(nks::collector::decodeProcesses(nks::collector::encode(nks::ProcessSnapshot{})).processes.empty(), "Default snapshot did not round trip");
+
+    auto unknown = snapshot; unknown.processes[100].counters.flags = 4;
+    rejects<std::invalid_argument>([&] { nks::collector::decodeProcesses(nks::collector::encode(unknown)); }, "Unknown process flag bit was accepted");
+    unknown.processes[100].counters.flags = nks::processSuspended | 0x80000000u;
+    rejects<std::invalid_argument>([&] { nks::collector::decodeProcesses(nks::collector::encode(unknown)); }, "Unknown high process flag bit was accepted");
+}
+
 }
 
 int main()
 {
     try {
         primitiveBytes(); primitiveEdges(); textBytes(); textLimits(); finiteAndEnumGuards(); arrayGuards(); headerPackets(); payloadBounds();
-        std::cout << "Collector wire checks passed: 8 cases\n";
+        processFlagsRoundTrip();
+        std::cout << "Collector wire checks passed: 9 cases\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << "Collector wire checks failed: " << error.what() << '\n'; return 1; }
 }
