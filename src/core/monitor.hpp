@@ -72,7 +72,7 @@ private:
     std::atomic<bool> pausedState{};
     std::atomic<bool> cpuSensorsState{};
     std::atomic<bool> backgroundState{};
-    std::uint64_t wakeVersion{};
+    std::uint64_t wakeVersion{}, intervalVersion{};
     std::atomic<unsigned> intervalMilliseconds{1000};
     bool started{};
     std::mutex waitMutex;

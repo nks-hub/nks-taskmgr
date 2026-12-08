@@ -153,7 +153,7 @@ ProcessSnapshot decodeProcesses(std::span<const std::byte> payload)
     value.systemKernel100ns = in.number<std::uint64_t>(); value.systemUser100ns = in.number<std::uint64_t>();
     value.systemIdle100ns = in.number<std::uint64_t>(); value.processorState = in.enumeration<SampleState>(7);
     value.systemCpuPercent = metric(in); value.memory = memory(in);
-    const auto count = in.count(131072, 156); value.processes.reserve(count);
+    const auto count = in.count(131072, 160); value.processes.reserve(count);
     for (std::uint32_t i = 0; i < count; ++i) {
         ProcessRecord process;
         process.identity = identity(in); process.parentPid = in.number<std::uint32_t>(); process.name = in.text(); process.counters = counters(in);

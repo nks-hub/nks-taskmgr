@@ -92,8 +92,15 @@ void Monitor::stop()
 void Monitor::wait(std::stop_token stop)
 {
     std::unique_lock lock(waitMutex);
+    const auto waitStarted = std::chrono::steady_clock::now();
     const auto version = wakeVersion;
-    wake.wait_for(lock, stop, std::chrono::milliseconds(interval()), [&] { return wakeVersion != version; });
+    auto seenInterval = intervalVersion;
+    // A new interval only moves the deadline: collecting at once would measure CPU over a few milliseconds and leave a spike.
+    while (wake.wait_until(lock, stop, waitStarted + std::chrono::milliseconds(interval()),
+        [&] { return wakeVersion != version || intervalVersion != seenInterval; })) {
+        if (wakeVersion != version) return;
+        seenInterval = intervalVersion;
+    }
 }
 
 void Monitor::setBackground(bool value)
@@ -110,7 +117,7 @@ void Monitor::setInterval(unsigned milliseconds)
         throw std::invalid_argument("Refresh interval must be 250, 1000, 2000 or 5000 milliseconds");
     if (intervalMilliseconds.exchange(milliseconds) == milliseconds) return;
     // A sleeping collector would otherwise wait out the old, possibly five-second, interval.
-    { std::lock_guard lock(waitMutex); ++wakeVersion; }
+    { std::lock_guard lock(waitMutex); ++intervalVersion; }
     wake.notify_all();
 }
 

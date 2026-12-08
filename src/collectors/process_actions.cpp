@@ -381,11 +381,18 @@ void applyHeldAction(const Context& context, Command command, std::uint64_t argu
     } else if (command == Command::efficiency) {
         // Like Task Manager: EcoQoS execution-speed throttling together with the idle priority class, and back to normal when it ends.
         result.flags |= mayHaveApplied;
-        PROCESS_POWER_THROTTLING_STATE throttling{PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
-            argument ? PROCESS_POWER_THROTTLING_EXECUTION_SPEED : 0u};
+        // Turning it off clears the control mask so Windows manages throttling again; an explicit "not throttled" would
+        // keep the process out of the automatic background throttling until it restarts.
+        const auto speed = argument ? PROCESS_POWER_THROTTLING_EXECUTION_SPEED : 0u;
+        PROCESS_POWER_THROTTLING_STATE throttling{PROCESS_POWER_THROTTLING_CURRENT_VERSION, speed, speed};
         const bool applied = SetProcessInformation(process, ProcessPowerThrottling, &throttling, sizeof(throttling)) != FALSE
             && SetPriorityClass(process, argument ? IDLE_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS) != FALSE;
-        if (!applied) { result.outcome = Outcome::error; result.error = lastError(); }
+        if (!applied) {
+            const auto error = lastError();
+            // A half-applied change (throttling set, priority refused) reports the state the process is in now.
+            metadata(process, result);
+            result.outcome = Outcome::error; result.error = error;
+        }
         else {
             metadata(process, result);
             const bool confirmed = (result.flags & efficiencyAvailable) && ((result.flags & efficiencyOn) != 0) == (argument != 0)

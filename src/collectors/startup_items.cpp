@@ -2,6 +2,7 @@
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <taskschd.h>
+#include <sddl.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <utility>
@@ -151,6 +152,31 @@ Microsoft::WRL::ComPtr<ITaskService> taskService()
 }
 
 /// A task belongs to the startup list when one of its triggers fires at logon or at boot.
+/// A logon trigger may name one account as "DOMAIN\user", "user" or a SID string; empty means any user.
+bool logonOfCurrentUser(ITrigger* trigger)
+{
+    Microsoft::WRL::ComPtr<ILogonTrigger> logon;
+    Bstr user;
+    if (FAILED(trigger->QueryInterface(IID_PPV_ARGS(&logon))) || FAILED(logon->get_UserId(user.out())) || user.value().empty()) return true;
+    static const std::array<std::wstring, 3> names = [] {
+        std::array<std::wstring, 3> result;
+        HANDLE token{};
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return result;
+        alignas(TOKEN_USER) std::byte buffer[256]{}; DWORD size = 0;
+        if (GetTokenInformation(token, TokenUser, buffer, sizeof(buffer), &size)) {
+            const auto sid = reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid;
+            wchar_t* text{};
+            if (ConvertSidToStringSidW(sid, &text)) { result[0] = text; LocalFree(text); }
+            wchar_t name[256]{}, domain[256]{}; DWORD nameSize = 256, domainSize = 256; SID_NAME_USE use{};
+            if (LookupAccountSidW(nullptr, sid, name, &nameSize, domain, &domainSize, &use)) { result[1] = name; result[2] = std::wstring(domain) + L"\\" + name; }
+        }
+        CloseHandle(token);
+        return result;
+    }();
+    const auto id = user.value();
+    return std::any_of(names.begin(), names.end(), [&](const std::wstring& name) { return !name.empty() && same(id, name); });
+}
+
 bool startsWithWindows(IRegisteredTask* task, std::wstring& command)
 {
     Microsoft::WRL::ComPtr<ITaskDefinition> definition;
@@ -161,8 +187,10 @@ bool startsWithWindows(IRegisteredTask* task, std::wstring& command)
     for (LONG i = 1; i <= count && !startup; ++i) {
         Microsoft::WRL::ComPtr<ITrigger> trigger;
         TASK_TRIGGER_TYPE2 type{};
-        if (SUCCEEDED(triggers->get_Item(i, &trigger)) && SUCCEEDED(trigger->get_Type(&type)))
-            startup = type == TASK_TRIGGER_LOGON || type == TASK_TRIGGER_BOOT;
+        VARIANT_BOOL on = VARIANT_TRUE;
+        // A disabled trigger or a logon trigger of another account does not start the task for this user.
+        if (SUCCEEDED(triggers->get_Item(i, &trigger)) && SUCCEEDED(trigger->get_Type(&type)) && SUCCEEDED(trigger->get_Enabled(&on)) && on == VARIANT_TRUE)
+            startup = type == TASK_TRIGGER_BOOT || type == TASK_TRIGGER_LOGON && logonOfCurrentUser(trigger.Get());
     }
     if (!startup) return false;
     Microsoft::WRL::ComPtr<IActionCollection> actions;

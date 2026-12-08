@@ -95,7 +95,7 @@ void processorGroupsAndRealInterval()
         interval, reference, row.cpuPercent.value, expected);
 }
 
-void efficiencyMode()
+int efficiencyMode()
 {
     ProcessCollector collector;
     const auto set = [](bool on) {
@@ -106,17 +106,19 @@ void efficiencyMode()
     set(true);
     // Windows Server 2022 (build 20348) accepts the setting but does not report it back; the collector cannot show it there either.
     PROCESS_POWER_THROTTLING_STATE reported{PROCESS_POWER_THROTTLING_CURRENT_VERSION, 0, 0};
-    if (!GetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &reported, sizeof(reported))
-        || !(reported.ControlMask & reported.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED)) {
+    const bool read = GetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &reported, sizeof(reported)) != FALSE;
+    const DWORD error = read ? 0 : GetLastError();
+    if (!read || !(reported.ControlMask & reported.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED)) {
         set(false);
-        std::printf("SKIP efficiency mode: this Windows build does not report the state (error %lu)\n", GetLastError());
-        return;
+        std::printf("SKIP efficiency mode: this Windows build does not report the state (error %lu)\n", error);
+        return 0;
     }
     const bool on = (self(collector.collect()).counters.flags & processEfficiency) != 0;
     set(false);
     const bool off = (self(collector.collect()).counters.flags & processEfficiency) != 0;
     require(on && !off, "Efficiency mode of the own process was not reported");
     std::printf("PASS efficiency mode reported on and off\n");
+    return 1;
 }
 
 struct Observation {
@@ -595,9 +597,8 @@ int main()
         processorGroupsAndRealInterval();
         knownPrivateAllocation();
         knownProcessAndDiskIo();
-        efficiencyMode();
-        const int network = knownNetworkSend() + adapterReconnectTotals() + knownGpuLoad() + clockShiftIdentity();
-        std::cout << 4 + network << '/' << 4 + network << " live collector checks passed\n";
+        const int network = efficiencyMode() + knownNetworkSend() + adapterReconnectTotals() + knownGpuLoad() + clockShiftIdentity();
+        std::cout << 3 + network << '/' << 3 + network << " live collector checks passed\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL live collector: " << error.what() << '\n';
