@@ -120,15 +120,15 @@ public sealed partial class MainWindow
         shortcutsOpen = true;
         try {
             (string Keys, string Text)[] rows = [
-                ("Ctrl+1 … Ctrl+7", Loc.T("Přepnout pohled podle pořadí v levém panelu")),
-                ("Ctrl+F", Loc.T("Hledat; šipka dolů nebo Enter přejde do seznamu, Esc hledání vymaže")),
-                ("Ctrl+N", Loc.T("Spustit novou úlohu")),
-                ("Ctrl+P", Loc.T("Pozastavit nebo obnovit sběr hodnot")),
-                ("Delete", Loc.T("Ukončit vybraný proces")),
-                ("Enter", Loc.T("Podrobnosti vybraného procesu")),
-                ("Ctrl+C", Loc.T("Zkopírovat vybrané řádky")),
+                (Loc.T("Ctrl+1 … Ctrl+7"), Loc.T("Přepnout pohled podle pořadí v levém panelu")),
+                (Loc.T("Ctrl+F"), Loc.T("Hledat; šipka dolů nebo Enter přejde do seznamu, Esc hledání vymaže")),
+                (Loc.T("Ctrl+N"), Loc.T("Spustit novou úlohu")),
+                (Loc.T("Ctrl+P"), Loc.T("Pozastavit nebo obnovit sběr hodnot")),
+                (Loc.T("Delete"), Loc.T("Ukončit vybraný proces")),
+                (Loc.T("Enter"), Loc.T("Podrobnosti vybraného procesu")),
+                (Loc.T("Ctrl+C"), Loc.T("Zkopírovat vybrané řádky")),
                 ("← →", Loc.T("Sbalit nebo rozbalit skupinu či větev")),
-                ("Shift+F10", Loc.T("Nabídka vybraného řádku")),
+                (Loc.T("Shift+F10"), Loc.T("Nabídka vybraného řádku")),
                 ("A … Z", Loc.T("Skočit v seznamu na řádek, který začíná psaným textem")),
                 ("F5", Loc.T("Znovu načíst položky po spuštění")),
                 ("Esc", Loc.T("Zavřít okno podrobností nebo událostí, ukončit souhrnné zobrazení")),
@@ -159,7 +159,7 @@ public sealed partial class MainWindow
         AutomationProperties.SetAutomationId(appearance, "appearance-choice");
         ToolTipService.SetToolTip(appearance, Loc.T("Nová úloha, zkratky, vzhled, jazyk a práva správce"));
         var menu = new MenuFlyout();
-        var runTask = new MenuFlyoutItem { Text = Loc.T("Spustit novou úlohu…"), KeyboardAcceleratorTextOverride = "Ctrl+N" };
+        var runTask = new MenuFlyoutItem { Text = Loc.T("Spustit novou úlohu…"), KeyboardAcceleratorTextOverride = Loc.T("Ctrl+N") };
         AutomationProperties.SetAutomationId(runTask, "run-task");
         runTask.Click += async (_, _) => await RunNewTaskAsync();
         menu.Items.Add(runTask);

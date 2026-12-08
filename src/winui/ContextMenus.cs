@@ -183,7 +183,14 @@ public sealed partial class MainWindow
                 if (!ActionsAvailable()) return;
                 var requested = DateTime.Now;
                 await StartProcessActionAsync(ProcessActionCommand.Terminate);
-                if (!single.Ended && model.IsCurrent(single)) return;
+                // The model learns about the end only with a later snapshot; the system knows at once.
+                static bool Running(uint pid) {
+                    try { using var process = System.Diagnostics.Process.GetProcessById((int)pid); return !process.HasExited; }
+                    catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return false; }
+                    catch (System.ComponentModel.Win32Exception) { return true; }
+                }
+                for (int i = 0; i < 20 && Running(single.Key.Pid); ++i) await Task.Delay(100);
+                if (Running(single.Key.Pid)) return;
                 // Windows normally starts the shell again by itself, and its taskbar can take more than ten seconds to appear;
                 // a second start while that shell process runs would only open a folder window.
                 for (int wait = 0; wait < 25; ++wait) {
@@ -335,6 +342,8 @@ public sealed partial class MainWindow
             RefreshProcessActions();
             if (processActionsButton.IsEnabled) _ = StartProcessActionAsync(ProcessActionCommand.Terminate);
         } else if (args.Key == Windows.System.VirtualKey.Enter && !control) InvokeContextButton(processDetailsButton);
+        else if (args.Key == Windows.System.VirtualKey.C && control && ReferenceEquals(sender, appsList) && appsList.SelectedItem is GroupLine { IsGroup: true } group)
+            CopyText(string.Join('	', group.Title, group.Cpu, group.Memory, group.Disk, group.Network, group.Gpu));
         else if (args.Key == Windows.System.VirtualKey.C && control && ActionSelection() is { Length: > 0 } rows) CopyText(ProcessRowsText(rows));
         else return;
         args.Handled = true;
@@ -363,7 +372,8 @@ public sealed partial class MainWindow
             var item = list.Items[(start + i) % count];
             if (!Name(item).StartsWith(wanted, StringComparison.CurrentCultureIgnoreCase)) continue;
             if (ContextListSelection.Select(list, item) is null) return;
-            list.ScrollIntoView(item); (list.ContainerFromItem(item) as Control)?.Focus(FocusState.Keyboard);
+            // ScrollIntoView realizes the row only on the next layout pass; without it the focus would stay on the old row.
+            list.ScrollIntoView(item); list.UpdateLayout(); (list.ContainerFromItem(item) as Control)?.Focus(FocusState.Keyboard);
             args.Handled = true; return;
         }
     }
@@ -405,6 +415,7 @@ public sealed partial class MainWindow
                 } catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) {
                     // The runtime wraps the Windows message in an English sentence; the system text alone is in the user's language.
                     failure.Text = error is System.ComponentModel.Win32Exception native ? new System.ComponentModel.Win32Exception(native.NativeErrorCode).Message : error.Message;
+                    Announce(failure, AutomationLiveSetting.Assertive);
                     failure.Visibility = Visibility.Visible; click.Cancel = true;
                 }
             };

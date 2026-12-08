@@ -281,7 +281,8 @@ public sealed partial class MainWindow
         body.Children.Add(Card(table));
         var detailCard = Card(startupDetail); Grid.SetColumn(detailCard, 1); body.Children.Add(detailCard);
         body.SizeChanged += (_, args) => {
-            bool wide = args.NewSize.Width >= 900;
+            // Detail 360 + spacing 12 + table padding 24 + column spacing 36 + fixed columns 352 + the name column's minimum 140.
+            bool wide = args.NewSize.Width >= 924;
             body.ColumnDefinitions[1].Width = new GridLength(wide ? 360 : 0); body.ColumnSpacing = wide ? 12 : 0;
             detailCard.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
         };
@@ -293,7 +294,7 @@ public sealed partial class MainWindow
 
     private void SortStartup(int column)
     {
-        startupSortDescending = startupSortColumn == column && !startupSortDescending; startupSortColumn = column;
+        startupSortDescending = startupSortColumn == column ? !startupSortDescending : column == 3; startupSortColumn = column;
         UpdateStartupHeaders(); SortStartupRows();
         RenderStartup(SelectedStartup() is { } current ? current.Entry.Source + "|" + current.Entry.Name : null);
     }
@@ -303,7 +304,7 @@ public sealed partial class MainWindow
         Comparison<StartupRow> order = startupSortColumn switch {
             1 => (a, b) => string.Compare(StartupPublisher(a), StartupPublisher(b), StringComparison.CurrentCultureIgnoreCase),
             2 => (a, b) => a.Entry.State.CompareTo(b.Entry.State),
-            3 => (a, b) => (b.Entry.State == StartupState.Enabled ? (int?)b.Impact ?? -1 : -2).CompareTo(a.Entry.State == StartupState.Enabled ? (int?)a.Impact ?? -1 : -2),
+            3 => (a, b) => (a.Entry.State == StartupState.Enabled ? (int?)a.Impact ?? -1 : -2).CompareTo(b.Entry.State == StartupState.Enabled ? (int?)b.Impact ?? -1 : -2),
             _ => (a, b) => string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase)
         };
         int sign = startupSortDescending ? -1 : 1;

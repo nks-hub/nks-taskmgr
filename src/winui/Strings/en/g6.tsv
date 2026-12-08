@@ -165,3 +165,13 @@ Nainstalováno	Installed
 Architektura	Architecture
 Název počítače	Computer name
 Nejvytíženější engine GPU, když se sečte využití všech procesů aplikace na každém enginu.	The busiest GPU engine when the use of all the app's processes is added up per engine.
+Akce byla odeslána, ale výsledek nejde zobrazit, protože je otevřený jiný dialog.	The action was sent, but its result cannot be shown because another dialog is open.
+Akci nelze zobrazit, je otevřený jiný dialog. Nic nebylo odesláno.	The action cannot be shown because another dialog is open. Nothing was sent.
+Ctrl+1 … Ctrl+7	Ctrl+1 … Ctrl+7
+Ctrl+F	Ctrl+F
+Ctrl+N	Ctrl+N
+Ctrl+P	Ctrl+P
+Ctrl+C	Ctrl+C
+Delete	Delete
+Enter	Enter
+Shift+F10	Shift+F10

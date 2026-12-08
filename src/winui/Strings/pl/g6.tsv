@@ -165,3 +165,13 @@ Nainstalováno	Zainstalowano
 Architektura	Architektura
 Název počítače	Nazwa komputera
 Nejvytíženější engine GPU, když se sečte využití všech procesů aplikace na každém enginu.	Najbardziej obciążony silnik GPU po zsumowaniu użycia wszystkich procesów aplikacji na każdym silniku.
+Akce byla odeslána, ale výsledek nejde zobrazit, protože je otevřený jiný dialog.	Akcja została wysłana, ale nie można pokazać wyniku, ponieważ otwarte jest inne okno dialogowe.
+Akci nelze zobrazit, je otevřený jiný dialog. Nic nebylo odesláno.	Nie można pokazać akcji, ponieważ otwarte jest inne okno dialogowe. Nic nie zostało wysłane.
+Ctrl+1 … Ctrl+7	Ctrl+1 … Ctrl+7
+Ctrl+F	Ctrl+F
+Ctrl+N	Ctrl+N
+Ctrl+P	Ctrl+P
+Ctrl+C	Ctrl+C
+Delete	Delete
+Enter	Enter
+Shift+F10	Shift+F10

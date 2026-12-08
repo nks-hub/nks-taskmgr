@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Input;
 using NksTaskMgr.Native;
@@ -432,14 +433,27 @@ public sealed partial class MainWindow : Window
         retry.Start();
     }
 
+    /// <summary>Lets a screen reader read a text that appeared or changed without taking the focus.</summary>
+    internal static void Announce(FrameworkElement text, AutomationLiveSetting setting)
+    {
+        AutomationProperties.SetLiveSetting(text, setting);
+        FrameworkElementAutomationPeer.CreatePeerForElement(text)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
     /// <summary>Alt shows one letter per navigation button, taken from its translated name so it works in every language.</summary>
     private void AssignAccessKeys()
     {
         var used = new HashSet<char>();
-        foreach (var button in new[] { applicationNav, processesNav, performanceNav, servicesNav, usersNav, hardwareNav, startupNav, appearance, updatesButton }) {
-            string name = AutomationProperties.GetName(button) is { Length: > 0 } label ? label : button.Content as string ?? "";
-            char key = name.FirstOrDefault(letter => char.IsLetter(letter) && used.Add(char.ToUpper(letter, Loc.Culture)));
-            if (key != default) button.AccessKey = char.ToUpper(key, Loc.Culture).ToString();
+        var navigation = new[] { applicationNav, processesNav, performanceNav, servicesNav, usersNav, hardwareNav, startupNav };
+        foreach (var button in navigation.Append(appearance).Append(updatesButton)) {
+            // The letter has to appear on the button the user sees; the accessible name can be longer ("Po spuštění" on "Spuštění").
+            string name = (button.Content as Panel)?.Children.OfType<TextBlock>().FirstOrDefault()?.Text
+                ?? (AutomationProperties.GetName(button) is { Length: > 0 } label ? label : button.Content as string ?? "");
+            char key = name.FirstOrDefault(letter => char.IsAsciiLetter(letter) && !used.Contains(char.ToUpperInvariant(letter)));
+            if (key == default) key = name.FirstOrDefault(letter => char.IsLetter(letter) && !used.Contains(char.ToUpper(letter, Loc.Culture)));
+            if (key == default) continue;
+            used.Add(char.ToUpper(key, Loc.Culture)); button.AccessKey = char.ToUpper(key, Loc.Culture).ToString();
+            if (navigation.Contains(button)) button.AccessKeyInvoked += (_, _) => FocusViewList(false);
         }
     }
 
@@ -653,7 +667,7 @@ public sealed partial class MainWindow : Window
         string empty = (apps ? model.Applications.Visible.Count : visible) > 0 ? ""
             : search.Text.Length > 0 ? Loc.F("Hledání „{0}“ nic nenašlo. Esc v poli hledání ho vymaže.", search.Text)
             : apps ? "" : model.Mode == ProcessMode.Active ? Loc.T("Žádný proces teď nevytěžuje procesor ani disk.") : "";
-        if (processEmpty.Text != empty) { processEmpty.Text = empty; SetVisible(processEmpty, empty.Length > 0); }
+        if (processEmpty.Text != empty) { processEmpty.Text = empty; SetVisible(processEmpty, empty.Length > 0); if (empty.Length > 0) Announce(processEmpty, AutomationLiveSetting.Polite); }
         RefreshProcessOverview();
         RefreshSelection();
     }

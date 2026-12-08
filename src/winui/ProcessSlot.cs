@@ -53,8 +53,7 @@ public sealed partial class ProcessSlots : ObservableCollection<ProcessSlot>
 public sealed partial class ProcessSlot(ProcessRow row) : INotifyPropertyChanged
 {
     public ProcessRow Row { get; private set; } = row;
-    /// <summary>Includes the state (suspended, efficiency mode, ended) that the visible name shows.</summary>
-    public string AccessibleName => Row.Name + Row.StatusSuffix + ", PID " + Row.PidText;
+    public string AccessibleName => Row.AccessibleName;
     public override string ToString() => AccessibleName;
     public event PropertyChangedEventHandler? PropertyChanged;
     public void Assign(ProcessRow value)

@@ -12,6 +12,8 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     public string PidText { get; }
     public string Name { get; private set; } = string.Empty;
     public string DisplayName => (HasChildren ? Collapsed ? "› " : "⌄ " : "") + Name + StatusSuffix;
+    /// <summary>Name, state and PID for screen readers; it changes together with <see cref="DisplayName"/>.</summary>
+    public string AccessibleName => Name + StatusSuffix + ", PID " + PidText;
     /// <summary>The state appended to the name: ended, stale, suspended by Windows or a tool, or in efficiency mode.</summary>
     public string StatusSuffix => Ended ? Loc.T(" · ukončeno") : Stale ? Loc.T(" · zastaralé") : Suspended ? Loc.T(" · pozastaveno")
         : Efficiency ? Loc.T(" · režim efektivity") : "";
@@ -77,7 +79,7 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         Ended = Stale = false;
         if (!notify) return;
         if (statusChanged) { NotifyUpdated(); return; }
-        if (nameChanged || suspendedChanged) { Notify(nameof(Name)); Notify(nameof(DisplayName)); }
+        if (nameChanged || suspendedChanged) { Notify(nameof(Name)); Notify(nameof(DisplayName)); Notify(nameof(AccessibleName)); }
         if (parentChanged) Notify(nameof(ParentPid));
         if (threadsChanged) { Notify(nameof(Threads)); Notify(nameof(Note)); }
         if (handlesChanged) Notify(nameof(Handles));

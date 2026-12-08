@@ -30,7 +30,7 @@ Aktualizaci nelze dokončit: {0}	Die Aktualisierung kann nicht abgeschlossen wer
 Nová úloha, vzhled, jazyk a práva správce	Neuer Task, Darstellung, Sprache und Administratorrechte
 Spustit novou úlohu…	Neuen Task ausführen…
 Spustit novou úlohu	Neuen Task ausführen
-Otevřít umístění souboru	Dateispeicherort öffnen
+Otevřít umístění souboru	Dateipfad öffnen
 Řádek (Ctrl+C)	Zeile (Strg+C)
 Cesta k souboru	Dateipfad
 Zkopírováno do schránky.	In die Zwischenablage kopiert.
@@ -73,7 +73,7 @@ Hledat online	Online suchen
 Kopírovat název	Namen kopieren
 Kopírovat hodnoty	Werte kopieren
 Kopírovat příkaz	Befehl kopieren
-Neodpovídá	Reagiert nicht
+Neodpovídá	Keine Rückmeldung
 Pozastavit nebo obnovit sběr hodnot	Erfassung der Werte anhalten oder fortsetzen
 Zavřít okno podrobností nebo událostí, ukončit souhrnné zobrazení	Detail- oder Ereignisfenster schließen, Zusammenfassungsansicht beenden
 Ukáže písmena pro přepnutí pohledu a otevření nastavení	Zeigt Buchstaben zum Wechseln der Ansicht und zum Öffnen der Einstellungen
@@ -122,7 +122,7 @@ Zapne nebo vypne spuštění tak, jak to dělá Windows; nic se nemaže.	Schalte
  · poslední čas BIOS {0} s	 · letzte BIOS-Zeit {0} s
  · režim efektivity	 · Effizienzmodus
  · vzájemné zablokování	 · Deadlock
-Analyzovat řetězec čekání…	Wartekette analysieren…
+Analyzovat řetězec čekání…	Warteschlange analysieren…
 Ano	Ja
 Běží nyní	Läuft gerade
 Druhá čára celkového grafu ukáže podíl času procesoru stráveného v jádře Windows.	Eine zweite Linie im Gesamtdiagramm zeigt den Anteil der Prozessorzeit im Windows-Kernel.
@@ -151,8 +151,8 @@ volání COM	COM-Aufruf
 Čas jádra	Kernelzeit
 čekání na proces	Warten auf einen Prozess
 čekání na vlákno	Warten auf einen Thread
-Řetězec čekání nelze zjistit: {0}	Die Wartekette kann nicht ermittelt werden: {0}
-Řetězec čekání: {0}	Wartekette: {0}
+Řetězec čekání nelze zjistit: {0}	Die Warteschlange kann nicht ermittelt werden: {0}
+Řetězec čekání: {0}	Warteschlange: {0}
 Žádné ze {0} vláken procesu {1} není zablokované.	Keiner der {0} Threads von {1} ist blockiert.
 … a dalších {0} vláken	… und {0} weitere Threads
 Aplikace: {0} · procesy: {1}	Apps: {0} · Prozesse: {1}
@@ -165,3 +165,13 @@ Nainstalováno	Installiert
 Architektura	Architektur
 Název počítače	Computername
 Nejvytíženější engine GPU, když se sečte využití všech procesů aplikace na každém enginu.	Die am stärksten ausgelastete GPU-Engine, wenn die Nutzung aller Prozesse der App je Engine addiert wird.
+Akce byla odeslána, ale výsledek nejde zobrazit, protože je otevřený jiný dialog.	Die Aktion wurde gesendet, das Ergebnis kann aber nicht angezeigt werden, weil ein anderes Dialogfeld geöffnet ist.
+Akci nelze zobrazit, je otevřený jiný dialog. Nic nebylo odesláno.	Die Aktion kann nicht angezeigt werden, weil ein anderes Dialogfeld geöffnet ist. Es wurde nichts gesendet.
+Ctrl+1 … Ctrl+7	Strg+1 … Strg+7
+Ctrl+F	Strg+F
+Ctrl+N	Strg+N
+Ctrl+P	Strg+P
+Ctrl+C	Strg+C
+Delete	Entf
+Enter	Eingabe
+Shift+F10	Umschalt+F10
