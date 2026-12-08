@@ -47,6 +47,8 @@ public sealed partial class MainWindow
             string text = Loc.F("K dispozici je verze {0}.", release.Version);
             ToolTipService.SetToolTip(updatesButton, text); AutomationProperties.SetHelpText(updatesButton, text);
             updatesButton.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+            // The palette fill set when the button was created would cover the accent fill and leave a white icon on white.
+            updatesButton.ClearValue(Control.BackgroundProperty); updatesButton.ClearValue(Control.BorderBrushProperty);
         } catch (Exception error) when (error is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
             or InvalidDataException or KeyNotFoundException or InvalidOperationException or IOException or UriFormatException) {
             // Offline or rate-limited: the Updates window checks again when opened.
