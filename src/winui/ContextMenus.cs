@@ -171,13 +171,18 @@ public sealed partial class MainWindow
                 }));
         }
         // shortcut: an elevated copy would start the shell elevated, so the restart is offered only without elevation; use the Restart Manager when that is needed.
-        if (single is not null && !RunningElevated && string.Equals(single.Name, "explorer.exe", StringComparison.OrdinalIgnoreCase))
+        if (single is not null && !RunningElevated && string.Equals(single.Name, "explorer.exe", StringComparison.OrdinalIgnoreCase) && InOwnSession(single.Key.Pid))
             menu.Items.Add(ContextItem(Loc.T("Restartovat Průzkumníka…"), "context-process-restart-shell", ActionsAvailable(), async () => {
                 if (!ActionsAvailable()) return;
+                var requested = DateTime.Now;
                 await StartProcessActionAsync(ProcessActionCommand.Terminate);
                 if (!single.Ended && model.IsCurrent(single)) return;
-                // Windows often brings the shell back by itself; starting it while the taskbar exists would only open a folder window.
-                for (int wait = 0; wait < 25; ++wait) { if (FindWindow("Shell_TrayWnd", null) != 0) return; await Task.Delay(200); }
+                // Windows normally starts the shell again by itself, and its taskbar can take more than ten seconds to appear;
+                // a second start while that shell process runs would only open a folder window.
+                for (int wait = 0; wait < 25; ++wait) {
+                    if (FindWindow("Shell_TrayWnd", null) != 0 || ShellStartedSince(requested)) return;
+                    await Task.Delay(200);
+                }
                 ShellOpen(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"));
             }));
         menu.Items.Add(new MenuFlyoutSeparator());
@@ -217,6 +222,30 @@ public sealed partial class MainWindow
         var text = new System.Text.StringBuilder(string.Join('\t', columns.Select(column => column.Title)));
         foreach (var row in rows) text.Append("\r\n").AppendJoin('\t', columns.Select(column => Cell(row, column.Id)));
         return text.ToString();
+    }
+
+    /// <summary>True when the process runs in this application's session; the shell of another signed-in user is not ours to restart.</summary>
+    private static bool InOwnSession(uint pid)
+    {
+        try {
+            using var target = System.Diagnostics.Process.GetProcessById((int)pid);
+            using var self = System.Diagnostics.Process.GetCurrentProcess();
+            return target.SessionId == self.SessionId;
+        } catch (Exception error) when (error is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+    }
+
+    /// <summary>True when an explorer.exe of this session started after <paramref name="time"/>.</summary>
+    private static bool ShellStartedSince(DateTime time)
+    {
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        bool started = false;
+        foreach (var other in System.Diagnostics.Process.GetProcessesByName("explorer")) {
+            using (other) {
+                try { started |= other.SessionId == self.SessionId && other.StartTime > time; }
+                catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            }
+        }
+        return started;
     }
 
     private void ShellOpen(string target)
