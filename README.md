@@ -73,11 +73,11 @@ Captured on a Windows 11 virtual machine under a standard account with the inter
 
 - Left navigation switches views; `--view=processes|performance|services|users|startup|hardware|applications` opens one directly.
 - Ctrl+F searches by name or PID. Ctrl/Shift selects several rows; the context menu holds process actions.
-- Ctrl+1 to Ctrl+7 switch views, Delete ends the selected process, Enter opens its details, Ctrl+C copies the rows and Ctrl+N runs a new task.
+- Ctrl+1 to Ctrl+7 switch views, Delete ends the selected process, Enter opens its details, Ctrl+C copies the rows and Ctrl+N runs a new task. F1 lists every shortcut.
 - In graphs, click pins a time, Shift-click selects a range and Escape returns to live data.
 - CPU temperature can be read from a running LibreHardwareMonitor-compatible API on `127.0.0.1:8085` (off by default).
-- Appearance follows Windows or can be set to light or dark.
-- The language follows the Windows display language; Appearance → Language overrides it after a restart.
+- Appearance follows Windows or can be set to light or dark; Settings also keeps the window always on top.
+- The language follows the Windows display language; Settings → Language overrides it after a restart.
 
 The application sends nothing over the network except the optional sensor read and, in builds with `-SentryDsn`, crash reports. [docs/architecture.md](docs/architecture.md) describes each view, helper process and the native API.
 
