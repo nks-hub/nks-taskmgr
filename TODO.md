@@ -273,6 +273,11 @@ P0 znamená nutný základ nebo podmínku správnosti, P1 další základní fun
 - [ ] F229 Chybí Historie aplikací (zdroj SRUM).
 - [ ] F230 Výkon: u disku chybí typ (SSD/HDD), systémový disk, stránkovací soubor a formátovaná kapacita.
 - [ ] F231 Po spuštění a nastavení: chybí volitelné sloupce (typ spouštění, CPU a disk při spuštění, běží nyní, čas zakázání, příkaz), výchozí úvodní stránka, minimalizace po použití a Ctrl+Tab.
+- [ ] F232 Bezpečnost: zvýšená instance otevírá Služby a Sledování prostředků přes ShellExecute, takže příkaz z asociace v HKCU nebo resmon.exe z aktuální složky poběží s právy správce.
+- [ ] F233 Bezpečnost: Spustit novou úlohu hledá program nejdřív v profilu uživatele, takže podvržený cmd.exe tam poběží s právy správce.
+- [ ] F234 Bezpečnost: Po spuštění sahá na síťové cesty z cizích naplánovaných úloh (přihlašovací údaje na cizí server, zamrznutí UI) a Otevřít umístění skládá příkazovou řádku Průzkumníka z cesty.
+- [ ] F235 Bezpečnost: proces se standardními právy může předem založit jméno události jediné instance správce a zvýšená instance pak nenaběhne.
+- [ ] F236 Bezpečnost: zvýšená instance ukládá relaci a nastavení přes dočasný soubor a přesun ve složce, kterou ovládá uživatel (zápis přes junction jinam).
 - [x] F17 UI: po zrušení filtru služeb se mění šířka posuvníku; sloupce se nyní přepočítají hned s počtem řádků a nečekají na další vzorek.
 - [x] F18 Snímání WinUI: černou plochu způsoboval zhasnutý displej, ačkoli relace zůstala aktivní. Systémové oznámení potvrdilo stav 0; po vstupu myši stav 1 a běžný start AOT kandidáta vykreslují celé UI v GDI i Windows.Graphics.Capture bez RenderTargetBitmap či ručního potvrzování kompozice. Pomocné zásahy byly odstraněny; přijetí vzhledu a srovnání T06 zůstávají otevřené.
 - [x] F19 Výkon WinUI: AOT vracel základní AppWindowPresenter, takže kontrola odvozeného typu minimalizaci nerozpoznala. IsIconic nyní ověřuje skutečný stav; model drží sběr a historii, odkládá inventář a neaktualizuje skryté UI. Běhový test ověřil minimalizaci i obnovu. Opakované měření a804418 snížilo CPU po minimalizaci z 0,186 % na 0,064 % a maximum soukromé paměti z 237,4 na 192,1 MiB; celkové přijetí T06 a dlouhodobý test zůstávají otevřené.
