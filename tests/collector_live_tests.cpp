@@ -104,6 +104,14 @@ void efficiencyMode()
         require(SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state)) != FALSE, "SetProcessInformation failed");
     };
     set(true);
+    // Windows Server 2022 (build 20348) accepts the setting but does not report it back; the collector cannot show it there either.
+    PROCESS_POWER_THROTTLING_STATE reported{PROCESS_POWER_THROTTLING_CURRENT_VERSION, 0, 0};
+    if (!GetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &reported, sizeof(reported))
+        || !(reported.ControlMask & reported.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED)) {
+        set(false);
+        std::printf("SKIP efficiency mode: this Windows build does not report the state (error %lu)\n", GetLastError());
+        return;
+    }
     const bool on = (self(collector.collect()).counters.flags & processEfficiency) != 0;
     set(false);
     const bool off = (self(collector.collect()).counters.flags & processEfficiency) != 0;
