@@ -42,14 +42,18 @@ public sealed partial class MainWindow
             Content = ServiceActionText(reason + "\n" + Loc.T("NKS Task Manager se zavře a spustí znovu jako správce ve stejném pohledu. Windows zobrazí výzvu UAC."), 0xe9eef0),
             PrimaryButtonText = Loc.T("Spustit jako správce"), CloseButtonText = Loc.T("Zrušit"), DefaultButton = ContentDialogButton.Primary
         });
-        return await dialog.ShowAsync() == ContentDialogResult.Primary && RestartElevated();
+        // Only one ContentDialog may be open; with another one on screen the reason goes to the status line.
+        try { return await dialog.ShowAsync() == ContentDialogResult.Primary && RestartElevated(); }
+        catch (System.Runtime.InteropServices.COMException) { Note(reason); return false; }
     }
 
     private async Task ShowElevationFailureAsync(string message)
     {
-        await Appearance.Dialog(new ContentDialog {
-            Title = Loc.T("Spuštění jako správce selhalo"), XamlRoot = root.XamlRoot, Content = ServiceActionText(message, 0xe9eef0), CloseButtonText = Loc.T("Zavřít")
-        }).ShowAsync();
+        try {
+            await Appearance.Dialog(new ContentDialog {
+                Title = Loc.T("Spuštění jako správce selhalo"), XamlRoot = root.XamlRoot, Content = ServiceActionText(message, 0xe9eef0), CloseButtonText = Loc.T("Zavřít")
+            }).ShowAsync();
+        } catch (System.Runtime.InteropServices.COMException) { Note(Loc.T("Spuštění jako správce selhalo") + ": " + message); }
     }
 
     private void AddElevationMenu(MenuFlyout menu)

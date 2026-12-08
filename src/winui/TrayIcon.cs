@@ -64,13 +64,21 @@ internal static unsafe partial class TrayIcon
         Shown = added = false;
     }
 
+    private static int tipQueued;
+    internal static bool Added => added;
+
     internal static void SetTip(string text)
     {
         if (text == tip) return;
         tip = text;
-        if (!added) return;
-        var data = Data(NifTip | NifShowTip);
-        Shell_NotifyIcon(NimModify, &data);
+        if (!added || Interlocked.Exchange(ref tipQueued, 1) == 1) return;
+        // NIM_MODIFY waits for Explorer; a busy shell must not stall the UI thread every second. The newest text wins.
+        ThreadPool.QueueUserWorkItem(_ => {
+            Volatile.Write(ref tipQueued, 0);
+            if (!added) return;
+            var data = Data(NifTip | NifShowTip);
+            Shell_NotifyIcon(NimModify, &data);
+        });
     }
 
     private static bool Add()
@@ -190,7 +198,8 @@ public sealed partial class MainWindow
     private void HideWhenMinimized()
     {
         // Hiding inside AppWindow.Changed would re-enter it, so it runs right after.
-        if (trayEnabled && windowPresenter.State == OverlappedPresenterState.Minimized && AppWindow.IsVisible)
+        // Without an icon in the notification area (Explorer not running or the icon not added) the window would vanish entirely.
+        if (trayEnabled && TrayIcon.Added && FindWindow("Shell_TrayWnd", null) != 0 && windowPresenter.State == OverlappedPresenterState.Minimized && AppWindow.IsVisible)
             DispatcherQueue.TryEnqueue(() => { if (trayEnabled && windowPresenter.State == OverlappedPresenterState.Minimized) AppWindow.Hide(); });
     }
 

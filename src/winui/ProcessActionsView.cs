@@ -105,6 +105,10 @@ public sealed partial class MainWindow
                 await ActionMessageAsync(Loc.T("Výběr se změnil"), rows, Loc.T("Akce nebyla odeslána. Vyberte znovu živý proces.")); return false;
             }
             await ExecuteProcessActionAsync(request, rows, operation, elevated);
+        } catch (System.Runtime.InteropServices.COMException) {
+            // Another dialog opened during the query or the action; a further dialog would fail the same way.
+            if (!processActionsClosed) Note(processActionDispatched ? Loc.T("Akce byla odeslána, ale výsledek nejde zobrazit, protože je otevřený jiný dialog.")
+                : Loc.T("Akci nelze zobrazit, je otevřený jiný dialog. Nic nebylo odesláno."));
         } catch (Exception error) when (error is IOException or InvalidDataException or TimeoutException or OperationCanceledException) {
             if (!processActionsClosed) await ActionMessageAsync(Loc.T("Dotaz na nastavení nebyl dokončen"), rows,
                 error is OperationCanceledException ? Loc.T("Výběr už není aktuální nebo byl dotaz zrušen. Změna nebyla odeslána.") : Loc.F("{0} Změna nebyla odeslána.", error.Message));

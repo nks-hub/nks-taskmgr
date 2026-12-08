@@ -56,7 +56,8 @@ public sealed partial class MonitorModel
     /// <summary>Copies the newest per-PID GPU use to the rows; true when the GPU sort order may have changed.</summary>
     private bool ApplyProcessGpu()
     {
-        GpuReading = ProcessGpu.Latest;
+        // A frame that lands after Pause keeps the last reading instead of the one cleared when the timer stopped.
+        if (!Paused) GpuReading = ProcessGpu.Latest;
         var values = GpuReading?.ByProcess; bool changed = false;
         foreach (var row in processes.Values) {
             // A process without a GPU engine instance uses no GPU; a stale row hides its value through GpuText.

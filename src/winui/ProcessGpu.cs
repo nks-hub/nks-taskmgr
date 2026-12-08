@@ -8,7 +8,7 @@ namespace NksTaskMgr.WinUI;
 /// </summary>
 internal static partial class ProcessGpu
 {
-    private const uint FormatDouble = 0x200, NoCap100 = 0x8000, MoreData = 0x800007D2;
+    private const uint FormatDouble = 0x200, NoCap100 = 0x8000, MoreData = 0x800007D2, NoData = 0x800007D5;
     private static readonly Lock gate = new();
     private static Reading? latest;
 
@@ -70,11 +70,13 @@ internal static partial class ProcessGpu
 
     private static Reading? Collect()
     {
-        if (PdhCollectQueryData(query) != 0) return null;
+        // With no GPU Engine instance at all Windows answers PDH_NO_DATA: no process uses a GPU engine.
+        uint collected = PdhCollectQueryData(query);
+        if (collected == NoData) return new([], []);
+        if (collected != 0) return null;
         uint size = 0;
         uint status = PdhGetFormattedCounterArrayW(counter, FormatDouble | NoCap100, ref size, out _, 0);
-        // No instance at all means no process uses a GPU engine; any other failure means nothing was measured.
-        if (status == 0 && size == 0) return new([], []);
+        if (status == NoData || status == 0 && size == 0) return new([], []);
         if (status != MoreData || size == 0) return null;
         nint buffer = Marshal.AllocHGlobal((int)size);
         try {
