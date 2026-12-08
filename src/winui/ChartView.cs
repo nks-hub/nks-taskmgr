@@ -27,6 +27,7 @@ public sealed partial class ChartView : Grid
     private long renderedAt;
     private IReadOnlyList<(string Name, HistorySeries History, uint Color)> overlays = [];
     private readonly List<ShapePath> overlayPaths = [];
+    private DoubleCollection? secondDashes;
     private long[] renderedOverlayTimes = [];
 
     public void SetOverlays(IReadOnlyList<(string Name, HistorySeries History, uint Color)> values)
@@ -82,8 +83,10 @@ public sealed partial class ChartView : Grid
         return Math.Min(capacity, (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * power);
     }
 
-    public void Set(HistorySeries? value, HistorySeries? upload, long time, int window, double limit, uint stroke, bool showGrid = true, bool area = true, bool autoScale = false)
+    public void Set(HistorySeries? value, HistorySeries? upload, long time, int window, double limit, uint stroke, bool showGrid = true, bool area = true, bool autoScale = false,
+        bool dashedSecond = false)
     {
+        secondaryPath.StrokeDashArray = dashedSecond ? secondDashes ??= [4, 2] : null;
         if (!ReferenceEquals(series, value) || !ReferenceEquals(secondary, upload)) SeriesChanged();
         series = value; secondary = upload; now = time; seconds = Math.Max(1, window); maximum = limit; color = stroke; grid = showGrid; filled = area;
         if (autoScale) {

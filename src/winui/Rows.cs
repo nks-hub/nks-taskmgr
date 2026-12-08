@@ -12,10 +12,13 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     public string PidText { get; }
     public string Name { get; private set; } = string.Empty;
     public string DisplayName => (HasChildren ? Collapsed ? "› " : "⌄ " : "") + Name + StatusSuffix;
-    /// <summary>The state appended to the name: ended, stale or suspended by Windows or a tool.</summary>
-    public string StatusSuffix => Ended ? Loc.T(" · ukončeno") : Stale ? Loc.T(" · zastaralé") : Suspended ? Loc.T(" · pozastaveno") : "";
+    /// <summary>The state appended to the name: ended, stale, suspended by Windows or a tool, or in efficiency mode.</summary>
+    public string StatusSuffix => Ended ? Loc.T(" · ukončeno") : Stale ? Loc.T(" · zastaralé") : Suspended ? Loc.T(" · pozastaveno")
+        : Efficiency ? Loc.T(" · režim efektivity") : "";
     /// <summary>Every thread of the process waits suspended.</summary>
     public bool Suspended { get; private set; }
+    /// <summary>Windows throttles the execution speed of the process (EcoQoS), as Task Manager's efficiency mode does.</summary>
+    public bool Efficiency { get; private set; }
     public uint ParentPid { get; private set; }
     public ulong Created100ns { get; private set; }
     public uint Threads { get; private set; }
@@ -47,7 +50,8 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         bool parentChanged = notify && ParentPid != source.ParentPid, threadsChanged = notify && Threads != source.Threads, handlesChanged = notify && Handles != source.Handles;
         bool workingChanged = notify && WorkingBytes != source.WorkingSetBytes, privateChanged = notify && PrivateBytes != source.PrivateBytes;
         bool cpuChanged = notify && !SameMetric(Cpu, source.CpuPercent), readChanged = notify && !SameMetric(ReadIo, source.ReadIoBytesPerSecond), writeChanged = notify && !SameMetric(WriteIo, source.WriteIoBytesPerSecond);
-        bool suspended = (source.Flags & 1) != 0, suspendedChanged = notify && Suspended != suspended;
+        bool suspended = (source.Flags & 1) != 0, efficiency = (source.Flags & 2) != 0;
+        bool suspendedChanged = notify && (Suspended != suspended || Efficiency != efficiency);
         bool statusChanged = notify && (Ended || Stale);
         // Raw values change on nearly every sample while the formatted cell text rarely does; only observed rows pay for the comparison.
         bool track = notify && !statusChanged && PropertyChanged is not null;
@@ -58,7 +62,7 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         ParentPid = source.ParentPid; Threads = source.Threads; Handles = source.Handles;
         WorkingBytes = source.WorkingSetBytes; PrivateBytes = source.PrivateBytes;
         Cpu = source.CpuPercent; ReadIo = source.ReadIoBytesPerSecond; WriteIo = source.WriteIoBytesPerSecond;
-        Suspended = suspended;
+        Suspended = suspended; Efficiency = efficiency;
         Ended = Stale = false;
         if (!notify) return;
         if (statusChanged) { NotifyUpdated(); return; }

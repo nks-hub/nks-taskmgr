@@ -119,3 +119,39 @@ Zakázat službu {0}?	Dienst {0} deaktivieren?
 Windows ji pak nespustí ani na žádost jiných služeb nebo aplikací. Typ spouštění jde později vrátit.	Windows startet ihn dann auch nicht mehr auf Anforderung anderer Dienste oder Apps. Der Starttyp lässt sich später zurücksetzen.
 Zakázat	Deaktivieren
 Zapne nebo vypne spuštění tak, jak to dělá Windows; nic se nemaže.	Schaltet den Start so ein oder aus, wie Windows es tut; nichts wird gelöscht.
+ · poslední čas BIOS {0} s	 · letzte BIOS-Zeit {0} s
+ · režim efektivity	 · Effizienzmodus
+ · vzájemné zablokování	 · Deadlock
+Analyzovat řetězec čekání…	Wartekette analysieren…
+Ano	Ja
+Běží nyní	Läuft gerade
+Druhá čára celkového grafu ukáže podíl času procesoru stráveného v jádře Windows.	Eine zweite Linie im Gesamtdiagramm zeigt den Anteil der Prozessorzeit im Windows-Kernel.
+Ne	Nein
+Okno aplikace už neexistuje.	Das Anwendungsfenster existiert nicht mehr.
+Proces mezitím skončil.	Der Prozess wurde inzwischen beendet.
+Přepnout na	Wechseln zu
+Sledování prostředků	Ressourcenmonitor
+U {0} vláken Windows odepřel přístup; bez práv správce nemusí být řetězec úplný.	Windows hat den Zugriff auf {0} Threads verweigert; ohne Administratorrechte ist die Kette möglicherweise unvollständig.
+Vlákno {0} čeká: {1}	Thread {0} wartet: {1}
+Zobrazit {0}	{0} anzeigen
+Zobrazit časy jádra	Kernelzeiten anzeigen
+aktivace COM	COM-Aktivierung
+kritická sekce	kritischer Abschnitt
+mutex	Mutex
+neznámý objekt	unbekanntes Objekt
+odeslání zprávy oknu	Nachricht an ein Fenster
+operace se sdílenou složkou	Vorgang mit freigegebenem Ordner
+síťová operace	Netzwerkvorgang
+vlákno {0} téhož procesu	Thread {0} desselben Prozesses
+volání ALPC	ALPC-Aufruf
+volání COM	COM-Aufruf
+{0} (PID {1}), vlákno {2}	{0} (PID {1}), Thread {2}
+{0} nečeká na jiný proces; čekající vlákna jsou uvedena níže.	{0} wartet auf keinen anderen Prozess; die wartenden Threads stehen unten.
+{0} čeká na jiný proces: {1}.	{0} wartet auf einen anderen Prozess: {1}.
+Čas jádra	Kernelzeit
+čekání na proces	Warten auf einen Prozess
+čekání na vlákno	Warten auf einen Thread
+Řetězec čekání nelze zjistit: {0}	Die Wartekette kann nicht ermittelt werden: {0}
+Řetězec čekání: {0}	Wartekette: {0}
+Žádné ze {0} vláken procesu {1} není zablokované.	Keiner der {0} Threads von {1} ist blockiert.
+… a dalších {0} vláken	… und {0} weitere Threads

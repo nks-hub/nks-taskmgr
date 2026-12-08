@@ -68,11 +68,12 @@ public sealed partial class MainWindow
         if (gpu) RefreshGpu(resource, now);
         if (chart.Visibility == Visibility.Visible) {
             chart.Configure(resource.Kind == ResourceKind.Network ? Loc.T("Příjem ↓") : resource.Title,
-                memory ? ChartUnit.Bytes : resource.Kind == ResourceKind.Network ? ChartUnit.BitsPerSecond : ChartUnit.Percent, secondName: Loc.T("Odesílání ↑"));
+                memory ? ChartUnit.Bytes : resource.Kind == ResourceKind.Network ? ChartUnit.BitsPerSecond : ChartUnit.Percent,
+                secondName: cpu ? Loc.T("Čas jádra") : Loc.T("Odesílání ↑"));
             double limit = resource.Kind == ResourceKind.Network ? scaleChoice.IsChecked == true ? ChartView.ScaleMaximum(resource.Maximum(now, rangeSeconds), double.MaxValue) : Math.Max(resource.Capacity, 1_000_000)
                 : resource.Kind == ResourceKind.Memory ? Math.Max(1, resource.Capacity) : 100;
-            chart.Set(resource.History, resource.Kind == ResourceKind.Network ? resource.Upload : null, now, rangeSeconds, limit, color,
-                autoScale: scaleChoice.IsChecked == true && resource.Kind != ResourceKind.Network);
+            chart.Set(resource.History, resource.Kind == ResourceKind.Network || cpu && showKernelTimes ? resource.Upload : null, now, rangeSeconds, limit, color,
+                autoScale: scaleChoice.IsChecked == true && resource.Kind != ResourceKind.Network, dashedSecond: cpu);
         }
         diskTransferPanel.Visibility = resource.Kind == ResourceKind.Disk ? Visibility.Visible : Visibility.Collapsed;
         if (resource.Kind == ResourceKind.Disk) RefreshDiskTransfers(resource, now);

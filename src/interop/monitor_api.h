@@ -75,6 +75,7 @@ typedef struct NksMetric {
 } NksMetric;
 
 #define NKS_PROCESS_SUSPENDED 1u
+#define NKS_PROCESS_EFFICIENCY 2u
 
 typedef struct NksProcess {
     // Legacy wall-clock metadata. Use nks_frame_get_boot_data for identity.

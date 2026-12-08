@@ -14,12 +14,12 @@ A Windows process and system monitor with a C#/WinUI 3 Native AOT interface and 
 
 ## Features
 
-- 🔎 **Processes** - Table, tree and application groups with search, sorting, column layout, branch totals and process details (threads, modules, memory map, handles, signatures).
-- 📊 **Performance** - CPU per logical processor, memory, pagefile, disks with SMART/NVMe health, GPU engines and memory, network adapters with totals since start.
+- 🔎 **Processes** - Table, tree and application groups with search, sorting, column layout, branch totals and process details (threads, modules, memory map, handles, signatures); switch to an application's window and analyze a process's wait chain.
+- 📊 **Performance** - CPU per logical processor with optional kernel time, memory, pagefile, disks with SMART/NVMe health, GPU engines and memory, network adapters with totals since start.
 - 🛠️ **Services** - State filters, accounts, dependencies, shared host processes, start/stop/restart with a dependency plan and startup type changes.
 - 👥 **Users** - Logged-on sessions with resource totals, disconnect, log off and send message.
-- 🚀 **Startup** - Run keys, Startup folders, logon tasks and Store app startup tasks with publisher signatures and startup impact; enable or disable them the way Windows does.
-- 🧰 **Process actions** - Close, end, end tree, suspend, resume, priority, efficiency mode, affinity, CPU Sets and dumps (x64 and WOW64), each checked against the process lifetime before acting; suspended and hung processes are marked.
+- 🚀 **Startup** - Run keys, Startup folders, logon tasks and Store app startup tasks with publisher signatures and startup impact; enable or disable them the way Windows does. Shows the last BIOS time and whether an item is running.
+- 🧰 **Process actions** - Close, end, end tree, suspend, resume, priority, efficiency mode, affinity, CPU Sets and dumps (x64 and WOW64), each checked against the process lifetime before acting; suspended, hung and efficiency-mode processes are marked.
 - ⏱️ **History** - Shared graph cursor, time ranges and the processes recorded at a chosen moment; refresh every 250 ms to 5 s, summary view and a notification area icon.
 - 📄 **Snapshots** - JSON export without names by default, and comparison of two snapshots.
 - 🕒 **Process starts and ends** - Timeline with parent, command line, run time and repeated starts; exit codes, very short processes and disk attribution when run as administrator.

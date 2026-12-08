@@ -207,11 +207,12 @@ void churnPreservesSystemSamples()
             "A changing lifetime was misidentified");
         history.append(snapshot);
         const auto batch = history.take();
-        require(batch && batch->points.size() == 3 && batch->captureErrors == 0 && batch->lostPoints == 0,
+        require(batch && batch->points.size() == 4 && batch->captureErrors == 0 && batch->lostPoints == 0,
             "Churn lost system history");
         for (const auto& point : batch->points) {
             require(point.timeNs == tick * 1'000'000'000ll, "Churn changed a system history timestamp");
-            require(point.metric.state == (tick == 1 && point.series == batch->definitions.front().id ? nks::SampleState::first : nks::SampleState::valid),
+            const bool cpu = batch->definitions[point.series - 1].resourceId == L"cpu";
+            require(point.metric.state == (tick == 1 && cpu ? nks::SampleState::first : nks::SampleState::valid),
                 "Churn inserted an invalid system history point");
         }
     }

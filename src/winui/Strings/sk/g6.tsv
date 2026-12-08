@@ -119,3 +119,39 @@ Zakázat službu {0}?	Zakázať službu {0}?
 Windows ji pak nespustí ani na žádost jiných služeb nebo aplikací. Typ spouštění jde později vrátit.	Windows ju potom nespustí ani na žiadosť iných služieb alebo aplikácií. Typ spúšťania sa dá neskôr vrátiť.
 Zakázat	Zakázať
 Zapne nebo vypne spuštění tak, jak to dělá Windows; nic se nemaže.	Zapne alebo vypne spustenie tak, ako to robí Windows; nič sa nemaže.
+ · poslední čas BIOS {0} s	 · posledný čas BIOS {0} s
+ · režim efektivity	 · režim efektivity
+ · vzájemné zablokování	 · vzájomné zablokovanie
+Analyzovat řetězec čekání…	Analyzovať reťazec čakania…
+Ano	Áno
+Běží nyní	Beží teraz
+Druhá čára celkového grafu ukáže podíl času procesoru stráveného v jádře Windows.	Druhá čiara celkového grafu ukáže podiel času procesora stráveného v jadre Windows.
+Ne	Nie
+Okno aplikace už neexistuje.	Okno aplikácie už neexistuje.
+Proces mezitím skončil.	Proces medzitým skončil.
+Přepnout na	Prepnúť na
+Sledování prostředků	Monitor prostriedkov
+U {0} vláken Windows odepřel přístup; bez práv správce nemusí být řetězec úplný.	K {0} vláknam Windows odoprel prístup; bez práv správcu nemusí byť reťazec úplný.
+Vlákno {0} čeká: {1}	Vlákno {0} čaká: {1}
+Zobrazit {0}	Zobraziť {0}
+Zobrazit časy jádra	Zobraziť časy jadra
+aktivace COM	aktivácia COM
+kritická sekce	kritická sekcia
+mutex	mutex
+neznámý objekt	neznámy objekt
+odeslání zprávy oknu	odoslanie správy oknu
+operace se sdílenou složkou	operácia so zdieľaným priečinkom
+síťová operace	sieťová operácia
+vlákno {0} téhož procesu	vlákno {0} toho istého procesu
+volání ALPC	volanie ALPC
+volání COM	volanie COM
+{0} (PID {1}), vlákno {2}	{0} (PID {1}), vlákno {2}
+{0} nečeká na jiný proces; čekající vlákna jsou uvedena níže.	{0} nečaká na iný proces; čakajúce vlákna sú uvedené nižšie.
+{0} čeká na jiný proces: {1}.	{0} čaká na iný proces: {1}.
+Čas jádra	Čas jadra
+čekání na proces	čakanie na proces
+čekání na vlákno	čakanie na vlákno
+Řetězec čekání nelze zjistit: {0}	Reťazec čakania nemožno zistiť: {0}
+Řetězec čekání: {0}	Reťazec čakania: {0}
+Žádné ze {0} vláken procesu {1} není zablokované.	Žiadne z {0} vlákien procesu {1} nie je zablokované.
+… a dalších {0} vláken	… a ďalších {0} vlákien

@@ -89,7 +89,8 @@ public sealed partial class MonitorModel
             if (!resources.TryGetValue(series.Resource, out var resource)) continue;
             switch (series.Channel) {
                 case HistoryChannel.Primary: resource.AttachHistory(series.History, false); break;
-                case HistoryChannel.Upload: resource.AttachHistory(series.History, true); break;
+                // The second series of the processor is its kernel time.
+                case HistoryChannel.Upload or HistoryChannel.Kernel: resource.AttachHistory(series.History, true); break;
                 case HistoryChannel.DiskRead: resource.AttachDiskHistory(series.History, false); break;
                 case HistoryChannel.DiskWrite: resource.AttachDiskHistory(series.History, true); break;
                 case HistoryChannel.Dedicated when resource.Gpu is { } dedicated: dedicated.Dedicated = series.History; break;

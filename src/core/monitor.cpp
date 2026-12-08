@@ -35,7 +35,7 @@ void Monitor::start()
                             try { history.append(system); } catch (const std::exception&) { history.failed(); }
                             if (systemOnly) { wait(stop); continue; }
                             sampler.apply(sample);
-                            sample.systemCpuPercent = system.systemCpuPercent; sample.processors = system.processors;
+                            sample.systemCpuPercent = system.systemCpuPercent; sample.systemKernelPercent = system.systemKernelPercent; sample.processors = system.processors;
                             sample.measurements.systemCpu = system.measurements.systemCpu; sample.measurements.logicalCpu = system.measurements.logicalCpu;
                             lastFull = sample.measuredAt;
                             processSlot.publish(std::move(sample));

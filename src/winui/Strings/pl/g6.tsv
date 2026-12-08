@@ -119,3 +119,39 @@ Zakázat službu {0}?	Wyłączyć usługę {0}?
 Windows ji pak nespustí ani na žádost jiných služeb nebo aplikací. Typ spouštění jde později vrátit.	Windows nie uruchomi jej wtedy nawet na żądanie innych usług lub aplikacji. Typ uruchamiania można później przywrócić.
 Zakázat	Wyłącz
 Zapne nebo vypne spuštění tak, jak to dělá Windows; nic se nemaže.	Włącza lub wyłącza uruchamianie tak jak Windows; nic nie jest usuwane.
+ · poslední čas BIOS {0} s	 · ostatni czas BIOS {0} s
+ · režim efektivity	 · tryb wydajności
+ · vzájemné zablokování	 · zakleszczenie
+Analyzovat řetězec čekání…	Analizuj łańcuch oczekiwania…
+Ano	Tak
+Běží nyní	Działa teraz
+Druhá čára celkového grafu ukáže podíl času procesoru stráveného v jádře Windows.	Druga linia wykresu ogólnego pokaże udział czasu procesora spędzonego w jądrze Windows.
+Ne	Nie
+Okno aplikace už neexistuje.	Okno aplikacji już nie istnieje.
+Proces mezitím skončil.	Proces w międzyczasie się zakończył.
+Přepnout na	Przełącz na
+Sledování prostředků	Monitor zasobów
+U {0} vláken Windows odepřel přístup; bez práv správce nemusí být řetězec úplný.	Windows odmówił dostępu do {0} wątków; bez uprawnień administratora łańcuch może być niepełny.
+Vlákno {0} čeká: {1}	Wątek {0} czeka: {1}
+Zobrazit {0}	Pokaż {0}
+Zobrazit časy jádra	Pokaż czasy jądra
+aktivace COM	aktywacja COM
+kritická sekce	sekcja krytyczna
+mutex	mutex
+neznámý objekt	nieznany obiekt
+odeslání zprávy oknu	wysłanie komunikatu do okna
+operace se sdílenou složkou	operacja na folderze udostępnionym
+síťová operace	operacja sieciowa
+vlákno {0} téhož procesu	wątek {0} tego samego procesu
+volání ALPC	wywołanie ALPC
+volání COM	wywołanie COM
+{0} (PID {1}), vlákno {2}	{0} (PID {1}), wątek {2}
+{0} nečeká na jiný proces; čekající vlákna jsou uvedena níže.	{0} nie czeka na inny proces; oczekujące wątki są wymienione poniżej.
+{0} čeká na jiný proces: {1}.	{0} czeka na inny proces: {1}.
+Čas jádra	Czas jądra
+čekání na proces	oczekiwanie na proces
+čekání na vlákno	oczekiwanie na wątek
+Řetězec čekání nelze zjistit: {0}	Nie można ustalić łańcucha oczekiwania: {0}
+Řetězec čekání: {0}	Łańcuch oczekiwania: {0}
+Žádné ze {0} vláken procesu {1} není zablokované.	Żaden z {0} wątków procesu {1} nie jest zablokowany.
+… a dalších {0} vláken	… i {0} kolejnych wątków

@@ -61,7 +61,7 @@ ProcessCounters counters(Reader& in) {
     value.workingSetBytes = in.number<std::uint64_t>(); value.privateBytes = in.number<std::uint64_t>();
     value.threads = in.number<std::uint32_t>(); value.handles = in.number<std::uint32_t>();
     value.flags = in.number<std::uint32_t>();
-    if (value.flags & ~processSuspended) throw std::invalid_argument("Unknown process flags");
+    if (value.flags & ~(processSuspended | processEfficiency)) throw std::invalid_argument("Unknown process flags");
     return value;
 }
 void memory(Writer& out, const SystemMemory& value) {

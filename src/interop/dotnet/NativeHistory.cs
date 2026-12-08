@@ -3,7 +3,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace NksTaskMgr.Native;
 
-public enum HistoryChannel : uint { Primary, Upload, Dedicated, Shared, Engine, Processor, PageFile, DiskRead, DiskWrite }
+public enum HistoryChannel : uint { Primary, Upload, Dedicated, Shared, Engine, Processor, PageFile, DiskRead, DiskWrite, Kernel }
 
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
 public struct HistoryDefinitionInfo

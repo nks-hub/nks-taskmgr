@@ -126,7 +126,8 @@ public sealed partial class MainWindow
         bool expanded = expandedApps.Contains(group.Key);
         // Windows marks a window as hung once its thread has not taken messages for five seconds.
         string hung = group.Windows.Any(window => IsHungAppWindow((nint)window.Window)) ? " · " + Loc.T("Neodpovídá")
-            : live.Length > 0 && live.All(row => row.Suspended) ? Loc.T(" · pozastaveno") : "";
+            : live.Length > 0 && live.All(row => row.Suspended) ? Loc.T(" · pozastaveno")
+            : live.Length > 0 && live.All(row => row.Efficiency) ? Loc.T(" · režim efektivity") : "";
         string windows = string.Join("\n", group.Windows.Where(window => window.Title.Length > 0).Take(8).Select(window => "• " + GlobalObjectSearchText.Flat(window.Title, 120)));
         line.Set(expanded ? "⌄" : "›", $"{name} ({group.Members.Length}){hung}", "",
             cpu.Length == 0 ? "—" : partial(cpu.Length) + Display.Number(cpuValue, " %"),

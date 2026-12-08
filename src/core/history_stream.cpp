@@ -52,6 +52,7 @@ void HistoryStream::append(const ProcessSnapshot& snapshot)
     const auto time = nanoseconds(snapshot.measuredAt);
     std::lock_guard lock(mutex);
     append(HistoryChannel::primary, L"cpu", L"", L"", 0, 0, time, snapshot.systemCpuPercent);
+    append(HistoryChannel::kernel, L"cpu", L"", L"", 0, 0, time, snapshot.systemKernelPercent);
     const auto& memory = snapshot.memory;
     const Metric<double> used{static_cast<double>(memory.physicalBytes - std::min(memory.physicalBytes, memory.availableBytes)),
         memory.state, MetricSource::performanceInfo};

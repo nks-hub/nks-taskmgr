@@ -95,6 +95,22 @@ void processorGroupsAndRealInterval()
         interval, reference, row.cpuPercent.value, expected);
 }
 
+void efficiencyMode()
+{
+    ProcessCollector collector;
+    const auto set = [](bool on) {
+        PROCESS_POWER_THROTTLING_STATE state{PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+            on ? PROCESS_POWER_THROTTLING_EXECUTION_SPEED : 0u};
+        require(SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state)) != FALSE, "SetProcessInformation failed");
+    };
+    set(true);
+    const bool on = (self(collector.collect()).counters.flags & processEfficiency) != 0;
+    set(false);
+    const bool off = (self(collector.collect()).counters.flags & processEfficiency) != 0;
+    require(on && !off, "Efficiency mode of the own process was not reported");
+    std::printf("PASS efficiency mode reported on and off\n");
+}
+
 struct Observation {
     std::uint64_t workingSet{}, privateBytes{};
     ProcessSnapshot snapshot;
@@ -571,8 +587,9 @@ int main()
         processorGroupsAndRealInterval();
         knownPrivateAllocation();
         knownProcessAndDiskIo();
+        efficiencyMode();
         const int network = knownNetworkSend() + adapterReconnectTotals() + knownGpuLoad() + clockShiftIdentity();
-        std::cout << 3 + network << '/' << 3 + network << " live collector checks passed\n";
+        std::cout << 4 + network << '/' << 4 + network << " live collector checks passed\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL live collector: " << error.what() << '\n';

@@ -119,3 +119,39 @@ Zakázat službu {0}?	Disable the service {0}?
 Windows ji pak nespustí ani na žádost jiných služeb nebo aplikací. Typ spouštění jde později vrátit.	Windows will then not start it even when other services or apps ask for it. The startup type can be changed back later.
 Zakázat	Disable
 Zapne nebo vypne spuštění tak, jak to dělá Windows; nic se nemaže.	Turns the startup on or off the way Windows does; nothing is deleted.
+ · poslední čas BIOS {0} s	 · last BIOS time {0} s
+ · režim efektivity	 · efficiency mode
+ · vzájemné zablokování	 · deadlock
+Analyzovat řetězec čekání…	Analyze wait chain…
+Ano	Yes
+Běží nyní	Running now
+Druhá čára celkového grafu ukáže podíl času procesoru stráveného v jádře Windows.	A second line in the overall graph shows the share of processor time spent in the Windows kernel.
+Ne	No
+Okno aplikace už neexistuje.	The application window no longer exists.
+Proces mezitím skončil.	The process has ended in the meantime.
+Přepnout na	Switch to
+Sledování prostředků	Resource Monitor
+U {0} vláken Windows odepřel přístup; bez práv správce nemusí být řetězec úplný.	Windows denied access to {0} threads; without administrator rights the chain may be incomplete.
+Vlákno {0} čeká: {1}	Thread {0} waits: {1}
+Zobrazit {0}	Show {0}
+Zobrazit časy jádra	Show kernel times
+aktivace COM	COM activation
+kritická sekce	critical section
+mutex	mutex
+neznámý objekt	unknown object
+odeslání zprávy oknu	message sent to a window
+operace se sdílenou složkou	shared folder operation
+síťová operace	network operation
+vlákno {0} téhož procesu	thread {0} of the same process
+volání ALPC	ALPC call
+volání COM	COM call
+{0} (PID {1}), vlákno {2}	{0} (PID {1}), thread {2}
+{0} nečeká na jiný proces; čekající vlákna jsou uvedena níže.	{0} is not waiting for another process; the waiting threads are listed below.
+{0} čeká na jiný proces: {1}.	{0} is waiting for another process: {1}.
+Čas jádra	Kernel time
+čekání na proces	wait for a process
+čekání na vlákno	wait for a thread
+Řetězec čekání nelze zjistit: {0}	The wait chain cannot be read: {0}
+Řetězec čekání: {0}	Wait chain: {0}
+Žádné ze {0} vláken procesu {1} není zablokované.	None of the {0} threads of {1} is blocked.
+… a dalších {0} vláken	… and {0} more threads

@@ -65,6 +65,24 @@ BOOL CALLBACK pageFiles(void* context, PENUM_PAGE_FILE_INFORMATION info, LPCWSTR
     return TRUE;
 }
 
+/// Task Manager marks processes whose execution speed Windows throttles (EcoQoS); the creation time guards against a reused PID.
+void markEfficiency(std::vector<ProcessRecord>& processes)
+{
+    for (auto& process : processes) {
+        if (process.identity.pid <= 4 || !process.created100ns) continue;
+        const HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process.identity.pid);
+        if (!handle) continue;
+        FILETIME created{}, exited{}, kernel{}, user{};
+        PROCESS_POWER_THROTTLING_STATE throttling{PROCESS_POWER_THROTTLING_CURRENT_VERSION, 0, 0};
+        if (GetProcessTimes(handle, &created, &exited, &kernel, &user)
+            && (static_cast<std::uint64_t>(created.dwHighDateTime) << 32 | created.dwLowDateTime) == process.created100ns
+            && GetProcessInformation(handle, ProcessPowerThrottling, &throttling, sizeof(throttling))
+            && (throttling.ControlMask & throttling.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED))
+            process.counters.flags |= processEfficiency;
+        CloseHandle(handle);
+    }
+}
+
 }
 
 ProcessCollector::ProcessCollector(ProcessIdentityPreference preference)
@@ -104,13 +122,15 @@ std::vector<ProcessRecord> ProcessCollector::collectProcesses(std::chrono::stead
     measuredAt = std::chrono::steady_clock::now();
     wallTime = std::chrono::system_clock::now();
     auto processes = parseProcesses({static_cast<const std::byte*>(buffer), used}, boot.id);
-    if (!sequenceEnabled) return processes;
+    // The handle queries run after the identity reads so they do not widen the window between them.
+    if (!sequenceEnabled) { markEfficiency(processes); return processes; }
     const auto afterStatus = NksQueryProcessBufferBudgeted(queryProcesses, SystemBasicProcessInformation,
         &basicBuffer, &basicCapacity, &used, &budget);
     requireProcessQuery(afterStatus, "identity after", budget.remaining_attempts);
     const auto after = parseBasicProcesses({static_cast<const std::byte*>(basicBuffer), used});
     if (!applySequenceIdentities(processes, before, after))
         throw std::runtime_error("Invalid process identity snapshot");
+    markEfficiency(processes);
     return processes;
 }
 

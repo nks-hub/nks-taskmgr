@@ -171,7 +171,10 @@ internal static class StartupImpact
     internal static void Check()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
-        const string sample = "<StartupData><Process Name=\"C:\\A\\a.exe\"><DiskUsage Units=\"bytes\">10240</DiskUsage><CpuUsage Units=\"us\">113798</CpuUsage></Process>"
+        // The element layout of a real measurement file; the parent and command line elements must not count.
+        const string sample = "<StartupData IntervalStartMs=\"0\" IntervalEndMs=\"120000\"><Process Name=\"C:\\A\\a.exe\"><StartTime>1</StartTime>"
+            + "<CommandLine>a.exe</CommandLine><ParentPID>4</ParentPID><ParentStartTime>1</ParentStartTime><ParentName>C:\\Windows\\explorer.exe</ParentName>"
+            + "<DiskUsage Units=\"bytes\">10240</DiskUsage><CpuUsage Units=\"us\">113798</CpuUsage></Process>"
             + "<Process Name=\"C:\\B\\b.exe\"><DiskUsage Units=\"bytes\">4000000</DiskUsage><CpuUsage Units=\"us\">1</CpuUsage></Process>"
             + "<Process Name=\"c:\\a\\A.EXE\"><DiskUsage Units=\"bytes\">0</DiskUsage><CpuUsage Units=\"us\">300000</CpuUsage></Process></StartupData>";
         var parsed = Parse(System.Xml.XmlReader.Create(new StringReader(sample)));
@@ -312,6 +315,25 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>How long the firmware took before Windows started at the last boot, as Task Manager shows it; null when Windows did not record it.</summary>
+    private static int? LastBiosMilliseconds()
+    {
+        try {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power");
+            return key?.GetValue("FwPOSTTime") is int value && value > 0 ? value : null;
+        } catch (Exception error) when (error is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
+    }
+
+    /// <summary>PIDs of running processes started from the item's file.</summary>
+    private uint[] StartupRunning(StartupRow row)
+    {
+        if (row.Entry.Target.Length == 0) return [];
+        string file = Path.GetFileName(row.Entry.Target);
+        return model.Processes.Where(process => !process.Ended && string.Equals(process.Name, file, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(ProcessIcons.ImagePath(process.Key), row.Entry.Target, StringComparison.OrdinalIgnoreCase))
+            .Select(process => process.Key.Pid).Order().ToArray();
+    }
+
     private StartupRow? SelectedStartup() => (startupList.SelectedItem as ListViewItem)?.Tag as StartupRow;
 
     private void ShowStartupPage(bool visible)
@@ -388,7 +410,8 @@ public sealed partial class MainWindow
             if (selected == row.Entry.Source + "|" + row.Entry.Name) reselect = item;
         }
         int enabled = startupRows.Count(row => row.Entry.State == StartupState.Enabled);
-        startupCount.Text = Plural(startupRows.Count, "položka", "položky", "položek") + Loc.F(" · povoleno {0}", enabled);
+        startupCount.Text = Plural(startupRows.Count, "položka", "položky", "položek") + Loc.F(" · povoleno {0}", enabled)
+            + (LastBiosMilliseconds() is { } bios ? Loc.F(" · poslední čas BIOS {0} s", (bios / 1000.0).ToString("0.0", Loc.Culture)) : "");
         startupEmpty.Text = Loc.T("Žádné položky po spuštění.");
         startupEmpty.Visibility = startupRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         startupList.SelectedItem = reselect ?? (startupList.Items.Count > 0 ? startupList.Items[0] : null);
@@ -423,6 +446,9 @@ public sealed partial class MainWindow
         Fact(Loc.T("Umístění"), row.Entry.Source == StartupSource.ScheduledTask ? Loc.F("Plánovač úloh · {0}", row.Entry.Name)
             : row.Entry.Source == StartupSource.PackagedApp ? Loc.F("Balíček {0}", row.Entry.Location) : row.Entry.Location);
         Fact(Loc.T("Dopad na spuštění"), row.ImpactText);
+        uint[] running = StartupRunning(row);
+        Fact(Loc.T("Běží nyní"), row.Entry.Target.Length == 0 ? "" : running.Length == 0 ? Loc.T("Ne")
+            : Loc.T("Ano") + " · PID " + string.Join(", ", running.Select(pid => pid.ToString(CultureInfo.InvariantCulture))));
     }
 
     /// <summary>Shows the target file's shell icon; items without a file keep an empty slot so names stay aligned.</summary>
@@ -508,7 +534,13 @@ public sealed partial class MainWindow
         }
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(ContextItem(Loc.T("Otevřít umístění"), "context-startup-location", row.Entry.Target.Length > 0, () => OpenFileLocation(row.Entry.Target)));
+        menu.Items.Add(ContextItem(Loc.T("Vlastnosti souboru"), "context-startup-properties", File.Exists(row.Entry.Target),
+            () => SHObjectProperties(windowHandle, 2, row.Entry.Target, null)));
         menu.Items.Add(ContextItem(Loc.T("Kopírovat příkaz"), "context-startup-copy", row.Entry.Command.Length > 0, () => CopyText(row.Entry.Command)));
+        // An elevated instance would start the browser elevated as well.
+        if (!RunningElevated)
+            menu.Items.Add(ContextItem(Loc.T("Hledat online"), "context-startup-online", true, () => ShellOpen("https://www.bing.com/search?q="
+                + Uri.EscapeDataString(row.Entry.Target.Length > 0 ? row.Title + " " + Path.GetFileName(row.Entry.Target) : row.Title))));
         ShowContextMenu(menu, startupList, args);
     }
 

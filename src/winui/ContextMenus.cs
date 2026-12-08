@@ -155,8 +155,16 @@ public sealed partial class MainWindow
         bool ActionsAvailable() { RefreshProcessActions(); return Current() && processActionsButton.IsEnabled; }
         var menu = new MenuFlyout();
         var single = snapshot.Single;
+        if (view == DesktopView.Applications && model.Applications.Selected is { Windows.Length: > 0 } application) {
+            var target = application.Windows.FirstOrDefault(window => window.Owner == single?.Key) ?? application.Windows[0];
+            menu.Items.Add(ContextItem(Loc.T("Přepnout na"), "context-app-switch", true, () => SwitchToWindow(target)));
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
         menu.Items.Add(ContextItem(Loc.T("Podrobnosti procesu…"), "context-process-details", single is not null && CanReadDetails(single), () => {
             if (Current() && snapshot.Single is { } row && CanReadDetails(row)) InvokeContextButton(processDetailsButton);
+        }));
+        menu.Items.Add(ContextItem(Loc.T("Analyzovat řetězec čekání…"), "context-process-wait-chain", single is not null && !single.Ended, async () => {
+            if (Current() && snapshot.Single is { Ended: false } row) await AnalyzeWaitChainAsync(row);
         }));
         RefreshProcessDump();
         menu.Items.Add(ContextItem(captureDumpCommand.Text, "context-process-dump", snapshot.Count == 1 && captureDumpCommand.IsEnabled,
@@ -259,6 +267,32 @@ public sealed partial class MainWindow
 
     [System.Runtime.InteropServices.LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
     private static partial nint FindWindow(string? className, string? windowName);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool IsWindow(nint window);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint window, out uint processId);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool ShowWindowAsync(nint window, int command);
+
+    /// <summary>Brings the application's window forward like Task Manager's Switch to; a handle that another process reused is left alone.</summary>
+    private void SwitchToWindow(ProcessApplicationInfo target)
+    {
+        nint window = (nint)target.Window;
+        uint pid = 0;
+        if (!IsWindow(window) || GetWindowThreadProcessId(window, out pid) == 0 || pid != target.Owner.Pid && pid != target.Host?.Pid) {
+            Note(Loc.T("Okno aplikace už neexistuje.")); return;
+        }
+        // ShowWindow would wait for a hung window to take the message; the asynchronous call does not.
+        if (IsIconic(window)) ShowWindowAsync(window, 9);
+        SetForegroundWindow(window);
+        // An always-on-top window would keep covering the application it just switched to.
+        if (windowPresenter.IsAlwaysOnTop) windowPresenter.Minimize();
+    }
 
     private async Task SetServiceStartTypeAsync(ServiceRow row, ServiceStartTypes.Choice choice)
     {
@@ -492,6 +526,11 @@ public sealed partial class MainWindow
                 modes.Items.Add(item);
             }
             menu.Items.Add(modes);
+            var kernel = new ToggleMenuFlyoutItem { Text = Loc.T("Zobrazit časy jádra"), IsChecked = showKernelTimes, IsEnabled = cpuMode == 0 };
+            AutomationProperties.SetAutomationId(kernel, "context-performance-kernel");
+            ToolTipService.SetToolTip(kernel, Loc.T("Druhá čára celkového grafu ukáže podíl času procesoru stráveného v jádře Windows."));
+            kernel.Click += (_, _) => { if (Current()) { showKernelTimes = !showKernelTimes; RefreshPerformance(); } };
+            menu.Items.Add(kernel);
         }
         if (scaleChoice.Visibility == Visibility.Visible) {
             bool automatic = scaleChoice.IsChecked == true;
@@ -521,6 +560,7 @@ public sealed partial class MainWindow
                 if (cell.Children is [TextBlock caption, TextBlock value]) text.Append("\r\n").Append(caption.Text).Append('\t').Append(value.Text);
             CopyText(text.ToString());
         }));
+        menu.Items.Add(ContextItem(Loc.T("Sledování prostředků"), "context-performance-resmon", true, () => ShellOpen("resmon.exe")));
         return menu;
     }
 }

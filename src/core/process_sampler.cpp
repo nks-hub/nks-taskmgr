@@ -81,7 +81,7 @@ void ProcessSampler::apply(ProcessSnapshot& snapshot)
         MeasurementBasis::counterRatio, metadata.logicalCpu.observedAtNs, previous ? previous->logicalCpuObservedAtNs : 0);
     metadata.systemMemory = measurementMetadata(MeasurementUnit::bytes, MeasurementNormalization::none,
         MeasurementBasis::gauge, metadata.systemMemory.observedAtNs, previous ? previous->systemMemoryObservedAtNs : 0);
-    snapshot.systemCpuPercent = {0, SampleState::first, MetricSource::processorTime};
+    snapshot.systemCpuPercent = snapshot.systemKernelPercent = {0, SampleState::first, MetricSource::processorTime};
     for (auto& processor : snapshot.processors) processor.cpuPercent = {0, SampleState::first, MetricSource::processorTime};
     for (auto& process : snapshot.processes) {
         process.cpuPercent = {};
@@ -101,7 +101,7 @@ void ProcessSampler::apply(ProcessSnapshot& snapshot)
             process.readIoBytesPerSecond.state = SampleState::gap;
             process.writeIoBytesPerSecond.state = SampleState::gap;
         }
-        snapshot.systemCpuPercent.state = SampleState::gap;
+        snapshot.systemCpuPercent.state = snapshot.systemKernelPercent.state = SampleState::gap;
         for (auto& processor : snapshot.processors) processor.cpuPercent.state = SampleState::gap;
         remember(snapshot);
         return;
@@ -136,12 +136,18 @@ void ProcessSampler::apply(ProcessSnapshot& snapshot)
         const auto elapsed = static_cast<long double>(snapshot.systemKernel100ns - previous->systemKernel100ns)
             + static_cast<long double>(snapshot.systemUser100ns - previous->systemUser100ns);
         const auto idle = static_cast<long double>(snapshot.systemIdle100ns - previous->systemIdle100ns);
-        if (elapsed > 0 && idle <= elapsed)
+        // Kernel time includes the idle time, so the kernel share is the kernel time less idle.
+        const auto kernel = static_cast<long double>(snapshot.systemKernel100ns - previous->systemKernel100ns);
+        if (elapsed > 0 && idle <= elapsed) {
             snapshot.systemCpuPercent = {static_cast<double>((elapsed - idle) / elapsed * 100.L), SampleState::valid, MetricSource::processorTime};
+            snapshot.systemKernelPercent = idle <= kernel
+                ? Metric<double>{static_cast<double>((kernel - idle) / elapsed * 100.L), SampleState::valid, MetricSource::processorTime}
+                : Metric<double>{0, SampleState::gap, MetricSource::processorTime};
+        }
         else
-            snapshot.systemCpuPercent.state = SampleState::gap;
+            snapshot.systemCpuPercent.state = snapshot.systemKernelPercent.state = SampleState::gap;
     } else {
-        snapshot.systemCpuPercent.state = snapshot.processorState == SampleState::valid
+        snapshot.systemCpuPercent.state = snapshot.systemKernelPercent.state = snapshot.processorState == SampleState::valid
             && previous->processorState == SampleState::valid ? SampleState::gap : SampleState::unavailable;
     }
     bool invalidLogicalDelta = snapshot.processors.size() != previous->processors.size();
@@ -164,7 +170,7 @@ void ProcessSampler::apply(ProcessSnapshot& snapshot)
             : Metric<double>{0, SampleState::gap, MetricSource::processorTime};
     }
     if (snapshot.systemCpuPercent.valid() && invalidLogicalDelta)
-        snapshot.systemCpuPercent.state = SampleState::gap;
+        snapshot.systemCpuPercent.state = snapshot.systemKernelPercent.state = SampleState::gap;
     // A processor-time ratio covers exactly the span between the two reads that produced it.
     if (snapshot.systemCpuPercent.valid()) setMeasurementInterval(metadata.systemCpu, metadata.systemCpu.cadenceNs, true);
     if (!invalidLogicalDelta && !snapshot.processors.empty()) setMeasurementInterval(metadata.logicalCpu, metadata.logicalCpu.cadenceNs, true);

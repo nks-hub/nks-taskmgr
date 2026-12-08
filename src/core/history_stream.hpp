@@ -9,7 +9,7 @@
 
 namespace nks {
 
-enum class HistoryChannel : std::uint32_t { primary, upload, dedicated, shared, engine, processor, pageFile, diskRead, diskWrite };
+enum class HistoryChannel : std::uint32_t { primary, upload, dedicated, shared, engine, processor, pageFile, diskRead, diskWrite, kernel };
 
 struct HistoryDefinition {
     std::uint32_t id{};

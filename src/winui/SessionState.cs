@@ -123,6 +123,7 @@ public sealed partial class MainWindow
         if (SessionState.Numbers(saved.GetValueOrDefault("cpu")) is [int cpu and >= 0 and <= 2]) cpuMode = cpu;
         if (saved.GetValueOrDefault("top") == "1") windowPresenter.IsAlwaysOnTop = true;
         if (saved.GetValueOrDefault("tray") == "1") SetTrayEnabled(true);
+        showKernelTimes = saved.GetValueOrDefault("kernel") == "1";
         // Services load on first visit, so their saved filter and sort wait until then.
         savedServices = saved.GetValueOrDefault("services");
         if (SessionState.Numbers(saved.GetValueOrDefault("apps")) is [int appColumn and >= 0 and <= 5, int appReverse and (0 or 1)]) { appSortColumn = appColumn; appSortDescending = appReverse == 1; }
@@ -142,7 +143,7 @@ public sealed partial class MainWindow
             ["mode"] = mode == ProcessMode.Active ? "active" : mode == ProcessMode.Tree ? "tree" : "all",
             ["columns"] = processTable.Columns.Serialize(), ["range"] = rangeSeconds.ToString(CultureInfo.InvariantCulture),
             ["cpu"] = cpuMode.ToString(CultureInfo.InvariantCulture), ["maximized"] = sessionMaximized ? "1" : "0",
-            ["top"] = windowPresenter.IsAlwaysOnTop ? "1" : "0", ["tray"] = trayEnabled ? "1" : "0",
+            ["top"] = windowPresenter.IsAlwaysOnTop ? "1" : "0", ["tray"] = trayEnabled ? "1" : "0", ["kernel"] = showKernelTimes ? "1" : "0",
             ["apps"] = FormattableString.Invariant($"{appSortColumn},{(appSortDescending ? 1 : 0)}")
         };
         if (servicesModel is { } services)

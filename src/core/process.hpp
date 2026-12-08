@@ -61,6 +61,8 @@ struct ProcessCounters {
 };
 
 constexpr std::uint32_t processSuspended = 1;
+/// The process runs with throttled execution speed (EcoQoS), set by Task Manager or by the process itself.
+constexpr std::uint32_t processEfficiency = 2;
 
 struct ProcessRecord {
     ProcessIdentity identity;
@@ -110,6 +112,8 @@ struct ProcessSnapshot {
     std::uint64_t systemIdle100ns{};
     SampleState processorState{SampleState::unavailable};
     Metric<double> systemCpuPercent{0, SampleState::first, MetricSource::processorTime};
+    /// Share of all processor time spent in kernel mode, as Task Manager's kernel times show it.
+    Metric<double> systemKernelPercent{0, SampleState::first, MetricSource::processorTime};
     SystemMemory memory;
     std::vector<ProcessRecord> processes;
     ProcessMeasurements measurements;
