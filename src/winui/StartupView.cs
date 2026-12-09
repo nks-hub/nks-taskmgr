@@ -39,8 +39,15 @@ internal sealed class StartupRow(StartupEntry entry, string? packageTitle = null
     /// <summary>Machine-wide items need an administrator; a standard user is offered a restart through UAC.</summary>
     internal bool NeedsAdministrator => Entry.Source is StartupSource.MachineRun or StartupSource.MachineRun32 or StartupSource.CommonFolder;
     internal string Title => packageTitle ?? (Entry.Name.Length == 0 ? Loc.T("(výchozí hodnota)")
-        : Entry.Source == StartupSource.ScheduledTask ? Entry.Name[(Entry.Name.LastIndexOf('\\') + 1)..]
+        : Entry.Source == StartupSource.ScheduledTask ? TaskTitle(Entry.Name)
         : Entry.Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? Entry.Name[..^4] : Entry.Name);
+    /// <summary>Leaf name of a scheduled task without the "-S-1-5-..." account SID that per-user tasks such as OneDrive's carry.</summary>
+    internal static string TaskTitle(string path)
+    {
+        string name = path[(path.LastIndexOf('\\') + 1)..];
+        int sid = name.IndexOf("-S-1-5-", StringComparison.Ordinal);
+        return sid > 0 && name.AsSpan(sid + 7).IndexOfAnyExcept("0123456789-") < 0 ? name[..sid] : name;
+    }
     internal string ImpactText => Entry.State != StartupState.Enabled ? Loc.T("Žádný") : Impact switch {
         StartupImpact.Level.High => Loc.T("Vysoký"), StartupImpact.Level.Medium => Loc.T("Střední"), StartupImpact.Level.Low => Loc.T("Nízký"),
         _ => Loc.T("Neměřeno") };
@@ -192,6 +199,8 @@ internal static class StartupImpact
     internal static void Check()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        Require(StartupRow.TaskTitle(@"\OneDrive Startup Task-S-1-5-21-1111111111-2222222222-3333333333-1001") == "OneDrive Startup Task"
+            && StartupRow.TaskTitle(@"\A\Sync-S-1-5-x") == "Sync-S-1-5-x" && StartupRow.TaskTitle("Plain") == "Plain", "A scheduled task title kept the account SID.");
         string system = Environment.SystemDirectory;
         Require(!MainWindow.LocalFile(@"\\s\x\a.exe") && !MainWindow.LocalFile("C:a") && !MainWindow.LocalFile(@"C:\nks-missing\a.exe")
             && !MainWindow.LocalFile(system.Replace('\\', '/') + "/cmd.exe") && !MainWindow.LocalFile(system + @"\cmd.exe ")
