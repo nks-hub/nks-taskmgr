@@ -64,6 +64,8 @@ struct ProcessDiskInitiation {
 class ProcessTrafficStore {
 public:
     static constexpr std::size_t maximumPending = 8192, maximumSamples = 4096, maximumFrameSamples = 256;
+    /// Disk completions leave the rest of the queue to network entries, which merge per process and window.
+    static constexpr std::size_t maximumDiskPending = maximumPending - 1024;
     static constexpr std::size_t maximumDiskEvidence = 16384;
     static constexpr std::size_t maximumClosedDiskIrps = 8192;
     /// An INIT still without a completion this long after it, by the event clock, is dropped as lost evidence.

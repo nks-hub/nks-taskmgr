@@ -294,18 +294,20 @@ void sampleEviction()
 void allocationFailure()
 {
     Fixture f; const auto before = publish(f);
+    f.traffic.observe(completion(1000, 40, 32), f.identities);
     {
         const auto available = eventBudgetLimit - eventBudgetUsed.load();
         require(available > 64, "No allocator headroom for controlled failure");
         EventVector<std::byte> filler(available - 64);
-        f.traffic.diskInitiated(init(2000, 50), f.identities);
+        f.traffic.drain(arrival + 2 * delay, f.identities);
+        f.traffic.diskInitiated(init(2000, 50, 100, ProcessTrafficDirection::read, arrival + 2 * delay), f.identities);
         require(eventBudgetUsed.load() <= eventBudgetLimit, "Shared allocator exceeded 8 MiB");
     }
-    f.traffic.observe(completion(2000, 60, 64), f.identities);
-    const auto row = single(f.traffic.read(arrival + delay + 2000, f.identities));
-    require(f.traffic.info.attributionEpoch == before.attributionEpoch && f.traffic.info.pendingDropped == 1
+    f.traffic.observe(completion(2000, 60, 64, ProcessTrafficDirection::read, arrival + 2 * delay), f.identities);
+    const auto row = single(f.traffic.read(arrival + 3 * delay, f.identities));
+    require(f.traffic.info.attributionEpoch == before.attributionEpoch && f.traffic.info.pendingDropped == 2
         && row.attribution == ProcessTrafficAttribution::unknown && row.observedBytes == 64,
-        "An INIT the budget could not hold reset attribution or still gave its completion an owner");
+        "A full budget reset attribution or gave an owner to the completion of an INIT it could not hold");
 }
 ProcessTrafficObservation tcp(std::uint32_t pid, std::int64_t qpc, std::uint32_t bytes = 100, std::int64_t observed = arrival)
 {
@@ -476,30 +478,44 @@ void networkSettledEviction()
     require(!batch.samples.empty() && std::all_of(batch.samples.begin(), batch.samples.end(), [](const auto& row) {
         return row.attribution == ProcessTrafficAttribution::direct; }), "Eviction dropped direct ownership");
 }
-// Heavy disk I/O fills the queue and the evidence within one reorder delay. Only the overflowing events lose their owner; a
-// dropped completion still closes its IRP, so neither its own INIT nor a late one pairs with the IRP's next completion.
+// Heavy disk I/O fills the queue and the evidence within one reorder delay. Only the overflowing events lose their owner and
+// network entries keep their share; a dropped completion still closes its IRP, so neither its own INIT nor a late one pairs
+// with the IRP's next completion, even after the closed-IRP set is full.
 void overflowKeepsAttribution()
 {
     Fixture f; f.traffic.initialize(1000000); const auto before = publish(f);
-    const auto at = arrival + 1000;
-    constexpr std::uint32_t queued = ProcessTrafficStore::maximumPending - 1;
-    for (std::uint32_t i = 0; i < queued; ++i) {
-        f.traffic.diskInitiated(init(10000 + i, 100 + 3 * std::int64_t{i}, 200, ProcessTrafficDirection::read, at), f.identities);
-        f.traffic.observe(completion(10000 + i, 101 + 3 * std::int64_t{i}, 1, ProcessTrafficDirection::read, at), f.identities);
+    constexpr std::uint32_t closedBefore = 1024, orphans = 2048, queued = ProcessTrafficStore::maximumDiskPending - 1;
+    for (std::uint32_t i = 0; i < closedBefore; ++i) {
+        f.traffic.diskInitiated(init(500000 + i, 40 + 2 * std::int64_t{i}, 100, ProcessTrafficDirection::read, arrival + 1000), f.identities);
+        auto done = completion(500000 + i, 41 + 2 * std::int64_t{i}, 1, ProcessTrafficDirection::read, arrival + 1000); done.device = 3;
+        f.traffic.observe(done, f.identities);
     }
-    constexpr std::int64_t edge = 100 + 3 * std::int64_t{queued};
+    issuing(withBytes(readAll(f, arrival + 1000 + delay), closedBefore));
+    const auto at = arrival + 2 * delay;
+    for (std::uint32_t i = 0; i < orphans; ++i)
+        f.traffic.diskInitiated(init(900000 + i, 5000 + std::int64_t{i}, 200, ProcessTrafficDirection::read, at), f.identities);
+    for (std::uint32_t i = 0; i < queued; ++i) {
+        f.traffic.diskInitiated(init(10000 + i, 10000 + 3 * std::int64_t{i}, 200, ProcessTrafficDirection::read, at), f.identities);
+        f.traffic.observe(completion(10000 + i, 10001 + 3 * std::int64_t{i}, 1, ProcessTrafficDirection::read, at), f.identities);
+    }
+    constexpr std::int64_t edge = 10000 + 3 * std::int64_t{queued};
     f.traffic.diskInitiated(init(1, edge, 200, ProcessTrafficDirection::read, at), f.identities);
     f.traffic.observe(completion(2, edge + 1, 5, ProcessTrafficDirection::read, at), f.identities);
-    require(f.traffic.info.pendingDropped == 0, "The queue overflowed before its limit");
+    require(f.traffic.info.pendingDropped == 0, "The queue or the evidence overflowed before its limit");
+    // Full evidence drops IRP 1's completion; the full disk share of the queue then drops IRP 4's.
     f.traffic.observe(completion(1, edge + 5, 1000, ProcessTrafficDirection::read, at), f.identities);
-    f.traffic.observe(tcp(10, edge + 6, 300, at), f.identities);
+    f.traffic.observe(completion(4, edge + 6, 4444, ProcessTrafficDirection::read, at), f.identities);
+    f.traffic.observe(tcp(10, edge + 2, 300, at), f.identities);
     const auto flood = readAll(f, at + delay);
     require(f.traffic.info.attributionEpoch == before.attributionEpoch && !f.traffic.info.identityConflicts && f.traffic.info.pendingDropped == 2,
         "Overflow reset everyone's attribution instead of losing only the overflowing events");
     const auto& owned = withBytes(flood, queued);
     issuing(owned, 20); require(owned.operations == queued, "Queued operations lost their owner during the overflow");
+    const auto& sent = withBytes(flood, 300);
+    require(sent.source == ProcessTrafficSource::tcp && sent.attribution == ProcessTrafficAttribution::direct && sent.pid == 10,
+        "A disk storm took the network entries' place in the queue");
     require(withBytes(flood, 5).attribution == ProcessTrafficAttribution::unknown && std::none_of(flood.begin(), flood.end(), [](const auto& row) {
-        return row.observedBytes == 1000 || row.source == ProcessTrafficSource::tcp; }), "An overflowing event was counted");
+        return row.observedBytes == 1000 || row.observedBytes == 4444; }), "An overflowing event was counted");
     // A late INIT of the dropped operation, after everything older committed and the full closed-IRP set evicted entries.
     f.traffic.diskInitiated(init(1, edge + 3, 200, ProcessTrafficDirection::read, at + delay), f.identities);
     // The next commit covers IRP 1's dropped completion, so the full closed-IRP set may now forget it.

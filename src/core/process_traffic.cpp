@@ -67,8 +67,9 @@ void ProcessTrafficStore::observe(ProcessTrafficObservation observation, const E
             break;
         }
     }
-    // A full queue loses only this event: 2 s of a fast SSD's completions (80 000/s) do not fit the shared event budget.
-    bool queued = pending.size() < maximumPending;
+    // A full queue loses only this event: 2 s of a fast SSD's completions (80 000/s) do not fit the shared event budget, and
+    // a disk storm must not take network attribution with it.
+    bool queued = pending.size() < (observation.source == ProcessTrafficSource::physicalDisk ? maximumDiskPending : maximumPending);
     if (queued) {
         try { pending.push_back(observation); }
         catch (const std::bad_alloc&) { queued = false; }
@@ -212,13 +213,12 @@ void ProcessTrafficStore::drain(std::int64_t nowNs, const EventIdentityIndex& id
                 && identities.processOwnerAt(observation.pidOrTid, observation.firstQpc).creationTime != candidate.creationTime) candidate = {};
             attribution = ProcessTrafficAttribution::direct;
         }
-        bool committed = false;
-        try {
-            committed = commit(observation, candidate, attribution);
-            // A completion the history could not take still ends its IRP's operation.
-            if (observation.source == ProcessTrafficSource::physicalDisk && observation.irp) consumeDiskEvidence(observation, usedInit);
-        }
-        catch (const std::bad_alloc&) { invalidate(false); if (!committed) dropped(observation); }
+        // A sample the history or the budget cannot take loses only this event.
+        try { commit(observation, candidate, attribution); }
+        catch (const std::bad_alloc&) { dropped(observation); }
+        // Its completion still ends the IRP's operation; without that record later pairing would be unsound.
+        try { if (observation.source == ProcessTrafficSource::physicalDisk && observation.irp) consumeDiskEvidence(observation, usedInit); }
+        catch (const std::bad_alloc&) { invalidate(false); }
     }
 }
 bool ProcessTrafficStore::commit(const ProcessTrafficObservation& observation, EventIdentityCandidate candidate, ProcessTrafficAttribution attribution)
