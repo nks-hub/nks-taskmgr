@@ -99,7 +99,7 @@ Týká se běhu s právy správce, což je běžný stav, když aplikace nahraz
 
 ### Nové
 
-- Po spuštění: nový pohled s klíči Run, složkami Po spuštění, úlohami při přihlášení a spouštěcími úlohami aplikací ze Storu, s podpisem vydavatele a dopadem na spuštění. Položky se zapínají a vypínají stejně jako ve Windows, nic se nemaže.
+- Po spuštění: pohled nově ukazuje i úlohy při přihlášení z Plánovače úloh a spouštěcí úlohy aplikací ze Storu a k položkám dopad na spuštění, jak ho změřil Windows. Úlohy a aplikace ze Storu se zapínají a vypínají stejně jako ve Windows, nic se nemaže.
 - Klávesnice: Ctrl+1 až Ctrl+7 přepínají pohledy, Delete ukončí vybraný proces, Enter otevře podrobnosti, Ctrl+C zkopíruje vybrané řádky, Esc smaže hledání, Ctrl+N spustí novou úlohu, Ctrl+P pozastaví obnovu, F1 vypíše zkratky a psaním skočíte na řádek.
 - Aplikace si mezi spuštěními pamatuje polohu a velikost okna, pohled, řazení a rozložení sloupců.
 - Dialog Spustit novou úlohu, volitelně s právy správce.
@@ -212,7 +212,7 @@ Týká se běhu s právy správce, což je běžný stav, když aplikace nahraz
 
 ### Nové
 
-- NKS Task Manager umí nahradit Správce úloh Windows (Ctrl+Shift+Esc), když je nainstalovaný pro celý počítač. Původní nastavení jde vrátit.
+- Nahrazení Správce úloh Windows (Ctrl+Shift+Esc) jde zapnout z každé instalace pro celý počítač; aplikace si o to řekne přes výzvu správce Windows. Původní nastavení jde vrátit.
 
 ## 0.2.1 (7. 11. 2026)
 
@@ -244,5 +244,9 @@ První veřejné vydání.
 - Služby: filtry stavu, závislosti, spuštění, zastavení a restart.
 - Uživatelé: přihlášené relace se součty prostředků, odpojení, odhlášení a odeslání zprávy.
 - Sestava počítače (přehled hardwaru).
+- Po spuštění: programy spouštěné po přihlášení z klíčů Run a složek Po spuštění, s podpisem vydavatele; jdou zapnout a vypnout.
+- Okno se spuštěními a ukončeními procesů.
+- Volitelné nahrazení Správce úloh Windows u podepsané instalace pro celý počítač.
+- Aktualizace z místního podepsaného instalátoru.
 - Snímky: export do JSON a porovnání dvou snímků.
 - Instalátor pro jednoho uživatele nebo pro celý počítač.

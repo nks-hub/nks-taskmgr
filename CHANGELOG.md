@@ -99,7 +99,7 @@ These matter when the app runs as administrator, which is the usual case when it
 
 ### New
 
-- Startup: a new view with Run keys, Startup folders, logon tasks and Store app startup tasks, with publisher signatures and startup impact. Items are enabled and disabled the way Windows does it; nothing is deleted.
+- Startup: the view also lists logon tasks from Task Scheduler and Store app startup tasks, and shows the startup impact that Windows measured. Tasks and Store apps are enabled and disabled the way Windows does it; nothing is deleted.
 - Keyboard: Ctrl+1 to Ctrl+7 switch views, Delete ends the selected process, Enter opens details, Ctrl+C copies the selected rows, Esc clears search, Ctrl+N runs a new task, Ctrl+P pauses, F1 lists the shortcuts, and typing jumps to a row.
 - The window position, size, view, sort order and column layout are remembered between starts.
 - "Run new task" dialog, optionally as administrator.
@@ -212,7 +212,7 @@ These matter when the app runs as administrator, which is the usual case when it
 
 ### New
 
-- NKS Task Manager can replace Windows Task Manager (Ctrl+Shift+Esc) from a machine-wide install, and the previous setting can be restored.
+- Replacing Windows Task Manager (Ctrl+Shift+Esc) can be turned on from any machine-wide install; it asks through the Windows administrator prompt. The previous setting can be restored.
 
 ## 0.2.1 (2026-11-07)
 
@@ -244,5 +244,9 @@ First public release.
 - Services: state filters, dependencies, start, stop and restart.
 - Users: signed-in sessions with resource totals, disconnect, log off and send message.
 - Hardware inventory of the computer.
+- Startup: programs started after sign-in from Run keys and Startup folders, with publisher signatures; enable or disable them.
+- A window with process starts and ends.
+- Optional replacement of Windows Task Manager for signed machine-wide installs.
+- Updates from a local signed installer.
 - Snapshots: export to JSON and comparison of two snapshots.
 - Installer for one user or for the whole computer.
