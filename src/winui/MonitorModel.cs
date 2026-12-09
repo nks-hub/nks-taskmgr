@@ -222,6 +222,7 @@ public sealed partial class MonitorModel : IDisposable
             orderChanged |= ApplyProcessGpu();
             orderChanged |= ApplyProcessEnergy();
             orderChanged |= ApplyProcessQueries();
+            ApplyValueScale();
             bool branchChanged = RefreshProcessBranchValues();
             if ((orderChanged || BranchSort && branchChanged) && !held && ProcessVisualUpdates) Rebuild();
         }
@@ -245,6 +246,29 @@ public sealed partial class MonitorModel : IDisposable
                 resourceMembershipDirty = true;
             }
         }
+    }
+
+    private ProcessValuePercent valuePercent;
+
+    /// <summary>Chooses which resource columns of the process table show a share in percent instead of the value.</summary>
+    internal void SetValuePercent(ProcessValuePercent value)
+    {
+        if (valuePercent == value) return;
+        valuePercent = value; ApplyValueScale();
+    }
+
+    // Disk and network have no capacity to relate a process to, so their percent is the share of what all processes do right now.
+    private void ApplyValueScale()
+    {
+        double read = 0, write = 0, network = 0;
+        if (valuePercent.Disk || valuePercent.Network)
+            foreach (var row in processes.Values) {
+                if (row.Stale) continue;
+                if (valuePercent.Disk) { read += ProcessBranchMetric.From(row.ReadIo, true).Value; write += ProcessBranchMetric.From(row.WriteIo, true).Value; }
+                if (valuePercent.Network && row.Network is { Known: 1, Overflow: false }) network += row.Network.Value;
+            }
+        var scale = new ProcessValueScale(valuePercent, Memory.PhysicalBytes, read, write, network);
+        foreach (var row in processes.Values) row.SetScale(scale, ProcessVisualUpdates);
     }
 
     private ResourceRow Resource(string id, ResourceKind kind)

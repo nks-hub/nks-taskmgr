@@ -112,7 +112,7 @@ public static partial class WinUiChecks
             string[] expected = [expectedName, current.PidText, current.TableCpuText, current.TableWorkingText,
                 current.TablePrivateText, current.TableReadText, current.TableWriteText, current.TableNetworkText];
             for (int id = 0; id < expected.Length; ++id) {
-                string? actual = id == 0 ? name.NameLabel.Text : (row.Children[id] as TextBlock)?.Text;
+                string? actual = id == 0 ? name.NameLabel.Text : ProcessRowGrid.CellText(row.Children[id]);
                 Check(actual == expected[id], $"A visible process column {id} differs from its current source row: actual={actual};expected={expected[id]}.");
             }
         }

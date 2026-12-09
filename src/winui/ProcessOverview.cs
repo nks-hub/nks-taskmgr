@@ -26,6 +26,23 @@ public sealed partial class MainWindow
         UpdateProcessOverview(ResourceKind.Network, Loc.T("Síť"), network?.Value ?? Loc.T("Žádné připojení"), network,
             network is null ? Loc.T("Žádný připojený adaptér v tomto pohledu.")
                 : Loc.F("Největší aktuální provoz: {0}. Příjem a odesílání tohoto adaptéru; hodnoty adaptérů se nesčítají.", network.Title));
+
+        // The column headings repeat the Performance view's resources; nothing is collected for them.
+        static bool Valid(ResourceRow? row) => row is { Stale: false, Primary.State: SampleState.Valid };
+        static string Percent(double value) => Display.Number(value, " %", 0);
+        processTable.SetTotal(2, Valid(cpu) ? Percent(cpu!.Primary.Value) : "—");
+        string used = Valid(memory) && memory!.Capacity > 0 ? Percent(memory.Primary.Value / memory.Capacity * 100) : "—";
+        processTable.SetTotal(11, used); processTable.SetTotal(3, used); processTable.SetTotal(4, used);
+        double read = 0, write = 0; bool measured = false;
+        foreach (var row in disks) {
+            if (row.Stale || row.Secondary.State != SampleState.Valid || row.Tertiary.State != SampleState.Valid) continue;
+            measured = true; read += Rate(row.Secondary); write += Rate(row.Tertiary);
+        }
+        processTable.SetTotal(5, measured ? Display.Number(read / 1048576, " MiB/s") : "—");
+        processTable.SetTotal(6, measured ? Display.Number(write / 1048576, " MiB/s") : "—");
+        processTable.SetTotal(7, network is { Stale: false } ? Display.Number((Rate(network.Primary) + Rate(network.Secondary)) / 1_000_000, " Mb/s") : "—");
+        var gpu = model.Resources.Where(row => row.Kind == ResourceKind.Gpu && Valid(row)).MaxBy(row => row.Primary.Value);
+        processTable.SetTotal(10, gpu is null ? "—" : Percent(gpu.Primary.Value));
     }
 
     private static double Rate(Metric metric) => metric.State == SampleState.Valid && double.IsFinite(metric.Value) ? metric.Value : 0;

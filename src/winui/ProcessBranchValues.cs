@@ -19,7 +19,8 @@ internal readonly record struct ProcessBranchMetric(double Value, int Known, boo
     internal string Text(int members, bool incomplete, string unit, double divisor = 1) => Overflow ? Loc.T("Přetečení součtu")
         : Known == 0 ? Loc.T("Měření nedostupné") : (Known != members || incomplete || Partial ? "≥ " : "") + Display.Number(Value / divisor, unit);
     /// <summary>TCP/UDP bytes per second in megabits like the native Task Manager; unavailable without a running ETW capture.</summary>
-    internal string NetworkText(int members, bool incomplete) => Known == 0 && !Overflow ? "—" : Text(members, incomplete, " Mb/s", 125000);
+    internal string NetworkText(int members, bool incomplete, string unit = " Mb/s", double divisor = 125000) =>
+        Known == 0 && !Overflow ? "—" : Text(members, incomplete, unit, divisor);
 }
 
 internal readonly record struct ProcessBranchBytes(ulong Value, int Known, bool Overflow)
@@ -30,8 +31,9 @@ internal readonly record struct ProcessBranchBytes(ulong Value, int Known, bool 
         return new(overflow ? 0 : Value + other.Value, Known + other.Known, overflow);
     }
     internal double SortValue => Known == 0 || Overflow ? double.NegativeInfinity : Value;
-    internal string Text(int members, bool incomplete) => Overflow ? Loc.T("Přetečení součtu") : Known == 0 ? Loc.T("Měření nedostupné")
-        : (Known != members || incomplete ? "≥ " : "") + Display.Number(Value / 1048576d, " MiB", 0);
+    /// <param name="percentOf">Bytes the value is shown as a percent of; zero shows the value itself.</param>
+    internal string Text(int members, bool incomplete, double percentOf = 0) => Overflow ? Loc.T("Přetečení součtu") : Known == 0 ? Loc.T("Měření nedostupné")
+        : (Known != members || incomplete ? "≥ " : "") + (percentOf > 0 ? ProcessHeat.Share(Value, percentOf) : Display.Number(Value / 1048576d, " MiB", 0));
 }
 
 internal readonly record struct ProcessBranchTotal(int Members, bool Incomplete, ProcessBranchMetric Cpu,
@@ -60,11 +62,56 @@ public sealed partial class ProcessRow
     private bool tableBranchValues;
     internal ProcessBranchTotal BranchTotal { get; private set; }
     public string TableCpuText => !tableBranchValues || Ended ? CpuText : Stale && BranchTotal.Cpu.Known == 0 ? Loc.T("Zastaralé") : BranchTotal.Cpu.Text(BranchTotal.Members, BranchTotal.Incomplete, " %");
-    public string TableWorkingText => !tableBranchValues || Ended ? WorkingText : Stale && BranchTotal.Working.Known == 0 ? Loc.T("Zastaralé") : BranchTotal.Working.Text(BranchTotal.Members, BranchTotal.Incomplete);
-    public string TablePrivateText => !tableBranchValues || Ended ? PrivateText : Stale && BranchTotal.Private.Known == 0 ? Loc.T("Zastaralé") : BranchTotal.Private.Text(BranchTotal.Members, BranchTotal.Incomplete);
-    public string TableReadText => !tableBranchValues || Ended ? ReadText : Stale && BranchTotal.Read.Known == 0 ? Loc.T("Zastaralé") : BranchTotal.Read.Text(BranchTotal.Members, BranchTotal.Incomplete, " MiB/s", 1048576);
-    public string TableWriteText => !tableBranchValues || Ended ? WriteText : Stale && BranchTotal.Write.Known == 0 ? Loc.T("Zastaralé") : BranchTotal.Write.Text(BranchTotal.Members, BranchTotal.Incomplete, " MiB/s", 1048576);
-    public string TableNetworkText => !tableBranchValues || Ended ? NetworkText : Stale && BranchTotal.Network.Known == 0 ? Loc.T("Zastaralé") : BranchTotal.Network.NetworkText(BranchTotal.Members, BranchTotal.Incomplete);
+    public string TableWorkingText => !tableBranchValues || Ended ? OwnMemoryText(WorkingBytes, WorkingText) : Stale && BranchTotal.Working.Known == 0 ? Loc.T("Zastaralé") : BranchTotal.Working.Text(BranchTotal.Members, BranchTotal.Incomplete, MemoryPercentOf);
+    public string TablePrivateText => !tableBranchValues || Ended ? OwnMemoryText(PrivateBytes, PrivateText) : Stale && BranchTotal.Private.Known == 0 ? Loc.T("Zastaralé") : BranchTotal.Private.Text(BranchTotal.Members, BranchTotal.Incomplete, MemoryPercentOf);
+    public string TableReadText => !tableBranchValues || Ended ? Ended || Stale ? ReadText : Display.Metric(ReadIo, ReadUnit.Unit, ReadUnit.Divisor)
+        : Stale && BranchTotal.Read.Known == 0 ? Loc.T("Zastaralé") : BranchTotal.Read.Text(BranchTotal.Members, BranchTotal.Incomplete, ReadUnit.Unit, ReadUnit.Divisor);
+    public string TableWriteText => !tableBranchValues || Ended ? Ended || Stale ? WriteText : Display.Metric(WriteIo, WriteUnit.Unit, WriteUnit.Divisor)
+        : Stale && BranchTotal.Write.Known == 0 ? Loc.T("Zastaralé") : BranchTotal.Write.Text(BranchTotal.Members, BranchTotal.Incomplete, WriteUnit.Unit, WriteUnit.Divisor);
+    public string TableNetworkText => !tableBranchValues || Ended ? Ended || Stale ? NetworkText : Network.NetworkText(1, false, NetworkUnit.Unit, NetworkUnit.Divisor)
+        : Stale && BranchTotal.Network.Known == 0 ? Loc.T("Zastaralé") : BranchTotal.Network.NetworkText(BranchTotal.Members, BranchTotal.Incomplete, NetworkUnit.Unit, NetworkUnit.Divisor);
+
+    // Percent modes of the Hodnoty prostředků menu change only these table texts; sorting and the other views keep the values.
+    private ProcessValueScale scale;
+    private double MemoryPercentOf => scale.Percent.Memory ? scale.PhysicalBytes : 0;
+    private (string Unit, double Divisor) ReadUnit => scale.Percent.Disk ? (" %", ProcessHeat.PercentOf(scale.ReadTotal)) : (" MiB/s", 1048576);
+    private (string Unit, double Divisor) WriteUnit => scale.Percent.Disk ? (" %", ProcessHeat.PercentOf(scale.WriteTotal)) : (" MiB/s", 1048576);
+    private (string Unit, double Divisor) NetworkUnit => scale.Percent.Network ? (" %", ProcessHeat.PercentOf(scale.NetworkTotal)) : (" Mb/s", 125000);
+    private string OwnMemoryText(ulong bytes, string text) => scale.Percent.Memory && !Ended && !Stale ? ProcessHeat.Share(bytes, scale.PhysicalBytes) : text;
+
+    /// <summary>Sets what the percent texts and the memory heat steps are measured against.</summary>
+    internal void SetScale(in ProcessValueScale value, bool notify)
+    {
+        var old = scale;
+        // A share of the momentary disk or network total can move even while the total stays the same.
+        if (old == value && !value.Percent.Disk && !value.Percent.Network) return;
+        scale = value;
+        if (!notify || PropertyChanged is not { } changed) return;
+        if (old.Percent.Memory != value.Percent.Memory || old.PhysicalBytes != value.PhysicalBytes) {
+            changed(this, new(nameof(TableWorkingText))); changed(this, new(nameof(TablePrivateText))); changed(this, new(ExtraColumnsProperty));
+        }
+        if (old.Percent.Disk || value.Percent.Disk) { changed(this, new(nameof(TableReadText))); changed(this, new(nameof(TableWriteText))); }
+        if (old.Percent.Network || value.Percent.Network) changed(this, new(nameof(TableNetworkText)));
+    }
+
+    /// <summary>Heat-map step 0 to 4 of a resource column's cell, from the value the cell shows.</summary>
+    internal int HeatStep(int id)
+    {
+        if (Ended || Stale) return 0;
+        static double Valid(Metric value) => value.State == SampleState.Valid ? value.Value : 0;
+        double memory = ProcessHeat.PercentOf(scale.PhysicalBytes);
+        return id switch {
+            2 => ProcessHeat.Step(tableBranchValues ? BranchTotal.Cpu.SortValue : Valid(Cpu), ProcessHeat.Percent),
+            3 => ProcessHeat.Step((tableBranchValues ? BranchTotal.Working.SortValue : WorkingBytes) / memory, ProcessHeat.Percent),
+            4 => ProcessHeat.Step((tableBranchValues ? BranchTotal.Private.SortValue : PrivateBytes) / memory, ProcessHeat.Percent),
+            5 => ProcessHeat.Step((tableBranchValues ? BranchTotal.Read.SortValue : Valid(ReadIo)) / 1048576, ProcessHeat.Rate),
+            6 => ProcessHeat.Step((tableBranchValues ? BranchTotal.Write.SortValue : Valid(WriteIo)) / 1048576, ProcessHeat.Rate),
+            7 => ProcessHeat.Step((tableBranchValues ? BranchTotal.Network : Network).SortValue / 125000, ProcessHeat.Rate),
+            10 => ProcessHeat.Step(Valid(Gpu), ProcessHeat.Percent),
+            11 => ExtraKnown ? ProcessHeat.Step(Extra.PrivateWorkingSetBytes / memory, ProcessHeat.Percent) : 0,
+            _ => 0
+        };
+    }
     public string TableMetricsDescription => Ended ? Loc.T("Proces byl ukončen; hodnoty již nejsou aktuální.") : tableBranchValues
         ? (Stale ? Loc.T("Procesový inventář je zastaralý.") + "\n" : "") + BranchTotal.Description : Loc.F("Vlastní hodnoty PID {0}, bez potomků.", PidText) + networkTotal;
 

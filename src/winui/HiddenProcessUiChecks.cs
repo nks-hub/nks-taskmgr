@@ -153,7 +153,7 @@ public static partial class WinUiChecks
         var name = grid.Children[0] as ProcessNameCell;
         Require(name is not null && ReferenceEquals(name.Slot, slot) && ReferenceEquals(name.Row, slot.Row),
             "The isolated hidden-process target lost its canonical row.");
-        return [name!.NameLabel.Text, .. Enumerable.Range(1, 6).Select(id => (grid.Children[id] as TextBlock)?.Text
+        return [name!.NameLabel.Text, .. Enumerable.Range(1, 6).Select(id => ProcessRowGrid.CellText(grid.Children[id])
             ?? throw new InvalidOperationException("The isolated hidden-process row lost a metric cell."))];
     }
 }

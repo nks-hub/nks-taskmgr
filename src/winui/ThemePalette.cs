@@ -19,8 +19,20 @@ internal static class ThemePalette
     /// <summary>Label on a selected (0x28343b) fill: secondary text normally, HighlightText in high contrast.</summary>
     internal const uint SelectedLabel = 0x0195a4ad;
 
+    /// <summary>Heat-map tint of a process cell for steps 1 to 4; step 0 has none. The brushes are shared by all cells.</summary>
+    internal static SolidColorBrush? Heat(int step) => step <= 0 ? null : Brush(HeatBase + (uint)Math.Min(step, 4));
+    private const uint HeatBase = 0x02000000;
+
     internal static Windows.UI.Color Color(uint color, byte alpha = 255)
     {
+        if (color >> 24 == HeatBase >> 24) {
+            // An amber wash over the row, so selection and hover fills stay visible; high contrast keeps the system colours alone.
+            if (Appearance.IsHighContrast) return Windows.UI.Color.FromArgb(0, 0, 0, 0);
+            uint step = color & 0xff;
+            return Appearance.IsDark
+                ? Windows.UI.Color.FromArgb(step switch { 1 => 0x1a, 2 => 0x33, 3 => 0x52, _ => 0x73 }, 0xd9, 0xa0, 0x3f)
+                : Windows.UI.Color.FromArgb(step switch { 1 => 0x26, 2 => 0x4d, 3 => 0x80, _ => 0xbf }, 0xf2, 0xa9, 0x3b);
+        }
         if (color == SelectedLabel) {
             if (!Appearance.IsHighContrast) return Color(0x95a4ad, alpha);
             var text = Appearance.SystemColor(Windows.UI.ViewManagement.UIElementType.HighlightText);

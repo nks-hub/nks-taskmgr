@@ -20,8 +20,50 @@ public sealed class ProcessColumn(int id, string title, double width, double min
     internal bool DefaultVisible { get; } = visible;
 }
 
+/// <summary>Resource columns that show a share in percent instead of the absolute value.</summary>
+internal readonly record struct ProcessValuePercent(bool Memory, bool Disk, bool Network);
+
+/// <summary>What the percent texts and memory heat steps are measured against; a total is zero while its percent mode is off.</summary>
+internal readonly record struct ProcessValueScale(ProcessValuePercent Percent, ulong PhysicalBytes, double ReadTotal, double WriteTotal, double NetworkTotal);
+
+internal static class ProcessHeat
+{
+    /// <summary>Lower bounds of heat steps 1 to 4: percent for CPU, GPU and the share of physical memory; MiB/s for I/O and Mb/s for the network.</summary>
+    internal static readonly double[] Percent = [1, 5, 15, 40], Rate = [.1, 1, 10, 100];
+
+    /// <summary>Number of thresholds the value reaches; an unknown (negative or NaN) value has step 0.</summary>
+    internal static int Step(double value, double[] thresholds)
+    {
+        int step = 0;
+        while (step < thresholds.Length && value >= thresholds[step]) ++step;
+        return step;
+    }
+
+    /// <summary>Divisor that turns a value into percent of <paramref name="total"/>; without a total every value is 0 %.</summary>
+    internal static double PercentOf(double total) => total > 0 ? total / 100 : double.PositiveInfinity;
+    internal static string Share(double value, double total) => Display.Number(value / PercentOf(total), " %");
+}
+
 public sealed class ProcessColumns
 {
+    /// <summary>Tints the resource cells by how heavy their value is.</summary>
+    public bool HeatMap { get; private set; } = true;
+    internal ProcessValuePercent Percent { get; private set; }
+    /// <summary>Session values "heat" and "values" (memory, disk and network as 0 or 1).</summary>
+    internal string HeatText => HeatMap ? "1" : "0";
+    internal string PercentText => string.Join(',', new[] { Percent.Memory, Percent.Disk, Percent.Network }.Select(value => value ? 1 : 0));
+
+    internal void SetDisplay(bool heatMap, ProcessValuePercent percent)
+    {
+        if (HeatMap == heatMap && Percent == percent) return;
+        HeatMap = heatMap; Percent = percent; NotifyChanged();
+    }
+
+    /// <summary>Applies the session values written by <see cref="HeatText"/> and <see cref="PercentText"/>; a damaged one keeps the current choice.</summary>
+    internal void RestoreDisplay(string? heat, string? values) => SetDisplay(heat is "0" or "1" ? heat == "1" : HeatMap,
+        SessionState.Numbers(values) is [int memory and (0 or 1), int disk and (0 or 1), int network and (0 or 1)]
+            ? new(memory == 1, disk == 1, network == 1) : Percent);
+
     /// <summary>Ids from here on are the Details-tab columns, drawn by <see cref="ProcessRowGrid"/> and filled by <see cref="ProcessRow.ExtraText"/>.</summary>
     internal const int FirstExtra = 11;
     /// <summary>The first column whose values are read per process off the UI thread by <see cref="ProcessQueries"/>.</summary>

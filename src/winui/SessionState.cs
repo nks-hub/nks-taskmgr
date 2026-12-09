@@ -140,6 +140,46 @@ internal static class SessionState
             && row.ExtraText(36) == Loc.T("Vysoká"), "The energy level or its trend was not shown from the scores of a process.");
         row.ClearEnergy(false);
         Require(row.ExtraText(35) == "—" && row.ExtraText(36) == "—" && !row.SetEnergy(ProcessEnergy.Unknown, 0, false), "Hidden energy columns kept their history.");
+        var display = new ProcessColumns();
+        Require(display.HeatMap && display.Percent == default && display.HeatText == "1" && display.PercentText == "0,0,0", "The heat map is not on, or a percent mode is, by default.");
+        display.SetDisplay(false, new(true, false, true));
+        var shown = new ProcessColumns(); shown.RestoreDisplay(display.HeatText, display.PercentText);
+        Require(!shown.HeatMap && shown.Percent == new ProcessValuePercent(true, false, true) && shown.PercentText == "1,0,1", "The heat map and percent modes did not survive a round trip.");
+        foreach (var (heat, values) in new (string?, string?)[] { (null, null), ("2", "1,0"), ("", "1,0,2"), ("x", "1,0,1,0"), ("01", "a,b,c") }) shown.RestoreDisplay(heat, values);
+        Require(!shown.HeatMap && shown.PercentText == "1,0,1", "A damaged heat or percent setting replaced the current one.");
+        shown.RestoreDisplay("1", "0,1,0");
+        Require(shown.HeatMap && shown.Percent == new ProcessValuePercent(false, true, false), "A valid heat and percent setting was not applied.");
+        Require(ProcessHeat.Step(0, ProcessHeat.Percent) == 0 && ProcessHeat.Step(.99, ProcessHeat.Percent) == 0 && ProcessHeat.Step(1, ProcessHeat.Percent) == 1
+            && ProcessHeat.Step(4.9, ProcessHeat.Percent) == 1 && ProcessHeat.Step(5, ProcessHeat.Percent) == 2 && ProcessHeat.Step(15, ProcessHeat.Percent) == 3
+            && ProcessHeat.Step(39.9, ProcessHeat.Percent) == 3 && ProcessHeat.Step(40, ProcessHeat.Percent) == 4 && ProcessHeat.Step(1e9, ProcessHeat.Percent) == 4
+            && ProcessHeat.Step(.05, ProcessHeat.Rate) == 0 && ProcessHeat.Step(.1, ProcessHeat.Rate) == 1 && ProcessHeat.Step(9.9, ProcessHeat.Rate) == 2
+            && ProcessHeat.Step(100, ProcessHeat.Rate) == 4 && ProcessHeat.Step(-1, ProcessHeat.Rate) == 0 && ProcessHeat.Step(double.NaN, ProcessHeat.Rate) == 0
+            && ProcessHeat.Step(double.NegativeInfinity, ProcessHeat.Percent) == 0, "A value got the wrong heat step.");
+        Require(ProcessHeat.Share(1, 8) == Display.Number(12.5, " %") && ProcessHeat.Share(8, 8) == Display.Number(100, " %") && ProcessHeat.Share(0, 8) == Display.Number(0, " %")
+            && ProcessHeat.Share(5, 0) == Display.Number(0, " %") && ProcessHeat.Share(5, double.NaN) == Display.Number(0, " %"), "A share was not formatted as percent of its total.");
+        var scaled = new ProcessRow(new ProcessKey(new(1, 2), 43, NksTaskMgr.Native.GenerationKind.CreationTime, 7));
+        scaled.SetExtra(new NksTaskMgr.Native.ProcessExtraInfo { Pid = 43, PrivateWorkingSetBytes = 1 << 30 }, true, 0, false);
+        string megabytes = scaled.ExtraText(11);
+        var changes = new List<string?>(); scaled.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+        scaled.SetScale(new(default, 8UL << 30, 0, 0, 0), true);
+        Require(scaled.ExtraText(11) == megabytes && scaled.TableWorkingText == scaled.WorkingText && scaled.TableReadText == scaled.ReadText
+            && scaled.TableNetworkText == scaled.NetworkText && scaled.HeatStep(11) == 2 && scaled.HeatStep(2) == 0 && scaled.HeatStep(0) == 0,
+            "Value mode changed a cell text, or the memory heat step ignores the share of physical memory.");
+        changes.Clear(); scaled.SetScale(new(default, 8UL << 30, 0, 0, 0), true);
+        Require(changes.Count == 0, "An unchanged scale invalidated the cells.");
+        scaled.SetScale(new(new(true, true, true), 8UL << 30, 0, 0, 0), true);
+        Require(scaled.ExtraText(11) == Display.Number(12.5, " %") && scaled.TableWorkingText == Display.Number(0, " %") && scaled.WorkingText != scaled.TableWorkingText
+            && scaled.ExtraSortValue(11) == 1 << 30 && changes.Contains(nameof(ProcessRow.TableWorkingText)) && changes.Contains(nameof(ProcessRow.TableReadText))
+            && changes.Contains(nameof(ProcessRow.TableNetworkText)) && changes.Contains(ProcessRow.ExtraColumnsProperty) && scaled.TableNetworkText == "—",
+            "Percent mode did not reach the cell texts, changed the sort value or was not announced.");
+        scaled.SetStatus(true, false, false);
+        Require(scaled.ExtraText(11) == Loc.T("Ukončeno") && scaled.TableWorkingText == Loc.T("Ukončeno") && scaled.HeatStep(11) == 0, "An ended process kept a percent text or a heat tint.");
+        var half = new ProcessBranchMetric(250, 1, false);
+        Require(half.Text(1, false, " %", ProcessHeat.PercentOf(1000)) == Display.Number(25, " %") && half.Text(2, false, " %", ProcessHeat.PercentOf(1000)) == "≥ " + Display.Number(25, " %")
+            && new ProcessBranchBytes(1 << 30, 1, false).Text(1, false, 4UL << 30) == Display.Number(25, " %")
+            && new ProcessBranchBytes(1 << 30, 1, false).Text(1, false) == Display.Number(1024, " MiB", 0)
+            && half.NetworkText(1, false) == Display.Number(250 / 125000d, " Mb/s") && default(ProcessBranchMetric).NetworkText(1, false, " %", 1) == "—",
+            "A branch total was not shown as a share, or lost its lower-bound mark or its value form.");
         Require(MainWindow.SplitCommand(" notepad.exe a b ") == ("notepad.exe", "a b") && MainWindow.SplitCommand("calc") == ("calc", "")
             && MainWindow.SplitCommand("\"C:\\Program Files\\x.exe\"  -v").Arguments == "-v"
             && MainWindow.SplitCommand("\"C:\\Program Files\\x.exe\"  -v").File.EndsWith("x.exe", StringComparison.Ordinal)
@@ -181,6 +221,7 @@ public sealed partial class MainWindow
         if (saved.GetValueOrDefault("maximized") == "1") DispatcherQueue.TryEnqueue(() => windowPresenter.Maximize());
         if (SessionState.Numbers(saved.GetValueOrDefault("interval")) is [int refresh and (250 or 2000 or 5000)]) SetRefreshInterval((uint)refresh);
         if (saved.TryGetValue("columns", out var layout)) processTable.Columns.Restore(layout);
+        processTable.Columns.RestoreDisplay(saved.GetValueOrDefault("heat"), saved.GetValueOrDefault("values"));
         var mode = saved.GetValueOrDefault("mode") switch { "active" => ProcessMode.Active, "tree" => ProcessMode.Tree, _ => ProcessMode.All };
         if (SessionState.Numbers(saved.GetValueOrDefault("sort")) is [int column, int reverse and (0 or 1)] && column >= 0 && column < processTable.Columns.Items.Count)
             model.RestoreProcessNavigation(mode, "", column, reverse == 1, null);
@@ -210,7 +251,7 @@ public sealed partial class MainWindow
         var values = new Dictionary<string, string> {
             ["view"] = CurrentViewArgument(), ["interval"] = model.Interval.ToString(CultureInfo.InvariantCulture),
             ["mode"] = mode == ProcessMode.Active ? "active" : mode == ProcessMode.Tree ? "tree" : "all",
-            ["columns"] = processTable.Columns.Serialize(), ["range"] = rangeSeconds.ToString(CultureInfo.InvariantCulture),
+            ["columns"] = processTable.Columns.Serialize(), ["heat"] = processTable.Columns.HeatText, ["values"] = processTable.Columns.PercentText, ["range"] = rangeSeconds.ToString(CultureInfo.InvariantCulture),
             ["cpu"] = cpuMode.ToString(CultureInfo.InvariantCulture), ["maximized"] = sessionMaximized ? "1" : "0",
             ["top"] = windowPresenter.IsAlwaysOnTop ? "1" : "0", ["tray"] = trayEnabled ? "1" : "0", ["kernel"] = showKernelTimes ? "1" : "0",
             ["apps"] = FormattableString.Invariant($"{appSortColumn},{(appSortDescending ? 1 : 0)}"),

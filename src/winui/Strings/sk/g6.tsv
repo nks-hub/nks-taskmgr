@@ -256,3 +256,16 @@ Paměť grafické karty vyhrazená procesu, sečtená přes všechny adaptéry.	
 Systémová paměť RAM, kterou proces používá pro grafiku, sečtená přes všechny adaptéry.	Systémová pamäť RAM, ktorú proces používa na grafiku, sčítaná cez všetky adaptéry.
 Odhad, ne měření: vzorec Správce úloh Windows není zveřejněný. Skóre = vytížené logické procesory + I/O procesu (100 MiB/s = 0,5, víc se nepočítá) + využití GPU (100 % = 2). Pod 0,05 velmi nízká, pod 0,2 nízká, pod 0,5 střední, pod 1 vysoká, jinak velmi vysoká. Pomlčka: některý vstup chybí.	Odhad, nie meranie: vzorec Správcu úloh Windows nie je zverejnený. Skóre = vyťažené logické procesory + I/O procesu (100 MiB/s = 0,5, viac sa nepočíta) + využitie GPU (100 % = 2). Pod 0,05 veľmi nízka, pod 0,2 nízka, pod 0,5 stredná, pod 1 vysoká, inak veľmi vysoká. Pomlčka: niektorý vstup chýba.
 Průměr skóre spotřeby energie za poslední dvě minuty, se stejnými úrovněmi. Vyplní se po půl minutě; historie se sbírá, jen když je sloupec zobrazený.	Priemer skóre spotreby energie za posledné dve minúty, s rovnakými úrovňami. Vyplní sa po pol minúte; história sa zbiera, len keď je stĺpec zobrazený.
+Barevné odstupňování hodnot	Farebné odstupňovanie hodnôt
+Podbarví buňky CPU, paměti, I/O, sítě a GPU podle velikosti hodnoty. Ve vysokém kontrastu se nepodbarvuje.	Podfarbí bunky CPU, pamäte, I/O, siete a GPU podľa veľkosti hodnoty. Vo vysokom kontraste sa nepodfarbuje.
+Hodnoty prostředků	Hodnoty prostriedkov
+Procenta	Percentá
+Hodnoty	Hodnoty
+Procenta fyzické paměti počítače.	Percentá fyzickej pamäte počítača.
+Podíl procesu na součtu téže hodnoty u všech procesů v daném okamžiku, ne podíl kapacity disku nebo linky.	Podiel procesu na súčte tej istej hodnoty všetkých procesov v danom okamihu, nie podiel kapacity disku alebo linky.
+Nad názvem je celkové vytížení procesoru.	Nad názvom je celkové vyťaženie procesora.
+Nad názvem je obsazená část fyzické paměti.	Nad názvom je obsadená časť fyzickej pamäte.
+Nad názvem je součet čtení všech disků.	Nad názvom je súčet čítania všetkých diskov.
+Nad názvem je součet zápisu všech disků.	Nad názvom je súčet zápisu všetkých diskov.
+Nad názvem je příjem a odesílání nejvytíženějšího připojeného adaptéru.	Nad názvom je príjem a odosielanie najvyťaženejšieho pripojeného adaptéra.
+Nad názvem je vytížení nejvytíženějšího grafického adaptéru.	Nad názvom je vyťaženie najvyťaženejšieho grafického adaptéra.

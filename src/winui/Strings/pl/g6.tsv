@@ -256,3 +256,16 @@ Paměť grafické karty vyhrazená procesu, sečtená přes všechny adaptéry.	
 Systémová paměť RAM, kterou proces používá pro grafiku, sečtená přes všechny adaptéry.	Systemowa pamięć RAM, której proces używa do grafiki, zsumowana ze wszystkich adapterów.
 Odhad, ne měření: vzorec Správce úloh Windows není zveřejněný. Skóre = vytížené logické procesory + I/O procesu (100 MiB/s = 0,5, víc se nepočítá) + využití GPU (100 % = 2). Pod 0,05 velmi nízká, pod 0,2 nízká, pod 0,5 střední, pod 1 vysoká, jinak velmi vysoká. Pomlčka: některý vstup chybí.	Szacunek, nie pomiar: wzór Menedżera zadań Windows nie jest opublikowany. Wynik = obciążone procesory logiczne + operacje we/wy procesu (100 MiB/s = 0,5, więcej się nie liczy) + użycie GPU (100 % = 2). Poniżej 0,05 bardzo niski, poniżej 0,2 niski, poniżej 0,5 średni, poniżej 1 wysoki, w przeciwnym razie bardzo wysoki. Kreska: brakuje danych wejściowych.
 Průměr skóre spotřeby energie za poslední dvě minuty, se stejnými úrovněmi. Vyplní se po půl minutě; historie se sbírá, jen když je sloupec zobrazený.	Średni wynik zużycia energii z ostatnich dwóch minut, z tymi samymi poziomami. Pojawia się po pół minucie; historia jest zbierana tylko wtedy, gdy kolumna jest widoczna.
+Barevné odstupňování hodnot	Kolorowe stopniowanie wartości
+Podbarví buňky CPU, paměti, I/O, sítě a GPU podle velikosti hodnoty. Ve vysokém kontrastu se nepodbarvuje.	Podbarwia komórki CPU, pamięci, we/wy, sieci i GPU według wielkości wartości. W wysokim kontraście nie podbarwia.
+Hodnoty prostředků	Wartości zasobów
+Procenta	Procenty
+Hodnoty	Wartości
+Procenta fyzické paměti počítače.	Procent pamięci fizycznej komputera.
+Podíl procesu na součtu téže hodnoty u všech procesů v daném okamžiku, ne podíl kapacity disku nebo linky.	Udział procesu w sumie tej samej wartości wszystkich procesów w danej chwili, a nie udział w pojemności dysku lub łącza.
+Nad názvem je celkové vytížení procesoru.	Nad nazwą jest łączne obciążenie procesora.
+Nad názvem je obsazená část fyzické paměti.	Nad nazwą jest zajęta część pamięci fizycznej.
+Nad názvem je součet čtení všech disků.	Nad nazwą jest suma odczytów wszystkich dysków.
+Nad názvem je součet zápisu všech disků.	Nad nazwą jest suma zapisów wszystkich dysków.
+Nad názvem je příjem a odesílání nejvytíženějšího připojeného adaptéru.	Nad nazwą jest odbiór i wysyłanie najbardziej obciążonej podłączonej karty.
+Nad názvem je vytížení nejvytíženějšího grafického adaptéru.	Nad nazwą jest obciążenie najbardziej obciążonej karty graficznej.

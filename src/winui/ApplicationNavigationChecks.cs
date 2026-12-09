@@ -186,7 +186,7 @@ public sealed partial class MainWindow
             var button = NavigationSortButton(column.Id);
             string arrow = column.Id == expected.SortColumn ? expected.Descending ? " ↓" : " ↑" : "";
             string order = column.Id == expected.SortColumn ? expected.Descending ? Loc.T(", sestupně") : Loc.T(", vzestupně") : Loc.T(", seřadit");
-            NavigationRequire(button.Content is string text && text == column.Title + arrow
+            NavigationRequire(processTable.HeadingText(column.Id) == column.Title + arrow
                 && AutomationProperties.GetName(button).StartsWith(column.Title, StringComparison.Ordinal)
                 && AutomationProperties.GetName(button).EndsWith(order, StringComparison.Ordinal),
                 "Actual sort heading or its automation name did not restore: " + stage + "/" + column.Id);

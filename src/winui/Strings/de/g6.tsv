@@ -256,3 +256,16 @@ Paměť grafické karty vyhrazená procesu, sečtená přes všechny adaptéry.	
 Systémová paměť RAM, kterou proces používá pro grafiku, sečtená přes všechny adaptéry.	Arbeitsspeicher des Systems, den der Prozess für Grafik verwendet, über alle Adapter summiert.
 Odhad, ne měření: vzorec Správce úloh Windows není zveřejněný. Skóre = vytížené logické procesory + I/O procesu (100 MiB/s = 0,5, víc se nepočítá) + využití GPU (100 % = 2). Pod 0,05 velmi nízká, pod 0,2 nízká, pod 0,5 střední, pod 1 vysoká, jinak velmi vysoká. Pomlčka: některý vstup chybí.	Eine Schätzung, keine Messung: Die Formel des Windows-Task-Managers ist nicht veröffentlicht. Wert = ausgelastete logische Prozessoren + E/A des Prozesses (100 MiB/s = 0,5, mehr zählt nicht) + GPU-Auslastung (100 % = 2). Unter 0,05 sehr niedrig, unter 0,2 niedrig, unter 0,5 mittel, unter 1 hoch, sonst sehr hoch. Strich: Ein Eingangswert fehlt.
 Průměr skóre spotřeby energie za poslední dvě minuty, se stejnými úrovněmi. Vyplní se po půl minutě; historie se sbírá, jen když je sloupec zobrazený.	Mittelwert des Stromverbrauchswerts der letzten zwei Minuten, mit denselben Stufen. Erscheint nach einer halben Minute; der Verlauf wird nur erfasst, solange die Spalte angezeigt wird.
+Barevné odstupňování hodnot	Farbabstufung der Werte
+Podbarví buňky CPU, paměti, I/O, sítě a GPU podle velikosti hodnoty. Ve vysokém kontrastu se nepodbarvuje.	Färbt die Zellen für CPU, Arbeitsspeicher, E/A, Netzwerk und GPU nach der Größe des Werts. Bei hohem Kontrast wird nicht gefärbt.
+Hodnoty prostředků	Ressourcenwerte
+Procenta	Prozent
+Hodnoty	Werte
+Procenta fyzické paměti počítače.	Prozent des physischen Arbeitsspeichers des Computers.
+Podíl procesu na součtu téže hodnoty u všech procesů v daném okamžiku, ne podíl kapacity disku nebo linky.	Anteil des Prozesses an der Summe desselben Werts aller Prozesse in diesem Moment, nicht Anteil an der Kapazität des Datenträgers oder der Verbindung.
+Nad názvem je celkové vytížení procesoru.	Über dem Namen steht die Gesamtauslastung des Prozessors.
+Nad názvem je obsazená část fyzické paměti.	Über dem Namen steht der belegte Teil des physischen Arbeitsspeichers.
+Nad názvem je součet čtení všech disků.	Über dem Namen steht die Summe der Lesevorgänge aller Datenträger.
+Nad názvem je součet zápisu všech disků.	Über dem Namen steht die Summe der Schreibvorgänge aller Datenträger.
+Nad názvem je příjem a odesílání nejvytíženějšího připojeného adaptéru.	Über dem Namen stehen Empfang und Senden des am stärksten ausgelasteten verbundenen Adapters.
+Nad názvem je vytížení nejvytíženějšího grafického adaptéru.	Über dem Namen steht die Auslastung des am stärksten ausgelasteten Grafikadapters.

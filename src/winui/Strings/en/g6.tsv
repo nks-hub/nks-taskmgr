@@ -256,3 +256,16 @@ Paměť grafické karty vyhrazená procesu, sečtená přes všechny adaptéry.	
 Systémová paměť RAM, kterou proces používá pro grafiku, sečtená přes všechny adaptéry.	System RAM the process uses for graphics, added up over all adapters.
 Odhad, ne měření: vzorec Správce úloh Windows není zveřejněný. Skóre = vytížené logické procesory + I/O procesu (100 MiB/s = 0,5, víc se nepočítá) + využití GPU (100 % = 2). Pod 0,05 velmi nízká, pod 0,2 nízká, pod 0,5 střední, pod 1 vysoká, jinak velmi vysoká. Pomlčka: některý vstup chybí.	An estimate, not a measurement: the formula of Windows Task Manager is not published. Score = busy logical processors + process I/O (100 MiB/s = 0.5, more is not counted) + GPU use (100 % = 2). Below 0.05 very low, below 0.2 low, below 0.5 medium, below 1 high, otherwise very high. A dash: an input is missing.
 Průměr skóre spotřeby energie za poslední dvě minuty, se stejnými úrovněmi. Vyplní se po půl minutě; historie se sbírá, jen když je sloupec zobrazený.	The mean power usage score over the last two minutes, with the same levels. It fills in after half a minute; history is collected only while the column is shown.
+Barevné odstupňování hodnot	Heat map of values
+Podbarví buňky CPU, paměti, I/O, sítě a GPU podle velikosti hodnoty. Ve vysokém kontrastu se nepodbarvuje.	Tints the CPU, memory, I/O, network and GPU cells by the size of the value. High contrast shows no tint.
+Hodnoty prostředků	Resource values
+Procenta	Percent
+Hodnoty	Values
+Procenta fyzické paměti počítače.	Percent of the computer's physical memory.
+Podíl procesu na součtu téže hodnoty u všech procesů v daném okamžiku, ne podíl kapacity disku nebo linky.	The share of the process in the sum of the same value over all processes at that moment, not a share of the disk or link capacity.
+Nad názvem je celkové vytížení procesoru.	The total processor load is above the name.
+Nad názvem je obsazená část fyzické paměti.	The used part of physical memory is above the name.
+Nad názvem je součet čtení všech disků.	The sum of reads of all disks is above the name.
+Nad názvem je součet zápisu všech disků.	The sum of writes of all disks is above the name.
+Nad názvem je příjem a odesílání nejvytíženějšího připojeného adaptéru.	Receive plus send of the busiest connected adapter is above the name.
+Nad názvem je vytížení nejvytíženějšího grafického adaptéru.	The load of the busiest graphics adapter is above the name.

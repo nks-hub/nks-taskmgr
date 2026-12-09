@@ -16,6 +16,9 @@ public sealed partial class ProcessTable : Grid
     private readonly Grid content = new(), header = new() { Background = Display.Brush(0x1d252a), Padding = new Thickness(16, 0, 16, 0) };
     private readonly ScrollViewer scroll;
     private readonly Dictionary<int, Button> headings = [];
+    // The line above a resource column's name carries the system-wide value; other columns leave it empty.
+    private readonly Dictionary<int, (ProcessColumn Column, TextBlock Title, TextBlock Total)> captions = [];
+    private ProcessValuePercent shownPercent;
     private int? draggedColumn;
     private int sortColumn;
     private bool descending, branchValues;
@@ -25,15 +28,19 @@ public sealed partial class ProcessTable : Grid
 
     public ProcessTable(ListView rows, Action<int> sort)
     {
-        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) });
+        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(42) });
         content.RowDefinitions.Add(new RowDefinition());
         // ProcessColumns.Apply finds a heading by its id, so the cells are added in id order rather than display order.
         foreach (var column in Columns.Items.OrderBy(column => column.Id)) {
             var cell = new Grid();
+            var side = column.Id == 0 || ProcessColumns.IsText(column.Id) ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            var total = new TextBlock { FontSize = 12, FontFamily = UiTypography.Font, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Height = 17, HorizontalAlignment = side };
+            var title = new TextBlock { Text = column.Title, FontSize = 11, FontFamily = UiTypography.Font, HorizontalAlignment = side };
+            var caption = new StackPanel(); caption.Children.Add(total); caption.Children.Add(title);
+            captions.Add(column.Id, (column, title, total));
             var button = new Button {
-                Content = column.Title, FontSize = 11, FontFamily = UiTypography.Font, Height = 29, MinHeight = 0, Padding = new Thickness(0, 0, 12, 0),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = column.Id == 0 || ProcessColumns.IsText(column.Id) ? HorizontalAlignment.Left : HorizontalAlignment.Right,
+                Content = caption, Height = 41, MinHeight = 0, Padding = new Thickness(0, 0, 12, 4),
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = side, VerticalContentAlignment = VerticalAlignment.Bottom,
                 Background = Display.Brush(0x1d252a), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(0), CanDrag = true, AllowDrop = true
             };
             AutomationProperties.SetAutomationId(button, "process-column-" + column.Id);
@@ -93,7 +100,52 @@ public sealed partial class ProcessTable : Grid
         }
         menu.Items.Add(new MenuFlyoutSeparator());
         var reset = new MenuFlyoutItem { Text = Loc.T("Obnovit výchozí sloupce") }; reset.Click += (_, _) => Columns.Reset(); menu.Items.Add(reset);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var heat = new ToggleMenuFlyoutItem { Text = Loc.T("Barevné odstupňování hodnot") };
+        AutomationProperties.SetAutomationId(heat, "process-heat-map");
+        ToolTipService.SetToolTip(heat, Loc.T("Podbarví buňky CPU, paměti, I/O, sítě a GPU podle velikosti hodnoty. Ve vysokém kontrastu se nepodbarvuje."));
+        heat.Click += (_, _) => Columns.SetDisplay(heat.IsChecked, Columns.Percent);
+        menu.Opening += (_, _) => heat.IsChecked = Columns.HeatMap; menu.Items.Add(heat);
+        var values = new MenuFlyoutSubItem { Text = Loc.T("Hodnoty prostředků") };
+        AutomationProperties.SetAutomationId(values, "process-resource-values");
+        void Choice(string name, string id, string help, Func<ProcessValuePercent, bool> get, Func<ProcessValuePercent, bool, ProcessValuePercent> set) {
+            var resource = new MenuFlyoutSubItem { Text = name };
+            AutomationProperties.SetAutomationId(resource, "process-values-" + id);
+            foreach (bool percent in new[] { false, true }) {
+                var item = new RadioMenuFlyoutItem { Text = percent ? Loc.T("Procenta") : Loc.T("Hodnoty"), GroupName = "process-values-" + id };
+                AutomationProperties.SetAutomationId(item, "process-values-" + id + (percent ? "-percent" : "-values"));
+                if (percent) ToolTipService.SetToolTip(item, help);
+                item.Click += (_, _) => Columns.SetDisplay(Columns.HeatMap, set(Columns.Percent, percent));
+                menu.Opening += (_, _) => item.IsChecked = get(Columns.Percent) == percent;
+                resource.Items.Add(item);
+            }
+            values.Items.Add(resource);
+        }
+        Choice(Loc.T("Paměť"), "memory", MemoryPercentHelp, percent => percent.Memory, (percent, value) => percent with { Memory = value });
+        Choice(Loc.T("Disk"), "disk", SharePercentHelp, percent => percent.Disk, (percent, value) => percent with { Disk = value });
+        Choice(Loc.T("Síť"), "network", SharePercentHelp, percent => percent.Network, (percent, value) => percent with { Network = value });
+        menu.Items.Add(values);
         return menu;
+    }
+
+    private static string MemoryPercentHelp => Loc.T("Procenta fyzické paměti počítače.");
+    private static string SharePercentHelp => Loc.T("Podíl procesu na součtu téže hodnoty u všech procesů v daném okamžiku, ne podíl kapacity disku nebo linky.");
+
+    internal string HeadingText(int id) => captions[id].Title.Text;
+
+    /// <summary>Shows the system-wide value above a resource column's name; the text and the accessible name are written only when it changes.</summary>
+    internal void SetTotal(int id, string text)
+    {
+        var (column, _, total) = captions[id];
+        if (total.Text == text) return;
+        total.Text = text; AutomationProperties.SetName(headings[id], HeadingName(column));
+    }
+
+    private string HeadingName(ProcessColumn column)
+    {
+        string total = captions[column.Id].Total.Text;
+        return column.Title + (total.Length > 0 ? ", " + total : "") + (column.Id is >= 2 and <= 7 ? branchValues ? Loc.T(", proces s potomky") : Loc.T(", vlastní hodnoty") : "")
+            + (column.Id == sortColumn ? descending ? Loc.T(", sestupně") : Loc.T(", vzestupně") : Loc.T(", seřadit"));
     }
 
     public void SetSort(int id, bool reverse)
@@ -113,11 +165,19 @@ public sealed partial class ProcessTable : Grid
         foreach (var column in Columns.Items) {
             var button = headings[column.Id];
             bool metric = column.Id is >= 2 and <= 7;
-            string scope = metric ? branchValues ? Loc.T(", proces s potomky") : Loc.T(", vlastní hodnoty") : "";
-            button.Content = column.Title + (column.Id == sortColumn ? descending ? " ↓" : " ↑" : "");
-            AutomationProperties.SetName(button, column.Title + scope
-                + (column.Id == sortColumn ? descending ? Loc.T(", sestupně") : Loc.T(", vzestupně") : Loc.T(", seřadit")));
+            string caption = column.Title + (column.Id == sortColumn ? descending ? " ↓" : " ↑" : "");
+            if (captions[column.Id].Title.Text != caption) captions[column.Id].Title.Text = caption;
+            AutomationProperties.SetName(button, HeadingName(column));
             string help = Loc.T("Kliknutím seřadit, přetažením přesunout. Pravé tlačítko otevře další volby.");
+            string? total = column.Id switch {
+                2 => Loc.T("Nad názvem je celkové vytížení procesoru."), 3 or 4 or 11 => Loc.T("Nad názvem je obsazená část fyzické paměti."),
+                5 => Loc.T("Nad názvem je součet čtení všech disků."), 6 => Loc.T("Nad názvem je součet zápisu všech disků."),
+                7 => Loc.T("Nad názvem je příjem a odesílání nejvytíženějšího připojeného adaptéru."),
+                10 => Loc.T("Nad názvem je vytížení nejvytíženějšího grafického adaptéru."), _ => null
+            };
+            if (total is not null) help += " " + total;
+            if (Columns.Percent.Memory && column.Id is 3 or 4 or 11) help += " " + MemoryPercentHelp;
+            if (Columns.Percent.Disk && column.Id is 5 or 6 || Columns.Percent.Network && column.Id == 7) help += " " + SharePercentHelp;
             if (metric) help += " " + (branchValues ? Loc.T("Hodnoty procesu a ověřených potomků; chybějící údaje jsou označené.") : Loc.T("Vlastní hodnota procesu bez potomků."));
             if (branchValues && column.Id == 3) help += " " + Loc.T("Sdílené stránky RAM se mohou započítat opakovaně.");
             if (column.Id is 5 or 6) help += " " + ProcessNetwork.IoHelp;
@@ -134,6 +194,7 @@ public sealed partial class ProcessTable : Grid
     {
         content.Width = Columns.LayoutWidth;
         Columns.Apply(header);
+        if (shownPercent != Columns.Percent) { shownPercent = Columns.Percent; UpdateHeadings(); }
         string? hiddenSort = Columns.Items.FirstOrDefault(column => column.Id == sortColumn && !column.Visible)?.Title;
         AutomationProperties.SetHelpText(this, hiddenSort is null ? "" : descending ? Loc.F("Řazeno podle skrytého sloupce {0} sestupně", hiddenSort) : Loc.F("Řazeno podle skrytého sloupce {0} vzestupně", hiddenSort));
     }
@@ -143,8 +204,13 @@ public sealed partial class ProcessRowGrid : Grid
 {
     // The network, thread, handle, GPU and Details-tab cells are created here so the shared row template stays unchanged.
     private const int NetworkColumn = 7;
+    // Cells of these columns sit in a Border that carries the heat-map tint.
+    private static readonly int[] HeatColumns = [2, 3, 4, 5, 6, 7, 10, 11];
+    private readonly byte[] heatSteps = new byte[HeatColumns.Length];
     private TextBlock? network, threads, handles, gpu;
     private TextBlock[] extra = [];
+    /// <summary>Text of a value cell, whether it is a plain text or a tinted one.</summary>
+    internal static string? CellText(UIElement cell) => (cell as TextBlock ?? (cell as Border)?.Child as TextBlock)?.Text;
     private ProcessSlot? slot;
     private ProcessRow? row;
     private ProcessColumns? columns;
@@ -213,10 +279,23 @@ public sealed partial class ProcessRowGrid : Grid
     {
         if (string.IsNullOrEmpty(args.PropertyName) || args.PropertyName is nameof(ProcessRow.TableNetworkText) or nameof(ProcessRow.Threads)
             or nameof(ProcessRow.Handles) or nameof(ProcessRow.GpuText) or ProcessRow.ExtraColumnsProperty) UpdateNetwork();
+        else UpdateHeat();
+    }
+    // Eight comparisons per change; a brush from the shared set is assigned only when a cell moves to another step.
+    private void UpdateHeat()
+    {
+        if (network is null) return;
+        bool on = columns?.HeatMap == true && row is not null;
+        for (int i = 0; i < HeatColumns.Length; ++i) {
+            int step = on ? row!.HeatStep(HeatColumns[i]) : 0;
+            if (heatSteps[i] == step) continue;
+            heatSteps[i] = (byte)step; ((Border)Children[HeatColumns[i]]).Background = ThemePalette.Heat(step);
+        }
     }
     private void UpdateNetwork()
     {
         if (network is null) return;
+        UpdateHeat();
         string text = row?.TableNetworkText ?? "";
         if (network.Text != text) network.Text = text;
         text = row?.ThreadsText ?? ""; if (threads!.Text != text) threads.Text = text;
@@ -241,17 +320,18 @@ public sealed partial class ProcessRowGrid : Grid
     {
         if (columns is null || Children.Count == 0) return;
         if (network is null && Children.Count == NetworkColumn && columns.Items.Count > ProcessColumns.FirstExtra) {
-            TextBlock Cell(bool text = false) {
+            TextBlock Cell(bool text = false, bool heat = false) {
                 // A text cell stretches so its right edge still meets the heading's; the text itself starts on the left.
                 var cell = new TextBlock { FontFamily = UiTypography.Font, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
                     HorizontalAlignment = text ? HorizontalAlignment.Stretch : HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-                Children.Add(cell); return cell;
+                Children.Add(heat ? new Border { Child = cell } : cell); return cell;
             }
-            network = Cell(); threads = Cell(); handles = Cell(); gpu = Cell();
+            network = Cell(heat: true); threads = Cell(); handles = Cell(); gpu = Cell(heat: true);
             extra = new TextBlock[columns.Items.Count - ProcessColumns.FirstExtra];
-            for (int i = 0; i < extra.Length; ++i) extra[i] = Cell(ProcessColumns.IsText(ProcessColumns.FirstExtra + i));
+            for (int i = 0; i < extra.Length; ++i) extra[i] = Cell(ProcessColumns.IsText(ProcessColumns.FirstExtra + i), i == 0);
             BindNetwork();
         }
+        UpdateHeat();
         Width = columns.LayoutWidth;
         if (Children.Count != columns.Items.Count) {
             if (IsLoaded) throw new InvalidOperationException("Procesní řádek nemá všechny buňky sdílených sloupců.");

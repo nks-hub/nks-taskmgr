@@ -143,7 +143,8 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     /// <summary>Cell text of a column from <see cref="ProcessColumns.FirstExtra"/> on: empty while a background read is pending, a dash when unavailable.</summary>
     internal string ExtraText(int id)
     {
-        if (id == 11) return Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : ExtraKnown ? Display.Number(Extra.PrivateWorkingSetBytes / 1048576d, " MiB") : "—";
+        if (id == 11) return Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : !ExtraKnown ? "—"
+            : scale.Percent.Memory ? ProcessHeat.Share(Extra.PrivateWorkingSetBytes, scale.PhysicalBytes) : Display.Number(Extra.PrivateWorkingSetBytes / 1048576d, " MiB");
         if (Ended) return "";
         if (id >= ProcessColumns.FirstMeasured) return MeasuredText(id);
         if (id == 12) return CpuTimeText(CpuTime100ns);

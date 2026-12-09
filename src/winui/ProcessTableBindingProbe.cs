@@ -127,7 +127,7 @@ public static partial class WinUiChecks
             && ReferenceEquals(row.Columns, table.Columns) && ReferenceEquals(target.Slot.Columns, table.Columns);
         foreach (var column in table.Columns.Items) {
             var cell = (FrameworkElement)row.Children[column.Id]; var heading = (FrameworkElement)table.Header.Children[column.Id];
-            string? actual = column.Id == 0 ? name.NameLabel.Text : (cell as TextBlock)?.Text;
+            string? actual = column.Id == 0 ? name.NameLabel.Text : ProcessRowGrid.CellText(cell);
             bool textMatches = actual == expected[column.Id]; payload &= textMatches;
             int position = Grid.GetColumn(cell), headingPosition = Grid.GetColumn(heading);
             double valueRight = cell.TransformToVisual(table).TransformPoint(new Point(cell.ActualWidth + cell.Margin.Right, 0)).X;
