@@ -321,11 +321,13 @@ public sealed partial class MainWindow
 
         var table = new Grid(); table.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) }); table.RowDefinitions.Add(new RowDefinition());
         startupHeader.BorderBrush = Display.Brush(0x2c363d); startupHeader.BorderThickness = new Thickness(0, 0, 0, 1);
+        startupHeader.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         for (int i = 0; i < StartupWidths.Length; ++i) {
             int column = i;
             var button = Button(StartupHeading(i)); button.BorderThickness = new Thickness(0); button.Padding = new Thickness(i == 0 ? 26 : 0, 0, 0, 0);
             button.FontSize = 11; button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Left;
-            button.Background = null; button.Click += (_, _) => SortStartup(column);
+            // Transparent rather than null: a null background lets clicks beside the text fall through, so neither sorting nor the menu would answer there.
+            button.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent); button.Click += (_, _) => SortStartup(column);
             AutomationProperties.SetAutomationId(button, "startup-sort-" + i);
             startupHeaders.Add(i, button);
         }
@@ -342,6 +344,8 @@ public sealed partial class MainWindow
             columnsMenu.Items.Add(item);
         }
         startupHeader.ContextFlyout = columnsMenu;
+        // A heading button does not pass the request on to the row, so each one offers the menu itself.
+        foreach (var heading in startupHeaders.Values) heading.ContextFlyout = columnsMenu;
         SetStartupColumns(startupColumns); UpdateStartupHeaders();
         table.Children.Add(startupHeader);
         var style = new Style { TargetType = typeof(ListViewItem) };
@@ -596,18 +600,31 @@ public sealed partial class MainWindow
         if (!LocalFile(path) || !File.Exists(path)) return;
         if (!startupIcons.TryGetValue(path, out var task)) startupIcons[path] = task = LoadFileIconAsync(path);
         if (await task is { } source) image.Source = source;
+        // A failed load is not kept, so the next refresh asks again.
+        else if (startupIcons.TryGetValue(path, out var kept) && kept == task) startupIcons.Remove(path);
     }
 
+    private static readonly SemaphoreSlim startupIconLoads = new(1);
+
+    /// <summary>
+    /// The shell answers some of several simultaneous thumbnail requests with nothing, so icons load one at a time and an empty
+    /// answer is asked for again.
+    /// </summary>
     private static async Task<ImageSource?> LoadFileIconAsync(string path)
     {
+        await startupIconLoads.WaitAsync();
         try {
-            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
-            using var thumbnail = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 32);
-            if (thumbnail is null) return null;
-            var bitmap = new BitmapImage(); await bitmap.SetSourceAsync(thumbnail); return bitmap;
-        } catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or System.Runtime.InteropServices.COMException) {
+            for (int attempt = 0; attempt < 3; ++attempt) {
+                if (attempt > 0) await Task.Delay(150);
+                try {
+                    var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+                    using var thumbnail = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 32);
+                    if (thumbnail is null || thumbnail.Size == 0) continue;
+                    var bitmap = new BitmapImage(); await bitmap.SetSourceAsync(thumbnail); return bitmap;
+                } catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or System.Runtime.InteropServices.COMException) { }
+            }
             return null;
-        }
+        } finally { startupIconLoads.Release(); }
     }
 
     /// <summary>

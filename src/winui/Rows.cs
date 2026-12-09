@@ -148,7 +148,7 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         if (id == 12) return CpuTimeText(CpuTime100ns);
         if (id == 13) return Created100ns is > 0 and <= long.MaxValue ? Display.Timestamp(DateTime.FromFileTimeUtc((long)Created100ns).ToLocalTime()) : "—";
         if (id >= ProcessColumns.FirstQueried) {
-            if (id >= 30) return GuiObjects is not { } gui ? "" : (id == 30 ? gui.Gdi : gui.User).ToString("N0", Loc.Culture);
+            if (id >= 30) return GuiObjects is not { } gui ? (Queried is null ? "" : "—") : (id == 30 ? gui.Gdi : gui.User).ToString("N0", Loc.Culture);
             if (Queried is not { } facts) return "";
             string text = id switch {
                 23 => facts.User[(facts.User.LastIndexOf('\\') + 1)..], 24 => facts.CommandLine, 25 => facts.Path ?? "",
