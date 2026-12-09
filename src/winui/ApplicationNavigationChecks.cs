@@ -319,12 +319,21 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>True when the viewer and every ancestor is visible; a collapsed viewer never reports the end of a view change.</summary>
+    private static bool Shown(ScrollViewer scroll)
+    {
+        for (DependencyObject? item = scroll; item is not null; item = VisualTreeHelper.GetParent(item))
+            if (item is UIElement { Visibility: Visibility.Collapsed }) return false;
+        return scroll.IsLoaded;
+    }
+
     private async Task NavigationRenderedAsync([System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
     {
         var ready = new TaskCompletionSource();
         processList.UpdateLayout();
-        var viewers = new[] { Descendant<ScrollViewer>(processList), processTable.HorizontalScroll, Descendant<ScrollViewer>(appsList) }
-            .OfType<ScrollViewer>().Distinct().ToArray();
+        var viewers = new (string Owner, ScrollViewer? Scroll)[] { ("processList", Descendant<ScrollViewer>(processList)),
+            ("processTable.horizontal", processTable.HorizontalScroll), ("appsList", Descendant<ScrollViewer>(appsList)) }
+            .Where(item => item.Scroll is not null).Select(item => (item.Owner, Scroll: item.Scroll!)).DistinctBy(item => item.Scroll).ToArray();
         var changing = new HashSet<ScrollViewer>();
         double[] previous = [];
         int settled = 0, frames = 0, changes = 0; bool contentReady = false, unchanged = false;
@@ -333,26 +342,29 @@ public sealed partial class MainWindow
         void Frame()
         {
             ++frames;
-            var values = viewers.SelectMany(scroll => new[] { scroll.VerticalOffset, scroll.HorizontalOffset,
-                scroll.ViewportHeight, scroll.ExtentHeight, scroll.ViewportWidth, scroll.ExtentWidth }).ToArray();
+            var shown = viewers.Where(item => Shown(item.Scroll)).ToArray();
+            var values = shown.SelectMany(item => new[] { item.Scroll.VerticalOffset, item.Scroll.HorizontalOffset,
+                item.Scroll.ViewportHeight, item.Scroll.ExtentHeight, item.Scroll.ViewportWidth, item.Scroll.ExtentWidth }).ToArray();
             contentReady = processPage.Visibility != Visibility.Visible || Descendant<ScrollViewer>(view == DesktopView.Applications ? appsList : processList) is not null;
             unchanged = values.SequenceEqual(previous);
             if (!unchanged) ++changes;
-            bool stable = contentReady && navigationRestoreFrame is null && changing.Count == 0 && unchanged;
+            bool stable = contentReady && navigationRestoreFrame is null && !shown.Any(item => changing.Contains(item.Scroll)) && unchanged;
             settled = stable ? settled + 1 : 0;
             previous = values;
             if (settled >= 2) ready.TrySetResult();
         }
-        foreach (var scroll in viewers) { scroll.ViewChanging += Changing; scroll.ViewChanged += Changed; }
+        string Viewers() => string.Join(" | ", viewers.Select(item => FormattableString.Invariant(
+            $"{item.Owner}: shown={Shown(item.Scroll)};scrolling={changing.Contains(item.Scroll)};offset={item.Scroll.VerticalOffset:F0}/{item.Scroll.HorizontalOffset:F0};scrollable={item.Scroll.ScrollableHeight:F0}/{item.Scroll.ScrollableWidth:F0};extent={item.Scroll.ExtentHeight:F0}x{item.Scroll.ExtentWidth:F0};viewport={item.Scroll.ViewportHeight:F0}x{item.Scroll.ViewportWidth:F0};size={item.Scroll.ActualWidth:F0}x{item.Scroll.ActualHeight:F0}")));
+        foreach (var item in viewers) { item.Scroll.ViewChanging += Changing; item.Scroll.ViewChanged += Changed; }
         try {
             using (NavigationFrames(Frame)) {
                 try { await ready.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
                 catch (TimeoutException) {
-                    throw new TimeoutException($"Navigation render wait (line {line}) timed out: view={view};mode={model.Mode};page={processPage.Visibility};frames={frames};valueChanges={changes};settled={settled};contentReady={contentReady};lastUnchanged={unchanged};scrollingViewers={changing.Count}/{viewers.Length};restoreCallback={navigationRestoreFrame is not null};pendingRestore={(pendingNavigationRestore is { } pending ? Describe(pending) : "none")};visible={model.VisibleProcesses.Count};slots={slotsByRow.Count};appLines={appItems.Count};values={string.Join(",", previous.Select(value => value.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)))}");
+                    throw new TimeoutException($"Navigation render wait (line {line}) timed out: view={view};mode={model.Mode};page={processPage.Visibility};frames={frames};valueChanges={changes};settled={settled};contentReady={contentReady};lastUnchanged={unchanged};restoreCallback={navigationRestoreFrame is not null};pendingRestore={(pendingNavigationRestore is { } pending ? Describe(pending) : "none")};visible={model.VisibleProcesses.Count};slots={slotsByRow.Count};appLines={appItems.Count};viewers=[{Viewers()}]");
                 }
             }
         } finally {
-            foreach (var scroll in viewers) { scroll.ViewChanging -= Changing; scroll.ViewChanged -= Changed; }
+            foreach (var item in viewers) { item.Scroll.ViewChanging -= Changing; item.Scroll.ViewChanged -= Changed; }
         }
     }
 
