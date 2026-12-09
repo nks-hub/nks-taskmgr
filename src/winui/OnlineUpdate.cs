@@ -75,7 +75,10 @@ internal static partial class OnlineUpdate
     /// <summary>Downloads the setup into the user's profile; the file is trusted only after <see cref="Start"/> verifies it.</summary>
     internal static async Task<string> DownloadAsync(OnlineRelease release, IProgress<double> progress, CancellationToken cancellation)
     {
-        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NksTaskMgr", "Downloads");
+        string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NksTaskMgr"), folder = Path.Combine(root, "Downloads");
+        // The parent is held first: holding only Downloads would not notice NksTaskMgr itself swapped for a junction.
+        Directory.CreateDirectory(root);
+        using var rootGuard = SettingsFile.Hold(root);
         Directory.CreateDirectory(folder);
         using var guard = SettingsFile.Hold(folder);
         foreach (var old in Directory.EnumerateFiles(folder, "*.part")) try { File.Delete(old); } catch (IOException) { }

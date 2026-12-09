@@ -172,15 +172,25 @@ internal static class StartupImpact
     internal static void Check()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        string system = Environment.SystemDirectory;
         Require(!MainWindow.LocalFile(@"\\s\x\a.exe") && !MainWindow.LocalFile("C:a") && !MainWindow.LocalFile(@"C:\nks-missing\a.exe")
-            && MainWindow.LocalFile(Path.Combine(Environment.SystemDirectory, "cmd.exe")), "Startup paths were not limited to local files.");
-        // Creating the link needs Developer Mode or the symbolic link privilege; without either this part is skipped. 192.0.2.1 is a documentation address.
-        string link = Path.Combine(Path.GetTempPath(), "nks-link-" + Guid.NewGuid().ToString("N"));
+            && !MainWindow.LocalFile(system.Replace('\\', '/') + "/cmd.exe") && !MainWindow.LocalFile(system + @"\cmd.exe ")
+            && MainWindow.LocalFile(Path.Combine(system, "cmd.exe")), "Startup paths were not limited to local files.");
+        // Creating links needs Developer Mode or the symbolic link privilege; without either this part is skipped. 192.0.2.1 is a documentation address.
+        string folder = Path.Combine(Path.GetTempPath(), "nks-link-" + Guid.NewGuid().ToString("N"));
         try {
-            Directory.CreateSymbolicLink(link, @"\\192.0.2.1\share");
-            Require(!MainWindow.LocalFile(Path.Combine(link, "a.exe")), "A symbolic link to a share counted as a local file.");
+            Directory.CreateDirectory(folder);
+            Directory.CreateSymbolicLink(Path.Combine(folder, "share"), @"\\192.0.2.1\share");
+            Directory.CreateSymbolicLink(Path.Combine(folder, "hop"), Path.Combine(folder, "share"));
+            Directory.CreateSymbolicLink(Path.Combine(folder, "system"), system);
+            Require(!MainWindow.LocalFile(Path.Combine(folder, "share", "a.exe")) && !MainWindow.LocalFile(Path.Combine(folder, "hop", "a.exe"))
+                && MainWindow.LocalFile(Path.Combine(folder, "system", "cmd.exe")), "A symbolic link to a share counted as a local file, or a local one did not.");
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        finally { try { Directory.Delete(link); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { } }
+        finally {
+            foreach (string name in new[] { "hop", "share", "system" })
+                try { Directory.Delete(Path.Combine(folder, name)); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            try { Directory.Delete(folder); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
         // The element layout of a real measurement file; the parent and command line elements must not count.
         const string sample = "<StartupData IntervalStartMs=\"0\" IntervalEndMs=\"120000\"><Process Name=\"C:\\A\\a.exe\"><StartTime>1</StartTime>"
             + "<CommandLine>a.exe</CommandLine><ParentPID>4</ParentPID><ParentStartTime>1</ParentStartTime><ParentName>C:\\Windows\\explorer.exe</ParentName>"
@@ -500,23 +510,25 @@ public sealed partial class MainWindow
     /// True for a full path on a local fixed disk. Startup entries can come from other accounts' tasks, and touching a network path
     /// would send this user's credentials to its server or stall the UI.
     /// </summary>
-    internal static bool LocalFile(string path)
+    internal static bool LocalFile(string path) => LocalFile(path, 0);
+
+    private static bool LocalFile(string path, int links)
     {
-        if (path.Length < 4 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\') return false;
+        // Windows accepts '/' and drops trailing dots and spaces, so such a path could open another file than the one checked.
+        if (links > 8 || path.Length < 4 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\' || path.Contains('/')
+            || path.Split('\\').Any(name => name.EndsWith(' ') || name.EndsWith('.'))) return false;
         try {
             if (new DriveInfo(path[..3]).DriveType != DriveType.Fixed) return false;
-            // A symbolic link on a local disk can still lead to a share; each part is checked before a later one is resolved through it.
+            // Each part is checked before Windows resolves a later one through it; at a link the check goes on from its target.
             for (int end = path.IndexOf('\\', 3); ; end = path.IndexOf('\\', end + 1)) {
                 var part = new FileInfo(end < 0 ? path : path[..end]);
-                if (part.Exists || Directory.Exists(part.FullName)) {
-                    if (part.Attributes.HasFlag(FileAttributes.ReparsePoint) && part.LinkTarget is { } target) {
-                        // .NET gives a share target as "\server\share"; only a relative target or one on a local fixed disk stays local.
-                        string plain = target.StartsWith(@"\??\", StringComparison.Ordinal) ? target[4..] : target;
-                        bool drive = plain.Length >= 3 && char.IsAsciiLetter(plain[0]) && plain[1] == ':' && plain[2] == '\\';
-                        if (plain.StartsWith('\\') || plain.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase)
-                            || drive && new DriveInfo(plain[..3]).DriveType != DriveType.Fixed) return false;
-                    }
-                } else return false;
+                if (!part.Exists && !Directory.Exists(part.FullName)) return false;
+                if (part.Attributes.HasFlag(FileAttributes.ReparsePoint) && part.LinkTarget is { } target) {
+                    string plain = target.StartsWith(@"\??\", StringComparison.Ordinal) ? target[4..] : target;
+                    if (plain.StartsWith('\\') || plain.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase)) return false;
+                    string resolved = Path.GetFullPath(plain, Path.GetDirectoryName(part.FullName)!);
+                    return LocalFile(end < 0 ? resolved : resolved + path[end..], links + 1);
+                }
                 if (end < 0) return true;
             }
         } catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException) { return false; }

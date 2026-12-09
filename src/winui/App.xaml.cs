@@ -29,7 +29,7 @@ public partial class App : Application
             string path = Path.Combine(folder, "crash.log");
             var info = new FileInfo(path);
             if (info.Exists && info.Length > 256 * 1024) File.Move(path, path + ".1", true);
-            File.AppendAllText(path, $"{DateTimeOffset.Now:O} {System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(App).Assembly)?.InformationalVersion} {error}{Environment.NewLine}{Environment.NewLine}");
+            SettingsFile.Append(path, $"{DateTimeOffset.Now:O} {System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(App).Assembly)?.InformationalVersion} {error}{Environment.NewLine}{Environment.NewLine}");
         } catch (Exception logError) when (logError is IOException or UnauthorizedAccessException) { }
     }
 

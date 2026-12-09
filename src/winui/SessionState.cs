@@ -198,7 +198,19 @@ internal static partial class SettingsFile
     }
 
     // Share access is only recorded for a handle with data access, so the folder is opened for listing.
+    /// <summary>Appends UTF-8 text without following a link put in place of the file, which would let an elevated copy write where the link points.</summary>
+    internal static void Append(string path, string text)
+    {
+        using var file = CreateFile(path, GenericWrite | ReadAttributes, ShareRead, 0, OpenAlways, OpenReparsePoint, 0);
+        if (file.IsInvalid) throw new IOException("The file cannot be opened: " + path, System.Runtime.InteropServices.Marshal.GetHRForLastWin32Error());
+        if (File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("The file is a link: " + path);
+        using var stream = new FileStream(file, FileAccess.Write);
+        stream.Seek(0, SeekOrigin.End);
+        stream.Write(new UTF8Encoding(false).GetBytes(text));
+    }
+
     private const uint ListDirectory = 0x1, ReadAttributes = 0x80, ShareReadWrite = 0x3, OpenExisting = 3, BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
+    private const uint GenericWrite = 0x40000000, ShareRead = 0x1, OpenAlways = 4;
 
     [System.Runtime.InteropServices.LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
     private static partial Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name, uint access, uint share, nint security, uint disposition, uint flags, nint template);

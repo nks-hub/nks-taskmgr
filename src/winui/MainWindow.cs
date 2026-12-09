@@ -674,7 +674,11 @@ public sealed partial class MainWindow : Window
         string empty = (apps ? model.Applications.Visible.Count : visible) > 0 ? ""
             : search.Text.Length > 0 ? Loc.F("Hledání „{0}“ nic nenašlo. Esc v poli hledání ho vymaže.", search.Text)
             : apps ? "" : model.Mode == ProcessMode.Active ? Loc.T("Žádný proces teď nevytěžuje procesor ani disk.") : "";
-        if (processEmpty.Text != empty) { processEmpty.Text = empty; SetVisible(processEmpty, empty.Length > 0); if (empty.Length > 0) Announce(processEmpty, AutomationLiveSetting.Polite); }
+        if (processEmpty.Text != empty) {
+            // Announced when it appears, not on every typed letter that only changes the quoted query.
+            bool appears = processEmpty.Text.Length == 0 && empty.Length > 0;
+            processEmpty.Text = empty; SetVisible(processEmpty, empty.Length > 0); if (appears) Announce(processEmpty, AutomationLiveSetting.Polite);
+        }
         RefreshProcessOverview();
         RefreshSelection();
     }
