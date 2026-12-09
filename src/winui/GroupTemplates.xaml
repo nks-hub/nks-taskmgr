@@ -16,7 +16,12 @@
         <Border Width="20" Visibility="{x:Bind ChevronSpacerVisibility}" />
         <Grid Width="16" Height="16" VerticalAlignment="Center">
           <local:ProcessIconView Row="{x:Bind IconRow}" Width="16" Height="16" Visibility="{x:Bind ProcessIconVisibility}" />
-          <FontIcon Glyph="&#xE77B;" FontSize="14" Visibility="{x:Bind UserIconVisibility}" Foreground="{ThemeResource NksSecondaryTextBrush}" />
+          <FontIcon Glyph="&#xE77B;" FontSize="14" Visibility="{x:Bind UserIconVisibility, Mode=OneWay}" Foreground="{ThemeResource NksSecondaryTextBrush}" />
+          <Ellipse Width="16" Height="16" Visibility="{x:Bind PictureVisibility, Mode=OneWay}">
+            <Ellipse.Fill>
+              <ImageBrush ImageSource="{x:Bind Picture, Mode=OneWay}" Stretch="UniformToFill" />
+            </Ellipse.Fill>
+          </Ellipse>
         </Grid>
         <TextBlock FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind Title, Mode=OneWay}" FontSize="12"
                    FontWeight="{x:Bind TitleWeight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />

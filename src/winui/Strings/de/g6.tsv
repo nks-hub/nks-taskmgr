@@ -269,3 +269,21 @@ Nad názvem je součet čtení všech disků.	Über dem Namen steht die Summe de
 Nad názvem je součet zápisu všech disků.	Über dem Namen steht die Summe der Schreibvorgänge aller Datenträger.
 Nad názvem je příjem a odesílání nejvytíženějšího připojeného adaptéru.	Über dem Namen stehen Empfang und Senden des am stärksten ausgelasteten verbundenen Adapters.
 Nad názvem je vytížení nejvytíženějšího grafického adaptéru.	Über dem Namen steht die Auslastung des am stärksten ausgelasteten Grafikadapters.
+Připojit…	Verbinden…
+Přepnout uživatelský účet…	Benutzerkonto wechseln…
+{0}: relace se mezitím změnila nebo skončila, akce nebyla provedena.	{0}: Die Sitzung hat sich inzwischen geändert oder wurde beendet, die Aktion wurde nicht ausgeführt.
+{0}: hotovo.	{0}: erledigt.
+{0}: přeskočeno, pro stav {1} akce neplatí.	{0}: übersprungen, die Aktion gilt nicht für den Status {1}.
+Zadejte heslo vybraného uživatele:	Geben Sie das Kennwort des ausgewählten Benutzers ein:
+Tato obrazovka nebo okno vzdálené plochy přejde do relace tohoto uživatele a vaše relace se odpojí. Vaše programy dál poběží.	Dieser Bildschirm bzw. dieses Remotedesktopfenster wechselt in die Sitzung dieses Benutzers, und Ihre Sitzung wird getrennt. Ihre Programme laufen weiter.
+Připojit k relaci uživatele	Mit der Sitzung des Benutzers verbinden
+Připojit	Verbinden
+Přepnout uživatelský účet?	Benutzerkonto wechseln?
+Přepnout uživatele	Benutzer wechseln
+Příjemci:	Empfänger:
+Přeskočí se, pro jejich stav akce neplatí: {0}	Wird übersprungen, die Aktion gilt nicht für ihren Status: {0}
+Tato relace se odpojí a Windows zobrazí přihlašovací obrazovku, kde zvolíte účet. Vaše programy včetně NKS Task Manageru dál poběží a po novém přihlášení k tomuto účtu se k nim vrátíte.	Diese Sitzung wird getrennt, und Windows zeigt den Anmeldebildschirm, auf dem Sie ein Konto auswählen. Ihre Programme einschließlich NKS Task Manager laufen weiter, und nach der erneuten Anmeldung bei diesem Konto kehren Sie zu ihnen zurück.
+Zvolte tam účet {0}.	Wählen Sie dort das Konto {0}.
+Toto připojení ke vzdálené ploše se ukončí a relace zůstane spuštěná ve stavu Odpojeno. Přihlašovací obrazovka se v okně vzdálené plochy neukáže, jiný účet zvolíte při novém připojení. Vaše programy dál poběží.	Diese Remotedesktopverbindung wird beendet, und die Sitzung läuft im Status Getrennt weiter. Der Anmeldebildschirm erscheint nicht im Remotedesktopfenster; ein anderes Konto wählen Sie bei der nächsten Verbindung. Ihre Programme laufen weiter.
+K relaci uživatele {0} (id relace={1}) se nepodařilo připojit.	Die Verbindung mit der Sitzung des Benutzers {0} (Sitzungs-ID={1}) ist fehlgeschlagen.
+Uživatelský účet se nepodařilo přepnout.	Das Benutzerkonto konnte nicht gewechselt werden.

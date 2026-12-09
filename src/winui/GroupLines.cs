@@ -5,6 +5,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Windows.UI.Text;
 
 namespace NksTaskMgr.WinUI;
@@ -25,7 +26,17 @@ public sealed partial class GroupLine : INotifyPropertyChanged
     internal Action<GroupLine>? Toggle { get; set; }
     public ProcessRow? IconRow { get; }
     public Visibility ProcessIconVisibility => IconRow is null ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility UserIconVisibility => IconRow is null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility UserIconVisibility => IconRow is null && Picture is null ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>The account picture of a user session row; null shows the generic user icon.</summary>
+    public ImageSource? Picture { get; private set; }
+    public Visibility PictureVisibility => Picture is null ? Visibility.Collapsed : Visibility.Visible;
+
+    internal void SetPicture(ImageSource? picture)
+    {
+        if (ReferenceEquals(Picture, picture)) return;
+        Picture = picture;
+        foreach (string name in new[] { nameof(Picture), nameof(PictureVisibility), nameof(UserIconVisibility) }) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
     public Thickness Indent => new(IsGroup ? 0 : 20 + Depth * 14, 0, 0, 0);
     internal int Depth { get; private set; }
 

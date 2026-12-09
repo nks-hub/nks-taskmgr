@@ -269,3 +269,21 @@ Nad názvem je součet čtení všech disků.	Nad názvom je súčet čítania v
 Nad názvem je součet zápisu všech disků.	Nad názvom je súčet zápisu všetkých diskov.
 Nad názvem je příjem a odesílání nejvytíženějšího připojeného adaptéru.	Nad názvom je príjem a odosielanie najvyťaženejšieho pripojeného adaptéra.
 Nad názvem je vytížení nejvytíženějšího grafického adaptéru.	Nad názvom je vyťaženie najvyťaženejšieho grafického adaptéra.
+Připojit…	Pripojiť…
+Přepnout uživatelský účet…	Prepnúť používateľské konto…
+{0}: relace se mezitím změnila nebo skončila, akce nebyla provedena.	{0}: relácia sa medzitým zmenila alebo skončila, akcia nebola vykonaná.
+{0}: hotovo.	{0}: hotovo.
+{0}: přeskočeno, pro stav {1} akce neplatí.	{0}: preskočené, pre stav {1} akcia neplatí.
+Zadejte heslo vybraného uživatele:	Zadajte heslo vybraného používateľa:
+Tato obrazovka nebo okno vzdálené plochy přejde do relace tohoto uživatele a vaše relace se odpojí. Vaše programy dál poběží.	Táto obrazovka alebo okno vzdialenej pracovnej plochy prejde do relácie tohto používateľa a vaša relácia sa odpojí. Vaše programy budú bežať ďalej.
+Připojit k relaci uživatele	Pripojiť k relácii používateľa
+Připojit	Pripojiť
+Přepnout uživatelský účet?	Prepnúť používateľské konto?
+Přepnout uživatele	Prepnúť používateľa
+Příjemci:	Príjemcovia:
+Přeskočí se, pro jejich stav akce neplatí: {0}	Preskočia sa, pre ich stav akcia neplatí: {0}
+Tato relace se odpojí a Windows zobrazí přihlašovací obrazovku, kde zvolíte účet. Vaše programy včetně NKS Task Manageru dál poběží a po novém přihlášení k tomuto účtu se k nim vrátíte.	Táto relácia sa odpojí a Windows zobrazí prihlasovaciu obrazovku, kde vyberiete konto. Vaše programy vrátane NKS Task Managera budú bežať ďalej a po novom prihlásení k tomuto kontu sa k nim vrátite.
+Zvolte tam účet {0}.	Vyberte tam konto {0}.
+Toto připojení ke vzdálené ploše se ukončí a relace zůstane spuštěná ve stavu Odpojeno. Přihlašovací obrazovka se v okně vzdálené plochy neukáže, jiný účet zvolíte při novém připojení. Vaše programy dál poběží.	Toto pripojenie k vzdialenej pracovnej ploche sa ukončí a relácia zostane spustená v stave Odpojené. Prihlasovacia obrazovka sa v okne vzdialenej pracovnej plochy nezobrazí, iné konto vyberiete pri novom pripojení. Vaše programy budú bežať ďalej.
+K relaci uživatele {0} (id relace={1}) se nepodařilo připojit.	K relácii používateľa {0} (ID relácie={1}) sa nepodarilo pripojiť.
+Uživatelský účet se nepodařilo přepnout.	Používateľské konto sa nepodarilo prepnúť.
