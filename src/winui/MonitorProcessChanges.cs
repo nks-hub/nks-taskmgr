@@ -8,13 +8,19 @@ public sealed partial class MonitorModel
     private bool changesApiMissing;
     private readonly HashSet<ProcessKey> changeKeys = [];
     private readonly HashSet<uint> changeIndices = [];
+    /// <summary>The frame's Details-tab counters, valid only while <see cref="ApplyFrame"/> applies that frame.</summary>
+    private ProcessExtraData processExtra;
 
     private void ApplyFrame(NativeFrame frame, FrameView view)
     {
         void ApplyChanges(ProcessChangesData? changes) {
             bool applied = false;
             if ((view.Flags & FrameFlags.ProcessData) != 0)
-                frame.ReadProcessCreationTimes(creation => { Apply(view, creation, false, changes); applied = true; });
+                frame.ReadProcessCreationTimes(creation => frame.ReadProcessExtra(extra => {
+                    processExtra = extra;
+                    try { Apply(view, creation, false, changes); } finally { processExtra = default; }
+                    applied = true;
+                }));
             if (!applied) Apply(view, default, false, changes);
         }
         if ((view.Flags & FrameFlags.ProcessData) != 0) processHistory.AddDropped(frame.ReadDroppedProcessSnapshots());
@@ -75,7 +81,14 @@ public sealed partial class MonitorModel
             8 => current.Threads != source.Threads, 9 => current.Handles != source.Handles, _ => false
         });
         string oldName = current.Name;
+        bool extraSort = Mode != ProcessMode.Applications && sortColumn is >= ProcessColumns.FirstExtra and < ProcessColumns.FirstQueried;
+        double sortBefore = extraSort ? current.ExtraSortValue(sortColumn) : 0;
         current.Update(source, ProcessVisualUpdates); current.SetCreatedTime(created);
+        bool known = index < processExtra.ProcessCount && processExtra.Processes != null;
+        var extra = known ? processExtra.Processes[index] : default;
+        known &= extra.Pid == key.Pid && extra.Kind == key.Kind && extra.Generation == key.Generation;
+        if (current.SetExtra(extra, known, source.Kernel100ns + source.User100ns, ProcessVisualUpdates) && extraSort)
+            order |= current.ExtraSortValue(sortColumn) != sortBefore;
         return order || !StringComparer.OrdinalIgnoreCase.Equals(oldName, current.Name) || Mode == ProcessMode.Active && active != Active(current);
     }
     private static bool Active(ProcessRow row) => row.Cpu.State == SampleState.Valid && row.Cpu.Value > 0

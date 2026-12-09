@@ -68,6 +68,17 @@ public sealed partial class MonitorModel
         return changed && sortColumn == 10 && Mode != ProcessMode.Applications;
     }
 
+    /// <summary>Copies the background-read column values to the rows; true when their sort order may have changed.</summary>
+    private bool ApplyProcessQueries()
+    {
+        // Queries follow the visible process table; a hidden one keeps its rows until it is shown again.
+        if (!ProcessQueries.Enabled || !ProcessVisualUpdates) return false;
+        ProcessQueries.Request(processes.Keys);
+        bool changed = false;
+        foreach (var row in processes.Values) changed |= row.SetQueried(ProcessQueries.FactsOf(row.Key), ProcessQueries.GuiOf(row.Key), true);
+        return changed && sortColumn >= ProcessColumns.FirstQueried && Mode != ProcessMode.Applications;
+    }
+
     /// <summary>ETW samples carry the creation time even where rows are keyed by sequence number.</summary>
     private static ProcessKey CaptureKey(ProcessRow row) => row.Key.Kind == GenerationKind.SequenceNumber && row.Created100ns != 0
         ? row.Key with { Kind = GenerationKind.CreationTime, Generation = row.Created100ns } : row.Key;

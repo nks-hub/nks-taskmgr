@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -191,14 +192,18 @@ internal sealed partial class ProcessDetailsView
     {
         var running = DateTime.Now - started;
         string duration = running.TotalDays >= 1 ? $"{(int)running.TotalDays} d {running.Hours} h" : running.TotalHours >= 1 ? $"{(int)running.TotalHours} h {running.Minutes} min" : $"{running.Minutes} min {running.Seconds} s";
-        return Loc.F("{0} · běží {1}", started.ToString(Loc.Language == "cs" ? "d. M. yyyy HH:mm:ss" : "G", Loc.Culture), duration);
+        return Loc.F("{0} · běží {1}", Display.Timestamp(started), duration);
     }
 }
 
 /// <summary>Reads what Task Manager shows about a process image, checking the exact process generation first.</summary>
 internal static partial class ProcessFacts
 {
-    internal sealed record Facts(string? Path, string Description, string Company, string Version, string CommandLine, string User);
+    /// <param name="Machine">IMAGE_FILE_MACHINE_* the process runs as, 0 when unknown.</param>
+    /// <param name="Elevated">1 for an elevated token, 0 for a limited one, -1 when the token cannot be read.</param>
+    /// <param name="Virtualization">UAC file and registry virtualization: 0 not allowed, 1 disabled, 2 enabled, -1 unknown.</param>
+    internal sealed record Facts(string? Path, string Description, string Company, string Version, string CommandLine, string User,
+        ushort Machine = 0, int Elevated = -1, int Virtualization = -1);
 
     internal static Facts Read(ProcessKey key)
     {
@@ -211,26 +216,59 @@ internal static partial class ProcessFacts
                 description = info.FileDescription?.Trim() ?? ""; company = info.CompanyName?.Trim() ?? ""; version = info.ProductVersion?.Trim() ?? info.FileVersion?.Trim() ?? "";
             } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
-        string commandLine = "", user = "";
-        using var process = OpenProcess(0x1000, false, key.Pid);
-        try {
-            if (!process.IsInvalid && NativeMonitor.QueryProcessIdentity(process, key.Kind) is { State: SampleState.Valid } identity
-                && identity.Generation == key.Generation && identity.Boot == key.Boot) {
-                commandLine = CommandLine(process);
-                user = User(process);
+        using var process = Open(key);
+        if (process is null) return new Facts(path, description, company, version, "", "");
+        int elevated = -1, virtualization = -1;
+        if (OpenProcessToken(process, 8, out var token)) {
+            using (token) {
+                if (GetTokenInformation(token, 20, out uint elevation, 4, out _)) elevated = elevation != 0 ? 1 : 0;
+                if (GetTokenInformation(token, 23, out uint allowed, 4, out _) && GetTokenInformation(token, 24, out uint enabled, 4, out _))
+                    virtualization = allowed == 0 ? 0 : enabled != 0 ? 2 : 1;
             }
-        } catch (NativeMonitorException) { }
-        return new Facts(path, description, company, version, commandLine, user);
+        }
+        return new Facts(path, description, company, version, CommandLine(process), User(process), Machine(process), elevated, virtualization);
     }
 
     /// <summary>Command line of the exact process generation; empty when the process is gone, was reused or cannot be opened.</summary>
     internal static string ReadCommandLine(ProcessKey key)
     {
-        using var process = OpenProcess(0x1000, false, key.Pid);
+        using var process = Open(key);
+        return process is null ? "" : CommandLine(process);
+    }
+
+    /// <summary>GDI and USER objects of the exact process generation; null when it cannot be opened or Windows refuses the count.</summary>
+    internal static ProcessQueries.GuiObjects? ReadGuiObjects(ProcessKey key)
+    {
+        using var process = Open(key);
+        if (process is null) return null;
+        uint gdi = GetGuiResources(process, 0);
+        if (gdi == 0 && Marshal.GetLastPInvokeError() != 0) return null;
+        uint user = GetGuiResources(process, 1);
+        if (user == 0 && Marshal.GetLastPInvokeError() != 0) return null;
+        return new(gdi, user);
+    }
+
+    /// <summary>A limited query handle of the exact process generation, or null when it ended, was reused or cannot be opened.</summary>
+    private static SafeProcessHandle? Open(ProcessKey key)
+    {
+        var process = OpenProcess(0x1000, false, key.Pid);
         try {
-            return !process.IsInvalid && NativeMonitor.QueryProcessIdentity(process, key.Kind) is { State: SampleState.Valid } identity
-                && identity.Generation == key.Generation && identity.Boot == key.Boot ? CommandLine(process) : "";
-        } catch (NativeMonitorException) { return ""; }
+            if (!process.IsInvalid && NativeMonitor.QueryProcessIdentity(process, key.Kind) is { State: SampleState.Valid } identity
+                && identity.Generation == key.Generation && identity.Boot == key.Boot) return process;
+        } catch (NativeMonitorException) { }
+        process.Dispose();
+        return null;
+    }
+
+    /// <summary>IMAGE_FILE_MACHINE_* of this computer, so an x64 process on ARM64 can be told apart from a native one.</summary>
+    internal static ushort NativeMachine { get; } = IsWow64Process2(new SafeProcessHandle(-1, false), out _, out ushort native) ? native : (ushort)0;
+
+    // ProcessMachineTypeInfo (Windows 11, Server 2022) also reports x64 emulation on ARM64, which IsWow64Process2 does not.
+    private static ushort Machine(SafeProcessHandle process)
+    {
+        if (GetProcessInformation(process, 9, out ulong info, 8)) return (ushort)info;
+        if (!IsWow64Process2(process, out ushort machine, out ushort native)) return 0;
+        return machine != 0 ? machine : native;
     }
 
     /// <summary>Win32 image path from SystemProcessIdInformation (88), which needs no process handle.</summary>
@@ -333,4 +371,68 @@ internal static partial class ProcessFacts
     [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool OpenProcessToken(SafeProcessHandle process, uint access, out SafeAccessTokenHandle token);
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetTokenInformation(SafeAccessTokenHandle token, int type, out uint value, uint length, out uint used);
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static partial uint GetGuiResources(SafeProcessHandle process, uint flags);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsWow64Process2(SafeProcessHandle process, out ushort machine, out ushort nativeMachine);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetProcessInformation(SafeProcessHandle process, int informationClass, out ulong information, uint size);
+}
+
+/// <summary>
+/// Values of the columns from Uživatel to Objekty USER. They need a process handle, so one background pass at a time reads them
+/// while their columns are visible: the facts once per process lifetime, which they cannot change, and the GDI and USER counts again every five seconds.
+/// </summary>
+internal static class ProcessQueries
+{
+    internal readonly record struct GuiObjects(uint Gdi, uint User);
+    private const long GuiRefreshMs = 5000;
+    private static readonly ConcurrentDictionary<ProcessKey, ProcessFacts.Facts> facts = new();
+    private static readonly ConcurrentDictionary<ProcessKey, GuiObjects?> gui = new();
+    private static bool factsWanted, guiWanted;
+    private static int running;
+    private static long guiReadAt;
+    internal static bool Enabled => factsWanted || guiWanted;
+
+    /// <summary>Called every tick with the visible columns; hiding a group drops its cache.</summary>
+    internal static void Configure(bool wantFacts, bool wantGui)
+    {
+        if (!wantFacts && factsWanted) facts.Clear();
+        if (!wantGui && guiWanted) { gui.Clear(); guiReadAt = 0; }
+        factsWanted = wantFacts; guiWanted = wantGui;
+    }
+
+    /// <summary>Starts a pass over the processes still missing values unless one runs, and forgets processes that are gone.</summary>
+    internal static void Request(ICollection<ProcessKey> keys)
+    {
+        if (!Enabled || Interlocked.CompareExchange(ref running, 1, 0) != 0) return;
+        foreach (var key in facts.Keys) if (!keys.Contains(key)) facts.TryRemove(key, out _);
+        foreach (var key in gui.Keys) if (!keys.Contains(key)) gui.TryRemove(key, out _);
+        var missing = factsWanted ? keys.Where(key => !facts.ContainsKey(key)).ToArray() : [];
+        long now = Environment.TickCount64;
+        var counted = guiWanted && now - guiReadAt >= GuiRefreshMs ? keys.ToArray() : [];
+        if (missing.Length == 0 && counted.Length == 0) { Volatile.Write(ref running, 0); return; }
+        if (counted.Length > 0) guiReadAt = now;
+        _ = Task.Run(() => {
+            try {
+                foreach (var key in missing) facts[key] = Read(key);
+                foreach (var key in counted) gui[key] = ProcessFacts.ReadGuiObjects(key);
+            } finally { Volatile.Write(ref running, 0); }
+        });
+    }
+
+    private static ProcessFacts.Facts Read(ProcessKey key)
+    {
+        // A failed read is kept as unavailable, so the next pass does not retry it every second.
+        try { return ProcessFacts.Read(key); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or Win32Exception) { return new(null, "", "", "", "", ""); }
+    }
+
+    internal static ProcessFacts.Facts? FactsOf(ProcessKey key) => facts.GetValueOrDefault(key);
+    internal static GuiObjects? GuiOf(ProcessKey key) => gui.TryGetValue(key, out var value) ? value : null;
 }

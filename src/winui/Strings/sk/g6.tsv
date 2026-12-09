@@ -205,3 +205,25 @@ Pohotovostní	Pohotovostné
 Typ	Typ
 Formátovaná kapacita	Formátovaná kapacita
 Systémový disk	Systémový disk
+32bitová	32-bitová
+64bitová	64-bitová
+ARM, 32bitová	ARM, 32-bitová
+x64, emulace	x64, emulácia
+ID relace	ID relácie
+Nepovoleno	Nepovolené
+Objekty GDI	Objekty GDI
+Objekty USER	Objekty USER
+Operace čtení	Operácie čítania
+Operace zápisu	Operácie zápisu
+Ostatní operace	Ostatné operácie
+Platforma	Platforma
+Popis	Popis
+Reálný čas	Reálny čas
+Virtualizace UAC	Virtualizácia UAC
+Výpadky stránek	Chyby stránok
+Zvýšená práva	Zvýšené práva
+Základní priorita	Základná priorita
+Čas spuštění	Čas spustenia
+Špička pracovní sady	Špička pracovnej množiny
+Soukromá pracovní sada: paměť RAM, kterou proces nesdílí s jinými, jako sloupec Paměť ve Správci úloh Windows. Soukromá paměť je potvrzená velikost včetně stránek mimo RAM.	Súkromná pracovná množina: pamäť RAM, ktorú proces nezdieľa s inými, ako stĺpec Pamäť v Správcovi úloh Windows. Súkromná pamäť je potvrdená veľkosť vrátane stránok mimo RAM.
+Čte se na pozadí, jen když je sloupec zobrazený; u procesu, který Windows nedovolí otevřít, ukazuje pomlčku.	Číta sa na pozadí, iba keď je stĺpec zobrazený; pri procese, ktorý Windows nedovolí otvoriť, ukazuje pomlčku.

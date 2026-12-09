@@ -77,17 +77,47 @@ internal static class SessionState
             && !restored.Restore("garbage") && restored.Serialize() == changed, "A damaged column layout was applied.");
         Require(restored.Restore("0:99999:0,1:1:1" + tail) && restored.Items[0].Visible
             && restored.Items[0].Width == 1000 && restored.Items[1].Width == restored.Items[1].Minimum, "Column limits were not enforced on restore.");
-        Require(restored.Items.Count == 11 && restored.Items[^1] is { Id: 10, Visible: true }, "A layout saved before the GPU column did not gain it.");
+        Require(restored.Items.Count == 32 && restored.Items.Single(column => column.Id == 10).Visible && restored.Items[3] is { Id: 11, Visible: true }
+            && restored.Items[^1] is { Id: 31, Visible: false }, "A layout saved before the GPU and Details columns did not gain them.");
         var legacy = new ProcessColumns();
         Require(legacy.Restore("0:260:1,1:70:1,2:86:1,3:120:1,4:126:1,5:108:1,6:108:1,7:104:1,8:80:0,9:100:0;fill")
             && legacy.MinimumWidth == new ProcessColumns().MinimumWidth, "A default layout saved before the GPU column got wider than the new default.");
         var custom = new ProcessColumns();
         Require(custom.Restore("2:90:1,0:300:1,1:70:0,3:120:1,4:126:1,5:108:1,6:108:1,7:104:1,8:80:1,9:100:0")
-            && custom.Items.Select(column => column.Id).SequenceEqual([2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10])
+            && custom.Items.Select(column => column.Id).SequenceEqual([2, 0, 1, .. Enumerable.Range(3, 29)])
             && custom.Items[0].Width == 90 && custom.Items[1].Width == 300 && custom.Items[2] is { Width: 66, Visible: false }
             && custom.Items[3].Width == 110 && custom.Items[4].Width == 118 && custom.Items[8] is { Id: 8, Visible: true } && custom.Items[9] is { Id: 9, Visible: false }
-            && custom.Items[10] is { Id: 10, Visible: true, Width: 70 },
-            "A customised ten-column layout lost its order, widths or visibility, or did not gain the GPU column.");
+            && custom.Items[10] is { Id: 10, Visible: true, Width: 70 } && custom.Items[11] is { Id: 11, Visible: true, Width: 96 }
+            && custom.Items.Skip(12).All(column => !column.Visible),
+            "A customised ten-column layout lost its order, widths or visibility, or did not gain the GPU and Details columns.");
+        var previous = new ProcessColumns();
+        Require(previous.Restore("0:220:1,1:66:1,2:72:1,3:110:1,4:118:1,5:96:1,6:96:1,7:96:1,8:80:0,9:100:0,10:70:1;fill")
+            && previous.Serialize() == new ProcessColumns().Serialize(), "An untouched eleven-column layout did not become the new default.");
+        var rearranged = new ProcessColumns();
+        Require(rearranged.Restore("1:66:1,0:250:1,2:72:0,3:110:1,4:118:1,5:96:1,6:96:1,7:96:1,8:80:1,9:100:0,10:70:1")
+            && rearranged.Items.Select(column => column.Id).SequenceEqual([1, 0, .. Enumerable.Range(2, 30)])
+            && rearranged.Items[1].Width == 250 && rearranged.Items[2] is { Id: 2, Visible: false } && rearranged.Items[8] is { Id: 8, Visible: true }
+            && rearranged.Items[11] is { Id: 11, Visible: true } && rearranged.Items.Skip(12).All(column => !column.Visible),
+            "A rearranged eleven-column layout lost its order, widths or visibility, or did not gain the new columns at its end.");
+        Require(rearranged.Restore(rearranged.Serialize()) && !rearranged.Restore(rearranged.Serialize().Replace("31:", "32:", StringComparison.Ordinal)),
+            "A full layout did not round trip, or an unknown column was accepted.");
+        Require(ProcessRow.CpuTimeText(0) == "0:00:00" && ProcessRow.CpuTimeText(36_619_999_999) == "1:01:01"
+            && ProcessRow.CpuTimeText(3_600_000_000_000) == "100:00:00", "CPU time was not formatted as h:mm:ss.");
+        Require(ProcessRow.PriorityText(8) == Loc.T("Normální") && ProcessRow.PriorityText(24) == Loc.T("Reálný čas") && ProcessRow.PriorityText(11) == "11",
+            "A base priority was not mapped to its priority class.");
+        var row = new ProcessRow(new ProcessKey(new(1, 2), 42, NksTaskMgr.Native.GenerationKind.CreationTime, 7));
+        Require(row.ExtraText(11) == "—" && row.ExtraText(16) == "—" && row.ExtraText(23) == "" && row.ExtraText(30) == "",
+            "Missing or pending Details values were not marked.");
+        var extra = new NksTaskMgr.Native.ProcessExtraInfo { Pid = 42, PrivateWorkingSetBytes = 3 << 20, PageFaults = 12345, SessionId = 2, BasePriority = 13 };
+        Require(row.SetExtra(extra, true, 50_000_000, false) && !row.SetExtra(extra, true, 50_000_000, false) && row.ExtraText(12) == "0:00:05"
+            && row.ExtraText(14) == "2" && row.ExtraText(19) == Loc.T("Vysoká") && row.ExtraText(16) == 12345.ToString("N0", Loc.Culture)
+            && row.ExtraText(11) == Display.Number(3, " MiB") && row.ExtraSortValue(11) == 3 << 20,
+            "Details values were not shown or sorted.");
+        Require(row.SetQueried(new ProcessFacts.Facts(null, "", "", "", "", @"NT AUTHORITY\SYSTEM", 0x014c, 1, 0), new ProcessQueries.GuiObjects(5, 6), false)
+            && row.ExtraText(23) == "SYSTEM" && row.ExtraText(24) == "—" && row.ExtraText(26) == "—" && row.ExtraText(27) == Loc.T("32bitová")
+            && row.ExtraText(28) == Loc.T("Ano") && row.ExtraText(29) == Loc.T("Nepovoleno") && row.ExtraText(31) == "6" && row.ExtraSortValue(30) == 5,
+            "Queried process facts were not shown.");
+        Require(ProcessColumns.IsText(23) && ProcessColumns.IsText(29) && !ProcessColumns.IsText(30) && !ProcessColumns.IsText(11), "Text columns were misclassified.");
         Require(MainWindow.SplitCommand(" notepad.exe a b ") == ("notepad.exe", "a b") && MainWindow.SplitCommand("calc") == ("calc", "")
             && MainWindow.SplitCommand("\"C:\\Program Files\\x.exe\"  -v").Arguments == "-v"
             && MainWindow.SplitCommand("\"C:\\Program Files\\x.exe\"  -v").File.EndsWith("x.exe", StringComparison.Ordinal)

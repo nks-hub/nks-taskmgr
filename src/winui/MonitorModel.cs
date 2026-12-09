@@ -99,7 +99,7 @@ public sealed partial class MonitorModel : IDisposable
     public void SetQuery(string value) { held = false; query = value; Rebuild(true); }
     public void SetMode(ProcessMode value) { held = false; Mode = value; Rebuild(true); }
     public void SetHeld(bool value) { if (held == value) return; held = value; if (!held) Rebuild(); }
-    public void Sort(int column) { held = false; descending = sortColumn == column ? !descending : column > 1; sortColumn = column; Rebuild(true); }
+    public void Sort(int column) { held = false; descending = sortColumn == column ? !descending : column > 1 && !ProcessColumns.IsText(column); sortColumn = column; Rebuild(true); }
     public void Toggle(ProcessRow row) { held = false; if (!collapsed.Add(row.Key)) collapsed.Remove(row.Key); Rebuild(true); }
     public bool IsCurrent(ProcessRow row) => !row.Ended && processes.TryGetValue(row.Key, out var current) && ReferenceEquals(row, current);
     /// <summary>Processes with the highest read plus write rate over all disks; idle ones are left out.</summary>
@@ -220,6 +220,7 @@ public sealed partial class MonitorModel : IDisposable
             foreach (var key in removedProcessorKeys) Processors.Remove(key);
             orderChanged |= ApplyProcessNetwork();
             orderChanged |= ApplyProcessGpu();
+            orderChanged |= ApplyProcessQueries();
             bool branchChanged = RefreshProcessBranchValues();
             if ((orderChanged || BranchSort && branchChanged) && !held && ProcessVisualUpdates) Rebuild();
         }
@@ -323,7 +324,8 @@ public sealed partial class MonitorModel : IDisposable
             && (Mode != ProcessMode.Applications || Applications.Contains(row))
             && (query.Length == 0 || Mode == ProcessMode.Applications && Applications.Selected?.CaptionMatches(query) == true
                 || row.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || row.PidText.Contains(query, StringComparison.Ordinal)));
-        Comparison<ProcessRow> comparison = sortColumn switch {
+        int column = sortColumn;
+        Comparison<ProcessRow> comparison = column switch {
             1 => (a, b) => a.Key.Pid.CompareTo(b.Key.Pid),
             >= 2 and <= 7 when BranchValuesEnabled => (a, b) => BranchSortValue(a.BranchTotal).CompareTo(BranchSortValue(b.BranchTotal)),
             7 => (a, b) => a.Network.SortValue.CompareTo(b.Network.SortValue),
@@ -332,6 +334,8 @@ public sealed partial class MonitorModel : IDisposable
             6 => (a, b) => a.WriteIo.Value.CompareTo(b.WriteIo.Value),
             8 => (a, b) => a.Threads.CompareTo(b.Threads), 9 => (a, b) => a.Handles.CompareTo(b.Handles),
             10 => (a, b) => (a.Gpu.State == SampleState.Valid ? a.Gpu.Value : -1).CompareTo(b.Gpu.State == SampleState.Valid ? b.Gpu.Value : -1),
+            >= ProcessColumns.FirstExtra when ProcessColumns.IsText(column) => (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.ExtraText(column), b.ExtraText(column)),
+            >= ProcessColumns.FirstExtra => (a, b) => a.ExtraSortValue(column).CompareTo(b.ExtraSortValue(column)),
             _ => (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name)
         };
         var rows = result.ToList();

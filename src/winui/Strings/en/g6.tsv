@@ -205,3 +205,25 @@ Pohotovostní	Standby
 Typ	Type
 Formátovaná kapacita	Formatted capacity
 Systémový disk	System disk
+32bitová	32-bit
+64bitová	64-bit
+ARM, 32bitová	ARM, 32-bit
+x64, emulace	x64, emulated
+ID relace	Session ID
+Nepovoleno	Not allowed
+Objekty GDI	GDI objects
+Objekty USER	USER objects
+Operace čtení	I/O reads
+Operace zápisu	I/O writes
+Ostatní operace	I/O other
+Platforma	Platform
+Popis	Description
+Reálný čas	Realtime
+Virtualizace UAC	UAC virtualization
+Výpadky stránek	Page faults
+Zvýšená práva	Elevated
+Základní priorita	Base priority
+Čas spuštění	Start time
+Špička pracovní sady	Peak working set
+Soukromá pracovní sada: paměť RAM, kterou proces nesdílí s jinými, jako sloupec Paměť ve Správci úloh Windows. Soukromá paměť je potvrzená velikost včetně stránek mimo RAM.	Private working set: RAM the process does not share with others, as in the Memory column of Windows Task Manager. Private memory is the commit size, including pages outside RAM.
+Čte se na pozadí, jen když je sloupec zobrazený; u procesu, který Windows nedovolí otevřít, ukazuje pomlčku.	Read in the background only while the column is shown; a process Windows does not allow to open shows a dash.

@@ -52,7 +52,10 @@ ProcessIdentity identity(Reader& in) {
 void counters(Writer& out, const ProcessCounters& value) {
     out.number(value.kernel100ns); out.number(value.user100ns); out.number(value.readIoBytes); out.number(value.writeIoBytes);
     out.number(value.workingSetBytes); out.number(value.privateBytes); out.number(value.threads); out.number(value.handles);
-    out.number(value.flags);
+    out.number(value.flags); out.number(value.privateWorkingSetBytes); out.number(value.peakWorkingSetBytes);
+    out.number(value.pagedPoolBytes); out.number(value.nonpagedPoolBytes); out.number(value.readOperations);
+    out.number(value.writeOperations); out.number(value.otherOperations); out.number(value.pageFaults);
+    out.number(static_cast<std::uint32_t>(value.basePriority));
 }
 ProcessCounters counters(Reader& in) {
     ProcessCounters value;
@@ -62,6 +65,14 @@ ProcessCounters counters(Reader& in) {
     value.threads = in.number<std::uint32_t>(); value.handles = in.number<std::uint32_t>();
     value.flags = in.number<std::uint32_t>();
     if (value.flags & ~(processSuspended | processEfficiency)) throw std::invalid_argument("Unknown process flags");
+    value.privateWorkingSetBytes = in.number<std::uint64_t>(); value.peakWorkingSetBytes = in.number<std::uint64_t>();
+    value.pagedPoolBytes = in.number<std::uint64_t>(); value.nonpagedPoolBytes = in.number<std::uint64_t>();
+    value.readOperations = in.number<std::uint64_t>(); value.writeOperations = in.number<std::uint64_t>();
+    value.otherOperations = in.number<std::uint64_t>(); value.pageFaults = in.number<std::uint32_t>();
+    const auto priority = in.number<std::uint32_t>();
+    // The parser keeps KPRIORITY in 0..31; anything else is a damaged stream.
+    if (priority > 31) throw std::runtime_error("Invalid process base priority");
+    value.basePriority = static_cast<std::int32_t>(priority);
     return value;
 }
 void memory(Writer& out, const SystemMemory& value) {

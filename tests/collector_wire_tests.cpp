@@ -152,9 +152,9 @@ void arrayGuards()
 void headerPackets()
 {
     const nks::collector::Header value{nks::collector::Kind::processes, 0, 0x0102030405060708ull, 0x1234};
-    const auto expected = octets({0x4e, 0x4b, 0x43, 0x31, 7, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+    const auto expected = octets({0x4e, 0x4b, 0x43, 0x31, 8, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
         8, 7, 6, 5, 4, 3, 2, 1, 0x34, 0x12, 0, 0, 0, 0, 0, 0});
-    require(nks::collector::encodeHeader(value) == expected, "Protocol-7 header bytes changed");
+    require(nks::collector::encodeHeader(value) == expected, "Protocol-8 header bytes changed");
     const auto read = nks::collector::decodeHeader(expected);
     require(read.kind == value.kind && read.status == value.status && read.requestId == value.requestId
         && read.payloadBytes == value.payloadBytes, "Header did not round trip");
@@ -165,7 +165,7 @@ void headerPackets()
     for (const auto offset : {0u, 4u, 8u, 12u, 28u}) {
         auto corrupt = expected;
         // The version byte is corrupted to a neighbouring version, the other fields to a value they never take.
-        corrupt[offset] = std::byte{offset == 0 ? static_cast<unsigned char>(0) : offset == 4 ? static_cast<unsigned char>(6) : static_cast<unsigned char>(5)};
+        corrupt[offset] = std::byte{offset == 0 ? static_cast<unsigned char>(0) : offset == 4 ? static_cast<unsigned char>(7) : static_cast<unsigned char>(5)};
         rejects<std::runtime_error>([&] { nks::collector::decodeHeader(corrupt); }, "Invalid header field was accepted");
     }
     auto zeroId = expected; std::fill(zeroId.begin() + 16, zeroId.begin() + 24, std::byte{0});
@@ -199,6 +199,11 @@ nks::ProcessSnapshot flaggedSnapshot()
         record.parentPid = i; record.name = L"proc" + std::to_wstring(i);
         record.counters.flags = i % 4; // 0, suspended, efficiency, both
         record.counters.threads = i; record.counters.kernel100ns = i * 10;
+        auto& c = record.counters;
+        c.privateWorkingSetBytes = 0x1000ull * i + 1; c.peakWorkingSetBytes = 0x2000000000ull + i; c.pagedPoolBytes = 3ull * i;
+        c.nonpagedPoolBytes = 5ull * i; c.readOperations = 0x100000000ull * i; c.writeOperations = 7ull * i; c.otherOperations = ~0ull - i;
+        c.pageFaults = 0xfffffff0u + i % 16; c.basePriority = static_cast<std::int32_t>(i % 32);
+        record.sessionId = i % 3;
         snapshot.processes.push_back(std::move(record));
     }
     return snapshot;
@@ -215,6 +220,8 @@ void processFlagsRoundTrip()
         require(after.flags == before.flags, "Process flags changed on the wire");
         require(decoded.processes[i].identity == snapshot.processes[i].identity && decoded.processes[i].name == snapshot.processes[i].name
             && after.threads == before.threads && after.kernel100ns == before.kernel100ns, "Process fields next to the flags shifted");
+        require(after == before && decoded.processes[i].sessionId == snapshot.processes[i].sessionId,
+            "Process memory, I/O operation, page fault, priority or session fields changed on the wire");
         seen |= 1u << after.flags;
     }
     require(seen == 0xf, "The fixture does not cover every flag combination");
@@ -224,6 +231,8 @@ void processFlagsRoundTrip()
     rejects<std::invalid_argument>([&] { nks::collector::decodeProcesses(nks::collector::encode(unknown)); }, "Unknown process flag bit was accepted");
     unknown.processes[100].counters.flags = nks::processSuspended | 0x80000000u;
     rejects<std::invalid_argument>([&] { nks::collector::decodeProcesses(nks::collector::encode(unknown)); }, "Unknown high process flag bit was accepted");
+    auto priority = snapshot; priority.processes[7].counters.basePriority = 32;
+    rejects<std::runtime_error>([&] { nks::collector::decodeProcesses(nks::collector::encode(priority)); }, "Base priority above 31 was accepted");
 }
 
 }

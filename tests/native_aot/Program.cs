@@ -30,6 +30,7 @@ internal static class Program
         Require(sizeof(BootIdentityInfo) == 24, "Managed boot identity layout mismatch.");
         Require(sizeof(NetworkTransferInfo) == 56 && sizeof(NetworkTransferData) == 16, "Managed network transfer layout mismatch.");
         Require(sizeof(SessionSum) == 16 && sizeof(SessionInfo) == 152 && sizeof(SessionData) == 32, "Managed session layout mismatch.");
+        Require(sizeof(ProcessExtraInfo) == 88 && sizeof(ProcessExtraData) == 16, "Managed process counter layout mismatch.");
         using var monitor = NativeMonitor.Open(250, paused: true);
         Thread.Sleep(300);
         using var pausedFrame = monitor.Read();
@@ -44,6 +45,8 @@ internal static class Program
         BootIdentifier boot = default;
         uint processCount = 0, logicalCount = 0, disks = 0, gpus = 0, networks = 0;
         bool resourceStream = false;
+        uint ownSession;
+        using (var self = Process.GetCurrentProcess()) ownSession = (uint)self.SessionId;
         var watch = Stopwatch.StartNew();
         try {
             while (watch.Elapsed < TimeSpan.FromSeconds(10)) {
@@ -67,6 +70,14 @@ internal static class Program
                             Require(process.GenerationKind is GenerationKind.CreationTime or GenerationKind.SequenceNumber && process.Generation != 0, "The native process identity was lost.");
                             ownName = process.Name.Copy(); generation = process.Generation;
                             retained ??= frame!.Clone();
+                            uint index = i; bool extra = false;
+                            frame!.ReadProcessExtra(data => {
+                                if (data.ProcessCount != processCount) return;
+                                var own = data.Processes[index];
+                                extra = own.Pid == process.Pid && own.Generation == process.Generation && own.PrivateWorkingSetBytes > 0
+                                    && own.PrivateWorkingSetBytes <= process.WorkingSetBytes && own.SessionId == ownSession;
+                            });
+                            Require(extra, "The managed process counters are not parallel to the processes.");
                         }
                     }
                     if ((view.Flags & FrameFlags.ResourceData) != 0) {

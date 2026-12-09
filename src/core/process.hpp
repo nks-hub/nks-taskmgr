@@ -58,6 +58,13 @@ struct ProcessCounters {
     std::uint32_t handles{};
     /// processSuspended when every thread waits with the Suspended reason, as Task Manager shows it.
     std::uint32_t flags{};
+    /// Private working set, the Memory column of Task Manager's Processes tab.
+    std::uint64_t privateWorkingSetBytes{};
+    std::uint64_t peakWorkingSetBytes{}, pagedPoolBytes{}, nonpagedPoolBytes{};
+    std::uint64_t readOperations{}, writeOperations{}, otherOperations{};
+    std::uint32_t pageFaults{};
+    std::int32_t basePriority{};
+    bool operator==(const ProcessCounters&) const = default;
 };
 
 constexpr std::uint32_t processSuspended = 1;

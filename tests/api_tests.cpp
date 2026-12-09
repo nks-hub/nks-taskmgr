@@ -141,6 +141,21 @@ void verify()
     DWORD currentSession{};
     require(ProcessIdToSessionId(GetCurrentProcessId(), &currentSession) != FALSE
         && sessions.process_sessions[own - p.processes] == currentSession, "The process session did not survive the collector");
+    NksProcessExtraData extra{};
+    require(nks_frame_get_process_extra_data(nullptr, sizeof(extra), &extra) == NKS_INVALID_ARGUMENT, "Null extra frame was accepted");
+    require(nks_frame_get_process_extra_data(processFrame.get(), sizeof(extra) - 1, &extra) == NKS_ABI_MISMATCH, "Wrong extra layout was accepted");
+    require((resources.flags & NKS_PROCESS_DATA) || nks_frame_get_process_extra_data(resourceFrame.get(), sizeof(extra), &extra) == NKS_NO_DATA,
+        "A resource-only frame reported process counters");
+    require(nks_frame_get_process_extra_data(processFrame.get(), sizeof(extra), &extra) == NKS_OK && extra.process_count == p.process_count,
+        "Process counters are not parallel to the processes");
+    const auto& ownExtra = extra.processes[own - p.processes];
+    const auto priorityClass = GetPriorityClass(GetCurrentProcess());
+    const int32_t basePriority = priorityClass == IDLE_PRIORITY_CLASS ? 4 : priorityClass == BELOW_NORMAL_PRIORITY_CLASS ? 6
+        : priorityClass == ABOVE_NORMAL_PRIORITY_CLASS ? 10 : priorityClass == HIGH_PRIORITY_CLASS ? 13 : priorityClass == REALTIME_PRIORITY_CLASS ? 24 : 8;
+    require(ownExtra.pid == own->pid && ownExtra.generation == own->generation && ownExtra.session_id == currentSession
+        && ownExtra.private_working_set_bytes > 0 && ownExtra.private_working_set_bytes <= own->working_set_bytes
+        && ownExtra.peak_working_set_bytes >= own->working_set_bytes && ownExtra.page_faults > 0
+        && ownExtra.base_priority == basePriority && ownExtra.paged_pool_bytes > 0, "The own process counters did not survive the collector");
     const NksSession* ownSession{};
     uint32_t members{};
     for (uint32_t i = 0; i < sessions.session_count; ++i) {

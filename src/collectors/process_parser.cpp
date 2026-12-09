@@ -44,7 +44,8 @@ std::vector<ProcessRecord> parseProcesses(std::span<const std::byte> buffer, Boo
         if (pid > std::numeric_limits<std::uint32_t>::max() || parent > std::numeric_limits<std::uint32_t>::max())
             throw std::runtime_error("Process identifier exceeds 32 bits");
         if (raw.KernelTime.QuadPart < 0 || raw.UserTime.QuadPart < 0 || raw.CreateTime.QuadPart < 0
-            || raw.ReadTransferCount.QuadPart < 0 || raw.WriteTransferCount.QuadPart < 0)
+            || raw.ReadTransferCount.QuadPart < 0 || raw.WriteTransferCount.QuadPart < 0 || raw.ReadOperationCount.QuadPart < 0
+            || raw.WriteOperationCount.QuadPart < 0 || raw.OtherOperationCount.QuadPart < 0)
             throw std::runtime_error("Negative process counter");
 
         ProcessRecord record;
@@ -64,7 +65,10 @@ std::vector<ProcessRecord> parseProcesses(std::span<const std::byte> buffer, Boo
             static_cast<std::uint64_t>(raw.UserTime.QuadPart),
             static_cast<std::uint64_t>(raw.ReadTransferCount.QuadPart),
             static_cast<std::uint64_t>(raw.WriteTransferCount.QuadPart), raw.WorkingSetSize,
-            raw.PrivatePageCount, raw.NumberOfThreads, raw.HandleCount};
+            raw.PrivatePageCount, raw.NumberOfThreads, raw.HandleCount, 0, raw.WorkingSetPrivateSize, raw.PeakWorkingSetSize,
+            raw.QuotaPagedPoolUsage, raw.QuotaNonPagedPoolUsage, static_cast<std::uint64_t>(raw.ReadOperationCount.QuadPart),
+            static_cast<std::uint64_t>(raw.WriteOperationCount.QuadPart), static_cast<std::uint64_t>(raw.OtherOperationCount.QuadPart),
+            raw.PageFaultCount, std::clamp<std::int32_t>(raw.BasePriority, 0, 31)};
         // A process counts as suspended only when it has threads and every one of them waits suspended.
         bool suspended = raw.NumberOfThreads != 0 && pid != 0;
         for (ULONG i = 0; suspended && i < raw.NumberOfThreads; ++i) {

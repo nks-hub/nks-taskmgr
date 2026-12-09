@@ -10,6 +10,7 @@ namespace NksTaskMgr.WinUI;
 public static partial class Display
 {
     public static string Number(double value, string unit, int digits = 1) => value.ToString("N" + digits, Loc.Culture) + unit;
+    public static string Timestamp(DateTime value) => value.ToString(Loc.Language == "cs" ? "d. M. yyyy HH:mm:ss" : "G", Loc.Culture);
     public static string Metric(Metric value, string unit, double divisor = 1) => value.State == SampleState.Valid
         ? Number(value.Value / divisor, unit) : value.State switch {
             SampleState.First => Loc.T("První vzorek"), SampleState.Stale => Loc.T("Zastaralá data"),

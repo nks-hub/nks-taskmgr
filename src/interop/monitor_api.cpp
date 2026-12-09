@@ -16,6 +16,7 @@ struct NksFrame {
     std::wstring processError, resourceError;
     std::vector<NksProcess> processes;
     std::vector<NksProcessCreation> processCreation;
+    std::vector<NksProcessExtra> processExtra;
     std::vector<NksProcessor> processors;
     std::vector<NksResource> resources;
     std::vector<NksGpu> gpus;
@@ -76,6 +77,7 @@ static_assert(sizeof(NksSessionSum) == 16 && sizeof(NksSession) == 152 && sizeof
 static_assert(static_cast<unsigned>(nks::SessionState::init) == NKS_SESSION_INIT && static_cast<unsigned>(nks::SessionState::unknown) == NKS_SESSION_UNKNOWN);
 static_assert(static_cast<unsigned>(nks::SessionProtocol::rdp) == NKS_SESSION_RDP && static_cast<unsigned>(nks::SessionProtocol::unknown) == NKS_SESSION_PROTOCOL_UNKNOWN);
 static_assert(sizeof(NksProcessCreation) == 32 && sizeof(NksProcessCreationData) == 16 && sizeof(NksProcessIdentityData) == 40);
+static_assert(sizeof(NksProcessExtra) == 88 && sizeof(NksProcessExtraData) == 16);
 static_assert(sizeof(NksMeasurementMetadata) == 32 && offsetof(NksMeasurementMetadata, observed_at_ns) == 8);
 static_assert(sizeof(NksProcessChange) == 24 && sizeof(NksProcessChangesData) == 40 && sizeof(NksProcessLossData) == 8);
 static_assert(sizeof(NksProcessMeasurements) == 192 && sizeof(NksResourceMeasurements) == 240 && sizeof(NksMeasurementData) == 216);
@@ -110,6 +112,7 @@ void NksFrame::build()
         facts(memoryId, source.memoryFacts); facts(cpuId, source.cpuFacts); facts(boardId, source.boardFacts);
         processes.reserve(source.processes.size());
         processCreation.reserve(source.processes.size());
+        processExtra.reserve(source.processes.size());
         for (const auto& item : source.processes) {
             const auto& c = item.counters;
             processes.push_back({source.bootTime, item.identity.pid, item.parentPid, item.identity.generation,
@@ -118,6 +121,9 @@ void NksFrame::build()
                 metric(item.cpuPercent), metric(item.readIoBytesPerSecond), metric(item.writeIoBytesPerSecond), string(item.name)});
             processCreation.push_back({item.identity.pid, static_cast<uint32_t>(item.identity.generationKind), item.identity.generation,
                 item.created100ns, static_cast<uint32_t>(item.created100ns ? NKS_SAMPLE_VALID : NKS_SAMPLE_UNAVAILABLE), 0});
+            processExtra.push_back({item.identity.pid, static_cast<uint32_t>(item.identity.generationKind), item.identity.generation,
+                c.privateWorkingSetBytes, c.peakWorkingSetBytes, c.pagedPoolBytes, c.nonpagedPoolBytes, c.readOperations,
+                c.writeOperations, c.otherOperations, c.pageFaults, item.sessionId, c.basePriority, 0});
         }
         processors.reserve(source.processors.size());
         for (const auto& item : source.processors)
@@ -350,6 +356,13 @@ NksResult __cdecl nks_frame_get_process_creation_data(const NksFrame* frame, uin
     if (!frame || !result) return NKS_INVALID_ARGUMENT;
     if (size != sizeof(NksProcessCreationData)) return NKS_ABI_MISMATCH;
     *result = {frame->processCreation.data(), count(frame->processCreation.size()), 0};
+    return frame->processSnapshot ? NKS_OK : NKS_NO_DATA;
+}
+NksResult __cdecl nks_frame_get_process_extra_data(const NksFrame* frame, uint32_t size, NksProcessExtraData* result) noexcept
+{
+    if (!frame || !result) return NKS_INVALID_ARGUMENT;
+    if (size != sizeof(NksProcessExtraData)) return NKS_ABI_MISMATCH;
+    *result = {frame->processExtra.data(), count(frame->processExtra.size()), 0};
     return frame->processSnapshot ? NKS_OK : NKS_NO_DATA;
 }
 NksResult __cdecl nks_process_query_identity(void* process, uint32_t kind, uint32_t size, NksProcessIdentityData* result) noexcept

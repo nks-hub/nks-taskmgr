@@ -27,11 +27,13 @@ public sealed partial class ProcessTable : Grid
     {
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) });
         content.RowDefinitions.Add(new RowDefinition());
-        foreach (var column in Columns.Items) {
+        // ProcessColumns.Apply finds a heading by its id, so the cells are added in id order rather than display order.
+        foreach (var column in Columns.Items.OrderBy(column => column.Id)) {
             var cell = new Grid();
             var button = new Button {
                 Content = column.Title, FontSize = 11, FontFamily = UiTypography.Font, Height = 29, MinHeight = 0, Padding = new Thickness(0, 0, 12, 0),
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = column.Id == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = column.Id == 0 || ProcessColumns.IsText(column.Id) ? HorizontalAlignment.Left : HorizontalAlignment.Right,
                 Background = Display.Brush(0x1d252a), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(0), CanDrag = true, AllowDrop = true
             };
             AutomationProperties.SetAutomationId(button, "process-column-" + column.Id);
@@ -121,6 +123,8 @@ public sealed partial class ProcessTable : Grid
             if (column.Id is 5 or 6) help += " " + ProcessNetwork.IoHelp;
             if (column.Id == 7) help += " " + ProcessNetwork.Help;
             if (column.Id == 10) help += " " + Loc.T("Nejvytíženější engine GPU procesu, jak ho počítá Správce úloh Windows; bez čítačů GPU ve Windows ukazuje pomlčku.");
+            if (column.Id == 11) help += " " + Loc.T("Soukromá pracovní sada: paměť RAM, kterou proces nesdílí s jinými, jako sloupec Paměť ve Správci úloh Windows. Soukromá paměť je potvrzená velikost včetně stránek mimo RAM.");
+            if (column.Id >= ProcessColumns.FirstQueried) help += " " + Loc.T("Čte se na pozadí, jen když je sloupec zobrazený; u procesu, který Windows nedovolí otevřít, ukazuje pomlčku.");
             ToolTipService.SetToolTip(button, help);
         }
     }
@@ -136,9 +140,10 @@ public sealed partial class ProcessTable : Grid
 
 public sealed partial class ProcessRowGrid : Grid
 {
-    // The network, thread, handle and GPU cells are created here so the shared row template stays unchanged.
+    // The network, thread, handle, GPU and Details-tab cells are created here so the shared row template stays unchanged.
     private const int NetworkColumn = 7;
     private TextBlock? network, threads, handles, gpu;
+    private TextBlock[] extra = [];
     private ProcessSlot? slot;
     private ProcessRow? row;
     private ProcessColumns? columns;
@@ -205,7 +210,8 @@ public sealed partial class ProcessRowGrid : Grid
     }
     private void RowChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (string.IsNullOrEmpty(args.PropertyName) || args.PropertyName is nameof(ProcessRow.TableNetworkText) or nameof(ProcessRow.Threads) or nameof(ProcessRow.Handles) or nameof(ProcessRow.GpuText)) UpdateNetwork();
+        if (string.IsNullOrEmpty(args.PropertyName) || args.PropertyName is nameof(ProcessRow.TableNetworkText) or nameof(ProcessRow.Threads)
+            or nameof(ProcessRow.Handles) or nameof(ProcessRow.GpuText) or ProcessRow.ExtraColumnsProperty) UpdateNetwork();
     }
     private void UpdateNetwork()
     {
@@ -215,6 +221,10 @@ public sealed partial class ProcessRowGrid : Grid
         text = row?.ThreadsText ?? ""; if (threads!.Text != text) threads.Text = text;
         text = row?.HandlesText ?? ""; if (handles!.Text != text) handles.Text = text;
         text = row?.GpuText ?? ""; if (gpu!.Text != text) gpu.Text = text;
+        for (int i = 0; i < extra.Length; ++i) {
+            text = row?.ExtraText(ProcessColumns.FirstExtra + i) ?? "";
+            if (extra[i].Text != text) extra[i].Text = text;
+        }
     }
     private void Attach()
     {
@@ -229,13 +239,17 @@ public sealed partial class ProcessRowGrid : Grid
     private void Apply()
     {
         if (columns is null || Children.Count == 0) return;
-        if (network is null && Children.Count == NetworkColumn && columns.Items.Count == NetworkColumn + 4) {
-            TextBlock Cell() {
+        if (network is null && Children.Count == NetworkColumn && columns.Items.Count > ProcessColumns.FirstExtra) {
+            TextBlock Cell(bool text = false) {
+                // A text cell stretches so its right edge still meets the heading's; the text itself starts on the left.
                 var cell = new TextBlock { FontFamily = UiTypography.Font, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
-                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+                    HorizontalAlignment = text ? HorizontalAlignment.Stretch : HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
                 Children.Add(cell); return cell;
             }
-            network = Cell(); threads = Cell(); handles = Cell(); gpu = Cell(); BindNetwork();
+            network = Cell(); threads = Cell(); handles = Cell(); gpu = Cell();
+            extra = new TextBlock[columns.Items.Count - ProcessColumns.FirstExtra];
+            for (int i = 0; i < extra.Length; ++i) extra[i] = Cell(ProcessColumns.IsText(ProcessColumns.FirstExtra + i));
+            BindNetwork();
         }
         Width = columns.LayoutWidth;
         if (Children.Count != columns.Items.Count) {

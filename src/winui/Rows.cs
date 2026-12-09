@@ -110,6 +110,96 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
 
     public void SetCreatedTime(ulong value) => Created100ns = value;
 
+    /// <summary>Property name raised when any value of the columns from <see cref="ProcessColumns.FirstExtra"/> on changes.</summary>
+    internal const string ExtraColumnsProperty = "ExtraColumns";
+    internal ulong CpuTime100ns { get; private set; }
+    /// <summary>Details-tab counters of this generation; <see cref="ExtraKnown"/> is false when the frame did not carry them.</summary>
+    internal ProcessExtraInfo Extra { get; private set; }
+    internal bool ExtraKnown { get; private set; }
+    /// <summary>Facts read by <see cref="ProcessQueries"/>; null until its background pass reached this process.</summary>
+    internal ProcessFacts.Facts? Queried { get; private set; }
+    internal ProcessQueries.GuiObjects? GuiObjects { get; private set; }
+
+    internal bool SetExtra(in ProcessExtraInfo value, bool known, ulong cpuTime100ns, bool notify)
+    {
+        var old = Extra;
+        if (known == ExtraKnown && cpuTime100ns == CpuTime100ns && old.PrivateWorkingSetBytes == value.PrivateWorkingSetBytes
+            && old.PeakWorkingSetBytes == value.PeakWorkingSetBytes && old.PagedPoolBytes == value.PagedPoolBytes && old.NonpagedPoolBytes == value.NonpagedPoolBytes
+            && old.ReadOperations == value.ReadOperations && old.WriteOperations == value.WriteOperations && old.OtherOperations == value.OtherOperations
+            && old.PageFaults == value.PageFaults && old.SessionId == value.SessionId && old.BasePriority == value.BasePriority) return false;
+        Extra = value; ExtraKnown = known; CpuTime100ns = cpuTime100ns;
+        if (notify) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(ExtraColumnsProperty));
+        return true;
+    }
+
+    internal bool SetQueried(ProcessFacts.Facts? facts, ProcessQueries.GuiObjects? gui, bool notify)
+    {
+        if (ReferenceEquals(Queried, facts) && GuiObjects == gui) return false;
+        Queried = facts; GuiObjects = gui;
+        if (notify) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(ExtraColumnsProperty));
+        return true;
+    }
+
+    /// <summary>Cell text of a column from <see cref="ProcessColumns.FirstExtra"/> on: empty while a background read is pending, a dash when unavailable.</summary>
+    internal string ExtraText(int id)
+    {
+        if (id == 11) return Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : ExtraKnown ? Display.Number(Extra.PrivateWorkingSetBytes / 1048576d, " MiB") : "—";
+        if (Ended) return "";
+        if (id == 12) return CpuTimeText(CpuTime100ns);
+        if (id == 13) return Created100ns is > 0 and <= long.MaxValue ? Display.Timestamp(DateTime.FromFileTimeUtc((long)Created100ns).ToLocalTime()) : "—";
+        if (id >= ProcessColumns.FirstQueried) {
+            if (id >= 30) return GuiObjects is not { } gui ? "" : (id == 30 ? gui.Gdi : gui.User).ToString("N0", Loc.Culture);
+            if (Queried is not { } facts) return "";
+            string text = id switch {
+                23 => facts.User[(facts.User.LastIndexOf('\\') + 1)..], 24 => facts.CommandLine, 25 => facts.Path ?? "",
+                26 => facts.Path is null ? "" : facts.Description.Length > 0 ? facts.Description : Name,
+                27 => facts.Machine switch {
+                    0x014c => Loc.T("32bitová"), 0x8664 => ProcessFacts.NativeMachine == 0xaa64 ? Loc.T("x64, emulace") : Loc.T("64bitová"),
+                    0xaa64 => "ARM64", 0x01c4 => Loc.T("ARM, 32bitová"), _ => ""
+                },
+                28 => facts.Elevated switch { 0 => Loc.T("Ne"), 1 => Loc.T("Ano"), _ => "" },
+                _ => facts.Virtualization switch { 0 => Loc.T("Nepovoleno"), 1 => Loc.T("Zakázáno"), 2 => Loc.T("Povoleno"), _ => "" }
+            };
+            return text.Length > 0 ? text : "—";
+        }
+        if (!ExtraKnown) return "—";
+        var extra = Extra;
+        return id switch {
+            14 => extra.SessionId.ToString(CultureInfo.InvariantCulture),
+            15 => Display.Number(extra.PeakWorkingSetBytes / 1048576d, " MiB", 0),
+            16 => extra.PageFaults.ToString("N0", Loc.Culture),
+            17 => Display.Number(extra.PagedPoolBytes / 1024d, " KiB", 0),
+            18 => Display.Number(extra.NonpagedPoolBytes / 1024d, " KiB", 0),
+            19 => PriorityText(extra.BasePriority),
+            20 => extra.ReadOperations.ToString("N0", Loc.Culture),
+            21 => extra.WriteOperations.ToString("N0", Loc.Culture),
+            _ => extra.OtherOperations.ToString("N0", Loc.Culture)
+        };
+    }
+
+    /// <summary>Numeric sort key of a column from <see cref="ProcessColumns.FirstExtra"/> on; unknown values sort below every known one.</summary>
+    internal double ExtraSortValue(int id) => id switch {
+        12 => CpuTime100ns, 13 => Created100ns,
+        30 => GuiObjects?.Gdi ?? -1d, 31 => GuiObjects?.User ?? -1d,
+        _ when !ExtraKnown => -1,
+        11 => Extra.PrivateWorkingSetBytes, 14 => Extra.SessionId, 15 => Extra.PeakWorkingSetBytes, 16 => Extra.PageFaults,
+        17 => Extra.PagedPoolBytes, 18 => Extra.NonpagedPoolBytes, 19 => Extra.BasePriority, 20 => Extra.ReadOperations,
+        21 => Extra.WriteOperations, 22 => Extra.OtherOperations, _ => 0
+    };
+
+    /// <summary>Total user and kernel processor time as h:mm:ss, like the CPU time column of Task Manager's Details tab.</summary>
+    internal static string CpuTimeText(ulong value)
+    {
+        ulong seconds = value / 10_000_000;
+        return FormattableString.Invariant($"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}");
+    }
+
+    /// <summary>Priority class of a process base priority (KPRIORITY), with the number for values no class uses.</summary>
+    internal static string PriorityText(int value) => value switch {
+        4 => Loc.T("Nízká"), 6 => Loc.T("Podprůměrná"), 8 => Loc.T("Normální"), 10 => Loc.T("Nadprůměrná"),
+        13 => Loc.T("Vysoká"), 24 => Loc.T("Reálný čas"), _ => value.ToString(CultureInfo.InvariantCulture)
+    };
+
     public void SetTree(int depth, bool children, bool collapsed)
     {
         if (Depth == depth && HasChildren == children && Collapsed == collapsed) return;

@@ -9,29 +9,48 @@ public sealed partial class ProcessSlot
     public Action<ProcessRow>? ToggleBranch { get; internal set; }
 }
 
-public sealed class ProcessColumn(int id, string title, double width, double minimum)
+public sealed class ProcessColumn(int id, string title, double width, double minimum, bool visible = true)
 {
     public int Id { get; } = id;
     public string Title { get; } = title;
     public double Width { get; internal set; } = width;
     public double Minimum { get; } = minimum;
-    public bool Visible { get; internal set; } = true;
+    public bool Visible { get; internal set; } = visible;
+    internal double DefaultWidth { get; } = width;
+    internal bool DefaultVisible { get; } = visible;
 }
 
 public sealed class ProcessColumns
 {
+    /// <summary>Ids from here on are the Details-tab columns, drawn by <see cref="ProcessRowGrid"/> and filled by <see cref="ProcessRow.ExtraText"/>.</summary>
+    internal const int FirstExtra = 11;
+    /// <summary>The first column whose values are read per process off the UI thread by <see cref="ProcessQueries"/>.</summary>
+    internal const int FirstQueried = 23;
+    /// <summary>Columns with free text, aligned to the left and sorted by text.</summary>
+    internal static bool IsText(int id) => id is >= FirstQueried and <= 29;
+    // Offered in the Sloupce menu; optional ones stay hidden by default so the default window keeps its width.
     private readonly List<ProcessColumn> columns = [
-        new(0, Loc.T("Proces"), 220, 200), new(1, "PID", 66, 56), new(2, "CPU", 72, 64),
+        new(0, Loc.T("Proces"), 220, 200), new(1, "PID", 66, 56), new(2, "CPU", 72, 64), new(11, Loc.T("Paměť"), 96, 80),
         new(3, Loc.T("Pracovní sada"), 110, 96), new(4, Loc.T("Soukromá paměť"), 118, 104),
         new(5, Loc.T("Čtení I/O"), 96, 84), new(6, Loc.T("Zápis I/O"), 96, 84), new(7, Loc.T("Síť"), 96, 84),
-        // Offered in the Sloupce menu; hidden by default so the default window keeps its width.
-        new(8, Loc.T("Vlákna"), 80, 64) { Visible = false }, new(9, Loc.T("Popisovače"), 100, 80) { Visible = false },
-        new(10, "GPU", 70, 60)
+        new(8, Loc.T("Vlákna"), 80, 64, false), new(9, Loc.T("Popisovače"), 100, 80, false), new(10, "GPU", 70, 60),
+        new(12, Loc.T("Čas CPU"), 86, 70, false), new(13, Loc.T("Čas spuštění"), 150, 110, false),
+        new(14, Loc.T("ID relace"), 76, 64, false), new(15, Loc.T("Špička pracovní sady"), 140, 120, false),
+        new(16, Loc.T("Výpadky stránek"), 120, 100, false), new(17, Loc.T("Stránkovaný fond"), 124, 108, false),
+        new(18, Loc.T("Nestránkovaný fond"), 136, 120, false), new(19, Loc.T("Základní priorita"), 120, 104, false),
+        new(20, Loc.T("Operace čtení"), 112, 96, false), new(21, Loc.T("Operace zápisu"), 116, 100, false),
+        new(22, Loc.T("Ostatní operace"), 120, 104, false), new(23, Loc.T("Uživatel"), 120, 80, false),
+        new(24, Loc.T("Příkazový řádek"), 300, 120, false), new(25, Loc.T("Cesta"), 260, 80, false),
+        new(26, Loc.T("Popis"), 200, 80, false), new(27, Loc.T("Platforma"), 90, 76, false),
+        new(28, Loc.T("Zvýšená práva"), 108, 100, false), new(29, Loc.T("Virtualizace UAC"), 124, 112, false),
+        new(30, Loc.T("Objekty GDI"), 100, 88, false), new(31, Loc.T("Objekty USER"), 108, 96, false)
     ];
-    private static readonly double[] DefaultWidths = [220, 66, 72, 110, 118, 96, 96, 96, 80, 100, 70];
+    private readonly int[] defaultOrder;
     private static readonly double[] TenColumnDefaults = [260, 70, 86, 120, 126, 108, 108, 104, 80, 100];
-    private static bool DefaultVisible(int id) => id is < 8 or 10;
     private bool fillName = true;
+
+    public ProcessColumns() => defaultOrder = columns.Select(column => column.Id).ToArray();
+    private int DefaultPosition(int id) => Array.IndexOf(defaultOrder, id);
     private double viewport;
     public IReadOnlyList<ProcessColumn> Items => columns;
     public double MinimumWidth => columns.Where(column => column.Visible).Sum(column => column.Width) + 32;
@@ -92,8 +111,8 @@ public sealed class ProcessColumns
 
     public void Reset()
     {
-        columns.Sort((a, b) => a.Id.CompareTo(b.Id));
-        foreach (var column in columns) { column.Width = DefaultWidths[column.Id]; column.Visible = DefaultVisible(column.Id); }
+        columns.Sort((a, b) => DefaultPosition(a.Id).CompareTo(DefaultPosition(b.Id)));
+        foreach (var column in columns) { column.Width = column.DefaultWidth; column.Visible = column.DefaultVisible; }
         fillName = true; NotifyChanged();
     }
 
@@ -106,8 +125,8 @@ public sealed class ProcessColumns
     {
         var parts = text.Split(';');
         var items = parts[0].Split(',');
-        // A layout saved before the GPU column existed lists ten columns; the new one is added at the end.
-        if (items.Length != columns.Count && items.Length != 10) return false;
+        // A layout saved before newer columns existed lists fewer of them (ten before GPU, eleven before Paměť and the Details columns).
+        if (items.Length < 10 || items.Length > columns.Count) return false;
         var parsed = new List<(int Id, double Width, bool Visible)>();
         foreach (string item in items) {
             var fields = item.Split(':');
@@ -118,11 +137,14 @@ public sealed class ProcessColumns
         }
         if (!parsed.Select(item => item.Id).Order().SequenceEqual(Enumerable.Range(0, items.Length))) return false;
         // Widths left at the old defaults take the narrower new ones, so the added column fits the window they were saved for.
+        var byId = columns.ToDictionary(column => column.Id);
         if (items.Length == 10)
             for (int i = 0; i < parsed.Count; ++i)
-                if (parsed[i].Width == TenColumnDefaults[parsed[i].Id]) parsed[i] = (parsed[i].Id, DefaultWidths[parsed[i].Id], parsed[i].Visible);
-        for (int id = items.Length; id < columns.Count; ++id) parsed.Add((id, DefaultWidths[id], DefaultVisible(id)));
-        var byId = columns.ToDictionary(column => column.Id);
+                if (parsed[i].Width == TenColumnDefaults[parsed[i].Id]) parsed[i] = (parsed[i].Id, byId[parsed[i].Id].DefaultWidth, parsed[i].Visible);
+        // New columns go to the end of a rearranged layout; an order nobody changed gets them at their default places.
+        bool defaultOrder = parsed.Select(item => item.Id).SequenceEqual(Enumerable.Range(0, items.Length));
+        for (int id = items.Length; id < columns.Count; ++id) parsed.Add((id, byId[id].DefaultWidth, byId[id].DefaultVisible));
+        if (defaultOrder && items.Length < columns.Count) parsed.Sort((a, b) => DefaultPosition(a.Id).CompareTo(DefaultPosition(b.Id)));
         columns.Clear();
         foreach (var (id, width, visible) in parsed) {
             var column = byId[id];

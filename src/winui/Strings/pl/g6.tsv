@@ -205,3 +205,25 @@ Pohotovostní	W gotowości
 Typ	Typ
 Formátovaná kapacita	Pojemność sformatowana
 Systémový disk	Dysk systemowy
+32bitová	32-bitowa
+64bitová	64-bitowa
+ARM, 32bitová	ARM, 32-bitowa
+x64, emulace	x64, emulacja
+ID relace	Identyfikator sesji
+Nepovoleno	Niedozwolone
+Objekty GDI	Obiekty GDI
+Objekty USER	Obiekty USER
+Operace čtení	Operacje odczytu
+Operace zápisu	Operacje zapisu
+Ostatní operace	Inne operacje
+Platforma	Platforma
+Popis	Opis
+Reálný čas	Czas rzeczywisty
+Virtualizace UAC	Wirtualizacja UAC
+Výpadky stránek	Błędy stron
+Zvýšená práva	Podwyższone uprawnienia
+Základní priorita	Priorytet podstawowy
+Čas spuštění	Czas uruchomienia
+Špička pracovní sady	Szczytowy zestaw roboczy
+Soukromá pracovní sada: paměť RAM, kterou proces nesdílí s jinými, jako sloupec Paměť ve Správci úloh Windows. Soukromá paměť je potvrzená velikost včetně stránek mimo RAM.	Prywatny zestaw roboczy: pamięć RAM, której proces nie współdzieli z innymi, jak kolumna Pamięć w Menedżerze zadań Windows. Pamięć prywatna to rozmiar zatwierdzenia wraz ze stronami poza RAM.
+Čte se na pozadí, jen když je sloupec zobrazený; u procesu, který Windows nedovolí otevřít, ukazuje pomlčku.	Odczytywane w tle tylko wtedy, gdy kolumna jest widoczna; dla procesu, którego Windows nie pozwala otworzyć, pokazuje kreskę.

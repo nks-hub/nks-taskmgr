@@ -121,7 +121,8 @@ public static partial class WinUiChecks
 
         string[] expected = [current.Name + current.StatusSuffix,
             current.PidText, current.CpuText, current.WorkingText, current.PrivateText, current.ReadText, current.WriteText, current.NetworkText,
-            current.ThreadsText, current.HandlesText, current.GpuText];
+            current.ThreadsText, current.HandlesText, current.GpuText,
+            .. Enumerable.Range(ProcessColumns.FirstExtra, table.Columns.Items.Count - ProcessColumns.FirstExtra).Select(current.ExtraText)];
         bool payload = canonicalRef && ReferenceEquals(name.Slot, target.Slot) && ReferenceEquals(name.Row, current)
             && ReferenceEquals(row.Columns, table.Columns) && ReferenceEquals(target.Slot.Columns, table.Columns);
         foreach (var column in table.Columns.Items) {

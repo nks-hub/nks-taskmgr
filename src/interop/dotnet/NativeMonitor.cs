@@ -76,6 +76,26 @@ public unsafe struct ProcessCreationData
     public uint ProcessCount, Reserved;
 }
 
+/// <summary>Details-tab counters from the same process snapshot, parallel to <see cref="ProcessData.Processes"/>.</summary>
+[StructLayout(LayoutKind.Sequential, Pack = 8)]
+public struct ProcessExtraInfo
+{
+    public uint Pid;
+    public GenerationKind Kind;
+    public ulong Generation;
+    public ulong PrivateWorkingSetBytes, PeakWorkingSetBytes, PagedPoolBytes, NonpagedPoolBytes;
+    public ulong ReadOperations, WriteOperations, OtherOperations;
+    public uint PageFaults, SessionId;
+    public int BasePriority, Reserved;
+}
+
+[StructLayout(LayoutKind.Sequential, Pack = 8)]
+public unsafe struct ProcessExtraData
+{
+    public ProcessExtraInfo* Processes;
+    public uint ProcessCount, Reserved;
+}
+
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
 public struct ProcessIdentityInfo
 {
@@ -356,6 +376,17 @@ public sealed partial class NativeFrame : SafeHandleZeroOrMinusOneIsInvalid
         });
     }
 
+    public unsafe void ReadProcessExtra(Action<ProcessExtraData> visitor)
+    {
+        ArgumentNullException.ThrowIfNull(visitor);
+        Use(pointer => {
+            var status = NativeMethods.GetProcessExtraData(pointer, (uint)sizeof(ProcessExtraData), out var data);
+            if (status == NativeResult.NoData) return;
+            NativeMonitor.Check(status);
+            visitor(data);
+        });
+    }
+
     private void Use(Action<nint> action)
     {
         bool added = false;
@@ -400,6 +431,8 @@ internal static partial class NativeMethods
     internal static partial NativeResult GetBootData(nint frame, uint dataSize, out BootIdentityInfo data);
     [LibraryImport(Library, EntryPoint = "nks_frame_get_process_creation_data")]
     internal static partial NativeResult GetProcessCreationData(nint frame, uint dataSize, out ProcessCreationData data);
+    [LibraryImport(Library, EntryPoint = "nks_frame_get_process_extra_data")]
+    internal static partial NativeResult GetProcessExtraData(nint frame, uint dataSize, out ProcessExtraData data);
     [LibraryImport(Library, EntryPoint = "nks_frame_get_session_data")]
     internal static partial NativeResult GetSessionData(nint frame, uint dataSize, out SessionData data);
     [LibraryImport(Library, EntryPoint = "nks_sessions_invalidate")]

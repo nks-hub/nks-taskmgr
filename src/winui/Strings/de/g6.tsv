@@ -205,3 +205,25 @@ Pohotovostní	Standby
 Typ	Typ
 Formátovaná kapacita	Formatierte Kapazität
 Systémový disk	Systemdatenträger
+32bitová	32-Bit
+64bitová	64-Bit
+ARM, 32bitová	ARM, 32-Bit
+x64, emulace	x64, emuliert
+ID relace	Sitzungs-ID
+Nepovoleno	Nicht zulässig
+Objekty GDI	GDI-Objekte
+Objekty USER	USER-Objekte
+Operace čtení	E/A-Lesevorgänge
+Operace zápisu	E/A-Schreibvorgänge
+Ostatní operace	Andere E/A-Vorgänge
+Platforma	Plattform
+Popis	Beschreibung
+Reálný čas	Echtzeit
+Virtualizace UAC	UAC-Virtualisierung
+Výpadky stránek	Seitenfehler
+Zvýšená práva	Erhöht
+Základní priorita	Basispriorität
+Čas spuštění	Startzeit
+Špička pracovní sady	Arbeitssatz (Spitze)
+Soukromá pracovní sada: paměť RAM, kterou proces nesdílí s jinými, jako sloupec Paměť ve Správci úloh Windows. Soukromá paměť je potvrzená velikost včetně stránek mimo RAM.	Privater Arbeitssatz: RAM, den der Prozess nicht mit anderen teilt, wie die Spalte Arbeitsspeicher im Windows Task-Manager. Privater Speicher ist die zugesicherte Größe einschließlich Seiten außerhalb des RAM.
+Čte se na pozadí, jen když je sloupec zobrazený; u procesu, který Windows nedovolí otevřít, ukazuje pomlčku.	Wird nur im Hintergrund gelesen, solange die Spalte sichtbar ist; ein Prozess, den Windows nicht öffnen lässt, zeigt einen Strich.

@@ -197,6 +197,22 @@ typedef struct NksProcessCreationData {
     uint32_t process_count, reserved;
 } NksProcessCreationData;
 
+// Counters of the Details tab from the same SystemProcessInformation pass, parallel to NksProcessData.processes.
+// base_priority is the KPRIORITY of the process (4 idle, 6 below normal, 8 normal, 10 above normal, 13 high, 24 realtime class).
+typedef struct NksProcessExtra {
+    uint32_t pid, generation_kind;
+    uint64_t generation;
+    uint64_t private_working_set_bytes, peak_working_set_bytes, paged_pool_bytes, nonpaged_pool_bytes;
+    uint64_t read_operations, write_operations, other_operations;
+    uint32_t page_faults, session_id;
+    int32_t base_priority, reserved;
+} NksProcessExtra;
+
+typedef struct NksProcessExtraData {
+    const NksProcessExtra* processes;
+    uint32_t process_count, reserved;
+} NksProcessExtraData;
+
 typedef struct NksProcessIdentityData {
     uint64_t boot_low, boot_high;
     uint32_t pid, generation_kind;
@@ -245,6 +261,7 @@ NKS_MONITOR_API NksResult __cdecl nks_frame_get_network_transfer_data(const NksF
 NKS_MONITOR_API NksResult __cdecl nks_frame_get_boot_data(const NksFrame* frame, uint32_t data_size, NksBootData* result) NKS_NOEXCEPT;
 // Creation times are independent of generation_kind. A missing time has state UNAVAILABLE and value zero.
 NKS_MONITOR_API NksResult __cdecl nks_frame_get_process_creation_data(const NksFrame* frame, uint32_t data_size, NksProcessCreationData* result) NKS_NOEXCEPT;
+NKS_MONITOR_API NksResult __cdecl nks_frame_get_process_extra_data(const NksFrame* frame, uint32_t data_size, NksProcessExtraData* result) NKS_NOEXCEPT;
 // Builds the session list on the first call for a frame from a process-wide WTS cache; the idle process (PID 0) is not part
 // of any session sum. Sessions without a logged-on user (session 0, listeners) and their processes are left out.
 NKS_MONITOR_API NksResult __cdecl nks_frame_get_session_data(const NksFrame* frame, uint32_t data_size, NksSessionData* result) NKS_NOEXCEPT;

@@ -9,11 +9,8 @@ bool metricEqual(const Metric<double>& left, const Metric<double>& right) {
     return left.value == right.value && left.state == right.state && left.source == right.source;
 }
 bool equal(const ProcessRecord& left, const ProcessRecord& right) {
-    const auto& a = left.counters; const auto& b = right.counters;
     return left.identity == right.identity && left.parentPid == right.parentPid && left.name == right.name
-        && left.created100ns == right.created100ns && left.sessionId == right.sessionId && a.kernel100ns == b.kernel100ns && a.user100ns == b.user100ns
-        && a.readIoBytes == b.readIoBytes && a.writeIoBytes == b.writeIoBytes && a.workingSetBytes == b.workingSetBytes
-        && a.privateBytes == b.privateBytes && a.threads == b.threads && a.handles == b.handles && a.flags == b.flags
+        && left.created100ns == right.created100ns && left.sessionId == right.sessionId && left.counters == right.counters
         && metricEqual(left.cpuPercent, right.cpuPercent) && metricEqual(left.readIoBytesPerSecond, right.readIoBytesPerSecond)
         && metricEqual(left.writeIoBytesPerSecond, right.writeIoBytesPerSecond);
 }
