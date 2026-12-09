@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
 using namespace nks;
@@ -62,6 +63,19 @@ ProcessTrafficSample publish(Fixture& fixture)
 {
     fixture.traffic.diskInitiated(init(), fixture.identities); fixture.traffic.observe(completion(), fixture.identities);
     const auto row = single(fixture.traffic.read(arrival + delay + 1000, fixture.identities)); issuing(row); return row;
+}
+// Every changed sample, across as many frames as their count needs.
+std::vector<ProcessTrafficSample> readAll(Fixture& fixture, std::int64_t now)
+{
+    std::vector<ProcessTrafficSample> rows;
+    for (auto batch = fixture.traffic.read(now, fixture.identities); !batch.samples.empty(); batch = fixture.traffic.read(now, fixture.identities))
+        rows.insert(rows.end(), batch.samples.begin(), batch.samples.end());
+    return rows;
+}
+const ProcessTrafficSample& withBytes(const std::vector<ProcessTrafficSample>& rows, std::uint64_t bytes)
+{
+    const auto found = std::find_if(rows.begin(), rows.end(), [&](const auto& row) { return row.observedBytes == bytes; });
+    require(found != rows.end(), "Expected traffic sample is missing"); return *found;
 }
 void ownerAtInitiation()
 {
@@ -239,8 +253,9 @@ void evidenceLimit()
     Fixture f; const auto before = publish(f);
     for (std::size_t i = 0; i <= ProcessTrafficStore::maximumDiskEvidence; ++i)
         f.traffic.diskInitiated(init(10000 + i, 100), f.identities);
-    revoked(before, single(f.traffic.read(arrival + delay + 2000, f.identities)));
-    require(f.traffic.info.pendingDropped && eventBudgetUsed.load() <= eventBudgetLimit, "Open IRPs exceeded fixed/shared budget limits");
+    require(f.traffic.read(arrival + delay + 2000, f.identities).samples.empty() && f.traffic.info.attributionEpoch == before.attributionEpoch
+        && f.traffic.info.pendingDropped == 1 && eventBudgetUsed.load() <= eventBudgetLimit,
+        "Open IRPs over the evidence cap revoked attribution or exceeded the shared budget");
 }
 void identityEviction()
 {
@@ -248,29 +263,51 @@ void identityEviction()
     for (std::uint32_t i = 0; i <= EventIdentityIndex::maximumProcesses; ++i) store.push(start(1000 + i, 20000 + i, 1000 + i));
     revoked(before, single(store.read().traffic));
 }
+// One window, one sample per disk: maximumSamples operations of pid 10 after the first published one.
+void fillHistory(Fixture& f, std::int64_t observed)
+{
+    for (std::uint32_t i = 1; i <= ProcessTrafficStore::maximumSamples; ++i) {
+        f.traffic.diskInitiated(init(10000 + i, 100 + 2 * std::int64_t{i}, 100, ProcessTrafficDirection::read, observed), f.identities);
+        auto done = completion(10000 + i, 101 + 2 * std::int64_t{i}, 128, ProcessTrafficDirection::read, observed); done.device = i;
+        f.traffic.observe(done, f.identities);
+    }
+}
 void sampleEviction()
 {
-    Fixture f; const auto before = publish(f);
-    for (std::size_t i = 1; i <= ProcessTrafficStore::maximumSamples; ++i) {
-        const auto qpc = static_cast<std::int64_t>(i * 100);
-        f.traffic.diskInitiated(init(10000 + i, qpc + 10), f.identities);
-        f.traffic.observe(completion(10000 + i, qpc + 30), f.identities);
-    }
-    const auto batch = f.traffic.read(arrival + delay + 2000, f.identities);
-    const auto found = std::find_if(batch.samples.begin(), batch.samples.end(), [&](const auto& row) { return row.sampleId == before.sampleId; });
-    require(found != batch.samples.end(), "History pressure erased a published owner's revocation"); revoked(before, *found);
+    Fixture f; f.traffic.initialize(1000000); const auto before = publish(f);
+    fillHistory(f, arrival + 1000);
+    const auto full = readAll(f, arrival + 2 * delay);
+    require(full.size() == ProcessTrafficStore::maximumSamples - 1 && f.traffic.info.attributionEpoch == before.attributionEpoch
+        && !f.traffic.info.evictedSamples && f.traffic.info.pendingDropped == 1,
+        "History pressure from revocable windows reset attribution instead of losing the one new sample");
+    f.traffic.diskInitiated(init(50000, 20'000'010, 100, ProcessTrafficDirection::read, arrival + 3 * delay), f.identities);
+    f.traffic.observe(completion(50000, 20'000'030, 64, ProcessTrafficDirection::read, arrival + 3 * delay), f.identities);
+    issuing(withBytes(readAll(f, arrival + 4 * delay), 64));
+    require(f.traffic.info.attributionEpoch == before.attributionEpoch && f.traffic.info.evictedSamples == 1,
+        "A settled window did not make room for new traffic");
+    Fixture g; g.traffic.initialize(1000000); const auto published = publish(g); g.traffic.invalidate(false);
+    fillHistory(g, arrival + 1000);
+    const auto batch = g.traffic.read(arrival + 2 * delay, g.identities);
+    const auto found = std::find_if(batch.samples.begin(), batch.samples.end(), [&](const auto& row) { return row.sampleId == published.sampleId; });
+    require(found != batch.samples.end(), "History pressure erased a published owner's revocation"); revoked(published, *found);
 }
 void allocationFailure()
 {
     Fixture f; const auto before = publish(f);
+    f.traffic.observe(completion(1000, 40, 32), f.identities);
     {
         const auto available = eventBudgetLimit - eventBudgetUsed.load();
         require(available > 64, "No allocator headroom for controlled failure");
         EventVector<std::byte> filler(available - 64);
-        f.traffic.diskInitiated(init(2000, 50), f.identities);
+        f.traffic.drain(arrival + 2 * delay, f.identities);
+        f.traffic.diskInitiated(init(2000, 50, 100, ProcessTrafficDirection::read, arrival + 2 * delay), f.identities);
         require(eventBudgetUsed.load() <= eventBudgetLimit, "Shared allocator exceeded 8 MiB");
     }
-    revoked(before, single(f.traffic.read(arrival + delay + 2000, f.identities)));
+    f.traffic.observe(completion(2000, 60, 64, ProcessTrafficDirection::read, arrival + 2 * delay), f.identities);
+    const auto row = single(f.traffic.read(arrival + 3 * delay, f.identities));
+    require(f.traffic.info.attributionEpoch == before.attributionEpoch && f.traffic.info.pendingDropped == 2
+        && row.attribution == ProcessTrafficAttribution::unknown && row.observedBytes == 64,
+        "A full budget reset attribution or gave an owner to the completion of an INIT it could not hold");
 }
 ProcessTrafficObservation tcp(std::uint32_t pid, std::int64_t qpc, std::uint32_t bytes = 100, std::int64_t observed = arrival)
 {
@@ -441,6 +478,56 @@ void networkSettledEviction()
     require(!batch.samples.empty() && std::all_of(batch.samples.begin(), batch.samples.end(), [](const auto& row) {
         return row.attribution == ProcessTrafficAttribution::direct; }), "Eviction dropped direct ownership");
 }
+// Heavy disk I/O fills the queue and the evidence within one reorder delay. Only the overflowing events lose their owner and
+// network entries keep their share; a dropped completion still closes its IRP, so neither its own INIT nor a late one pairs
+// with the IRP's next completion, even after the closed-IRP set is full.
+void overflowKeepsAttribution()
+{
+    Fixture f; f.traffic.initialize(1000000); const auto before = publish(f);
+    constexpr std::uint32_t closedBefore = 1024, orphans = 2048, queued = ProcessTrafficStore::maximumDiskPending - 1;
+    for (std::uint32_t i = 0; i < closedBefore; ++i) {
+        f.traffic.diskInitiated(init(500000 + i, 40 + 2 * std::int64_t{i}, 100, ProcessTrafficDirection::read, arrival + 1000), f.identities);
+        auto done = completion(500000 + i, 41 + 2 * std::int64_t{i}, 1, ProcessTrafficDirection::read, arrival + 1000); done.device = 3;
+        f.traffic.observe(done, f.identities);
+    }
+    issuing(withBytes(readAll(f, arrival + 1000 + delay), closedBefore));
+    const auto at = arrival + 2 * delay;
+    for (std::uint32_t i = 0; i < orphans; ++i)
+        f.traffic.diskInitiated(init(900000 + i, 5000 + std::int64_t{i}, 200, ProcessTrafficDirection::read, at), f.identities);
+    for (std::uint32_t i = 0; i < queued; ++i) {
+        f.traffic.diskInitiated(init(10000 + i, 10000 + 3 * std::int64_t{i}, 200, ProcessTrafficDirection::read, at), f.identities);
+        f.traffic.observe(completion(10000 + i, 10001 + 3 * std::int64_t{i}, 1, ProcessTrafficDirection::read, at), f.identities);
+    }
+    constexpr std::int64_t edge = 10000 + 3 * std::int64_t{queued};
+    f.traffic.diskInitiated(init(1, edge, 200, ProcessTrafficDirection::read, at), f.identities);
+    f.traffic.observe(completion(2, edge + 1, 5, ProcessTrafficDirection::read, at), f.identities);
+    require(f.traffic.info.pendingDropped == 0, "The queue or the evidence overflowed before its limit");
+    // Full evidence drops IRP 1's completion; the full disk share of the queue then drops IRP 4's.
+    f.traffic.observe(completion(1, edge + 5, 1000, ProcessTrafficDirection::read, at), f.identities);
+    f.traffic.observe(completion(4, edge + 6, 4444, ProcessTrafficDirection::read, at), f.identities);
+    f.traffic.observe(tcp(10, edge + 2, 300, at), f.identities);
+    const auto flood = readAll(f, at + delay);
+    require(f.traffic.info.attributionEpoch == before.attributionEpoch && !f.traffic.info.identityConflicts && f.traffic.info.pendingDropped == 2,
+        "Overflow reset everyone's attribution instead of losing only the overflowing events");
+    const auto& owned = withBytes(flood, queued);
+    issuing(owned, 20); require(owned.operations == queued, "Queued operations lost their owner during the overflow");
+    const auto& sent = withBytes(flood, 300);
+    require(sent.source == ProcessTrafficSource::tcp && sent.attribution == ProcessTrafficAttribution::direct && sent.pid == 10,
+        "A disk storm took the network entries' place in the queue");
+    require(withBytes(flood, 5).attribution == ProcessTrafficAttribution::unknown && std::none_of(flood.begin(), flood.end(), [](const auto& row) {
+        return row.observedBytes == 1000 || row.observedBytes == 4444; }), "An overflowing event was counted");
+    // A late INIT of the dropped operation, after everything older committed and the full closed-IRP set evicted entries.
+    f.traffic.diskInitiated(init(1, edge + 3, 200, ProcessTrafficDirection::read, at + delay), f.identities);
+    // The next commit covers IRP 1's dropped completion, so the full closed-IRP set may now forget it.
+    auto other = completion(3, edge + 11, 64, ProcessTrafficDirection::read, at + delay); other.device = 1;
+    f.traffic.diskInitiated(init(3, edge + 10, 100, ProcessTrafficDirection::read, at + delay), f.identities); f.traffic.observe(other, f.identities);
+    issuing(withBytes(readAll(f, at + 2 * delay), 64));
+    auto reused = completion(1, edge + 20, 777, ProcessTrafficDirection::read, at + 2 * delay); reused.device = 2;
+    f.traffic.observe(reused, f.identities);
+    require(withBytes(readAll(f, at + 3 * delay), 777).attribution == ProcessTrafficAttribution::unknown
+        && f.traffic.info.attributionEpoch == before.attributionEpoch && !f.traffic.info.identityConflicts,
+        "A reused IRP took the INIT of a dropped operation");
+}
 void identityChurn()
 {
     ProcessEventStore store; const auto before = publish(store);
@@ -554,7 +641,8 @@ int main(int argc, char** argv)
         run("network burst coalesced", networkBurstCoalesced); run("interleaved bursts coalesced", networkInterleavedBurstsCoalesced);
         run("network before start", networkBeforeStart); run("network reset floor", networkResetFloor);
         run("network loss gap", networkLossGap); run("network out-of-order", networkOutOfOrder);
-        run("network settled eviction", networkSettledEviction); run("identity churn", identityChurn);
+        run("network settled eviction", networkSettledEviction); run("overflow keeps attribution", overflowKeepsAttribution);
+        run("identity churn", identityChurn);
         run("exited lifetime cleanup", exitedLifetimeCleanup); run("stale INIT expiry", staleInitiationExpiry);
         run("separate disks", separateDisks); run("adopted thread", adoptedThread);
         require(eventBudgetUsed.load() == 0, "Traffic tests retained shared-budget allocations");
