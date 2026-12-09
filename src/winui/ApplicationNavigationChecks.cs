@@ -9,7 +9,12 @@ namespace NksTaskMgr.WinUI;
 
 public sealed partial class MainWindow
 {
-    private async Task CheckApplicationNavigationAsync()
+    /// <summary>What the user sees of the Applications table: sort, selection and the scroll position as the first visible line.</summary>
+    private sealed record AppTableState(int SortColumn, bool Descending, string[] Headers, ProcessKey? SelectedGroup, ProcessKey? SelectedProcess,
+        string? SelectedLine, string? AnchorLine, double AnchorTop, double VerticalOffset, int Lines);
+
+    /// <summary>Runs <paramref name="body"/> over synthetic rows and application windows and puts the real model, view and navigation state back afterwards.</summary>
+    private async Task WithApplicationFixtureAsync(ProcessRow[] rows, ProcessApplicationInfo[] applications, Func<Task> body)
     {
         await NavigationRenderedAsync();
         var originalRows = model.Processes.ToArray();
@@ -21,19 +26,41 @@ public sealed partial class MainWindow
         var originalPendingRestore = pendingNavigationRestore;
         string? originalServiceQuery = servicesModel?.Query;
         double originalIoWidth = processTable.Columns.Items.Single(column => column.Id == 6).Width;
+        int originalSortColumn = appSortColumn; bool originalSortDescending = appSortDescending;
+        var originalExpanded = expandedApps.ToArray();
         var restoreInventory = model.Applications.PreserveNavigationInventory();
-        var rows = Enumerable.Range(0, 242).Select(index => NavigationProcess((uint)(900000 + index),
-            index is 0 or 121 ? 0u : index < 121 ? 900000u : 900121u, "Navigation " + index.ToString("D3")))
-            .Concat(Enumerable.Range(0, 28).Select(index => NavigationProcess((uint)(901000 + index), 0, "Navigation Group " + index.ToString("D2")))).ToArray();
         try {
             processTable.Columns.Resize(6, 500);
             model.ReplayForBenchmark(rows);
             model.ApplyApplications(new ProcessDetailsSnapshot(ProcessDetailsCommand.Applications, ProcessDetailsState.Ok, 0, 0,
-                ProcessArchitecture.X64, false, [], [], null, DateTimeOffset.UtcNow) {
-                Applications = new[] { NavigationApplication(rows[0], "Navigation Group Alpha"), NavigationApplication(rows[121], "Navigation Group Beta") }
-                    .Concat(rows.Skip(242).Select(row => NavigationApplication(row, row.Name))).ToArray()
-            });
-            ProcessNavigationState? lastProcesses = null, lastApplications = null;
+                ProcessArchitecture.X64, false, [], [], null, DateTimeOffset.UtcNow) { Applications = applications });
+            await body();
+        } finally {
+            CancelNavigationRestore(); restoreInventory();
+            model.ReplayForBenchmark(originalRows);
+            model.RestoreProcessNavigation(originalState.Mode, originalState.Query, originalState.SortColumn, originalState.Descending, originalState.Application, originalState.Collapsed);
+            processQuery = originalState.Query; SetNavigationSearchText(originalState.Query);
+            processTable.Columns.Resize(6, originalIoWidth);
+            servicesModel?.SetQuery(originalServiceQuery ?? "");
+            processNavigation = originalProcesses; applicationNavigation = originalApplications; pendingApplicationSelection = originalPending;
+            appSortColumn = originalSortColumn; appSortDescending = originalSortDescending;
+            expandedApps.Clear(); foreach (var key in originalExpanded) expandedApps.Add(key);
+            ShowView(originalView); RefreshProcesses(); RestoreProcessNavigation(originalPendingRestore ?? originalState);
+            await NavigationRenderedAsync();
+        }
+    }
+
+    private async Task CheckApplicationNavigationAsync()
+    {
+        var rows = Enumerable.Range(0, 242).Select(index => NavigationProcess((uint)(900000 + index),
+            index is 0 or 121 ? 0u : index < 121 ? 900000u : 900121u, "Navigation " + index.ToString("D3")))
+            .Concat(Enumerable.Range(0, 28).Select(index => NavigationProcess((uint)(901000 + index), 0, "Navigation Group " + index.ToString("D2")))).ToArray();
+        var applications = new[] { NavigationApplication(rows[0], "Navigation Group Alpha"), NavigationApplication(rows[121], "Navigation Group Beta") }
+            .Concat(rows.Skip(242).Select(row => NavigationApplication(row, row.Name))).ToArray();
+        await WithApplicationFixtureAsync(rows, applications, async () => {
+            ProcessNavigationState? lastProcesses = null, lastApplications = null; AppTableState? lastTable = null;
+            // Memory, largest first: Beta outweighs Alpha, the single-process groups follow by their own working sets.
+            ProcessKey[] memoryOrder = [rows[121].Key, rows[0].Key, .. rows.Skip(242).Reverse().Select(row => row.Key)];
             foreach (var mode in new[] { ProcessMode.All, ProcessMode.Active, ProcessMode.Tree }) {
                 CancelNavigationRestore(); processNavigation = applicationNavigation = null; pendingApplicationSelection = null;
                 string text = mode == ProcessMode.Tree ? "" : "Navigation";
@@ -44,68 +71,86 @@ public sealed partial class MainWindow
                 SelectNavigationRows(rows[5], rows[8]);
                 await ScrollNavigationAsync(model.VisibleProcesses[70], 20);
                 var processes = CaptureProcessNavigation();
-                NavigationRequire(processes.VerticalOffset > 0 && processes.Anchor is not null
-                    && processes.Anchor != processes.Primary, "Process navigation did not capture a distinct visible scroll anchor.");
+                NavigationRequire(processes.VerticalOffset > 0 && processes.Anchor is not null && processes.Anchor != processes.Primary,
+                    "Process navigation did not capture a distinct visible scroll anchor: " + Describe(processes));
 
+                appSortColumn = 0; appSortDescending = false; expandedApps.Clear();
                 new ButtonAutomationPeer(applicationNav).Invoke();
                 await NavigationRenderedAsync();
                 NavigationRequire(view == DesktopView.Applications && model.Mode == ProcessMode.Applications
-                    && processModeButtons.All(item => item.Button.Visibility == Visibility.Collapsed), "Application navigation did not use its standalone view.");
-                applicationChoice.SelectedItem = model.Applications.Visible.Single(group => group.Key == rows[121].Key);
+                    && processModeButtons.All(item => item.Button.Visibility == Visibility.Collapsed)
+                    && appsPane.Visibility == Visibility.Visible && processTable.Visibility == Visibility.Collapsed,
+                    $"Application navigation did not use its standalone view: view={view};mode={model.Mode};appsPane={appsPane.Visibility};processTable={processTable.Visibility}");
                 await SetNavigationQueryAsync("Navigation Group");
-                new ButtonAutomationPeer(NavigationSortButton(5)).Invoke(); model.Toggle(rows[0]); RefreshProcesses();
-                SelectNavigationRows(rows[126], rows[129]);
-                await ScrollNavigationAsync(model.VisibleProcesses[60]);
-                applicationGroups.ScrollIntoView(model.Applications.Visible[12], ScrollIntoViewAlignment.Leading);
-                applicationGroups.UpdateLayout(); await NavigationRenderedAsync();
-                var applications = CaptureProcessNavigation();
-                NavigationRequire(applications.VerticalOffset > 0 && applications.Anchor is not null
-                    && applications.Anchor != applications.Primary && applications.Primary != processes.Primary
-                    && applications.GroupAnchor is not null && applications.GroupOffset > 0,
-                    "Application navigation did not capture its own selection and anchor.");
-                NavigationRequire(Math.Abs(processes.VerticalOffset - applications.VerticalOffset) > 1
-                    && Math.Abs(processes.HorizontalOffset - applications.HorizontalOffset) > 1,
-                    "The navigation fixture needs distinct process/application vertical and horizontal offsets.");
-                CheckNavigationHeadings(applications, "application sort " + mode);
+                expandedApps.Add(rows[0].Key); expandedApps.Add(rows[121].Key); RefreshAppTable();
+                await SortApplicationTableAsync(3);
+                RequireApplicationGroups(memoryOrder, "memory sort " + mode);
+                var line = appProcessItems.GetValueOrDefault(rows[150].Key);
+                NavigationRequire(line is not null && appItems.Contains(line), "The expanded Beta group does not list its member in the table: " + DescribeAppTable(CaptureAppTable()));
+                appsList.SelectedItem = line; RefreshProcesses();
+                await NavigationRenderedAsync();
+                var lowerLine = appProcessItems.GetValueOrDefault(rows[225].Key);
+                NavigationRequire(lowerLine is not null && appItems.Contains(lowerLine), "The expanded Beta group does not list its last members in the table: " + DescribeAppTable(CaptureAppTable()));
+                appsList.ScrollIntoView(lowerLine!, ScrollIntoViewAlignment.Leading);
+                appsList.UpdateLayout(); await NavigationRenderedAsync();
+                var applicationsState = CaptureProcessNavigation();
+                var table = CaptureAppTable();
+                NavigationRequire(table.SelectedProcess == rows[150].Key && table.SelectedGroup == rows[121].Key && table.SelectedLine == LineId(line!)
+                    && table.VerticalOffset > 0 && table.AnchorLine is not null && table.AnchorLine != table.SelectedLine
+                    && table.SortColumn == 3 && table.Descending && table.Lines > appItems.Count(item => item.IsGroup) && applicationsState.Primary == rows[150].Key
+                    && applicationsState.Primary != processes.Primary,
+                    "Application table did not capture its own selection, sort and scroll anchor: " + DescribeAppTable(table) + "; " + Describe(applicationsState));
 
                 new ButtonAutomationPeer(processesNav).Invoke();
                 await NavigationRenderedAsync();
                 CheckNavigationState(processes, "process return " + mode);
-                NavigationRequire(view == DesktopView.Processes
-                    && processModeButtons.All(item => item.Button.Visibility == Visibility.Visible), "Process navigation retained application-only controls.");
+                NavigationRequire(view == DesktopView.Processes && processModeButtons.All(item => item.Button.Visibility == Visibility.Visible)
+                    && appsPane.Visibility == Visibility.Collapsed && processTable.Visibility == Visibility.Visible,
+                    $"Process navigation retained application-only controls: view={view};appsPane={appsPane.Visibility};processTable={processTable.Visibility}");
 
                 new ButtonAutomationPeer(applicationNav).Invoke();
                 await NavigationRenderedAsync();
-                CheckNavigationState(applications, "application return " + mode);
+                CheckNavigationState(applicationsState, "application return " + mode);
+                CheckAppTable(table, "application return " + mode);
                 new ButtonAutomationPeer(processesNav).Invoke();
                 await NavigationRenderedAsync();
                 CheckNavigationState(processes, "second process return " + mode);
-                lastProcesses = processes; lastApplications = applications;
+                lastProcesses = processes; lastApplications = applicationsState; lastTable = table;
             }
 
-            NavigationRequire(lastProcesses is not null && lastApplications is not null, "Navigation state fixture did not run.");
+            NavigationRequire(lastProcesses is not null && lastApplications is not null && lastTable is not null, "Navigation state fixture did not run.");
             foreach (var (button, stage) in new[] { (performanceNav, "performance"), (servicesNav, "services"), (hardwareNav, "hardware") }) {
-                new ButtonAutomationPeer(applicationNav).Invoke(); await NavigationRenderedAsync();
-                CheckNavigationState(lastApplications!, "application before " + stage);
-                new ButtonAutomationPeer(button).Invoke(); await NavigationFramesAsync(12); await NavigationRenderedAsync();
-                NavigationRequire(processPage.Visibility == Visibility.Collapsed && navigationRestoreFrame is null
-                    && pendingNavigationRestore is not null, "A hidden process view lost its pending restoration or kept a rendering callback.");
-                new ButtonAutomationPeer(processesNav).Invoke(); await NavigationRenderedAsync();
-                CheckNavigationState(lastProcesses!, "indirect process return via " + stage);
+                foreach (bool backToApplications in new[] { true, false }) {
+                    if (view != DesktopView.Applications) { new ButtonAutomationPeer(applicationNav).Invoke(); await NavigationRenderedAsync(); }
+                    CheckNavigationState(lastApplications!, "application before " + stage);
+                    CheckAppTable(lastTable!, "application before " + stage);
+                    new ButtonAutomationPeer(button).Invoke(); await NavigationFramesAsync(12); await NavigationRenderedAsync();
+                    NavigationRequire(processPage.Visibility == Visibility.Collapsed && navigationRestoreFrame is null && pendingNavigationRestore is not null,
+                        $"A hidden process view lost its pending restoration or kept a rendering callback: page={processPage.Visibility};callback={navigationRestoreFrame is not null};pending={pendingNavigationRestore is not null}");
+                    if (backToApplications) {
+                        new ButtonAutomationPeer(applicationNav).Invoke(); await NavigationRenderedAsync();
+                        CheckNavigationState(lastApplications!, "indirect application return via " + stage);
+                        CheckAppTable(lastTable!, "indirect application return via " + stage);
+                    } else {
+                        new ButtonAutomationPeer(processesNav).Invoke(); await NavigationRenderedAsync();
+                        CheckNavigationState(lastProcesses!, "indirect process return via " + stage);
+                    }
+                }
             }
 
             new ButtonAutomationPeer(servicesNav).Invoke(); await NavigationRenderedAsync();
             await SetNavigationQueryAsync("navigation-service-query");
             new ButtonAutomationPeer(applicationNav).Invoke(); await NavigationRenderedAsync();
             CheckNavigationState(lastApplications!, "application return from services");
-            NavigationRequire(servicesModel!.Query == "navigation-service-query", "Restoring application query overwrote the service query.");
+            CheckAppTable(lastTable!, "application return from services");
+            NavigationRequire(servicesModel!.Query == "navigation-service-query", "Restoring application query overwrote the service query: " + servicesModel.Query);
             new ButtonAutomationPeer(servicesNav).Invoke(); await NavigationFramesAsync(12); await NavigationRenderedAsync();
             NavigationRequire(servicesModel.Query == "navigation-service-query" && search.Text == servicesModel.Query,
-                "Returning to Services lost its independent query.");
+                $"Returning to Services lost its independent query: service={servicesModel.Query};search={search.Text}");
             await SetNavigationQueryAsync("navigation-service-query-edited");
             new ButtonAutomationPeer(processesNav).Invoke(); await NavigationRenderedAsync();
             CheckNavigationState(lastProcesses!, "process return after user service query");
-            NavigationRequire(servicesModel.Query == "navigation-service-query-edited", "A normal service search was suppressed.");
+            NavigationRequire(servicesModel.Query == "navigation-service-query-edited", "A normal service search was suppressed: " + servicesModel.Query);
 
             new ButtonAutomationPeer(applicationNav).Invoke();
             await NavigationRenderedAsync();
@@ -115,19 +160,9 @@ public sealed partial class MainWindow
             new ButtonAutomationPeer(processesNav).Invoke();
             await NavigationRenderedAsync();
             NavigationRequire(SelectedProcess is null && processList.SelectedItems.Count == 0,
-                "Navigation restored an ended selection or retargeted a reused PID.");
-            App.Trace("Application navigation passed: actual buttons; All/Active/Tree; independent query, headings, collapsed branches, primary/multiselect and visible anchors; service query; indirect hidden returns; reused/ended targets rejected");
-        } finally {
-            CancelNavigationRestore(); restoreInventory();
-            model.ReplayForBenchmark(originalRows);
-            model.RestoreProcessNavigation(originalState.Mode, originalState.Query, originalState.SortColumn, originalState.Descending, originalState.Application, originalState.Collapsed);
-            processQuery = originalState.Query; SetNavigationSearchText(originalState.Query);
-            processTable.Columns.Resize(6, originalIoWidth);
-            servicesModel?.SetQuery(originalServiceQuery ?? "");
-            processNavigation = originalProcesses; applicationNavigation = originalApplications; pendingApplicationSelection = originalPending;
-            ShowView(originalView); RefreshProcesses(); RestoreProcessNavigation(originalPendingRestore ?? originalState);
-            await NavigationRenderedAsync();
-        }
+                $"Navigation restored an ended selection or retargeted a reused PID: selected={SelectedProcess?.Key.Pid};count={processList.SelectedItems.Count}");
+            App.Trace("Application navigation passed: actual buttons; All/Active/Tree; independent query; application table sort, expanded groups, selection and scroll anchor; service query; indirect hidden returns; reused/ended targets rejected");
+        });
     }
 
     private void SelectNavigationRows(ProcessRow primary, ProcessRow secondary)
@@ -148,7 +183,7 @@ public sealed partial class MainWindow
         }
         await NavigationRenderedAsync();
         NavigationRequire(view == DesktopView.Services ? servicesModel?.Query == text : model.ProcessQuery == text && processQuery == text,
-            "A normal user query did not reach the active view's model.");
+            $"A normal user query did not reach the active view's model: wanted={text};model={model.ProcessQuery};view={processQuery};service={servicesModel?.Query}");
     }
 
     private async Task ScrollNavigationAsync(ProcessRow row, double horizontal = 80)
@@ -160,20 +195,76 @@ public sealed partial class MainWindow
         await NavigationRenderedAsync();
     }
 
+    private static string Describe(ProcessNavigationState state) => FormattableString.Invariant(
+        $"mode={state.Mode};query={state.Query};sort={state.SortColumn}/{state.Descending};collapsed={state.Collapsed.Length};selection={state.Selection.Length};primary={state.Primary?.Pid};application={state.Application?.Pid};anchor={state.Anchor?.Pid};top={state.AnchorTop};offset={state.VerticalOffset};horizontal={state.HorizontalOffset}");
+
     private void CheckNavigationState(ProcessNavigationState expected, string stage)
     {
         var actual = CaptureProcessNavigation();
-        App.Trace(FormattableString.Invariant($"application-navigation {stage};mode={actual.Mode};query={actual.Query};sort={actual.SortColumn};descending={actual.Descending};primary={actual.Primary};selected={actual.Selection.Length};anchor={actual.Anchor};top={actual.AnchorTop};offset={actual.VerticalOffset}"));
+        App.Trace("application-navigation " + stage + ";" + Describe(actual));
+        string detail = stage + "; expected " + Describe(expected) + "; actual " + Describe(actual) + "; model query=" + model.ProcessQuery;
         NavigationRequire(actual.Mode == expected.Mode && actual.Query == expected.Query && model.ProcessQuery == expected.Query
             && actual.SortColumn == expected.SortColumn && actual.Descending == expected.Descending
             && actual.Collapsed.ToHashSet().SetEquals(expected.Collapsed)
             && actual.Primary == expected.Primary && actual.Selection.ToHashSet().SetEquals(expected.Selection)
-            && actual.Application == expected.Application, "Independent navigation state was not restored: " + stage);
+            && actual.Application == expected.Application, "Independent navigation state was not restored: " + detail);
+        // In Applications the process table is hidden; its scroll position is not what the user sees (see CheckAppTable).
+        if (expected.Mode == ProcessMode.Applications) return;
         NavigationRequire(actual.Anchor == expected.Anchor && Math.Abs(actual.AnchorTop - expected.AnchorTop) < 1
-            && Math.Abs(actual.HorizontalOffset - expected.HorizontalOffset) < 1, "Navigation changed the actual visible anchor: " + stage);
-        if (expected.Mode == ProcessMode.Applications) NavigationRequire(actual.GroupAnchor == expected.GroupAnchor
-            && Math.Abs(actual.GroupTop - expected.GroupTop) < 1, "Navigation changed the application-group scroll anchor: " + stage);
+            && Math.Abs(actual.HorizontalOffset - expected.HorizontalOffset) < 1, "Navigation changed the actual visible anchor: " + detail);
         CheckNavigationHeadings(expected, stage);
+    }
+
+    private static string LineId(GroupLine line) => line.Process is { } row ? "process:" + row.Key.Pid : "group:" + ((ProcessKey)line.Group).Pid;
+
+    private (GroupLine Line, double Top)? FirstVisibleAppLine()
+    {
+        if (appsPane.Visibility != Visibility.Visible || appsList.ItemsPanelRoot is not { } panel) return null;
+        (GroupLine Line, double Top)? first = null;
+        foreach (var child in panel.Children) {
+            if (child is not FrameworkElement { IsLoaded: true, ActualWidth: > 0, ActualHeight: > 0 } container
+                || appsList.ItemFromContainer(container) is not GroupLine line) continue;
+            var bounds = container.TransformToVisual(appsList).TransformBounds(new Windows.Foundation.Rect(0, 0, container.ActualWidth, container.ActualHeight));
+            if (!double.IsFinite(bounds.Top) || bounds.Bottom <= 0 || bounds.Top >= appsList.ActualHeight) continue;
+            if (first is null || bounds.Top < first.Value.Top) first = (line, bounds.Top);
+        }
+        return first;
+    }
+
+    private AppTableState CaptureAppTable()
+    {
+        var anchor = FirstVisibleAppLine();
+        return new(appSortColumn, appSortDescending, appHeaders.Select(header => header.Text.Text).ToArray(), model.Applications.Selected?.Key,
+            SelectedProcess?.Key, appsList.SelectedItem is GroupLine selected ? LineId(selected) : null,
+            anchor is { } first ? LineId(first.Line) : null, anchor?.Top ?? 0, Descendant<ScrollViewer>(appsList)?.VerticalOffset ?? 0, appItems.Count);
+    }
+
+    private static string DescribeAppTable(AppTableState state) => FormattableString.Invariant(
+        $"sort={state.SortColumn}/{state.Descending};headers={string.Join("|", state.Headers)};group={state.SelectedGroup?.Pid};process={state.SelectedProcess?.Pid};line={state.SelectedLine};anchor={state.AnchorLine};top={state.AnchorTop};offset={state.VerticalOffset};lines={state.Lines}");
+
+    private void CheckAppTable(AppTableState expected, string stage)
+    {
+        var actual = CaptureAppTable();
+        App.Trace("application-table " + stage + ";" + DescribeAppTable(actual));
+        string detail = stage + "; expected " + DescribeAppTable(expected) + "; actual " + DescribeAppTable(actual);
+        NavigationRequire(actual.SortColumn == expected.SortColumn && actual.Descending == expected.Descending && actual.Headers.SequenceEqual(expected.Headers)
+            && actual.SelectedGroup == expected.SelectedGroup && actual.SelectedProcess == expected.SelectedProcess
+            && actual.SelectedLine == expected.SelectedLine && actual.Lines == expected.Lines, "The application table lost its sort, selection or rows: " + detail);
+        NavigationRequire(actual.AnchorLine == expected.AnchorLine && Math.Abs(actual.AnchorTop - expected.AnchorTop) < 1
+            && Math.Abs(actual.VerticalOffset - expected.VerticalOffset) < 1, "The application table changed its visible scroll position: " + detail);
+    }
+
+    private async Task SortApplicationTableAsync(int column)
+    {
+        new ButtonAutomationPeer(appHeaders[column].Button).Invoke();
+        await NavigationRenderedAsync();
+    }
+
+    private void RequireApplicationGroups(ProcessKey[] expected, string stage)
+    {
+        var actual = appItems.Where(line => line.IsGroup).Select(line => (ProcessKey)line.Group).ToArray();
+        string Pids(IEnumerable<ProcessKey> keys) => string.Join(",", keys.Select(key => key.Pid));
+        NavigationRequire(actual.SequenceEqual(expected), $"The application table lists its groups in another order ({stage}): expected {Pids(expected)}; actual {Pids(actual)}");
     }
 
     private Button NavigationSortButton(int id) => processTable.Header.Children.Select(cell => Descendant<Button>(cell)).OfType<Button>()
@@ -189,7 +280,7 @@ public sealed partial class MainWindow
             NavigationRequire(processTable.HeadingText(column.Id) == column.Title + arrow
                 && AutomationProperties.GetName(button).StartsWith(column.Title, StringComparison.Ordinal)
                 && AutomationProperties.GetName(button).EndsWith(order, StringComparison.Ordinal),
-                "Actual sort heading or its automation name did not restore: " + stage + "/" + column.Id);
+                $"Actual sort heading or its automation name did not restore: {stage}/{column.Id}; heading={processTable.HeadingText(column.Id)};name={AutomationProperties.GetName(button)}");
         }
     }
 
@@ -206,7 +297,7 @@ public sealed partial class MainWindow
     {
         var ready = new TaskCompletionSource();
         processList.UpdateLayout();
-        var viewers = new[] { Descendant<ScrollViewer>(processList), processTable.HorizontalScroll, Descendant<ScrollViewer>(applicationGroups) }
+        var viewers = new[] { Descendant<ScrollViewer>(processList), processTable.HorizontalScroll, Descendant<ScrollViewer>(appsList) }
             .OfType<ScrollViewer>().Distinct().ToArray();
         var changing = new HashSet<ScrollViewer>();
         double[] previous = [];
@@ -217,7 +308,7 @@ public sealed partial class MainWindow
         {
             var values = viewers.SelectMany(scroll => new[] { scroll.VerticalOffset, scroll.HorizontalOffset,
                 scroll.ViewportHeight, scroll.ExtentHeight, scroll.ViewportWidth, scroll.ExtentWidth }).ToArray();
-            bool contentReady = processPage.Visibility != Visibility.Visible || Descendant<ScrollViewer>(processList) is not null;
+            bool contentReady = processPage.Visibility != Visibility.Visible || Descendant<ScrollViewer>(view == DesktopView.Applications ? appsList : processList) is not null;
             bool stable = contentReady && navigationRestoreFrame is null && changing.Count == 0 && values.SequenceEqual(previous);
             settled = stable ? settled + 1 : 0;
             previous = values;
@@ -235,15 +326,15 @@ public sealed partial class MainWindow
     private static ProcessApplicationInfo NavigationApplication(ProcessRow row, string title)
         => new((ulong)row.Key.Pid, row.Key, null, title, "", "", SampleState.Unavailable, SampleState.Unavailable);
 
-    private static unsafe ProcessRow NavigationProcess(uint pid, uint parent, string name, ulong generation = 0)
+    private static unsafe ProcessRow NavigationProcess(uint pid, uint parent, string name, ulong generation = 0, double cpu = 1, ulong workingBytes = 0)
     {
         if (generation == 0) generation = pid;
         var row = new ProcessRow(new(new(51, 52), pid, GenerationKind.CreationTime, generation));
         row.SetCreatedTime(generation);
         fixed (char* text = name) row.Update(new ProcessInfo {
             Pid = pid, ParentPid = parent, Generation = generation, GenerationKind = GenerationKind.CreationTime,
-            Name = new String16 { Data = text, Length = (uint)name.Length }, WorkingSetBytes = pid,
-            CpuPercent = new Metric { Value = 1, State = SampleState.Valid, Source = MetricSource.NativeProcess },
+            Name = new String16 { Data = text, Length = (uint)name.Length }, WorkingSetBytes = workingBytes == 0 ? pid : workingBytes,
+            CpuPercent = new Metric { Value = cpu, State = SampleState.Valid, Source = MetricSource.NativeProcess },
             ReadIoBytesPerSecond = new Metric { Value = pid, State = SampleState.Valid, Source = MetricSource.NativeProcess }
         });
         return row;
@@ -259,12 +350,9 @@ internal sealed partial class ApplicationGroupModel
         var oldInventory = inventory; var oldSelected = selected; var oldGroups = groups.ToArray(); var oldVisible = Visible.ToArray();
         long oldReceived = receivedAt; bool oldPartial = partial, oldMissing = missingLinks; string oldError = Error;
         return () => {
-            Updating = true;
-            try {
-                inventory = oldInventory; selected = oldSelected; receivedAt = oldReceived; partial = oldPartial; missingLinks = oldMissing; Error = oldError;
-                groups.Clear(); foreach (var pair in oldGroups) groups.Add(pair.Key, pair.Value);
-                ApplyVisible(oldVisible);
-            } finally { Updating = false; }
+            inventory = oldInventory; selected = oldSelected; receivedAt = oldReceived; partial = oldPartial; missingLinks = oldMissing; Error = oldError;
+            groups.Clear(); foreach (var pair in oldGroups) groups.Add(pair.Key, pair.Value);
+            ApplyVisible(oldVisible);
         };
     }
 }
