@@ -37,20 +37,26 @@ struct Handle {
 
 constexpr std::uint64_t udpDatagram = 1200, udpSent = (udpLoad + udpDatagram - 1) / udpDatagram * udpDatagram;
 
-// The child's known load: unbuffered write-through to its own temporary file, then UDP to TEST-NET-1, which is never answered.
-DWORD childLoad()
+// Unbuffered writes of diskLoad bytes from offset 0, so every byte leaves as a disk IRP of the calling thread.
+bool writeLoad(HANDLE file)
 {
-    std::array<wchar_t, MAX_PATH + 1> directory{}, file{};
-    if (!GetTempPathW(static_cast<DWORD>(directory.size()), directory.data()) || !GetTempFileNameW(directory.data(), L"nks", 0, file.data())) return 3;
-    const HANDLE out = CreateFileW(file.data(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-        FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
-    if (out == INVALID_HANDLE_VALUE) return 4;
     constexpr DWORD block = 1 << 20;
     void* buffer = VirtualAlloc(nullptr, block, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    bool written = buffer != nullptr;
-    for (std::uint64_t at = 0; written && at < diskLoad; at += block) { DWORD done{}; written = WriteFile(out, buffer, block, &done, nullptr) && done == block; }
-    CloseHandle(out);
+    bool written = buffer != nullptr && SetFilePointerEx(file, LARGE_INTEGER{}, nullptr, FILE_BEGIN);
+    for (std::uint64_t at = 0; written && at < diskLoad; at += block) { DWORD done{}; written = WriteFile(file, buffer, block, &done, nullptr) && done == block; }
     if (buffer) VirtualFree(buffer, 0, MEM_RELEASE);
+    return written;
+}
+
+// The child's known load: an unbuffered overwrite of the file the parent prepared, then UDP to TEST-NET-1, which is never
+// answered.
+DWORD childLoad(const wchar_t* path)
+{
+    const HANDLE out = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+        OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, nullptr);
+    if (out == INVALID_HANDLE_VALUE) return 4;
+    const bool written = writeLoad(out);
+    CloseHandle(out);
     if (!written) return 5;
     WSADATA data{};
     if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return 6;
@@ -81,6 +87,15 @@ class Child {
 public:
     Child() {
         try {
+            // NTFS flushes its volume-wide log (other processes' metadata too) from the thread that grows a file and from the first
+            // overwrite after that; the parent does both, so the child's overwrite is its 32 MiB alone. Deleted when both handles close.
+            std::array<wchar_t, MAX_PATH + 1> directory{}, file{};
+            require(GetTempPathW(static_cast<DWORD>(directory.size()), directory.data()) && GetTempFileNameW(directory.data(), L"nks", 0, file.data()),
+                "Own temporary file could not be created");
+            load.value = CreateFileW(file.data(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                OPEN_EXISTING, FILE_FLAG_NO_BUFFERING | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+            if (load.value == INVALID_HANDLE_VALUE) { load.value = nullptr; DeleteFileW(file.data()); }
+            require(load.value && writeLoad(load.value) && writeLoad(load.value), "Own temporary file could not be prepared");
             job.value = CreateJobObjectW(nullptr, nullptr);
             JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
             limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -89,7 +104,7 @@ public:
             std::array<wchar_t, 32768> path{};
             const auto length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
             require(length > 0 && length < path.size(), "Own executable path unavailable");
-            auto command = L"\"" + std::wstring(path.data(), length) + L"\" --child";
+            auto command = L"\"" + std::wstring(path.data(), length) + L"\" --child \"" + file.data() + L"\"";
             STARTUPINFOW startup{}; startup.cb = sizeof(startup);
             PROCESS_INFORMATION created{};
             require(CreateProcessW(path.data(), command.data(), nullptr, nullptr, FALSE,
@@ -123,7 +138,7 @@ public:
     std::uint64_t created100ns{};
     NksProcessIdentityData identity{};
 private:
-    Handle job, process, thread;
+    Handle load, job, process, thread;
 };
 
 struct Frame {
@@ -187,7 +202,8 @@ struct Capture {
             << " evicted=" << last.evicted_samples << " pendingDropped=" << last.pending_dropped << " late=" << last.late_events
             << " identityConflicts=" << last.identity_conflicts << " disk=" << last.disk_state << " net=" << last.network_state << std::endl;
         require(!open, "The own child's traffic windows did not close");
-        require(disk >= diskLoad * 95 / 100 && disk <= diskLoad * 125 / 100 + (1ull << 20), "Physical disk writes attributed to the child differ from its known load");
+        // The child changes no NTFS metadata (see Child), so its thread issues its own blocks only; one block of slack.
+        require(disk >= diskLoad * 95 / 100 && disk <= diskLoad + (1ull << 20), "Physical disk writes attributed to the child differ from its known load");
         require(udp >= udpSent * 95 / 100 && udp <= udpSent * 110 / 100, "UDP bytes attributed to the child differ from its known load");
     }
 
@@ -382,7 +398,7 @@ void externalStop(Session& session)
 
 int wmain(int argc, wchar_t** argv)
 {
-    if (argc == 2 && !wcscmp(argv[1], L"--child")) return static_cast<int>(childLoad());
+    if (argc == 3 && !wcscmp(argv[1], L"--child")) return static_cast<int>(childLoad(argv[2]));
     const bool requireCapture = argc == 2 && !wcscmp(argv[1], L"--require-capture");
     const bool external = argc == 2 && !wcscmp(argv[1], L"--external-stop");
     if (argc != 1 && !requireCapture && !external) {
