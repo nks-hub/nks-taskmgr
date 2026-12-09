@@ -14,14 +14,14 @@ A Windows process and system monitor with a C#/WinUI 3 Native AOT interface and 
 
 ## Features
 
-- 🔎 **Processes** - Table, tree and application groups with search, sorting, column layout, branch totals and process details (threads, modules, memory map, handles, signatures); a GPU column with each process's busiest GPU engine; switch to an application's window and analyze a process's wait chain.
-- 📊 **Performance** - CPU per logical processor with optional kernel time, up time and handle count, memory, pagefile, disks with SMART/NVMe health, GPU engines and memory, network adapters with totals since start.
+- 🔎 **Processes** - Table, tree and application groups with search, sorting, column layout, branch totals and process details (threads, modules, memory map, handles, signatures); a Memory column with the private working set as in Task Manager, a GPU column and 20 optional columns (CPU time, start time, session, pools, page faults, I/O operations, user, command line, path, platform, elevation, GDI and USER objects); switch to an application's window and analyze a process's wait chain.
+- 📊 **Performance** - CPU per logical processor with optional kernel time, up time and handle count, memory with its composition (in use, modified, standby, free, compressed), pagefile, disks with type, system disk, pagefile and SMART/NVMe health, GPU engines, memory, driver version and DirectX level, network adapters with IP addresses, network name and totals since start.
 - 🛠️ **Services** - State filters, accounts, dependencies, shared host processes, start/stop/restart with a dependency plan and startup type changes.
 - 👥 **Users** - Logged-on sessions with resource totals, disconnect, log off and send message.
-- 🚀 **Startup** - Run keys, Startup folders, logon tasks and Store app startup tasks with publisher signatures and startup impact; enable or disable them the way Windows does. Shows the last BIOS time and whether an item is running.
+- 🚀 **Startup** - Run keys, Startup folders, logon tasks and Store app startup tasks with publisher signatures and startup impact; enable or disable them the way Windows does. Shows the last BIOS time and whether an item is running; optional columns for startup type, CPU and disk at startup, disabled time and command line.
 - 📅 **App history** - CPU time, network and metered network per app over the last 30 days from the Windows resource usage monitor (SRUM), read without administrator rights like Task Manager's App history.
 - 🧰 **Process actions** - Close, end, end tree, suspend, resume, priority, efficiency mode, affinity, CPU Sets and dumps (x64 and WOW64), each checked against the process lifetime before acting; suspended, hung and efficiency-mode processes are marked.
-- ⏱️ **History** - Shared graph cursor, time ranges and the processes recorded at a chosen moment; refresh every 250 ms to 5 s, summary view and a notification area icon.
+- ⏱️ **History** - Shared graph cursor, time ranges and the processes recorded at a chosen moment; refresh every 250 ms to 5 s, summary view and a notification area icon that shows CPU use.
 - 📄 **Snapshots** - JSON export without names by default, and comparison of two snapshots.
 - 🕒 **Process starts and ends** - Timeline with parent, command line, run time and repeated starts; exit codes, very short processes and disk attribution when run as administrator.
 - 🔁 **Task Manager replacement** - Optional IFEO registration for a machine-wide install, with restore of the previous value; an opt-in setting starts every launch elevated through UAC.
