@@ -1,11 +1,19 @@
 #pragma once
 #include <winsock2.h>
+#include <ws2ipdef.h>
+#include <iphlpapi.h>
+#include <mstcpip.h>
 #include <ifdef.h>
 #include <ipifcons.h>
 #include <algorithm>
+#include <chrono>
+#include <cstdint>
 #include <cwctype>
 #include <initializer_list>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace nks {
 
@@ -51,5 +59,56 @@ inline const wchar_t* networkInterfaceClassName(NetworkInterfaceClass value)
     default: return L"Pomocné / virtuální";
     }
 }
+
+/// Addresses of one interface, one per line, and its connection profile name.
+struct NetworkDetails {
+    std::wstring ipv4, ipv6, name;
+};
+
+/// Lists the unicast addresses in use; IPv6 link-local addresses follow the others.
+inline NetworkDetails unicastAddressText(const IP_ADAPTER_UNICAST_ADDRESS_LH* first)
+{
+    NetworkDetails result;
+    std::wstring linkLocal;
+    const auto append = [](std::wstring& list, const wchar_t* text) { if (!list.empty()) list += L'\n'; list += text; };
+    for (auto* item = first; item; item = item->Next) {
+        // Tentative, duplicate and expired addresses are not usable, e.g. the APIPA address of an unplugged adapter.
+        if (item->DadState != IpDadStatePreferred || !item->Address.lpSockaddr) continue;
+        wchar_t text[64]{};
+        const auto family = item->Address.lpSockaddr->sa_family;
+        if (family == AF_INET && item->Address.iSockaddrLength >= static_cast<INT>(sizeof(SOCKADDR_IN))) {
+            RtlIpv4AddressToStringW(&reinterpret_cast<const SOCKADDR_IN*>(item->Address.lpSockaddr)->sin_addr, text);
+            append(result.ipv4, text);
+        } else if (family == AF_INET6 && item->Address.iSockaddrLength >= static_cast<INT>(sizeof(SOCKADDR_IN6))) {
+            const auto& address = reinterpret_cast<const SOCKADDR_IN6*>(item->Address.lpSockaddr)->sin6_addr;
+            RtlIpv6AddressToStringW(&address, text);
+            append(IN6_IS_ADDR_LINKLOCAL(&address) ? linkLocal : result.ipv6, text);
+        }
+    }
+    if (!linkLocal.empty()) append(result.ipv6, linkLocal.c_str());
+    return result;
+}
+
+/// State of one WLAN interface; ssid and signal are set only while it is connected.
+struct WifiLink {
+    std::uint64_t luid{};
+    bool connected{};
+    unsigned signal{};
+    std::wstring ssid;
+};
+
+/// Reads WLAN interfaces through wlanapi.dll, which is loaded on demand.
+class WifiLinks {
+public:
+    WifiLinks() = default;
+    WifiLinks(const WifiLinks&) = delete;
+    WifiLinks& operator=(const WifiLinks&) = delete;
+    ~WifiLinks();
+    /// All WLAN interfaces, or nothing when the WLAN service or its library is unavailable.
+    std::optional<std::vector<WifiLink>> read();
+private:
+    HANDLE handle{};
+    std::chrono::steady_clock::time_point retryAt{};
+};
 
 }

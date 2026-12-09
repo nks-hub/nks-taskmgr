@@ -11,6 +11,8 @@
 #include <iphlpapi.h>
 #include <ras.h>
 #include <raserror.h>
+#include <wlanapi.h>
+#include <netlistmgr.h>
 #include <dxgi1_2.h>
 #include <wrl/client.h>
 #include <algorithm>
@@ -46,6 +48,132 @@ std::wstring diskValue(const Metric<double>& metric, double multiplier, const wc
     return result;
 }
 
+struct WlanApi {
+    decltype(&WlanOpenHandle) open{};
+    decltype(&WlanCloseHandle) close{};
+    decltype(&WlanEnumInterfaces) enumerate{};
+    decltype(&WlanQueryInterface) query{};
+    decltype(&WlanFreeMemory) release{};
+};
+
+// Systems without the WLAN feature have no wlanapi.dll; a static import would stop every module linking the collectors from loading.
+const WlanApi* wlanApi()
+{
+    static const WlanApi api = [] {
+        WlanApi value;
+        const auto library = LoadLibraryExW(L"wlanapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!library) return value;
+        value.open = reinterpret_cast<decltype(value.open)>(GetProcAddress(library, "WlanOpenHandle"));
+        value.close = reinterpret_cast<decltype(value.close)>(GetProcAddress(library, "WlanCloseHandle"));
+        value.enumerate = reinterpret_cast<decltype(value.enumerate)>(GetProcAddress(library, "WlanEnumInterfaces"));
+        value.query = reinterpret_cast<decltype(value.query)>(GetProcAddress(library, "WlanQueryInterface"));
+        value.release = reinterpret_cast<decltype(value.release)>(GetProcAddress(library, "WlanFreeMemory"));
+        return value;
+    }();
+    return api.open && api.close && api.enumerate && api.query && api.release ? &api : nullptr;
+}
+
+std::map<std::uint64_t, std::wstring> networkProfileNames()
+{
+    std::map<std::uint64_t, std::wstring> names;
+    struct Apartment {
+        HRESULT result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        ~Apartment() { if (SUCCEEDED(result)) CoUninitialize(); }
+    } apartment;
+    if (FAILED(apartment.result) && apartment.result != RPC_E_CHANGED_MODE) return names;
+    Microsoft::WRL::ComPtr<INetworkListManager> manager;
+    Microsoft::WRL::ComPtr<IEnumNetworkConnections> connections;
+    if (FAILED(CoCreateInstance(__uuidof(NetworkListManager), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&manager)))
+        || FAILED(manager->GetNetworkConnections(&connections))) return names;
+    Microsoft::WRL::ComPtr<INetworkConnection> connection;
+    while (connections->Next(1, connection.ReleaseAndGetAddressOf(), nullptr) == S_OK) {
+        GUID adapter{};
+        NET_LUID luid{};
+        Microsoft::WRL::ComPtr<INetwork> network;
+        BSTR raw = nullptr;
+        if (FAILED(connection->GetAdapterId(&adapter)) || ConvertInterfaceGuidToLuid(&adapter, &luid) != NO_ERROR
+            || FAILED(connection->GetNetwork(&network)) || FAILED(network->GetName(&raw))) continue;
+        const std::unique_ptr<OLECHAR, decltype(&SysFreeString)> name(raw, SysFreeString);
+        if (raw && SysStringLen(raw)) names.emplace(luid.Value, std::wstring(raw, SysStringLen(raw)));
+    }
+    return names;
+}
+
+std::map<std::uint64_t, NetworkDetails> readNetworkDetails()
+{
+    std::map<std::uint64_t, NetworkDetails> result;
+    std::vector<std::byte> buffer;
+    ULONG size = 16 * 1024, status = ERROR_BUFFER_OVERFLOW;
+    for (int attempt = 0; attempt < 3 && status == ERROR_BUFFER_OVERFLOW; ++attempt) {
+        buffer.resize(size);
+        status = GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_SKIP_FRIENDLY_NAME,
+            nullptr, reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data()), &size);
+    }
+    if (status == NO_ERROR)
+        for (auto* adapter = reinterpret_cast<const IP_ADAPTER_ADDRESSES*>(buffer.data()); adapter; adapter = adapter->Next) {
+            auto addresses = unicastAddressText(adapter->FirstUnicastAddress);
+            if (!addresses.ipv4.empty() || !addresses.ipv6.empty()) result[adapter->Luid.Value] = std::move(addresses);
+        }
+    for (auto& [luid, name] : networkProfileNames()) result[luid].name = std::move(name);
+    return result;
+}
+
+}
+
+WifiLinks::~WifiLinks()
+{
+    if (handle) wlanApi()->close(handle, nullptr);
+}
+
+std::optional<std::vector<WifiLink>> WifiLinks::read()
+{
+    const auto* api = wlanApi();
+    if (!api) return std::nullopt;
+    const auto now = std::chrono::steady_clock::now();
+    if (!handle) {
+        if (now < retryAt) return std::nullopt;
+        DWORD version{};
+        if (api->open(2, nullptr, &version, &handle) != ERROR_SUCCESS) {
+            handle = nullptr;
+            retryAt = now + std::chrono::seconds(5);
+            return std::nullopt;
+        }
+    }
+    WLAN_INTERFACE_INFO_LIST* list = nullptr;
+    if (api->enumerate(handle, nullptr, &list) != ERROR_SUCCESS || !list) {
+        // A restarted WLAN service invalidates the handle; open a new one later.
+        api->close(handle, nullptr);
+        handle = nullptr;
+        retryAt = now + std::chrono::seconds(5);
+        return std::nullopt;
+    }
+    const std::unique_ptr<void, decltype(api->release)> ownedList(list, api->release);
+    std::vector<WifiLink> links;
+    for (DWORD i = 0; i < list->dwNumberOfItems; ++i) {
+        const auto& item = list->InterfaceInfo[i];
+        NET_LUID luid{};
+        if (ConvertInterfaceGuidToLuid(&item.InterfaceGuid, &luid) != NO_ERROR) continue;
+        WifiLink link{luid.Value};
+        WLAN_CONNECTION_ATTRIBUTES* attributes = nullptr;
+        DWORD size{};
+        if (item.isState == wlan_interface_state_connected && api->query(handle, &item.InterfaceGuid, wlan_intf_opcode_current_connection,
+            nullptr, &size, reinterpret_cast<void**>(&attributes), nullptr) == ERROR_SUCCESS && attributes) {
+            const std::unique_ptr<void, decltype(api->release)> owned(attributes, api->release);
+            if (size >= sizeof(*attributes)) {
+                const auto& association = attributes->wlanAssociationAttributes;
+                link.connected = true;
+                link.signal = std::min<unsigned>(association.wlanSignalQuality, 100);
+                const auto length = static_cast<int>(std::min<ULONG>(association.dot11Ssid.uSSIDLength, DOT11_SSID_MAX_LENGTH));
+                const auto* bytes = reinterpret_cast<const char*>(association.dot11Ssid.ucSSID);
+                if (const auto count = MultiByteToWideChar(CP_UTF8, 0, bytes, length, nullptr, 0); count > 0) {
+                    link.ssid.resize(static_cast<std::size_t>(count));
+                    MultiByteToWideChar(CP_UTF8, 0, bytes, length, link.ssid.data(), count);
+                }
+            }
+        }
+        links.push_back(std::move(link));
+    }
+    return links;
 }
 
 void ResourceCollector::inventory()
@@ -217,6 +345,15 @@ void ResourceCollector::networks(ResourceSnapshot& snapshot)
             if (ConvertInterfaceAliasToLuid(connection.szEntryName, &luid) == NO_ERROR) vpnConnections.insert(luid.Value);
         }
     }
+    if (observed - networkDetailsAt >= std::chrono::seconds(5)) {
+        networkDetails = readNetworkDetails();
+        networkDetailsAt = observed;
+    }
+    // Signal quality follows every sample; machines without a Wi-Fi interface never touch the WLAN service.
+    std::vector<WifiLink> wifiLinks;
+    if (std::any_of(raw->Table, raw->Table + raw->NumEntries, [](const MIB_IF_ROW2& row) {
+        return row.Type == IF_TYPE_IEEE80211 && !row.InterfaceAndOperStatusFlags.FilterInterface; }))
+        if (auto links = wifi.read()) wifiLinks = std::move(*links);
     nextNetworks.clear();
     nextNetworks.reserve(raw->NumEntries);
     try {
@@ -272,6 +409,19 @@ void ResourceCollector::networks(ResourceSnapshot& snapshot)
             next.emplace(row.InterfaceLuid.Value, NetworkBefore{row.InOctets, row.OutOctets, connected, observed,
                 nextNetworks.size(), network.title.size() - std::wcslen(row.Alias), presentation});
             snapshot.devices.push_back(network);
+            // Changing facts go only to the published copy, so the cached record keeps reusable presentation.
+            if (connected) {
+                auto& facts = snapshot.devices.back().facts;
+                const auto details = networkDetails.find(row.InterfaceLuid.Value);
+                const auto link = std::find_if(wifiLinks.begin(), wifiLinks.end(), [&](const auto& item) {
+                    return item.luid == row.InterfaceLuid.Value && item.connected; });
+                const auto& name = link != wifiLinks.end() && !link->ssid.empty() ? link->ssid
+                    : details != networkDetails.end() ? details->second.name : std::wstring{};
+                if (!name.empty()) facts.push_back({L"Název sítě", name});
+                if (details != networkDetails.end() && !details->second.ipv4.empty()) facts.push_back({L"Adresa IPv4", details->second.ipv4});
+                if (details != networkDetails.end() && !details->second.ipv6.empty()) facts.push_back({L"Adresa IPv6", details->second.ipv6});
+                if (link != wifiLinks.end()) facts.push_back({L"Síla signálu", std::to_wstring(link->signal) + L" %"});
+            }
             nextNetworks.push_back(std::move(network));
         }
     } catch (...) {

@@ -3,6 +3,7 @@
 #include "pdh_counters.hpp"
 #include "cpu_sensors.hpp"
 #include "resource_reuse.hpp"
+#include "network_interface.hpp"
 #include <map>
 
 namespace nks {
@@ -30,6 +31,9 @@ private:
     std::map<std::wstring, LUID> gpuLuidValues;
     std::map<std::uint64_t, NetworkBefore> previousNetworks;
     std::vector<ResourceRecord> lastNetworks, nextNetworks;
+    std::map<std::uint64_t, NetworkDetails> networkDetails;
+    std::chrono::steady_clock::time_point networkDetailsAt{};
+    WifiLinks wifi;
     std::vector<HardwareFact> upsFacts;
     std::chrono::steady_clock::time_point upsAt{};
     std::chrono::steady_clock::time_point inventoryAt{};

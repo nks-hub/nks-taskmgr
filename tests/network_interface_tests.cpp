@@ -46,6 +46,30 @@ int main()
             if (nks::classifyNetworkInterface(test.traits) != test.expected) throw std::runtime_error(test.name);
             std::cout << "PASS network classification: " << test.name << '\n';
         }
+        if (!nks::unicastAddressText(nullptr).ipv4.empty() || !nks::unicastAddressText(nullptr).ipv6.empty())
+            throw std::runtime_error("an interface without addresses lists one");
+        SOCKADDR_IN v4[3]{};
+        SOCKADDR_IN6 v6[3]{};
+        IP_ADAPTER_UNICAST_ADDRESS_LH chain[6]{};
+        const IN_ADDR ipv4[] = {{{{192, 0, 2, 10}}}, {{{169, 254, 7, 7}}}, {{{198, 51, 100, 20}}}};
+        const IN6_ADDR ipv6[] = {{{{0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}}},
+            {{{0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5}}}, {{{0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6}}}};
+        const IP_DAD_STATE states[] = {IpDadStatePreferred, IpDadStateTentative, IpDadStatePreferred};
+        // Link-local first and a deprecated global address show the order and the in-use filter.
+        const IP_DAD_STATE states6[] = {IpDadStatePreferred, IpDadStatePreferred, IpDadStateDeprecated};
+        for (int i = 0; i < 3; ++i) {
+            v4[i].sin_family = AF_INET; v4[i].sin_addr = ipv4[i];
+            v6[i].sin6_family = AF_INET6; v6[i].sin6_addr = ipv6[i];
+            chain[i * 2].DadState = states[i];
+            chain[i * 2].Address = {reinterpret_cast<SOCKADDR*>(&v4[i]), sizeof(SOCKADDR_IN)};
+            chain[i * 2 + 1].DadState = states6[i];
+            chain[i * 2 + 1].Address = {reinterpret_cast<SOCKADDR*>(&v6[i]), sizeof(SOCKADDR_IN6)};
+        }
+        for (int i = 0; i < 5; ++i) chain[i].Next = &chain[i + 1];
+        const auto text = nks::unicastAddressText(chain);
+        if (text.ipv4 != L"192.0.2.10\n198.51.100.20") throw std::runtime_error("IPv4 addresses in use");
+        if (text.ipv6 != L"2001:db8::5\nfe80::1") throw std::runtime_error("IPv6 link-local after global addresses");
+        std::cout << "PASS network addresses: in-use filter and link-local order\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL network classification: " << error.what() << '\n';

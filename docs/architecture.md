@@ -16,7 +16,7 @@ Process rows are 34 DIP high with 13 DIP text. The UI uses Segoe UI Variable whe
 
 While the pointer is over a process row, the table keeps its row order and updates the counters. New processes appear after the pointer leaves. A finished process remains marked until then and cannot become a live selection. Switching to Performance and back preserves the scrolled process position.
 
-The memory page separates physical memory, commit, and pagefile usage. Pagefile usage comes from `EnumPageFilesW`; it is not a measure of paging I/O activity. Network graphs show receive and transmit values in bits per second.
+The memory page separates physical memory, commit, and pagefile usage. Pagefile usage comes from `EnumPageFilesW`; it is not a measure of paging I/O activity. Network graphs show receive and transmit values in bits per second. A connected adapter also lists its IPv4 and IPv6 addresses in the preferred state from `GetAdaptersAddresses` (IPv6 link-local last) and its network name: the SSID for Wi-Fi, otherwise the connection profile name from `INetworkListManager`. The resource collector rereads both every five seconds. Wi-Fi signal quality comes from `WlanQueryInterface` with every sample; `wlanapi.dll` is loaded on demand and only when a Wi-Fi interface exists, and without a WLAN connection the signal and SSID facts are omitted.
 
 WinUI graphs label their value and time scales. Auto scale follows the highest retained sample; disabling it restores the device capacity or 100 percent. Hover reads measured samples, click pins a time, and the arrow keys move through history. Enter toggles pinning and Escape returns to the live graph. Logical CPU charts adapt to the processor count and panel width.
 
