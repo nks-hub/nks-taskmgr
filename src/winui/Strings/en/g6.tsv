@@ -287,3 +287,8 @@ Zvolte tam účet {0}.	Choose the account {0} there.
 Toto připojení ke vzdálené ploše se ukončí a relace zůstane spuštěná ve stavu Odpojeno. Přihlašovací obrazovka se v okně vzdálené plochy neukáže, jiný účet zvolíte při novém připojení. Vaše programy dál poběží.	This Remote Desktop connection ends and the session keeps running as Disconnected. The sign-in screen does not appear in the Remote Desktop window; you choose another account when you connect again. Your programs keep running.
 K relaci uživatele {0} (id relace={1}) se nepodařilo připojit.	Unable to connect to the session of user {0} (session id={1}).
 Uživatelský účet se nepodařilo přepnout.	Unable to switch the user account.
+Základní deska a firmware	Motherboard and firmware
+Úložiště	Storage
+Grafika	Graphics
+Kopírovat oddíl {0}	Copy section {0}
+Zkopírovat oddíl jako text do schránky	Copy this section to the clipboard as text

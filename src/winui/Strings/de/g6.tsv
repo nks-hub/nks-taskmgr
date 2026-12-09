@@ -287,3 +287,8 @@ Zvolte tam účet {0}.	Wählen Sie dort das Konto {0}.
 Toto připojení ke vzdálené ploše se ukončí a relace zůstane spuštěná ve stavu Odpojeno. Přihlašovací obrazovka se v okně vzdálené plochy neukáže, jiný účet zvolíte při novém připojení. Vaše programy dál poběží.	Diese Remotedesktopverbindung wird beendet, und die Sitzung läuft im Status Getrennt weiter. Der Anmeldebildschirm erscheint nicht im Remotedesktopfenster; ein anderes Konto wählen Sie bei der nächsten Verbindung. Ihre Programme laufen weiter.
 K relaci uživatele {0} (id relace={1}) se nepodařilo připojit.	Die Verbindung mit der Sitzung des Benutzers {0} (Sitzungs-ID={1}) ist fehlgeschlagen.
 Uživatelský účet se nepodařilo přepnout.	Das Benutzerkonto konnte nicht gewechselt werden.
+Základní deska a firmware	Mainboard und Firmware
+Úložiště	Speicher
+Grafika	Grafik
+Kopírovat oddíl {0}	Abschnitt {0} kopieren
+Zkopírovat oddíl jako text do schránky	Diesen Abschnitt als Text in die Zwischenablage kopieren

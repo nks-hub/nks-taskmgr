@@ -287,3 +287,8 @@ Zvolte tam účet {0}.	Wybierz tam konto {0}.
 Toto připojení ke vzdálené ploše se ukončí a relace zůstane spuštěná ve stavu Odpojeno. Přihlašovací obrazovka se v okně vzdálené plochy neukáže, jiný účet zvolíte při novém připojení. Vaše programy dál poběží.	To połączenie pulpitu zdalnego zostanie zakończone, a sesja będzie nadal działać w stanie Rozłączony. Ekran logowania nie pojawi się w oknie pulpitu zdalnego; inne konto wybierzesz przy następnym połączeniu. Twoje programy będą nadal działać.
 K relaci uživatele {0} (id relace={1}) se nepodařilo připojit.	Nie można połączyć z sesją użytkownika {0} (identyfikator sesji={1}).
 Uživatelský účet se nepodařilo přepnout.	Nie można przełączyć konta użytkownika.
+Základní deska a firmware	Płyta główna i oprogramowanie układowe
+Úložiště	Pamięć masowa
+Grafika	Grafika
+Kopírovat oddíl {0}	Kopiuj sekcję {0}
+Zkopírovat oddíl jako text do schránky	Skopiuj tę sekcję jako tekst do schowka
