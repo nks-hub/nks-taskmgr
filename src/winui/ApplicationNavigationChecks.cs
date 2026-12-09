@@ -62,6 +62,7 @@ public sealed partial class MainWindow
             // Memory, largest first: Beta outweighs Alpha, the single-process groups follow by their own working sets.
             ProcessKey[] memoryOrder = [rows[121].Key, rows[0].Key, .. rows.Skip(242).Reverse().Select(row => row.Key)];
             foreach (var mode in new[] { ProcessMode.All, ProcessMode.Active, ProcessMode.Tree }) {
+                App.Trace("application-navigation start mode " + mode);
                 CancelNavigationRestore(); processNavigation = applicationNavigation = null; pendingApplicationSelection = null;
                 string text = mode == ProcessMode.Tree ? "" : "Navigation";
                 model.RestoreProcessNavigation(mode, text, 3, true, null, []);
@@ -122,6 +123,7 @@ public sealed partial class MainWindow
             NavigationRequire(lastProcesses is not null && lastApplications is not null && lastTable is not null, "Navigation state fixture did not run.");
             foreach (var (button, stage) in new[] { (performanceNav, "performance"), (servicesNav, "services"), (hardwareNav, "hardware") }) {
                 foreach (bool backToApplications in new[] { true, false }) {
+                    App.Trace($"application-navigation start stage {stage} back-to-applications={backToApplications}");
                     if (view != DesktopView.Applications) { new ButtonAutomationPeer(applicationNav).Invoke(); await NavigationRenderedAsync(); }
                     CheckNavigationState(lastApplications!, "application before " + stage);
                     CheckAppTable(lastTable!, "application before " + stage);
@@ -139,6 +141,7 @@ public sealed partial class MainWindow
                 }
             }
 
+            App.Trace("application-navigation start service query");
             new ButtonAutomationPeer(servicesNav).Invoke(); await NavigationRenderedAsync();
             await SetNavigationQueryAsync("navigation-service-query");
             new ButtonAutomationPeer(applicationNav).Invoke(); await NavigationRenderedAsync();
@@ -153,6 +156,7 @@ public sealed partial class MainWindow
             CheckNavigationState(lastProcesses!, "process return after user service query");
             NavigationRequire(servicesModel.Query == "navigation-service-query-edited", "A normal service search was suppressed: " + servicesModel.Query);
 
+            App.Trace("application-navigation start ended and reused targets");
             new ButtonAutomationPeer(applicationNav).Invoke();
             await NavigationRenderedAsync();
             var replaced = NavigationProcess(rows[5].Key.Pid, rows[5].ParentPid, rows[5].Name, rows[5].Key.Generation + 10000);
@@ -291,16 +295,31 @@ public sealed partial class MainWindow
         }
     }
 
-    private static async Task NavigationFramesAsync(int count)
+    /// <summary>
+    /// Calls <paramref name="onFrame"/> on every composition frame and on a 16 ms timer: with Tick suspended and nothing changing
+    /// the view raises no Rendering events, so the timer is what keeps the waits below moving.
+    /// </summary>
+    private IDisposable NavigationFrames(Action onFrame)
     {
-        var rendered = new TaskCompletionSource(); int frames = 0;
-        void Frame(object? sender, object args) { if (++frames >= count) rendered.TrySetResult(); }
-        CompositionTarget.Rendering += Frame;
-        try { await rendered.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
-        finally { CompositionTarget.Rendering -= Frame; }
+        void Frame(object? sender, object args) => onFrame();
+        var timer = DispatcherQueue.CreateTimer(); timer.Interval = TimeSpan.FromMilliseconds(16);
+        timer.Tick += (_, _) => onFrame();
+        CompositionTarget.Rendering += Frame; timer.Start();
+        return new Disposer(() => { CompositionTarget.Rendering -= Frame; timer.Stop(); });
     }
 
-    private async Task NavigationRenderedAsync()
+    private sealed class Disposer(Action dispose) : IDisposable { public void Dispose() => dispose(); }
+
+    private async Task NavigationFramesAsync(int count)
+    {
+        var rendered = new TaskCompletionSource(); int frames = 0;
+        using (NavigationFrames(() => { if (++frames >= count) rendered.TrySetResult(); })) {
+            try { await rendered.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+            catch (TimeoutException) { throw new TimeoutException($"Navigation waited for {count} frames and saw {frames}: view={view};mode={model.Mode}"); }
+        }
+    }
+
+    private async Task NavigationRenderedAsync([System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
     {
         var ready = new TaskCompletionSource();
         processList.UpdateLayout();
@@ -308,25 +327,32 @@ public sealed partial class MainWindow
             .OfType<ScrollViewer>().Distinct().ToArray();
         var changing = new HashSet<ScrollViewer>();
         double[] previous = [];
-        int settled = 0;
+        int settled = 0, frames = 0, changes = 0; bool contentReady = false, unchanged = false;
         void Changing(object? sender, ScrollViewerViewChangingEventArgs args) { if (sender is ScrollViewer scroll) changing.Add(scroll); settled = 0; }
         void Changed(object? sender, ScrollViewerViewChangedEventArgs args) { if (!args.IsIntermediate && sender is ScrollViewer scroll) changing.Remove(scroll); }
-        void Frame(object? sender, object args)
+        void Frame()
         {
+            ++frames;
             var values = viewers.SelectMany(scroll => new[] { scroll.VerticalOffset, scroll.HorizontalOffset,
                 scroll.ViewportHeight, scroll.ExtentHeight, scroll.ViewportWidth, scroll.ExtentWidth }).ToArray();
-            bool contentReady = processPage.Visibility != Visibility.Visible || Descendant<ScrollViewer>(view == DesktopView.Applications ? appsList : processList) is not null;
-            bool stable = contentReady && navigationRestoreFrame is null && changing.Count == 0 && values.SequenceEqual(previous);
+            contentReady = processPage.Visibility != Visibility.Visible || Descendant<ScrollViewer>(view == DesktopView.Applications ? appsList : processList) is not null;
+            unchanged = values.SequenceEqual(previous);
+            if (!unchanged) ++changes;
+            bool stable = contentReady && navigationRestoreFrame is null && changing.Count == 0 && unchanged;
             settled = stable ? settled + 1 : 0;
             previous = values;
             if (settled >= 2) ready.TrySetResult();
         }
         foreach (var scroll in viewers) { scroll.ViewChanging += Changing; scroll.ViewChanged += Changed; }
-        CompositionTarget.Rendering += Frame;
-        try { await ready.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
-        finally {
+        try {
+            using (NavigationFrames(Frame)) {
+                try { await ready.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
+                catch (TimeoutException) {
+                    throw new TimeoutException($"Navigation render wait (line {line}) timed out: view={view};mode={model.Mode};page={processPage.Visibility};frames={frames};valueChanges={changes};settled={settled};contentReady={contentReady};lastUnchanged={unchanged};scrollingViewers={changing.Count}/{viewers.Length};restoreCallback={navigationRestoreFrame is not null};pendingRestore={(pendingNavigationRestore is { } pending ? Describe(pending) : "none")};visible={model.VisibleProcesses.Count};slots={slotsByRow.Count};appLines={appItems.Count};values={string.Join(",", previous.Select(value => value.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)))}");
+                }
+            }
+        } finally {
             foreach (var scroll in viewers) { scroll.ViewChanging -= Changing; scroll.ViewChanged -= Changed; }
-            CompositionTarget.Rendering -= Frame;
         }
     }
 
