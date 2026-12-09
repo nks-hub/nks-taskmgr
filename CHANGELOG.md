@@ -4,6 +4,20 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## 0.2.21 (2026-12-09)
+
+### New
+
+- System: a full overview of the computer in sections System, Processor, Memory, Motherboard and firmware, Storage, Graphics, Network and UPS. Every disk, graphics card and network adapter has its own block. In a wide window the sections sit in two columns. You can copy the whole overview or one section.
+- Users: connect to another user's session with their password, switch user account, and the account picture next to the name. Disconnect, Sign off and Send message work on several selected sessions at once.
+
+### Fixed
+
+- Processes: while the pointer is over the list and the order is held, an ended process no longer fills every column with "Ended"; the word "ended" stays next to the name only. The process count shows running processes and adds how many ended ones disappear when the pointer leaves the list.
+- Processes: a program without its own icon gets a window outline, as in Windows Task Manager, instead of a document icon.
+- Startup apps: OneDrive's scheduled task is named "OneDrive Startup Task", without the long account identifier after the name.
+- Charts: a value that could not be measured shows as a gap and can no longer break drawing the chart.
+
 ## 0.2.20 (2026-12-09)
 
 ### New

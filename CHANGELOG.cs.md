@@ -4,6 +4,20 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## 0.2.21 (9. 12. 2026)
+
+### Nové
+
+- Sestava: úplný přehled počítače po oddílech Systém, Procesor, Paměť, Základní deska a firmware, Úložiště, Grafika, Síť a UPS. Každý disk, grafická karta a síťový adaptér má vlastní blok. V širokém okně jsou oddíly ve dvou sloupcích. Zkopírovat jde celá sestava i jeden oddíl.
+- Uživatelé: připojení k relaci jiného uživatele po zadání jeho hesla, přepnutí uživatelského účtu a obrázek účtu u jména. Odpojit, Odhlásit a Odeslat zprávu fungují i pro víc vybraných relací najednou.
+
+### Opravy
+
+- Procesy: když je myš nad seznamem a pořadí se přidrží, ukončený proces už nemá „Ukončeno“ v každém sloupci, slovo zůstane jen u názvu. Počet procesů ukazuje jen běžící a zvlášť dopíše, kolik ukončených zmizí, až myš ze seznamu odjede.
+- Procesy: program bez vlastní ikony má obrys okna jako ve Správci úloh Windows, ne ikonu dokumentu.
+- Po spuštění: naplánovaná úloha OneDrivu se jmenuje „OneDrive Startup Task“, bez dlouhého identifikátoru účtu za názvem.
+- Grafy: hodnota, kterou se nepodařilo změřit, se ukáže jako mezera a nemůže shodit vykreslení grafu.
+
 ## 0.2.20 (9. 12. 2026)
 
 ### Nové
