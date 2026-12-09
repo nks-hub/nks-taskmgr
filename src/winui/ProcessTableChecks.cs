@@ -240,7 +240,7 @@ public static partial class WinUiChecks
                 table.Width = originalWidth; table.UpdateLayout(); list.UpdateLayout();
                 table.Columns.Move(2, 1); table.Columns.SetVisible(5, true); table.Columns.Resize(2, -1); list.UpdateLayout();
                 AlignedRealizedRows(table, list);
-                Require(table.Columns.WidthOf(2) >= 70, "Resizing passed the CPU column minimum.");
+                Require(table.Columns.WidthOf(2) >= table.Columns.Items.First(column => column.Id == 2).Minimum, "Resizing passed the CPU column minimum.");
                 App.Trace($"Process table actual alignment passed: rows={aligned};sharedColumns=True;actualX=True;horizontalScroll=True;resize=True;recycledTree=True;chevron=True");
                 App.Trace(FormattableString.Invariant($"Process table replay passed: {realized}/10000 realized rows; moved/resized/hidden columns; multiple selection;runtimeClass={runtimeClass};cache={cacheLength};limit={realizationLimit}"));
             } finally {
