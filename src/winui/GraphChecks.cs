@@ -84,6 +84,14 @@ public static partial class WinUiChecks
         var owner = new Microsoft.UI.Xaml.Shapes.Path { Data = ownerGeometry };
         var other = new Microsoft.UI.Xaml.Shapes.Path { Data = otherGeometry };
         Require(owner.Data is not null && other.Data is not null && !ReferenceEquals(ownerGeometry, otherGeometry) && GraphShape.ToGeometry(null) is null, "A graph shape shared one geometry between two shapes.");
+        var unmeasurable = new HistorySeries();
+        unmeasurable.Append(1_000_000_000, new Metric { Value = 10, State = SampleState.Valid });
+        unmeasurable.Append(1_500_000_000, new Metric { Value = double.NaN, State = SampleState.Valid });
+        unmeasurable.Append(2_000_000_000, new Metric { Value = double.PositiveInfinity, State = SampleState.Valid });
+        static bool Finite(GraphShape shape) => shape.Figures.All(figure => double.IsFinite(figure.Start.X + figure.Start.Y)
+            && figure.Points.All(point => double.IsFinite(point.X + point.Y)));
+        Require(Finite(unmeasurable.BuildShape(64, 38, 2_000_000_000, 2, 100)) && unmeasurable.BuildShape(64, 38, 2_000_000_000, 2, double.NaN).Figures.Count == 0
+            && unmeasurable.BuildShape(double.NaN, 38, 2_000_000_000, 2, 100).Figures.Count == 0, "A NaN or infinite sample reached a graph point.");
         App.Trace("Graph polylines passed: ordered points, valid zero, sparse and invalid gaps, closed fills");
     }
 }

@@ -79,7 +79,8 @@ public sealed class HistorySeries
     public GraphShape BuildShape(double width, double height, long now, int seconds, double maximum, bool fill = false)
     {
         var figures = new List<GraphShape.Figure>();
-        if (width <= 0 || height <= 0 || maximum <= 0) return new GraphShape(figures);
+        // NaN passes every comparison and Math.Clamp keeps it, and a NaN point makes WinUI reject the geometry (suspected cause of F131).
+        if (!(width > 0) || !(height > 0) || !(maximum > 0) || !double.IsFinite(width + height + maximum)) return new GraphShape(figures);
         long duration = seconds * 1_000_000_000L, start = now - duration, prior = 0;
         Point figureStart = default;
         var points = new List<Point>();
@@ -96,9 +97,10 @@ public sealed class HistorySeries
             int slot = (first + i) % Capacity;
             if (times[slot] < start) continue;
             var value = values[slot];
-            if (breaks[slot] || value.State != SampleState.Valid) Close();
+            bool usable = value.State == SampleState.Valid && double.IsFinite(value.Value);
+            if (breaks[slot] || !usable) Close();
             prior = times[slot];
-            if (value.State != SampleState.Valid) continue;
+            if (!usable) continue;
             last = new Point(Math.Clamp((double)(times[slot] - start) / duration, 0, 1) * width,
                 height * (1 - Math.Clamp(value.Value / maximum, 0, 1)));
             if (!open) {
