@@ -76,11 +76,6 @@ internal static class LaunchArguments
         DesktopView.Startup => "startup", DesktopView.Hardware => "hardware", DesktopView.AppHistory => "apphistory", _ => "performance"
     };
 
-    internal static string ViewName(DesktopView view) => view switch {
-        DesktopView.Services => "services", DesktopView.Applications => "applications", DesktopView.Processes => "processes",
-        DesktopView.Users => "users", DesktopView.Startup => "startup", DesktopView.Hardware => "hardware", _ => "performance"
-    };
-
     internal static void Check()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
