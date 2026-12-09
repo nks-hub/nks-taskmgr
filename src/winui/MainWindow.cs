@@ -759,7 +759,7 @@ public sealed partial class MainWindow : Window
             smokeBranchValues.GetAwaiter().GetResult();
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
-            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); TrayIcon.Check(); AppHistory.Check();
+            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);
@@ -803,9 +803,10 @@ public sealed partial class MainWindow : Window
             CheckResourceViews();
             ListAccessibility.RequireItemNames(resourceList, "Resource list");
             ShowView(DesktopView.Hardware); root.UpdateLayout();
-            if (hardwareSections.Values.Any(section => section.Panel.Children.Count == 0) || hardwareCards.ActualWidth <= 0)
-                throw new InvalidOperationException("Hardware overview did not render its facts.");
-            App.Trace("Hardware overview passed: CPU, RAM, mainboard and UPS availability");
+            var hardwareShown = hardwareSections.Values.Where(section => section.Section is not null).ToArray();
+            if (hardwareShown.Length < 7 || hardwareShown.Any(section => section.RowCount == 0 || section.ActualWidth <= 0))
+                throw new InvalidOperationException($"Hardware overview did not render its sections: {string.Join(", ", hardwareShown.Select(section => section.Key + "=" + section.RowCount))}.");
+            App.Trace($"Hardware overview passed: {hardwareShown.Length} sections, {hardwareShown.Sum(section => section.RowCount)} rows, {hardwareColumnCount} column(s)");
         }
         if (smokeModelsChecked && elapsed == 50) { ShowView(DesktopView.Services); smokeServicesStage = 1; }
         if (smokeServicesStage == 1 && servicesModel!.Time > 0 && servicesModel.Find("RpcSs") is not null) {

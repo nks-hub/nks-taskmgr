@@ -152,7 +152,7 @@ public sealed partial class MainWindow
         }
         foreach (var fact in resource.HardwareFacts) {
             if (resource.Kind == ResourceKind.Disk || HiddenFacts.Contains(fact.Key) || cpu && fact.Key is not ("Základní rychlost" or "Fyzická jádra" or "Patice")) continue;
-            Fact(fact.Key, fact.Key == "Základní rychlost" ? Display.Frequency(fact.Value) : HardwareValue(fact.Key, Loc.Native(fact.Value)));
+            Fact(fact.Key, fact.Key == "Základní rychlost" ? Display.Frequency(fact.Value) : HardwareInventory.Value(fact.Key, Loc.Native(fact.Value)));
         }
         if (cpu && CacheSizes(resource.HardwareFacts) is { } caches) Fact(Loc.T("Mezipaměť L1 / L2 / L3"), caches);
         if (resource.Kind == ResourceKind.Network && LinkSpeed(resource.HardwareFacts) is { } link) Fact(Loc.T("Rychlost linky"), link);

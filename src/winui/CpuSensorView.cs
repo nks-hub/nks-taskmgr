@@ -79,6 +79,7 @@ public sealed partial class MainWindow
     private void AddCpuSensorChoice(Grid heading)
     {
         cpuSensorChoice = new CheckBox { Content = Loc.T("Teplota z čidel"), IsChecked = false, MinWidth = 0, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(cpuSensorChoice, "hardware-cpu-sensors");
         ToolTipService.SetToolTip(cpuSensorChoice, Loc.T("Číst teplotu CPU z již spuštěného programu kompatibilního s LibreHardwareMonitor (127.0.0.1:8085).")
             + " " + Loc.T("Tato aplikace jej neinstaluje ani nespouští a identitu externího zdroje neověřuje."));
         cpuSensorChoice.Click += (_, _) => {
@@ -95,7 +96,9 @@ public sealed partial class MainWindow
         var help = Label(Loc.T("Čte se místní HTTP API kompatibilní s LibreHardwareMonitor na 127.0.0.1:8085, GET /metrics. Poskytovatel a jeho čidla musí být již spuštěné samostatně. Aplikace nic neinstaluje ani nespouští. Identita poskytovatele není ověřena; jiný port nebo staré API nejsou podporované."), 12, 0x95a4ad);
         help.TextWrapping = TextWrapping.Wrap;
         content.Children.Add(help); content.Children.Add(cpuSensorDetailsRows.Panel);
-        cpuSensorDetails = new Expander { Header = Loc.T("Podrobnosti čidel"), Content = content, IsExpanded = false, HorizontalAlignment = HorizontalAlignment.Stretch, Visibility = Visibility.Collapsed };
+        cpuSensorDetails = new Expander { Header = Loc.T("Podrobnosti čidel"), Content = content, IsExpanded = false, HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, Visibility = Visibility.Collapsed };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(cpuSensorDetails, "hardware-cpu-sensor-details");
         body.Children.Add(cpuSensorDetails);
     }
 }

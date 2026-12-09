@@ -269,3 +269,8 @@ Nad názvem je součet čtení všech disků.	The sum of reads of all disks is a
 Nad názvem je součet zápisu všech disků.	The sum of writes of all disks is above the name.
 Nad názvem je příjem a odesílání nejvytíženějšího připojeného adaptéru.	Receive plus send of the busiest connected adapter is above the name.
 Nad názvem je vytížení nejvytíženějšího grafického adaptéru.	The load of the busiest graphics adapter is above the name.
+Základní deska a firmware	Motherboard and firmware
+Úložiště	Storage
+Grafika	Graphics
+Kopírovat oddíl {0}	Copy section {0}
+Zkopírovat oddíl jako text do schránky	Copy this section to the clipboard as text
