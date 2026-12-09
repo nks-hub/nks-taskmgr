@@ -41,6 +41,7 @@ Pozastaveno	Paused
 {0} procesy	{0} processes
 {0} procesů	{0} processes
 {0} · pořadí přidrženo	{0} · order held
+{0} · pořadí přidrženo · ukončené zmizí po odjetí myši: {1}	{0} · order held · ended processes disappear when the pointer leaves: {1}
 Porovnat snímky	Compare snapshots
 Vybrat původní JSON…	Choose earlier JSON…
 Vybrat následující JSON…	Choose later JSON…

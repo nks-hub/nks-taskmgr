@@ -41,6 +41,7 @@ Pozastaveno	Angehalten
 {0} procesy	{0} Prozesse
 {0} procesů	{0} Prozesse
 {0} · pořadí přidrženo	{0} · Reihenfolge angehalten
+{0} · pořadí přidrženo · ukončené zmizí po odjetí myši: {1}	{0} · Reihenfolge angehalten · beendete Prozesse verschwinden, wenn der Zeiger die Liste verlässt: {1}
 Porovnat snímky	Momentaufnahmen vergleichen
 Vybrat původní JSON…	Frühere JSON-Datei auswählen…
 Vybrat následující JSON…	Spätere JSON-Datei auswählen…

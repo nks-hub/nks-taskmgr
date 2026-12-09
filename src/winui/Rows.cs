@@ -37,16 +37,16 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     public bool Collapsed { get; private set; }
     public Thickness Indent => new(Depth * 14, 0, 0, 0);
     public string Note => Ended ? Loc.F("PID {0} · ukončeno", PidText) : Loc.F("PID {0} · {1} vláken", PidText, Threads);
-    public string CpuText => Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : Display.Metric(Cpu, " %");
-    public string WorkingText => Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : Display.Number(WorkingBytes / 1048576d, " MiB", 0);
-    public string PrivateText => Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : Display.Number(PrivateBytes / 1048576d, " MiB", 0);
-    public string ReadText => Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : Display.Metric(ReadIo, " MiB/s", 1048576);
-    public string WriteText => Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : Display.Metric(WriteIo, " MiB/s", 1048576);
+    public string CpuText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Metric(Cpu, " %");
+    public string WorkingText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Number(WorkingBytes / 1048576d, " MiB", 0);
+    public string PrivateText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Number(PrivateBytes / 1048576d, " MiB", 0);
+    public string ReadText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Metric(ReadIo, " MiB/s", 1048576);
+    public string WriteText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Metric(WriteIo, " MiB/s", 1048576);
     public string ThreadsText => Ended ? "" : Threads.ToString("N0", Loc.Culture);
     public string HandlesText => Ended ? "" : Handles.ToString("N0", Loc.Culture);
     /// <summary>Busiest GPU engine of the process in percent, from <see cref="ProcessGpu"/>.</summary>
     public Metric Gpu { get; private set; }
-    public string GpuText => Ended || Stale || Gpu.State != SampleState.Valid ? "—" : Display.Number(Gpu.Value, " %");
+    public string GpuText => Ended ? "" : Stale || Gpu.State != SampleState.Valid ? "—" : Display.Number(Gpu.Value, " %");
 
     internal bool SetGpu(Metric value, bool notify)
     {
@@ -143,7 +143,7 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     /// <summary>Cell text of a column from <see cref="ProcessColumns.FirstExtra"/> on: empty while a background read is pending, a dash when unavailable.</summary>
     internal string ExtraText(int id)
     {
-        if (id == 11) return Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : !ExtraKnown ? "—"
+        if (id == 11) return Ended ? "" : Stale ? Loc.T("Zastaralé") : !ExtraKnown ? "—"
             : scale.Percent.Memory ? ProcessHeat.Share(Extra.PrivateWorkingSetBytes, scale.PhysicalBytes) : Display.Number(Extra.PrivateWorkingSetBytes / 1048576d, " MiB");
         if (Ended) return "";
         if (id >= ProcessColumns.FirstMeasured) return MeasuredText(id);

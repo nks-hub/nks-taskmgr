@@ -173,7 +173,7 @@ internal static class SessionState
             && changes.Contains(nameof(ProcessRow.TableNetworkText)) && changes.Contains(ProcessRow.ExtraColumnsProperty) && scaled.TableNetworkText == "—",
             "Percent mode did not reach the cell texts, changed the sort value or was not announced.");
         scaled.SetStatus(true, false, false);
-        Require(scaled.ExtraText(11) == Loc.T("Ukončeno") && scaled.TableWorkingText == Loc.T("Ukončeno") && scaled.HeatStep(11) == 0, "An ended process kept a percent text or a heat tint.");
+        Require(scaled.ExtraText(11).Length == 0 && scaled.TableWorkingText.Length == 0 && scaled.HeatStep(11) == 0, "An ended process kept a percent text or a heat tint.");
         var half = new ProcessBranchMetric(250, 1, false);
         Require(half.Text(1, false, " %", ProcessHeat.PercentOf(1000)) == Display.Number(25, " %") && half.Text(2, false, " %", ProcessHeat.PercentOf(1000)) == "≥ " + Display.Number(25, " %")
             && new ProcessBranchBytes(1 << 30, 1, false).Text(1, false, 4UL << 30) == Display.Number(25, " %")

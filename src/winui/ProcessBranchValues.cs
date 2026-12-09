@@ -119,7 +119,7 @@ public sealed partial class ProcessRow
     internal ProcessBranchMetric Network { get; private set; }
     /// <summary>Received and sent rates of the newest complete ETW window; null when not measured.</summary>
     internal ProcessNetworkRate? NetworkRate { get; private set; }
-    public string NetworkText => Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : Network.NetworkText(1, false);
+    public string NetworkText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Network.NetworkText(1, false);
     private string networkTotal = "";
     private bool networkTotalPartial;
 

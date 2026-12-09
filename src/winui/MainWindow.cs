@@ -686,11 +686,12 @@ public sealed partial class MainWindow : Window
             if (!ReferenceEquals(item.Button.Foreground, foreground)) item.Button.Foreground = foreground;
         }
         RefreshApplicationGroups();
-        int visible = model.VisibleProcesses.Count;
+        int visible = model.VisibleProcesses.Count, ended = model.VisibleProcesses.Count(row => row.Ended);
         string countText = model.Mode == ProcessMode.Applications
             ? Loc.F("Aplikace: {0} · procesy: {1}", model.Applications.Visible.Count, model.Applications.Visible.Sum(group => group.Members.Length))
-            : CountText(visible, Loc.T("{0} proces"), Loc.T("{0} procesy"), Loc.T("{0} procesů"));
-        if (model.Held) countText = Loc.F("{0} · pořadí přidrženo", countText);
+            : CountText(visible - ended, Loc.T("{0} proces"), Loc.T("{0} procesy"), Loc.T("{0} procesů"));
+        if (model.Held) countText = ended > 0 && model.Mode != ProcessMode.Applications
+            ? Loc.F("{0} · pořadí přidrženo · ukončené zmizí po odjetí myši: {1}", countText, ended) : Loc.F("{0} · pořadí přidrženo", countText);
         if (processCount.Text != countText) processCount.Text = countText;
         bool apps = model.Mode == ProcessMode.Applications;
         string empty = (apps ? model.Applications.Visible.Count : visible) > 0 ? ""
