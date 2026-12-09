@@ -197,3 +197,11 @@ CPU při spuštění	CPU at startup
 Disk při spuštění	Disk I/O at startup
 Čas zakázání	Disabled time
 Změřeno Windows při posledním přihlášení. Číst to může jen správce.	Measured by Windows at the last sign-in. Only an administrator can read it.
+Složení paměti	Memory composition
+Používáno	In use
+Komprimováno	Compressed
+Upraveno	Modified
+Pohotovostní	Standby
+Typ	Type
+Formátovaná kapacita	Formatted capacity
+Systémový disk	System disk

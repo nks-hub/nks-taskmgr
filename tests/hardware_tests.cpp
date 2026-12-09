@@ -99,7 +99,32 @@ int main()
         header.ProtocolSpecificData.ProtocolDataOffset = sizeof(STORAGE_PROTOCOL_SPECIFIC_DATA);
         header.ProtocolSpecificData.ProtocolType = ProtocolTypeAta; encode();
         require(nks::decodeNvmeHealth(health).empty(), "ATA vendor data was interpreted as NVMe health");
-        std::cout << "SMBIOS memory, empty slots, video RAM exclusion and live topology passed\n";
+
+        constexpr std::uint64_t gib = 1ull << 30;
+        nks::VolumeLayout layout{{{L"A", {{0, 100 * gib}}, 100 * gib}, {L"Raw", {{0, 5 * gib}}, 0},
+            {L"Span", {{1, 30 * gib}, {2, 10 * gib}}, 40 * gib}}, L"A", {L"Span"}, true, true};
+        const auto volumeValue = [&](std::uint32_t disk, const wchar_t* name) {
+            const auto facts = nks::volumeFacts(layout, disk);
+            const auto match = std::find_if(facts.begin(), facts.end(), [&](const auto& item) { return item.name == name; });
+            return match == facts.end() ? std::wstring() : match->value;
+        };
+        require(volumeValue(0, L"Formátovaná kapacita") == L"100,0 GiB" && volumeValue(0, L"Systémový disk") == L"Ano"
+            && volumeValue(0, L"Stránkovací soubor") == L"Ne", "A raw volume counted as formatted or the Windows volume was missed");
+        require(volumeValue(1, L"Formátovaná kapacita") == L"30,0 GiB" && volumeValue(2, L"Formátovaná kapacita") == L"10,0 GiB"
+            && volumeValue(1, L"Stránkovací soubor") == L"Ano" && volumeValue(2, L"Stránkovací soubor") == L"Ano"
+            && volumeValue(2, L"Systémový disk") == L"Ne", "A spanned volume was not split by its extents");
+        require(volumeValue(3, L"Formátovaná kapacita") == L"0,0 GiB" && volumeValue(3, L"Systémový disk") == L"Ne",
+            "A disk without volumes was not reported as empty");
+        layout.systemVolume.clear(); layout.pageFilesValid = false;
+        require(volumeValue(0, L"Systémový disk") == L"Měření nedostupné" && volumeValue(1, L"Stránkovací soubor") == L"Měření nedostupné"
+            && volumeValue(0, L"Formátovaná kapacita") == L"100,0 GiB", "An unresolved Windows or page file volume became No");
+        layout.volumesValid = false;
+        require(volumeValue(0, L"Formátovaná kapacita") == L"Měření nedostupné", "An incomplete volume list was summed");
+        const auto volumes = nks::volumeLayout();
+        require(volumes.volumesValid && !volumes.systemVolume.empty() && std::any_of(volumes.volumes.begin(), volumes.volumes.end(), [&](const auto& volume) {
+            return volume.name == volumes.systemVolume && !volume.extents.empty() && volume.formattedBytes > 0;
+        }), "The live Windows volume has no disk extent or size");
+        std::cout << "SMBIOS memory, empty slots, video RAM exclusion, volume placement and live topology passed\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }

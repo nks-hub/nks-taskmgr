@@ -3,6 +3,7 @@
 #include <winioctl.h>
 #include <ntddstor.h>
 #include <nvme.h>
+#include <psapi.h>
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -153,6 +154,11 @@ std::vector<HardwareFact> diskHardware(const std::wstring& path)
         std::memcpy(&description, buffer.data(), sizeof(description));
         facts.push_back({L"Rozhraní", busName(description.BusType)});
     }
+    query.PropertyId = StorageDeviceSeekPenaltyProperty;
+    DEVICE_SEEK_PENALTY_DESCRIPTOR seek{};
+    const bool seekRead = DeviceIoControl(handle.value, IOCTL_STORAGE_QUERY_PROPERTY, &query, sizeof(query), &seek, sizeof(seek), &used, nullptr);
+    facts.push_back({L"Typ", seekRead && used >= sizeof(seek) ? seek.IncursSeekPenalty ? L"HDD" : L"SSD"
+        : seekRead ? L"Měření nedostupné" : failure(GetLastError())});
     DISK_GEOMETRY_EX geometry{};
     if (DeviceIoControl(handle.value, IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, nullptr, 0, &geometry, sizeof(geometry), &used, nullptr)
         && used >= offsetof(DISK_GEOMETRY_EX, Data) && geometry.DiskSize.QuadPart > 0)
@@ -197,5 +203,84 @@ std::vector<HardwareFact> diskHealth(const std::wstring& path)
     }
     facts.push_back({L"Aktualizace SMART / teploty", L"30 s"});
     return facts;
+}
+
+namespace {
+std::wstring volumeOf(const wchar_t* path)
+{
+    wchar_t mount[MAX_PATH]{}, volume[MAX_PATH]{};
+    return GetVolumePathNameW(path, mount, MAX_PATH) && GetVolumeNameForVolumeMountPointW(mount, volume, MAX_PATH) ? volume : L"";
+}
+
+BOOL CALLBACK pageFileVolume(void* context, PENUM_PAGE_FILE_INFORMATION, LPCWSTR file)
+{
+    auto& layout = *static_cast<VolumeLayout*>(context);
+    auto volume = volumeOf(file);
+    if (volume.empty()) layout.pageFilesValid = false;
+    else layout.pageFileVolumes.push_back(std::move(volume));
+    return TRUE;
+}
+}
+
+VolumeLayout volumeLayout()
+{
+    VolumeLayout layout;
+    // An empty card reader or optical drive must fail quietly instead of asking for media.
+    DWORD previousMode = 0;
+    SetThreadErrorMode(SEM_FAILCRITICALERRORS, &previousMode);
+    wchar_t name[MAX_PATH]{};
+    const HANDLE search = FindFirstVolumeW(name, MAX_PATH);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            VolumeLayout::Volume volume{name};
+            DiskHandle handle(volume.name.substr(0, volume.name.size() - 1));
+            std::array<std::byte, sizeof(VOLUME_DISK_EXTENTS) + 31 * sizeof(DISK_EXTENT)> buffer{};
+            DWORD used = 0;
+            constexpr auto offset = offsetof(VOLUME_DISK_EXTENTS, Extents);
+            if (handle.value != INVALID_HANDLE_VALUE && DeviceIoControl(handle.value, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, nullptr, 0,
+                buffer.data(), static_cast<DWORD>(buffer.size()), &used, nullptr) && used >= offset && used <= buffer.size()) {
+                VOLUME_DISK_EXTENTS header{};
+                std::memcpy(&header, buffer.data(), offset);
+                const auto count = std::min<std::size_t>(header.NumberOfDiskExtents, (used - offset) / sizeof(DISK_EXTENT));
+                for (std::size_t i = 0; i < count; ++i) {
+                    DISK_EXTENT extent{};
+                    std::memcpy(&extent, buffer.data() + offset + i * sizeof(DISK_EXTENT), sizeof(extent));
+                    if (extent.ExtentLength.QuadPart > 0)
+                        volume.extents.emplace_back(extent.DiskNumber, static_cast<std::uint64_t>(extent.ExtentLength.QuadPart));
+                }
+            }
+            // Virtual drives such as cloud file systems report no disk extent and are not asked for their size.
+            ULARGE_INTEGER total{};
+            if (!volume.extents.empty() && GetDiskFreeSpaceExW(name, nullptr, &total, nullptr)) volume.formattedBytes = total.QuadPart;
+            layout.volumes.push_back(std::move(volume));
+        } while (FindNextVolumeW(search, name, MAX_PATH));
+        layout.volumesValid = GetLastError() == ERROR_NO_MORE_FILES;
+        FindVolumeClose(search);
+    }
+    wchar_t windows[MAX_PATH]{};
+    if (GetSystemWindowsDirectoryW(windows, MAX_PATH)) layout.systemVolume = volumeOf(windows);
+    layout.pageFilesValid = true;
+    if (!EnumPageFilesW(pageFileVolume, &layout)) layout.pageFilesValid = false;
+    SetThreadErrorMode(previousMode, nullptr);
+    return layout;
+}
+
+std::vector<HardwareFact> volumeFacts(const VolumeLayout& layout, std::uint32_t disk)
+{
+    const std::wstring unavailable = L"Měření nedostupné";
+    double formatted = 0;
+    bool system = false, pageFile = false;
+    for (const auto& volume : layout.volumes) {
+        std::uint64_t total = 0, own = 0;
+        for (const auto& [diskNumber, length] : volume.extents) { total += length; if (diskNumber == disk) own += length; }
+        if (!own) continue;
+        // A volume spanning several disks counts on each in proportion to its extents there.
+        formatted += static_cast<double>(volume.formattedBytes) * static_cast<double>(own) / static_cast<double>(total);
+        system = system || volume.name == layout.systemVolume;
+        pageFile = pageFile || std::find(layout.pageFileVolumes.begin(), layout.pageFileVolumes.end(), volume.name) != layout.pageFileVolumes.end();
+    }
+    return {{L"Formátovaná kapacita", layout.volumesValid ? number(formatted / 1073741824., L" GiB") : unavailable},
+        {L"Systémový disk", layout.volumesValid && !layout.systemVolume.empty() ? system ? L"Ano" : L"Ne" : unavailable},
+        {L"Stránkovací soubor", layout.volumesValid && layout.pageFilesValid ? pageFile ? L"Ano" : L"Ne" : unavailable}};
 }
 }

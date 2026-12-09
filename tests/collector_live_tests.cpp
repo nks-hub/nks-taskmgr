@@ -178,6 +178,14 @@ void knownPrivateAllocation()
         && std::abs(difference(memory.committedBytes, system.CommitTotal * page)) < 512 * mib
         && std::abs(difference(memory.commitLimitBytes, system.CommitLimit * page)) < 64 * mib,
         "System physical memory or commit differs from GetPerformanceInfo");
+    // Available memory is the standby and free lists, read by a separate query a moment apart.
+    require(memory.listState == SampleState::valid && memory.compressedState == SampleState::valid
+        && memory.modifiedBytes + memory.standbyBytes + memory.freeBytes <= memory.physicalBytes
+        && std::abs(difference(memory.standbyBytes + memory.freeBytes, memory.availableBytes)) < 256 * mib
+        && memory.compressedBytes < memory.physicalBytes, "Memory composition is unavailable or disagrees with available memory");
+    std::printf("PASS memory composition: in use %.0f MiB, modified %.0f MiB, standby %.0f MiB, free %.0f MiB, compressed %.0f MiB\n",
+        (memory.physicalBytes - memory.modifiedBytes - memory.standbyBytes - memory.freeBytes) / double(mib), memory.modifiedBytes / double(mib),
+        memory.standbyBytes / double(mib), memory.freeBytes / double(mib), memory.compressedBytes / double(mib));
     const auto& metadata = touched.snapshot.measurements;
     require(metadata.processMemory.unit == MeasurementUnit::bytes && metadata.processMemory.basis == MeasurementBasis::gauge
         && metadata.systemMemory.unit == MeasurementUnit::bytes && metadata.systemMemory.basis == MeasurementBasis::gauge,

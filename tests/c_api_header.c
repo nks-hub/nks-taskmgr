@@ -3,7 +3,7 @@
 #include "interop/services_api.h"
 #include "interop/startup_api.h"
 
-_Static_assert(sizeof(NksFrameView) == 288, "C frame layout changed");
+_Static_assert(sizeof(NksFrameView) == 328, "C frame layout changed");
 _Static_assert(sizeof(NksProcess) == 152, "C process layout changed");
 _Static_assert(sizeof(NksBootData) == 24, "C boot identity layout changed");
 _Static_assert(sizeof(NksProcessLossData) == 8, "C process loss layout changed");

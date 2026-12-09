@@ -89,6 +89,10 @@ void verify()
     const auto name = std::wstring(own->name.data, own->name.length);
     const auto generation = own->generation;
     require(p.memory.state == NKS_SAMPLE_VALID && p.memory.available_bytes <= p.memory.physical_bytes, "ABI memory fields were misaligned");
+    require(p.memory.compressed_state == NKS_SAMPLE_VALID && p.memory.compressed_bytes < p.memory.physical_bytes
+        && (p.memory.list_state != NKS_SAMPLE_VALID
+            || p.memory.modified_bytes + p.memory.standby_bytes + p.memory.free_bytes <= p.memory.physical_bytes),
+        "ABI memory composition fields were misaligned");
     require(p.measured_at_ns <= processes.read_at_ns && processes.read_at_ns <= nks_monotonic_now_ns(), "ABI timestamps use different clocks");
     for (uint32_t i = 0; i < resources.resources.resource_count; ++i) {
         const auto& resource = resources.resources.resources[i];

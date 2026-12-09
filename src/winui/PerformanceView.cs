@@ -87,6 +87,8 @@ public sealed partial class MainWindow
             // Used swap is usually a few percent of the page file, so its graph always scales to what is used.
             pageFile.Set(model.PageFile, null, now, rangeSeconds, Math.Max(1, model.Memory.PageFileBytes), 0xdfaf76, autoScale: true);
         }
+        memoryCompositionPanel.Visibility = memory ? Visibility.Visible : Visibility.Collapsed;
+        if (memory) RefreshMemoryComposition(resource.Stale);
         double duration = resource.History.Count == 0 ? 0 : (resource.History.LastTime - resource.History.FirstTime) / 1_000_000_000d;
         string history = Loc.F("Historie {0} · {1} vzorků · zobrazeno {2} s", Display.Number(duration, " s"), resource.History.Count, rangeSeconds)
             + "\n" + Loc.T("Kliknutím do grafu připnete čas, Shift+kliknutím vyberete úsek.");
@@ -112,6 +114,14 @@ public sealed partial class MainWindow
             Fact(Loc.T("Doba provozu"), SystemFacts.Uptime());
         } else if (memory && model.Memory.State == SampleState.Valid) {
             Fact(Loc.T("Dostupná paměť"), Display.Number(model.Memory.AvailableBytes / 1073741824d, " GiB"));
+            var lists = model.Memory;
+            string ListValue(ulong bytes) => lists.ListState == SampleState.Valid ? Display.Bytes(bytes) : Display.Metric(new Metric { State = lists.ListState }, string.Empty);
+            Fact(Loc.T("Používáno"), ListValue(MemoryInUse(lists)));
+            Fact(Loc.T("Komprimováno"), lists.CompressedState == SampleState.Valid ? Display.Bytes(lists.CompressedBytes)
+                : Display.Metric(new Metric { State = lists.CompressedState }, string.Empty));
+            Fact(Loc.T("Upraveno"), ListValue(lists.ModifiedBytes));
+            Fact(Loc.T("Pohotovostní"), ListValue(lists.StandbyBytes));
+            Fact(Loc.T("Volné"), ListValue(lists.FreeBytes));
             Fact(Loc.T("Potvrzeno / limit"), Display.Number(model.Memory.CommittedBytes / 1073741824d, " / ") + Display.Number(model.Memory.CommitLimitBytes / 1073741824d, " GiB"));
             Fact(Loc.T("Stránkovaný fond"), Display.Number(model.Memory.PagedPoolBytes / 1073741824d, " GiB"));
             Fact(Loc.T("Nestránkovaný fond"), Display.Number(model.Memory.NonpagedPoolBytes / 1073741824d, " GiB"));
@@ -150,6 +160,51 @@ public sealed partial class MainWindow
             Fact(Loc.T("Rezervováno hardwarem"), Display.Number((model.Memory.InstalledBytes - model.Memory.PhysicalBytes) / 1048576d, " MiB"));
         ArrangePerformanceFacts();
         RefreshConsumers(cpu, memory, color, resource.Kind == ResourceKind.Disk, resource.Kind == ResourceKind.Network, resource);
+    }
+
+    /// <summary>Physical memory outside the modified, standby and free lists, as Task Manager's memory composition shows it.</summary>
+    internal static ulong MemoryInUse(MemoryInfo memory) => memory.PhysicalBytes - Math.Min(memory.PhysicalBytes, memory.ModifiedBytes + memory.StandbyBytes + memory.FreeBytes);
+
+    private readonly StackPanel memoryCompositionPanel = new() { Spacing = 5, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+    private readonly TextBlock memoryCompositionTitle = Label("", 10, 0x95a4ad);
+    private readonly Grid memoryComposition = new() { Height = 18, ColumnSpacing = 2 };
+    private static readonly string[] MemoryCompositionParts = ["Používáno", "Upraveno", "Pohotovostní", "Volné"];
+
+    private FrameworkElement BuildMemoryComposition()
+    {
+        string[] ids = ["in-use", "modified", "standby", "free"];
+        // The memory color fades as the pages get cheaper to reuse; free memory is only an outline.
+        double[] opacity = [1, .62, .3, 1];
+        for (int i = 0; i < ids.Length; ++i) {
+            memoryComposition.ColumnDefinitions.Add(new ColumnDefinition());
+            var part = new Border { Opacity = opacity[i], CornerRadius = new CornerRadius(2) };
+            if (i < 3) part.Background = Display.Brush(0xabb0f1);
+            else { part.BorderBrush = Display.Brush(0xabb0f1); part.BorderThickness = new Thickness(1); }
+            AutomationProperties.SetAutomationId(part, "memory-composition-" + ids[i]);
+            Grid.SetColumn(part, i); memoryComposition.Children.Add(part);
+        }
+        AutomationProperties.SetAutomationId(memoryComposition, "memory-composition");
+        AutomationProperties.SetName(memoryComposition, Loc.T("Složení paměti"));
+        memoryCompositionPanel.Children.Add(memoryCompositionTitle); memoryCompositionPanel.Children.Add(memoryComposition);
+        return memoryCompositionPanel;
+    }
+
+    private void RefreshMemoryComposition(bool stale)
+    {
+        var value = model.Memory;
+        bool valid = value.State == SampleState.Valid && value.ListState == SampleState.Valid && value.PhysicalBytes > 0;
+        string state = stale ? Loc.T("Zastaralé údaje") : valid ? "" : Display.Metric(new Metric { State = value.State == SampleState.Valid ? value.ListState : value.State }, string.Empty);
+        memoryCompositionTitle.Text = Loc.T("Složení paměti") + (state.Length > 0 ? "   " + state : "");
+        memoryComposition.Visibility = valid ? Visibility.Visible : Visibility.Collapsed;
+        if (!valid) return;
+        ulong[] bytes = [MemoryInUse(value), value.ModifiedBytes, value.StandbyBytes, value.FreeBytes];
+        for (int i = 0; i < bytes.Length; ++i) {
+            memoryComposition.ColumnDefinitions[i].Width = new GridLength(bytes[i] / (double)value.PhysicalBytes, GridUnitType.Star);
+            string text = Loc.T(MemoryCompositionParts[i]) + ": " + Display.Bytes(bytes[i]);
+            var part = memoryComposition.Children[i];
+            if (AutomationProperties.GetName(part) == text) continue;
+            AutomationProperties.SetName(part, text); ToolTipService.SetToolTip(part, text);
+        }
     }
 
     // Raw Windows codes stay in the model for filtering; the two link directions become one fact.

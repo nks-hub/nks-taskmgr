@@ -69,6 +69,8 @@ void memory(Writer& out, const SystemMemory& value) {
     out.number(value.systemCacheBytes); out.number(value.pagedPoolBytes); out.number(value.nonpagedPoolBytes); enumeration(out, value.state);
     out.number(value.pageFileBytes); out.number(value.pageFileUsedBytes); out.number(value.pageFilePeakBytes);
     enumeration(out, value.pageFileState); out.number(value.installedBytes);
+    out.number(value.modifiedBytes); out.number(value.standbyBytes); out.number(value.freeBytes); enumeration(out, value.listState);
+    out.number(value.compressedBytes); enumeration(out, value.compressedState);
 }
 SystemMemory memory(Reader& in) {
     SystemMemory value;
@@ -78,7 +80,10 @@ SystemMemory memory(Reader& in) {
     value.nonpagedPoolBytes = in.number<std::uint64_t>(); value.state = in.enumeration<SampleState>(7);
     value.pageFileBytes = in.number<std::uint64_t>(); value.pageFileUsedBytes = in.number<std::uint64_t>();
     value.pageFilePeakBytes = in.number<std::uint64_t>(); value.pageFileState = in.enumeration<SampleState>(7);
-    value.installedBytes = in.number<std::uint64_t>(); return value;
+    value.installedBytes = in.number<std::uint64_t>();
+    value.modifiedBytes = in.number<std::uint64_t>(); value.standbyBytes = in.number<std::uint64_t>();
+    value.freeBytes = in.number<std::uint64_t>(); value.listState = in.enumeration<SampleState>(7);
+    value.compressedBytes = in.number<std::uint64_t>(); value.compressedState = in.enumeration<SampleState>(7); return value;
 }
 template<class Clock> std::int64_t ticks(typename Clock::time_point value) {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(value.time_since_epoch()).count();

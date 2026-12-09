@@ -16,7 +16,8 @@ public sealed partial class MainWindow
     private Expander? diskDetails;
     private string diskDetailsResource = "";
     private bool diskDetailsExpanded;
-    private static readonly string[] DiskSummary = ["Průměrná odezva", "Fronta požadavků", "Čtení IOPS", "Zápis IOPS", "Teplota", "SMART", "Rozhraní", "Kapacita disku"];
+    private static readonly string[] DiskSummary = ["Průměrná odezva", "Fronta požadavků", "Čtení IOPS", "Zápis IOPS", "Teplota", "SMART", "Rozhraní", "Typ", "Kapacita disku",
+        "Formátovaná kapacita", "Systémový disk", "Stránkovací soubor"];
 
     private FrameworkElement BuildDiskTransfers()
     {

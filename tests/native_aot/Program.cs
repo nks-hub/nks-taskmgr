@@ -25,7 +25,7 @@ internal static class Program
         Require(machineRefused, "A machine-wide startup item crossed the unelevated write boundary.");
         Require(NativeStartup.SetEnabled(StartupSource.UserRun, "NksProbeMissing-" + Guid.NewGuid().ToString("N"), false) == 2, "A missing Run value was approved.");
         Require(!RuntimeFeature.IsDynamicCodeSupported && !RuntimeFeature.IsDynamicCodeCompiled, "The probe must run as a published Native AOT executable.");
-        Require(sizeof(FrameView) == 288 && sizeof(ProcessInfo) == 152 && sizeof(ResourceInfo) == 128, "Managed ABI layout mismatch.");
+        Require(sizeof(FrameView) == 328 && sizeof(ProcessInfo) == 152 && sizeof(ResourceInfo) == 128, "Managed ABI layout mismatch.");
         Require(sizeof(GpuEngineInfo) == 48 && sizeof(GpuInfo) == 56 && sizeof(GpuData) == 16, "Managed GPU layout mismatch.");
         Require(sizeof(BootIdentityInfo) == 24, "Managed boot identity layout mismatch.");
         Require(sizeof(NetworkTransferInfo) == 56 && sizeof(NetworkTransferData) == 16, "Managed network transfer layout mismatch.");

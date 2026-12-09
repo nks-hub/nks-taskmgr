@@ -101,6 +101,9 @@ typedef struct NksMemory {
     uint64_t cache_bytes, paged_pool_bytes, nonpaged_pool_bytes;
     uint64_t page_file_bytes, page_file_used_bytes, page_file_peak_bytes, installed_bytes;
     uint32_t state, page_file_state;
+    // Memory composition: modified, standby and free page lists (list_state); in use is the rest of physical_bytes.
+    uint64_t modified_bytes, standby_bytes, free_bytes, compressed_bytes;
+    uint32_t list_state, compressed_state;
 } NksMemory;
 
 typedef struct NksProcessData {

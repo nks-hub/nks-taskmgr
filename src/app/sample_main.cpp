@@ -90,6 +90,9 @@ int main(int argc, char** argv)
             << ",\"physicalBytes\":" << after.memory.physicalBytes << ",\"availableBytes\":" << after.memory.availableBytes
             << ",\"pageFileState\":" << static_cast<int>(after.memory.pageFileState) << ",\"pageFileBytes\":" << after.memory.pageFileBytes
             << ",\"pageFileUsedBytes\":" << after.memory.pageFileUsedBytes
+            << ",\"listState\":" << static_cast<int>(after.memory.listState) << ",\"modifiedBytes\":" << after.memory.modifiedBytes
+            << ",\"standbyBytes\":" << after.memory.standbyBytes << ",\"freeBytes\":" << after.memory.freeBytes
+            << ",\"compressedState\":" << static_cast<int>(after.memory.compressedState) << ",\"compressedBytes\":" << after.memory.compressedBytes
             << ",\"collectionMs\":" << std::chrono::duration<double, std::milli>(after.collectionTime).count()
             << ",\"verification\":" << (verify ? "true" : "false") << "}\n";
         return 0;

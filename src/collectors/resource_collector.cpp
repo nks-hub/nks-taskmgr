@@ -181,6 +181,7 @@ void ResourceCollector::inventory()
     std::vector<ResourceRecord> next;
     std::map<std::wstring, std::uint32_t> nextNumbers;
     bool diskComplete = true;
+    const auto volumes = volumeLayout();
     const auto set = SetupDiGetClassDevsW(&GUID_DEVINTERFACE_DISK, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
     if (set != INVALID_HANDLE_VALUE) {
         for (DWORD index = 0;; ++index) {
@@ -226,6 +227,8 @@ void ResourceCollector::inventory()
                     && used >= sizeof(number)) {
                     nextNumbers.emplace(disk.id, number.DeviceNumber);
                     disk.title = L"Disk " + std::to_wstring(number.DeviceNumber);
+                    const auto placement = volumeFacts(volumes, number.DeviceNumber);
+                    disk.facts.insert(disk.facts.end(), placement.begin(), placement.end());
                 }
                 CloseHandle(handle);
             }

@@ -85,7 +85,7 @@ public sealed partial class MainWindow
         processors.Visibility = gpuPanel.Visibility = diskTransferPanel.Visibility = Visibility.Collapsed;
         pageFile.Visibility = pageFileTitle.Visibility = Visibility.Collapsed;
         pageFileTitle.Margin = new Thickness(0, 12, 0, 5);
-        content.Children.Add(pageFileTitle); content.Children.Add(pageFile);
+        content.Children.Add(BuildMemoryComposition()); content.Children.Add(pageFileTitle); content.Children.Add(pageFile);
         content.Children.Add(BuildPerformanceTimeline());
         chartGrid.Children.Add(content);
         performanceBody.Children.Add(chartGrid);

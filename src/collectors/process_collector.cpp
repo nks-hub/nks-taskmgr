@@ -8,6 +8,7 @@
 #include "memory_query.hpp"
 #include "boot_identity.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <vector>
 #include <intrin.h>
@@ -204,6 +205,14 @@ ProcessSnapshot ProcessCollector::collect(bool includeProcesses)
     result.measurements.systemMemory = measurementMetadata(MeasurementUnit::bytes, MeasurementNormalization::none,
         MeasurementBasis::gauge, measurementTime(std::chrono::steady_clock::now()));
     if (EnumPageFilesW(pageFiles, &result.memory)) result.memory.pageFileState = SampleState::valid;
+    if (includeProcesses) {
+        // The store is a minimal process under System; without it (compression turned off) nothing is compressed.
+        const auto store = std::find_if(result.processes.begin(), result.processes.end(), [](const ProcessRecord& item) {
+            return item.parentPid == 4 && item.name == L"Memory Compression";
+        });
+        result.memory.compressedBytes = store == result.processes.end() ? 0 : store->counters.workingSetBytes;
+        result.memory.compressedState = SampleState::valid;
+    }
     static const auto installed = [] { ULONGLONG kilobytes = 0; GetPhysicallyInstalledSystemMemory(&kilobytes); return kilobytes * 1024; }();
     result.memory.installedBytes = installed;
     result.collectionTime = std::chrono::steady_clock::now() - began;

@@ -19,7 +19,7 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Performance layout did not reserve its measured scrollbar gutter.");
 
         var elements = new List<FrameworkElement> {
-            chartGrid, facts, performanceFacts, consumers, chart, processors, coreOverlay, pageFile, pageFileTitle,
+            chartGrid, facts, performanceFacts, consumers, chart, processors, coreOverlay, pageFile, pageFileTitle, memoryComposition,
             plotToolbar, chartControls, cpuModes, resourceTitle, resourceDescription, resourceEyebrow, resourceValue, resourceUnit,
             timelineSelection, historicalProcessesButton, diskTransferPanel, diskTransfers, gpuPanel, gpuEngines,
             gpuMemory, gpuDedicated, gpuShared

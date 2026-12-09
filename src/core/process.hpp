@@ -88,6 +88,12 @@ struct SystemMemory {
     std::uint64_t pageFileBytes{}, pageFileUsedBytes{}, pageFilePeakBytes{};
     SampleState pageFileState{SampleState::unavailable};
     std::uint64_t installedBytes{};
+    /// Physical page lists of the memory composition; the rest of physical memory is in use.
+    std::uint64_t modifiedBytes{}, standbyBytes{}, freeBytes{};
+    SampleState listState{SampleState::unavailable};
+    /// Working set of the Memory Compression process, which holds the compressed pages.
+    std::uint64_t compressedBytes{};
+    SampleState compressedState{SampleState::unavailable};
 };
 
 struct LogicalProcessor {

@@ -40,7 +40,28 @@ SystemMemory querySystemMemory(NKS_SYSTEM_QUERY query)
         if (pages[i] > std::numeric_limits<std::uint64_t>::max() / basic.PageSize) return {};
         bytes[i] = pages[i] * basic.PageSize;
     }
-    return {bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], SampleState::valid};
+    SystemMemory memory{bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], SampleState::valid};
+    // The list query needs no privilege (only purging does), so a standard user reads it too.
+    SYSTEM_MEMORY_LIST_INFORMATION lists{};
+    if (!read(query, SystemMemoryListInformation, lists, offsetof(SYSTEM_MEMORY_LIST_INFORMATION, RepurposedPagesByPriority)))
+        return memory;
+    // The lists are subsets of physical memory; bounding each count first keeps the sums and byte products from overflowing.
+    const auto physical = basic.NumberOfPhysicalPages;
+    std::uint64_t standby = 0;
+    for (const auto count : lists.PageCountByPriority) {
+        if (count > physical) return memory;
+        standby += count;
+    }
+    for (const auto count : {lists.ModifiedPageCount, lists.ModifiedNoWritePageCount, lists.FreePageCount, lists.ZeroPageCount})
+        if (count > physical) return memory;
+    const std::uint64_t modified = std::uint64_t{lists.ModifiedPageCount} + lists.ModifiedNoWritePageCount;
+    const std::uint64_t free = std::uint64_t{lists.FreePageCount} + lists.ZeroPageCount;
+    if (modified + standby + free > physical) return memory;
+    memory.modifiedBytes = modified * basic.PageSize;
+    memory.standbyBytes = standby * basic.PageSize;
+    memory.freeBytes = free * basic.PageSize;
+    memory.listState = SampleState::valid;
+    return memory;
 }
 
 }

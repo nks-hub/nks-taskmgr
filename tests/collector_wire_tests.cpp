@@ -152,9 +152,9 @@ void arrayGuards()
 void headerPackets()
 {
     const nks::collector::Header value{nks::collector::Kind::processes, 0, 0x0102030405060708ull, 0x1234};
-    const auto expected = octets({0x4e, 0x4b, 0x43, 0x31, 6, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+    const auto expected = octets({0x4e, 0x4b, 0x43, 0x31, 7, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
         8, 7, 6, 5, 4, 3, 2, 1, 0x34, 0x12, 0, 0, 0, 0, 0, 0});
-    require(nks::collector::encodeHeader(value) == expected, "Protocol-6 header bytes changed");
+    require(nks::collector::encodeHeader(value) == expected, "Protocol-7 header bytes changed");
     const auto read = nks::collector::decodeHeader(expected);
     require(read.kind == value.kind && read.status == value.status && read.requestId == value.requestId
         && read.payloadBytes == value.payloadBytes, "Header did not round trip");
@@ -165,7 +165,7 @@ void headerPackets()
     for (const auto offset : {0u, 4u, 8u, 12u, 28u}) {
         auto corrupt = expected;
         // The version byte is corrupted to a neighbouring version, the other fields to a value they never take.
-        corrupt[offset] = std::byte{offset == 0 ? static_cast<unsigned char>(0) : offset == 4 ? static_cast<unsigned char>(7) : static_cast<unsigned char>(5)};
+        corrupt[offset] = std::byte{offset == 0 ? static_cast<unsigned char>(0) : offset == 4 ? static_cast<unsigned char>(6) : static_cast<unsigned char>(5)};
         rejects<std::runtime_error>([&] { nks::collector::decodeHeader(corrupt); }, "Invalid header field was accepted");
     }
     auto zeroId = expected; std::fill(zeroId.begin() + 16, zeroId.begin() + 24, std::byte{0});

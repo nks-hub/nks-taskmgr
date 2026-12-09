@@ -67,8 +67,8 @@ NksMeasurementMetadata measurement(const nks::MeasurementMetadata& value)
 static_assert(sizeof(wchar_t) == 2 && sizeof(void*) == 8);
 static_assert(sizeof(NksString16) == 16 && sizeof(NksMetric) == 16);
 static_assert(sizeof(NksProcess) == 152 && sizeof(NksProcessor) == 48);
-static_assert(sizeof(NksMemory) == 96 && sizeof(NksProcessData) == 208);
-static_assert(sizeof(NksResource) == 128 && sizeof(NksResourceData) == 32 && sizeof(NksFrameView) == 288);
+static_assert(sizeof(NksMemory) == 136 && sizeof(NksProcessData) == 248);
+static_assert(sizeof(NksResource) == 128 && sizeof(NksResourceData) == 32 && sizeof(NksFrameView) == 328);
 static_assert(sizeof(NksGpuEngine) == 48 && sizeof(NksGpu) == 56 && sizeof(NksGpuData) == 16);
 static_assert(sizeof(NksHardwareFact) == 48 && sizeof(NksHardwareData) == 16);
 static_assert(sizeof(NksNetworkTransfer) == 56 && sizeof(NksNetworkTransferData) == 16);
@@ -100,7 +100,8 @@ void NksFrame::build()
     view.resource_error = string(resourceError);
     view.processes.processor_state = NKS_SAMPLE_UNAVAILABLE;
     view.processes.cpu_percent = {0, NKS_SAMPLE_UNAVAILABLE, NKS_SOURCE_PROCESSOR_TIME};
-    view.processes.memory.state = view.processes.memory.page_file_state = NKS_SAMPLE_UNAVAILABLE;
+    view.processes.memory.state = view.processes.memory.page_file_state = view.processes.memory.list_state
+        = view.processes.memory.compressed_state = NKS_SAMPLE_UNAVAILABLE;
     if (processSnapshot) {
         const auto& source = *processSnapshot;
         const auto& measured = source.measurements;
@@ -126,7 +127,8 @@ void NksFrame::build()
             source.collectionTime.count(), source.queryTime.count(), source.parseTime.count(), source.systemTime.count(),
             source.logicalProcessors, static_cast<uint32_t>(source.processorState), metric(source.systemCpuPercent), string(source.cpuModel),
             {m.physicalBytes, m.availableBytes, m.committedBytes, m.commitLimitBytes, m.systemCacheBytes, m.pagedPoolBytes, m.nonpagedPoolBytes,
-             m.pageFileBytes, m.pageFileUsedBytes, m.pageFilePeakBytes, m.installedBytes, static_cast<uint32_t>(m.state), static_cast<uint32_t>(m.pageFileState)},
+             m.pageFileBytes, m.pageFileUsedBytes, m.pageFilePeakBytes, m.installedBytes, static_cast<uint32_t>(m.state), static_cast<uint32_t>(m.pageFileState),
+             m.modifiedBytes, m.standbyBytes, m.freeBytes, m.compressedBytes, static_cast<uint32_t>(m.listState), static_cast<uint32_t>(m.compressedState)},
             processes.data(), count(processes.size()), count(processors.size()), processors.data()};
     }
     if (resourceSnapshot) {

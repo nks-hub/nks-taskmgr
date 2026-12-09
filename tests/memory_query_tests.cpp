@@ -11,7 +11,7 @@ namespace {
 
 void require(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
 
-enum class Failure { none, denied, truncated, shortVersion, zeroPage, overflow };
+enum class Failure { none, denied, truncated, shortVersion, zeroPage, overflow, oversizedList };
 Failure failure{};
 ULONG failedClass{}, calls{};
 std::vector<ULONG> requested;
@@ -38,6 +38,13 @@ LONG NTAPI query(ULONG informationClass, void* output, ULONG capacity, ULONG* re
         auto& cache = *static_cast<SYSTEM_FILECACHE_INFORMATION*>(output);
         cache.CurrentSize = 123;
         cache.CurrentSizeIncludingTransitionInPages = failure == Failure::overflow ? std::numeric_limits<SIZE_T>::max() : 150'000;
+    } else if (informationClass == SystemMemoryListInformation) {
+        require(capacity == sizeof(SYSTEM_MEMORY_LIST_INFORMATION), "Unexpected memory list information size");
+        auto& lists = *static_cast<SYSTEM_MEMORY_LIST_INFORMATION*>(output);
+        lists.ZeroPageCount = 1000; lists.FreePageCount = 2000; lists.ModifiedPageCount = 30'000; lists.ModifiedNoWritePageCount = 500;
+        lists.BadPageCount = 7; lists.PageCountByPriority[0] = 100; lists.PageCountByPriority[5] = 150'000; lists.PageCountByPriority[7] = 400;
+        lists.RepurposedPagesByPriority[5] = 999'999;
+        if (failure == Failure::oversizedList) lists.PageCountByPriority[1] = std::numeric_limits<SIZE_T>::max();
     } else throw std::runtime_error("Memory statistics queried an unrelated information class");
     if (informationClass == failedClass && failure == Failure::truncated) *returned = 1;
     return STATUS_SUCCESS;
@@ -62,9 +69,21 @@ int main()
             "System commit was confused with pagefile capacity");
         require(memory.systemCacheBytes == 1'228'800'000ull, "Cache omitted transition pages or used a byte count as pages");
         require(memory.pagedPoolBytes == 24'576'000 && memory.nonpagedPoolBytes == 32'768'000, "Kernel pools are incorrect");
-        require(calls == 3 && requested == std::vector<ULONG>{SystemBasicInformation, SystemPerformanceInformation, SystemFileCacheInformation},
-            "Memory statistics enumerated processes or made additional queries");
+        require(calls == 4 && requested == std::vector<ULONG>{SystemBasicInformation, SystemPerformanceInformation, SystemFileCacheInformation,
+            SystemMemoryListInformation}, "Memory statistics enumerated processes or made additional queries");
         require(memory.pageFileState == nks::SampleState::unavailable, "Memory statistics invented pagefile usage");
+        require(memory.listState == nks::SampleState::valid && memory.modifiedBytes == 30'500ull * 8192
+            && memory.standbyBytes == 150'500ull * 8192 && memory.freeBytes == 3000ull * 8192,
+            "Memory lists mixed priorities, repurposed or bad pages, or dropped the zeroed and no-write lists");
+        require(memory.compressedState == nks::SampleState::unavailable, "Memory statistics invented compressed memory");
+        for (const auto mode : {Failure::denied, Failure::truncated, Failure::oversizedList}) {
+            reset(mode, SystemMemoryListInformation);
+            const auto partial = nks::querySystemMemory(query);
+            require(partial.state == nks::SampleState::valid && partial.physicalBytes == 8'192'000'000ull,
+                "An unreadable memory list hid the other memory statistics");
+            require(partial.listState != nks::SampleState::valid && partial.modifiedBytes == 0 && partial.standbyBytes == 0 && partial.freeBytes == 0,
+                "Failed, truncated or impossible memory lists exposed a valid composition");
+        }
         reset(Failure::shortVersion);
         require(nks::querySystemMemory(query).state == nks::SampleState::valid, "An older performance structure with all required fields was rejected");
         for (const auto informationClass : {SystemBasicInformation, SystemPerformanceInformation, SystemFileCacheInformation}) {
@@ -80,7 +99,7 @@ int main()
             require(nks::querySystemMemory(query).state != nks::SampleState::valid, "Invalid page size or byte overflow was accepted");
         }
         require(nks::querySystemMemory(nullptr).state != nks::SampleState::valid, "Missing query returned valid memory statistics");
-        std::cout << "PASS memory statistics, units, query scope and unavailable results\n";
+        std::cout << "PASS memory statistics, page lists, units, query scope and unavailable results\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }

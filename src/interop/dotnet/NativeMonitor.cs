@@ -103,6 +103,8 @@ public struct MemoryInfo
     public ulong CacheBytes, PagedPoolBytes, NonpagedPoolBytes;
     public ulong PageFileBytes, PageFileUsedBytes, PageFilePeakBytes, InstalledBytes;
     public SampleState State, PageFileState;
+    public ulong ModifiedBytes, StandbyBytes, FreeBytes, CompressedBytes;
+    public SampleState ListState, CompressedState;
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
