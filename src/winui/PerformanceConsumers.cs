@@ -47,7 +47,7 @@ public sealed partial class MainWindow
             SetConsumerText(Value, value(row));
             string label = $"{index + 1}. {row.Name}, PID {row.PidText}, {Value.Text}";
             if (AutomationProperties.GetName(Button) != label) { AutomationProperties.SetName(Button, label); ToolTipService.SetToolTip(Button, label); }
-            if (color != nextColor) { icon.Child = UiIcon.Create(false, nextColor, 18); color = nextColor; }
+            if (color != nextColor) { icon.Child = UiIcon.Create("application", nextColor, 18); color = nextColor; }
         }
 
         internal ProcessRow? Current(MonitorModel source) => boundRow is { } row && Key == row.Key && source.IsCurrent(row) ? row : null;

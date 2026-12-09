@@ -48,6 +48,10 @@ public static class UiIcon
             geometry.Children.Add(new RectangleGeometry { Rect = new Rect(3, 14, 18, 6) });
             Line(new Point(7, 7), new Point(8, 7)); Line(new Point(12, 7), new Point(17, 7));
             Line(new Point(7, 17), new Point(8, 17)); Line(new Point(12, 17), new Point(17, 17));
+        } else if (name == "application") {
+            // Generic program window, the stand-in Task Manager shows for an executable without its own icon.
+            geometry.Children.Add(new RectangleGeometry { Rect = new Rect(3, 4, 18, 16) });
+            Line(new Point(3, 8.5), new Point(21, 8.5));
         } else if (name == "performance") {
             Line(new Point(3, 19), new Point(21, 19));
             Line(new Point(4, 15), new Point(8, 9), new Point(12, 13), new Point(16, 4), new Point(20, 10));

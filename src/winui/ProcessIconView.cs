@@ -41,7 +41,7 @@ public sealed partial class ProcessIconView : Grid
         return bitmap;
     }
     private readonly Image image = new() { Width = 18, Height = 18 };
-    private readonly FrameworkElement fallback = UiIcon.Create(false, 0x95a4ad, 18);
+    private readonly FrameworkElement fallback = UiIcon.Create("application", 0x95a4ad, 18);
     private CancellationTokenSource? loading;
     private ProcessRow? row;
     public ProcessRow? Row {
