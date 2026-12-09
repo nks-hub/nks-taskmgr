@@ -4,6 +4,12 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## 0.2.22 (2026-12-09)
+
+### Fixed
+
+- Processes: under heavy disk traffic, thousands of operations per second, the disk write and network columns no longer turn unknown for every process at once. Only the operations that did not fit into processing stay unattributed.
+
 ## 0.2.21 (2026-12-09)
 
 ### New

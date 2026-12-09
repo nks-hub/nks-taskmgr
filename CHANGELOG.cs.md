@@ -4,6 +4,12 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## 0.2.22 (9. 12. 2026)
+
+### Opravy
+
+- Procesy: při velkém provozu disku, od tisíců operací za sekundu, už zápisy na disk a síť u procesů nespadnou všem najednou do neznáma. Bez přiřazení zůstanou jen operace, které se nevešly do zpracování.
+
 ## 0.2.21 (9. 12. 2026)
 
 ### Nové
