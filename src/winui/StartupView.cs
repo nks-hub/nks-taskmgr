@@ -266,6 +266,8 @@ public sealed partial class MainWindow
     private readonly Grid startupHeader = new() { Padding = new Thickness(12, 0, 12, 0), ColumnSpacing = 12 }, startupBody = new() { ColumnSpacing = 12 };
     private Border? startupDetailCard;
     private readonly Grid startupTable = new();
+    private readonly ScrollViewer startupScroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Auto,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollMode = ScrollMode.Disabled };
 
     private static string StartupHeading(int id) => id switch {
         0 => Loc.T("Název"), 1 => Loc.T("Vydavatel"), 2 => Loc.T("Stav"), 3 => Loc.T("Dopad"), 4 => Loc.T("Typ spouštění"), 5 => Loc.T("CPU při spuštění"),
@@ -295,11 +297,12 @@ public sealed partial class MainWindow
     {
         if (startupDetailCard is null) return;
         double table = 12 + 24 + 12 * (startupColumns.Count - 1) + startupColumns.Sum(id => StartupWidths[id].IsStar ? 140 : StartupWidths[id].Value);
-        startupTable.MinWidth = table - 12;
         double detail = Math.Min(360, startupBody.ActualWidth - table);
         bool wide = detail >= 300;
         startupBody.ColumnDefinitions[1].Width = new GridLength(wide ? detail : 0); startupBody.ColumnSpacing = wide ? 12 : 0;
         startupDetailCard.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+        // A set width, not a minimum: inside the scroll area the stretching columns of the heading and of each row would otherwise size themselves apart.
+        startupTable.Width = Math.Max(startupScroll.ActualWidth, table - 12);
     }
 
     private void BuildStartup()
@@ -386,8 +389,8 @@ public sealed partial class MainWindow
         var body = startupBody;
         body.ColumnDefinitions.Add(new ColumnDefinition()); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
         // With many optional columns the table is wider than its card; it then scrolls sideways instead of losing the last columns.
-        body.Children.Add(Card(new ScrollViewer { Content = table, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollMode = ScrollMode.Disabled }));
+        startupScroll.Content = table; startupScroll.SizeChanged += (_, _) => LayoutStartupBody();
+        body.Children.Add(Card(startupScroll));
         startupDetailCard = Card(startupDetail); Grid.SetColumn(startupDetailCard, 1); body.Children.Add(startupDetailCard);
         body.SizeChanged += (_, _) => LayoutStartupBody();
         Grid.SetRow(body, 1); startupPage.Children.Add(body);
