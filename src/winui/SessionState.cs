@@ -172,8 +172,7 @@ internal static partial class SettingsFile
         string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try {
             Directory.CreateDirectory(folder);
-            using var guard = LaunchArguments.IsElevated() ? CreateFile(folder, ListDirectory | ReadAttributes, ShareReadWrite, 0, OpenExisting, BackupSemantics | OpenReparsePoint, 0) : null;
-            if (guard is not null && (guard.IsInvalid || File.GetAttributes(guard).HasFlag(FileAttributes.ReparsePoint))) return false;
+            using var guard = Hold(folder);
             File.WriteAllText(temporary, text, new UTF8Encoding(false));
             File.Move(temporary, path, true);
             return true;
@@ -183,6 +182,19 @@ internal static partial class SettingsFile
             try { if (File.Exists(temporary)) File.Delete(temporary); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>
+    /// For an elevated copy, opens the user's folder without delete sharing, so neither it nor a parent can be renamed or swapped
+    /// for a junction while files in it change; throws when it already is a junction. Returns null for a standard copy.
+    /// </summary>
+    internal static Microsoft.Win32.SafeHandles.SafeFileHandle? Hold(string folder)
+    {
+        if (!LaunchArguments.IsElevated()) return null;
+        var handle = CreateFile(folder, ListDirectory | ReadAttributes, ShareReadWrite, 0, OpenExisting, BackupSemantics | OpenReparsePoint, 0);
+        if (!handle.IsInvalid && !File.GetAttributes(handle).HasFlag(FileAttributes.ReparsePoint)) return handle;
+        handle.Dispose();
+        throw new IOException("The folder is a link or cannot be opened: " + folder);
     }
 
     // Share access is only recorded for a handle with data access, so the folder is opened for listing.

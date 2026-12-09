@@ -25,6 +25,7 @@ public partial class App : Application
         try {
             string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NksTaskMgr");
             Directory.CreateDirectory(folder);
+            using var guard = SettingsFile.Hold(folder);
             string path = Path.Combine(folder, "crash.log");
             var info = new FileInfo(path);
             if (info.Exists && info.Length > 256 * 1024) File.Move(path, path + ".1", true);

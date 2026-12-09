@@ -201,6 +201,7 @@ public sealed partial class MainWindow
             }));
         menu.Items.Add(new MenuFlyoutSeparator());
         string? path = single is null ? null : ProcessIcons.ImagePath(single.Key);
+        if (path is not null && !LocalFile(path)) path = null;
         menu.Items.Add(ContextItem(Loc.T("Otevřít umístění souboru"), "context-process-location", path is not null, () => OpenFileLocation(path!)));
         menu.Items.Add(ContextItem(Loc.T("Vlastnosti souboru"), "context-process-properties", path is not null, () => SHObjectProperties(windowHandle, 2, path!, null)));
         menu.Items.Add(ContextItem(Loc.T("Zobrazit služby procesu"), "context-process-services", single is not null, () => {

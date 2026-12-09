@@ -77,6 +77,7 @@ internal static partial class OnlineUpdate
     {
         string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NksTaskMgr", "Downloads");
         Directory.CreateDirectory(folder);
+        using var guard = SettingsFile.Hold(folder);
         foreach (var old in Directory.EnumerateFiles(folder, "*.part")) try { File.Delete(old); } catch (IOException) { }
         string target = Path.Combine(folder, Path.GetFileName(release.SetupUrl.AbsolutePath)), partial = target + "." + Guid.NewGuid().ToString("N") + ".part";
         try {

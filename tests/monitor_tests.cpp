@@ -100,7 +100,7 @@ void intervalCadence()
     };
     require(static_cast<bool>(next(8s)), "No first process sample at the 1000 ms interval");
 
-    // Changing the interval wakes a sleeping collector once, so samples are drained until they stop for 1.5 seconds.
+    // A new interval moves the waiting collector's deadline; samples already due are drained until they stop for 1.5 seconds.
     monitor.setInterval(5000);
     require(monitor.interval() == 5000, "The 5000 ms interval was not accepted");
     auto last = Clock::now();

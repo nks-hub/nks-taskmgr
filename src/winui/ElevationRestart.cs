@@ -84,11 +84,8 @@ internal static class ElevationPreference
 
     internal static bool Select(bool always)
     {
-        try {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, always ? "always" : "never");
-            Always = always; return true;
-        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        if (!SettingsFile.Write(path, always ? "always" : "never")) return false;
+        Always = always; return true;
     }
 
     private static bool Read()
