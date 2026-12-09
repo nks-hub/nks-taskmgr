@@ -418,7 +418,7 @@ public sealed partial class MainWindow : Window
         toolbar.Children.Add(actions);
         Grid.SetColumn(actions, 1);
         processPage.Children.Add(toolbar);
-        var workspace = BuildApplicationGroups(processTable); filters.Children.Insert(0, applicationToolbar);
+        var workspace = BuildApplicationWorkspace(processTable); filters.Children.Insert(0, applicationInfo);
         Grid.SetRow(workspace, 1); processPage.Children.Add(workspace);
         processEmpty.HorizontalAlignment = HorizontalAlignment.Center; processEmpty.VerticalAlignment = VerticalAlignment.Center; processEmpty.IsHitTestVisible = false;
         processEmpty.TextWrapping = TextWrapping.Wrap; processEmpty.Margin = new Thickness(24, 30, 24, 0); processEmpty.Visibility = Visibility.Collapsed;
@@ -559,7 +559,7 @@ public sealed partial class MainWindow : Window
         ResizePerformanceLayout(width);
         ResizeServices();
         ResizeHardware();
-        ResizeApplicationGroups();
+        ApplyApplicationLayout();
         if (performance) RefreshPerformance();
     }
 
@@ -589,7 +589,7 @@ public sealed partial class MainWindow : Window
 
     private void Tick()
     {
-        if (sortBenchmarkRunning || applicationTemplateCheckRunning || processBranchCheckRunning) return;
+        if (sortBenchmarkRunning || applicationTableCheckRunning || processBranchCheckRunning) return;
         long cpuTick = BeginLiveCpuTick();
         try {
             bool minimized = IsIconic(windowHandle);
@@ -685,7 +685,7 @@ public sealed partial class MainWindow : Window
             if (!ReferenceEquals(item.Button.Background, background)) item.Button.Background = background;
             if (!ReferenceEquals(item.Button.Foreground, foreground)) item.Button.Foreground = foreground;
         }
-        RefreshApplicationGroups();
+        RefreshApplications();
         int visible = model.VisibleProcesses.Count, ended = model.VisibleProcesses.Count(row => row.Ended);
         string countText = model.Mode == ProcessMode.Applications
             ? Loc.F("Aplikace: {0} · procesy: {1}", model.Applications.Visible.Count, model.Applications.Visible.Sum(group => group.Members.Length))

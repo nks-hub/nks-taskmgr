@@ -74,6 +74,7 @@ public sealed partial class MainWindow
         var target = process is not null && model.VisibleProcesses.Contains(process) ? process : model.VisibleProcesses.FirstOrDefault(row => row.Key == group);
         autoSelectedApplication = application.Key;
         if (target is not null && !ReferenceEquals(SelectedProcess, target)) SelectProcess(target, false);
+        RefreshAppTable();
     }
 
     private void RefreshAppTable()

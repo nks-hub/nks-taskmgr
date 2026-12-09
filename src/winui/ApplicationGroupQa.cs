@@ -2,18 +2,17 @@ namespace NksTaskMgr.WinUI;
 
 public sealed partial class MainWindow
 {
-    private bool applicationTemplateCheckRunning;
+    private bool applicationTableCheckRunning;
 
     internal async void BeginApplicationGroupChecks()
     {
         try {
-            applicationTemplateCheckRunning = true;
             model.SetPaused(true);
             await CheckApplicationNavigationAsync();
+            applicationTableCheckRunning = true;
+            try { await CheckApplicationTableAsync(); } finally { applicationTableCheckRunning = false; }
             ShowApplications(true);
             ShowView(DesktopView.Applications);
-            await ApplicationGroupTemplateChecks.RunAsync(applicationGroups, applicationChoice, App.Trace);
-            applicationTemplateCheckRunning = false;
             model.SetPaused(false);
             await CheckApplicationInventoryRecoveryAsync();
             if (App.ApplicationGroupsUnhandledError) throw new InvalidOperationException("Application group rendering raised an unhandled error.");
