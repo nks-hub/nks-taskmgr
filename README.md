@@ -19,6 +19,7 @@ A Windows process and system monitor with a C#/WinUI 3 Native AOT interface and 
 - 🛠️ **Services** - State filters, accounts, dependencies, shared host processes, start/stop/restart with a dependency plan and startup type changes.
 - 👥 **Users** - Logged-on sessions with resource totals, disconnect, log off and send message.
 - 🚀 **Startup** - Run keys, Startup folders, logon tasks and Store app startup tasks with publisher signatures and startup impact; enable or disable them the way Windows does. Shows the last BIOS time and whether an item is running.
+- 📅 **App history** - CPU time, network and metered network per app over the last 30 days from the Windows resource usage monitor (SRUM), read without administrator rights like Task Manager's App history.
 - 🧰 **Process actions** - Close, end, end tree, suspend, resume, priority, efficiency mode, affinity, CPU Sets and dumps (x64 and WOW64), each checked against the process lifetime before acting; suspended, hung and efficiency-mode processes are marked.
 - ⏱️ **History** - Shared graph cursor, time ranges and the processes recorded at a chosen moment; refresh every 250 ms to 5 s, summary view and a notification area icon.
 - 📄 **Snapshots** - JSON export without names by default, and comparison of two snapshots.
@@ -71,9 +72,9 @@ Captured on a Windows 11 virtual machine under a standard account with the inter
 
 ## Usage
 
-- Left navigation switches views; `--view=processes|performance|services|users|startup|hardware|applications` opens one directly.
+- Left navigation switches views; `--view=processes|performance|services|users|startup|hardware|applications|apphistory` opens one directly.
 - Ctrl+F searches by name or PID. Ctrl/Shift selects several rows; the context menu holds process actions.
-- Ctrl+1 to Ctrl+7 switch views, Delete ends the selected process, Enter opens its details, Ctrl+C copies the rows and Ctrl+N runs a new task. F1 lists every shortcut.
+- Ctrl+1 to Ctrl+8 switch views, Delete ends the selected process, Enter opens its details, Ctrl+C copies the rows and Ctrl+N runs a new task. F1 lists every shortcut.
 - In graphs, click pins a time, Shift-click selects a range and Escape returns to live data.
 - CPU temperature can be read from a running LibreHardwareMonitor-compatible API on `127.0.0.1:8085` (off by default).
 - Appearance follows Windows or can be set to light or dark; Settings also keeps the window always on top.

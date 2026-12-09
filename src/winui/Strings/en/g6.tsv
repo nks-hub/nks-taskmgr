@@ -167,7 +167,7 @@ Název počítače	Computer name
 Nejvytíženější engine GPU, když se sečte využití všech procesů aplikace na každém enginu.	The busiest GPU engine when the use of all the app's processes is added up per engine.
 Akce byla odeslána, ale výsledek nejde zobrazit, protože je otevřený jiný dialog.	The action was sent, but its result cannot be shown because another dialog is open.
 Akci nelze zobrazit, je otevřený jiný dialog. Nic nebylo odesláno.	The action cannot be shown because another dialog is open. Nothing was sent.
-Ctrl+1 … Ctrl+7	Ctrl+1 … Ctrl+7
+Ctrl+1 … Ctrl+8	Ctrl+1 … Ctrl+8
 Ctrl+F	Ctrl+F
 Ctrl+N	Ctrl+N
 Ctrl+P	Ctrl+P
@@ -227,3 +227,22 @@ Základní priorita	Base priority
 Špička pracovní sady	Peak working set
 Soukromá pracovní sada: paměť RAM, kterou proces nesdílí s jinými, jako sloupec Paměť ve Správci úloh Windows. Soukromá paměť je potvrzená velikost včetně stránek mimo RAM.	Private working set: RAM the process does not share with others, as in the Memory column of Windows Task Manager. Private memory is the commit size, including pages outside RAM.
 Čte se na pozadí, jen když je sloupec zobrazený; u procesu, který Windows nedovolí otevřít, ukazuje pomlčku.	Read in the background only while the column is shown; a process Windows does not allow to open shows a dash.
+Historie	History
+Historie aplikací	App history
+Odstranit historii využití	Delete usage history
+Využití procesoru a sítě po aplikacích za posledních 30 dní	Processor and network use per app over the last 30 days
+Začátek období nelze uložit.	The period start cannot be saved.
+Období začne teď. Záznamy Windows (SRUM) se nemažou, stejně jako ve Správci úloh Windows.	The period starts now. Windows records (SRUM) are not deleted, the same as in Windows Task Manager.
+Znovu načíst historii aplikací	Reload app history
+Čas CPU jako ve Správci úloh Windows: cykly procesoru, které zaznamenal Windows (SRUM), dělené jmenovitou rychlostí procesoru.	CPU time as in Windows Task Manager: processor cycles recorded by Windows (SRUM) divided by the rated processor speed.
+Odeslaná a přijatá data, která zaznamenal Windows (SRUM).	Data sent and received as recorded by Windows (SRUM).
+Data přes připojení, která Windows vede jako měřená.	Data over connections that Windows treats as metered.
+Načítám historii aplikací…	Loading app history…
+Historii nelze načíst: {0}	The history cannot be read: {0}
+Využití prostředků od {0} pro aktuální uživatelský účet	Resource usage since {0} for the current user account
+Za toto období Windows nezaznamenal žádné využití.	Windows recorded no usage for this period.
+Měřená síť	Metered network
+aplikace|aplikace|aplikací	app|apps|apps
+Služba {0}	Service {0}
+Odesláno {0} · přijato {1}	Sent {0} · received {1}
+{0}, čas CPU {1}, síť {2}, měřená síť {3}	{0}, CPU time {1}, network {2}, metered network {3}

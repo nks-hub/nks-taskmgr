@@ -26,7 +26,7 @@ public sealed partial class MainWindow
             var options = new FindNextElementOptions { SearchRoot = root.XamlRoot.Content };
             var required = new List<(string Name, DependencyObject Target)> {
                 ("Procesy", processesNav), ("Aplikace", applicationNav), ("Výkon", performanceNav), ("Služby", servicesNav),
-                ("Uživatelé", usersNav), ("Sestava", hardwareNav), ("Po spuštění", startupNav), ("hledání", search),
+                ("Uživatelé", usersNav), ("Sestava", hardwareNav), ("Po spuštění", startupNav), ("Historie aplikací", appHistoryNav), ("hledání", search),
                 ("interval", interval), ("pauza", pause), ("tabulka procesů", processList) };
             var reached = new HashSet<string>(); var visited = new HashSet<DependencyObject>(); int steps = 0, wraps = 0; bool closed = false;
             while (steps < 300) {

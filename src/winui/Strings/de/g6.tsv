@@ -167,7 +167,7 @@ Název počítače	Computername
 Nejvytíženější engine GPU, když se sečte využití všech procesů aplikace na každém enginu.	Die am stärksten ausgelastete GPU-Engine, wenn die Nutzung aller Prozesse der App je Engine addiert wird.
 Akce byla odeslána, ale výsledek nejde zobrazit, protože je otevřený jiný dialog.	Die Aktion wurde gesendet, das Ergebnis kann aber nicht angezeigt werden, weil ein anderes Dialogfeld geöffnet ist.
 Akci nelze zobrazit, je otevřený jiný dialog. Nic nebylo odesláno.	Die Aktion kann nicht angezeigt werden, weil ein anderes Dialogfeld geöffnet ist. Es wurde nichts gesendet.
-Ctrl+1 … Ctrl+7	Strg+1 … Strg+7
+Ctrl+1 … Ctrl+8	Strg+1 … Strg+8
 Ctrl+F	Strg+F
 Ctrl+N	Strg+N
 Ctrl+P	Strg+P
@@ -227,3 +227,22 @@ Základní priorita	Basispriorität
 Špička pracovní sady	Arbeitssatz (Spitze)
 Soukromá pracovní sada: paměť RAM, kterou proces nesdílí s jinými, jako sloupec Paměť ve Správci úloh Windows. Soukromá paměť je potvrzená velikost včetně stránek mimo RAM.	Privater Arbeitssatz: RAM, den der Prozess nicht mit anderen teilt, wie die Spalte Arbeitsspeicher im Windows Task-Manager. Privater Speicher ist die zugesicherte Größe einschließlich Seiten außerhalb des RAM.
 Čte se na pozadí, jen když je sloupec zobrazený; u procesu, který Windows nedovolí otevřít, ukazuje pomlčku.	Wird nur im Hintergrund gelesen, solange die Spalte sichtbar ist; ein Prozess, den Windows nicht öffnen lässt, zeigt einen Strich.
+Historie	Verlauf
+Historie aplikací	App-Verlauf
+Odstranit historii využití	Nutzungsverlauf löschen
+Využití procesoru a sítě po aplikacích za posledních 30 dní	Prozessor- und Netzwerknutzung pro App in den letzten 30 Tagen
+Začátek období nelze uložit.	Der Beginn des Zeitraums kann nicht gespeichert werden.
+Období začne teď. Záznamy Windows (SRUM) se nemažou, stejně jako ve Správci úloh Windows.	Der Zeitraum beginnt jetzt. Die Windows-Aufzeichnungen (SRUM) werden wie im Windows-Task-Manager nicht gelöscht.
+Znovu načíst historii aplikací	App-Verlauf neu laden
+Čas CPU jako ve Správci úloh Windows: cykly procesoru, které zaznamenal Windows (SRUM), dělené jmenovitou rychlostí procesoru.	CPU-Zeit wie im Windows-Task-Manager: von Windows (SRUM) erfasste Prozessorzyklen geteilt durch die Nenngeschwindigkeit des Prozessors.
+Odeslaná a přijatá data, která zaznamenal Windows (SRUM).	Gesendete und empfangene Daten, die Windows (SRUM) erfasst hat.
+Data přes připojení, která Windows vede jako měřená.	Daten über Verbindungen, die Windows als getaktet führt.
+Načítám historii aplikací…	App-Verlauf wird geladen…
+Historii nelze načíst: {0}	Der Verlauf kann nicht gelesen werden: {0}
+Využití prostředků od {0} pro aktuální uživatelský účet	Ressourcennutzung seit {0} für das aktuelle Benutzerkonto
+Za toto období Windows nezaznamenal žádné využití.	Windows hat für diesen Zeitraum keine Nutzung erfasst.
+Měřená síť	Getaktetes Netzwerk
+aplikace|aplikace|aplikací	App|Apps|Apps
+Služba {0}	Dienst {0}
+Odesláno {0} · přijato {1}	Gesendet {0} · empfangen {1}
+{0}, čas CPU {1}, síť {2}, měřená síť {3}	{0}, CPU-Zeit {1}, Netzwerk {2}, getaktetes Netzwerk {3}

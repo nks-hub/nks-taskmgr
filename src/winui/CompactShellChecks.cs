@@ -28,7 +28,7 @@ public sealed partial class MainWindow
         }
         Windows.UI.Color Of(Brush? brush) => (brush as SolidColorBrush)?.Color ?? default;
         var window = Appearance.SystemColor(UIElementType.Window);
-        var selected = new[] { processesNav, applicationNav, performanceNav, servicesNav, usersNav, hardwareNav, startupNav }
+        var selected = new[] { processesNav, applicationNav, performanceNav, servicesNav, usersNav, hardwareNav, startupNav, appHistoryNav }
             .Single(button => Of(button.Background) == Appearance.SystemColor(UIElementType.Highlight));
         var label = ((Panel)selected.Content).Children.OfType<TextBlock>().Single();
         Require(Of(sidebar.Background) == window, "The sidebar ignores the high contrast window color.");
@@ -62,7 +62,7 @@ public sealed partial class MainWindow
         try {
             AppWindow.Resize(new SizeInt32((int)Math.Round(1000 * scale), (int)Math.Round(700 * scale)));
             foreach (var next in new[] { DesktopView.Processes, DesktopView.Applications, DesktopView.Performance, DesktopView.Services,
-                DesktopView.Users, DesktopView.Hardware, DesktopView.Startup }) {
+                DesktopView.Users, DesktopView.Hardware, DesktopView.Startup, DesktopView.AppHistory }) {
                 ShowView(next);
                 await NextRenderedFrame(); await NextRenderedFrame(); root.UpdateLayout();
                 if (Math.Abs(root.ActualWidth - 1000) > 40) throw new InvalidOperationException($"Compact shell check got width {root.ActualWidth:F1} DIP instead of about 1000.");

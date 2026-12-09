@@ -109,7 +109,7 @@ public sealed partial class MainWindow
         shortcutsOpen = true;
         try {
             (string Keys, string Text)[] rows = [
-                (Loc.T("Ctrl+1 … Ctrl+7"), Loc.T("Přepnout pohled podle pořadí v levém panelu")),
+                (Loc.T("Ctrl+1 … Ctrl+8"), Loc.T("Přepnout pohled podle pořadí v levém panelu")),
                 (Loc.T("Ctrl+Tab, Ctrl+Shift+Tab"), Loc.T("Další nebo předchozí pohled v pořadí levého panelu")),
                 (Loc.T("Ctrl+F"), Loc.T("Hledat; šipka dolů nebo Enter přejde do seznamu, Esc hledání vymaže")),
                 (Loc.T("Ctrl+N"), Loc.T("Spustit novou úlohu")),

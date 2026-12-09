@@ -68,7 +68,13 @@ internal static class LaunchArguments
 
     internal static DesktopView? ViewFromName(string name) => name.ToLowerInvariant() switch {
         "services" => DesktopView.Services, "applications" => DesktopView.Applications, "processes" => DesktopView.Processes, "users" => DesktopView.Users,
-        "startup" => DesktopView.Startup, "hardware" => DesktopView.Hardware, "performance" => DesktopView.Performance, _ => null };
+        "startup" => DesktopView.Startup, "hardware" => DesktopView.Hardware, "performance" => DesktopView.Performance, "apphistory" => DesktopView.AppHistory, _ => null };
+
+    /// <summary>The --view= and session name of a view; <see cref="ViewFromName"/> reads it back.</summary>
+    internal static string ViewName(DesktopView view) => view switch {
+        DesktopView.Services => "services", DesktopView.Applications => "applications", DesktopView.Processes => "processes", DesktopView.Users => "users",
+        DesktopView.Startup => "startup", DesktopView.Hardware => "hardware", DesktopView.AppHistory => "apphistory", _ => "performance"
+    };
 
     internal static string ViewName(DesktopView view) => view switch {
         DesktopView.Services => "services", DesktopView.Applications => "applications", DesktopView.Processes => "processes",
@@ -90,6 +96,9 @@ internal static class LaunchArguments
         Require(Parse(["gui", "--view=Startup"]).View == DesktopView.Startup, "The Startup view was not parsed.");
         Require(Parse(["gui", "--view=hardware"]).View == DesktopView.Hardware && Parse(["gui", "--view=performance"]).View == DesktopView.Performance,
             "The Hardware or Performance view was not parsed.");
+        Require(Parse(["gui", "--view=AppHistory"]).View == DesktopView.AppHistory, "The App history view was not parsed.");
+        foreach (var each in Enum.GetValues<DesktopView>())
+            Require(ViewFromName(ViewName(each)) == each, "A view does not survive its name round trip: " + each);
         Require(Parse(["gui", "--view=Bogus", "--view=", "--view=1", "/7", "--unknown", "--unknown=x", ""]) == new LaunchRequest(false, null), "Unknown arguments changed behavior.");
         foreach (string qa in new[] { "--smoke=a", "--bench-sort=a", "--bench-sort-no-icons", "--check-events=a", "--check-actions=a", "--check-dump=a",
             "--check-applications=a", "--check-details=a", "--profile-ticks=a", "--diagnose-gaps=a" })

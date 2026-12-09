@@ -66,6 +66,8 @@ internal static class SessionState
             && MainWindow.StartupColumnsFrom("9,5,5,12,-1,2,4") is [0, 1, 2, 3, 4, 5, 9] && MainWindow.StartupColumnsFrom("5,x") is [0, 1, 2, 3]
             && MainWindow.StartupColumnsText(MainWindow.StartupColumnsFrom("8,6,7")) == "6,7,8" && MainWindow.StartupColumnsText([0, 1, 2, 3]) == "",
             "Optional startup columns did not survive the session or accepted an unknown column.");
+        Require(LaunchArguments.ViewFromName(Parse(["view=" + LaunchArguments.ViewName(DesktopView.AppHistory)])["view"]) == DesktopView.AppHistory,
+            "A session saved in Historie aplikací does not restore that view.");
         var columns = new ProcessColumns();
         string defaults = columns.Serialize();
         columns.Resize(2, 140); columns.SetVisible(5, false); columns.MoveTo(7, 1);

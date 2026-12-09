@@ -15,7 +15,7 @@ using WinRT;
 using System.Runtime.InteropServices;
 
 namespace NksTaskMgr.WinUI;
-internal enum DesktopView { Processes, Performance, Services, Hardware, Applications, Users, Startup }
+internal enum DesktopView { Processes, Performance, Services, Hardware, Applications, Users, Startup, AppHistory }
 
 public sealed partial class MainWindow : Window
 {
@@ -112,7 +112,7 @@ public sealed partial class MainWindow : Window
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
         Application.Current.Resources["ContentControlThemeFontFamily"] = UiTypography.Font;
         Application.Current.Resources["TextControlThemeFontFamily"] = UiTypography.Font;
-        ConfigureResources(); ConfigureSnapshotExport(); ConfigureSnapshotComparison(); ConfigureProcessDetails(); ConfigureProcessActions(); ConfigureProcessDump(); ConfigureProcessEvents(); ConfigureGlobalObjectSearch(); BuildShell(); ConfigureAppearance(); ConfigureUpdates(); BuildPerformance(); BuildProcesses(); BuildServices(); BuildHardware(); BuildUsers(); BuildStartup(); InitializeContextMenus();
+        ConfigureResources(); ConfigureSnapshotExport(); ConfigureSnapshotComparison(); ConfigureProcessDetails(); ConfigureProcessActions(); ConfigureProcessDump(); ConfigureProcessEvents(); ConfigureGlobalObjectSearch(); BuildShell(); ConfigureAppearance(); ConfigureUpdates(); BuildPerformance(); BuildProcesses(); BuildServices(); BuildHardware(); BuildUsers(); BuildStartup(); BuildAppHistory(); InitializeContextMenus();
         // Wide enough for the sidebar, page margins and the process columns without horizontal scrolling.
         AppWindow.ResizeDip((int)Math.Ceiling(sidebarWidth + 32 + processTable.Columns.MinimumWidth), 760);
         // Below this the process toolbar and the tables start to overlap.
@@ -191,8 +191,10 @@ public sealed partial class MainWindow : Window
             if (args.Handled) return;
             if (args.Key == VirtualKey.F1) { _ = ShowShortcutsAsync(); args.Handled = true; return; }
             if (args.Key == VirtualKey.Escape && compactView) { SetCompactView(false); args.Handled = true; return; }
-            if (args.Key == VirtualKey.F5 && view == DesktopView.Startup) { InvokeContextButton(startupReload); args.Handled = true; return; }
-            bool viewKey = args.Key is >= VirtualKey.Number1 and <= VirtualKey.Number7, cycle = args.Key == VirtualKey.Tab;
+            if (args.Key == VirtualKey.F5 && view is DesktopView.Startup or DesktopView.AppHistory) {
+                InvokeContextButton(view == DesktopView.Startup ? startupReload : appHistoryReload); args.Handled = true; return;
+            }
+            bool viewKey = args.Key is >= VirtualKey.Number1 and <= VirtualKey.Number8, cycle = args.Key == VirtualKey.Tab;
             if (!(viewKey || cycle || args.Key is VirtualKey.F or VirtualKey.N or VirtualKey.P)) return;
             static bool IsDown(VirtualKey key) => (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) != 0;
             // Shift only reverses Ctrl+Tab; with the other shortcuts it means a different key.
@@ -203,7 +205,7 @@ public sealed partial class MainWindow : Window
             else if (args.Key == VirtualKey.N) _ = RunNewTaskAsync();
             else if (args.Key == VirtualKey.P) InvokeContextButton(pause);
             else {
-                if (view is DesktopView.Performance or DesktopView.Hardware or DesktopView.Startup or DesktopView.Users) ShowView(false);
+                if (view is DesktopView.Performance or DesktopView.Hardware or DesktopView.Startup or DesktopView.Users or DesktopView.AppHistory) ShowView(false);
                 search.Focus(FocusState.Keyboard);
             }
             args.Handled = true;
@@ -240,7 +242,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>The order of the views in the sidebar; Ctrl+1 to Ctrl+7 open them and Ctrl+Tab walks through them.</summary>
     internal static readonly DesktopView[] NavigationOrder = [DesktopView.Applications, DesktopView.Processes, DesktopView.Performance, DesktopView.Services,
-        DesktopView.Users, DesktopView.Hardware, DesktopView.Startup];
+        DesktopView.Users, DesktopView.Hardware, DesktopView.Startup, DesktopView.AppHistory];
 
     /// <summary>The view <paramref name="step"/> places after <paramref name="current"/> in the sidebar, wrapping around at both ends.</summary>
     internal static DesktopView CycleView(DesktopView current, int step) =>
@@ -248,7 +250,8 @@ public sealed partial class MainWindow : Window
 
     private Button NavButton(DesktopView target) => target switch {
         DesktopView.Performance => performanceNav, DesktopView.Applications => applicationNav, DesktopView.Services => servicesNav,
-        DesktopView.Users => usersNav, DesktopView.Hardware => hardwareNav, DesktopView.Startup => startupNav, _ => processesNav
+        DesktopView.Users => usersNav, DesktopView.Hardware => hardwareNav, DesktopView.Startup => startupNav, DesktopView.AppHistory => appHistoryNav,
+        _ => processesNav
     };
 
     // Selected labels use HighlightText in high contrast so they stay readable on the Highlight fill.
@@ -325,16 +328,16 @@ public sealed partial class MainWindow : Window
         titleText.Margin = new Thickness(42, 0, 0, 0); title.Children.Add(titleText);
         Grid.SetColumnSpan(title, 2); root.Children.Add(title); SetTitleBar(title);
         var nav = new StackPanel { Spacing = 4, Margin = new Thickness(6, 8, 6, 0) };
-        foreach (var button in new[] { applicationNav, processesNav, performanceNav, servicesNav, usersNav, hardwareNav, startupNav }) {
+        foreach (var button in new[] { applicationNav, processesNav, performanceNav, servicesNav, usersNav, hardwareNav, startupNav, appHistoryNav }) {
             button.Height = 44; button.HorizontalAlignment = HorizontalAlignment.Stretch; button.FontSize = 11; button.BorderThickness = new Thickness(0);
             button.Padding = new Thickness(4, 0, 4, 0);
             var content = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
-            string name = button == startupNav ? Loc.T("Po spuštění") : button == usersNav ? Loc.T("Uživatelé") : button == applicationNav ? Loc.T("Aplikace") : button == performanceNav ? Loc.T("Výkon") : button == servicesNav ? Loc.T("Služby") : button == hardwareNav ? Loc.T("Sestava") : Loc.T("Procesy");
+            string name = button == startupNav ? Loc.T("Po spuštění") : button == appHistoryNav ? Loc.T("Historie aplikací") : button == usersNav ? Loc.T("Uživatelé") : button == applicationNav ? Loc.T("Aplikace") : button == performanceNav ? Loc.T("Výkon") : button == servicesNav ? Loc.T("Služby") : button == hardwareNav ? Loc.T("Sestava") : Loc.T("Procesy");
             AutomationProperties.SetName(button, name);
-            content.Children.Add(button == startupNav ? new SymbolIcon(Symbol.Play) { Width = 20, Height = 20, Foreground = Display.Brush(0x95a4ad) }
+            content.Children.Add(button == startupNav || button == appHistoryNav ? new SymbolIcon(button == startupNav ? Symbol.Play : Symbol.Clock) { Width = 20, Height = 20, Foreground = Display.Brush(0x95a4ad) }
                 : button == applicationNav || button == usersNav ? new SymbolIcon(button == usersNav ? Symbol.People : Symbol.AllApps) { Width = 20, Height = 20, Foreground = Display.Brush(0x95a4ad) }
                 : UiIcon.Create(button == performanceNav ? "performance" : button == servicesNav ? "services" : button == hardwareNav ? "hardware" : "processes", 0x95a4ad));
-            var label = Label(button == startupNav ? Loc.T("Spuštění") : name, 9, 0x95a4ad);
+            var label = Label(button == startupNav ? Loc.T("Spuštění") : button == appHistoryNav ? Loc.T("Historie") : name, 9, 0x95a4ad);
             content.Children.Add(label);
             // 68 DIP leaves 48 DIP for the label (6 + 4 DIP margins and padding each side); longer translations widen the sidebar.
             label.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -342,8 +345,9 @@ public sealed partial class MainWindow : Window
             button.Content = content;
             nav.Children.Add(button);
         }
+        // The bottom margin keeps the views clear of Aktualizace and Nastavení (81 DIP from the bottom); a low window scrolls them instead.
         sidebar.Children.Add(new ScrollViewer { Content = nav, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(0, 0, 0, 85) });
         Grid.SetRow(sidebar, 1); Grid.SetRowSpan(sidebar, 3); root.Children.Add(sidebar);
         shellHeader.Padding = new Thickness(16, 0, 16, 0);
         shellHeader.ColumnDefinitions.Add(new ColumnDefinition()); shellHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -435,7 +439,7 @@ public sealed partial class MainWindow : Window
         retry.Tick += (_, _) => {
             ListView? list = view switch {
                 DesktopView.Applications => appsList, DesktopView.Processes => processList, DesktopView.Services => serviceList,
-                DesktopView.Users => usersList, DesktopView.Startup => startupList, DesktopView.Performance => resourceList, _ => null
+                DesktopView.Users => usersList, DesktopView.Startup => startupList, DesktopView.Performance => resourceList, DesktopView.AppHistory => appHistoryList, _ => null
             };
             if (view != shown || list is null || ++attempts > 20) { retry.Stop(); return; }
             if (select && list.SelectedIndex < 0 && list.Items.Count > 0) list.SelectedIndex = 0;
@@ -458,7 +462,7 @@ public sealed partial class MainWindow : Window
     private void AssignAccessKeys()
     {
         var used = new HashSet<char>();
-        var navigation = new[] { applicationNav, processesNav, performanceNav, servicesNav, usersNav, hardwareNav, startupNav };
+        var navigation = new[] { applicationNav, processesNav, performanceNav, servicesNav, usersNav, hardwareNav, startupNav, appHistoryNav };
         foreach (var button in navigation.Append(appearance).Append(updatesButton)) {
             // The letter has to appear on the button the user sees; the accessible name can be longer ("Po spuštění" on "Spuštění").
             string name = (button.Content as Panel)?.Children.OfType<TextBlock>().FirstOrDefault()?.Text
@@ -504,12 +508,13 @@ public sealed partial class MainWindow : Window
         bool hardware = next == DesktopView.Hardware;
         bool applications = next == DesktopView.Applications;
         bool startup = next == DesktopView.Startup;
+        bool appHistory = next == DesktopView.AppHistory;
         if (services && servicesModel is null) {
             servicesModel = new ServiceModel();
             if (SessionState.Numbers(savedServices) is [int filter, int column, int reverse and (0 or 1)]) servicesModel.Restore(filter, column, reverse == 1);
         }
-        heading.Text = startup ? Loc.T("Po spuštění") : hardware ? Loc.T("Sestava") : services ? Loc.T("Služby") : performance ? Loc.T("Výkon") : applications ? Loc.T("Aplikace") : Loc.T("Procesy");
-        heading.Visibility = services || hardware || startup ? Visibility.Visible : Visibility.Collapsed;
+        heading.Text = startup ? Loc.T("Po spuštění") : appHistory ? Loc.T("Historie aplikací") : hardware ? Loc.T("Sestava") : services ? Loc.T("Služby") : performance ? Loc.T("Výkon") : applications ? Loc.T("Aplikace") : Loc.T("Procesy");
+        heading.Visibility = services || hardware || startup || appHistory ? Visibility.Visible : Visibility.Collapsed;
         model.SetResourceViewVisible(performance);
         performancePage.Visibility = performance ? Visibility.Visible : Visibility.Collapsed;
         processPage.Visibility = next is DesktopView.Processes or DesktopView.Applications ? Visibility.Visible : Visibility.Collapsed;
@@ -518,9 +523,9 @@ public sealed partial class MainWindow : Window
         processColumnsButton.Visibility = applications ? Visibility.Collapsed : Visibility.Visible;
         servicesPage.Visibility = services ? Visibility.Visible : Visibility.Collapsed;
         hardwarePage.Visibility = hardware ? Visibility.Visible : Visibility.Collapsed;
-        search.Visibility = performance || hardware || startup ? Visibility.Collapsed : Visibility.Visible;
+        search.Visibility = performance || hardware || startup || appHistory ? Visibility.Collapsed : Visibility.Visible;
         overviewScroll.Visibility = next == DesktopView.Processes ? Visibility.Visible : Visibility.Collapsed;
-        interval.Visibility = services || hardware || startup ? Visibility.Collapsed : Visibility.Visible;
+        interval.Visibility = services || hardware || startup || appHistory ? Visibility.Collapsed : Visibility.Visible;
         search.PlaceholderText = services ? Loc.T("Hledat službu, účet nebo PID") : Loc.T("Hledat název nebo PID");
         AutomationProperties.SetName(search, search.PlaceholderText);
         SetNavigationSearchText(services ? servicesModel!.Query : processQuery);
@@ -532,10 +537,11 @@ public sealed partial class MainWindow : Window
         MarkNavigation(hardwareNav, hardware);
         ShowUsers(next == DesktopView.Users);
         ShowStartupPage(startup);
+        ShowAppHistoryPage(appHistory);
         servicesModel?.SetActivity(services && !IsIconic(windowHandle), model.Paused);
         if (services && serviceList.ItemsSource is null) serviceList.ItemsSource = servicesModel!.Visible;
         Resize();
-        if (hardware) RefreshHardware(); else if (services) RefreshServices(); else if (performance) RefreshPerformance(); else if (!startup) RefreshProcesses();
+        if (hardware) RefreshHardware(); else if (services) RefreshServices(); else if (performance) RefreshPerformance(); else if (!startup && !appHistory) RefreshProcesses();
         processTable.SetSort(model.SortColumn, model.SortDescending);
         ResumeProcessNavigation();
     }
@@ -750,7 +756,7 @@ public sealed partial class MainWindow : Window
             smokeBranchValues.GetAwaiter().GetResult();
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
-            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); SystemFacts.Check(); TrayIcon.Check();
+            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); SystemFacts.Check(); TrayIcon.Check(); AppHistory.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

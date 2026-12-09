@@ -167,7 +167,7 @@ Název počítače	Nazwa komputera
 Nejvytíženější engine GPU, když se sečte využití všech procesů aplikace na každém enginu.	Najbardziej obciążony silnik GPU po zsumowaniu użycia wszystkich procesów aplikacji na każdym silniku.
 Akce byla odeslána, ale výsledek nejde zobrazit, protože je otevřený jiný dialog.	Akcja została wysłana, ale nie można pokazać wyniku, ponieważ otwarte jest inne okno dialogowe.
 Akci nelze zobrazit, je otevřený jiný dialog. Nic nebylo odesláno.	Nie można pokazać akcji, ponieważ otwarte jest inne okno dialogowe. Nic nie zostało wysłane.
-Ctrl+1 … Ctrl+7	Ctrl+1 … Ctrl+7
+Ctrl+1 … Ctrl+8	Ctrl+1 … Ctrl+8
 Ctrl+F	Ctrl+F
 Ctrl+N	Ctrl+N
 Ctrl+P	Ctrl+P
@@ -227,3 +227,22 @@ Základní priorita	Priorytet podstawowy
 Špička pracovní sady	Szczytowy zestaw roboczy
 Soukromá pracovní sada: paměť RAM, kterou proces nesdílí s jinými, jako sloupec Paměť ve Správci úloh Windows. Soukromá paměť je potvrzená velikost včetně stránek mimo RAM.	Prywatny zestaw roboczy: pamięć RAM, której proces nie współdzieli z innymi, jak kolumna Pamięć w Menedżerze zadań Windows. Pamięć prywatna to rozmiar zatwierdzenia wraz ze stronami poza RAM.
 Čte se na pozadí, jen když je sloupec zobrazený; u procesu, který Windows nedovolí otevřít, ukazuje pomlčku.	Odczytywane w tle tylko wtedy, gdy kolumna jest widoczna; dla procesu, którego Windows nie pozwala otworzyć, pokazuje kreskę.
+Historie	Historia
+Historie aplikací	Historia aplikacji
+Odstranit historii využití	Usuń historię użycia
+Využití procesoru a sítě po aplikacích za posledních 30 dní	Użycie procesora i sieci według aplikacji z ostatnich 30 dni
+Začátek období nelze uložit.	Nie można zapisać początku okresu.
+Období začne teď. Záznamy Windows (SRUM) se nemažou, stejně jako ve Správci úloh Windows.	Okres zaczyna się teraz. Zapisy systemu Windows (SRUM) nie są usuwane, tak samo jak w Menedżerze zadań Windows.
+Znovu načíst historii aplikací	Wczytaj ponownie historię aplikacji
+Čas CPU jako ve Správci úloh Windows: cykly procesoru, které zaznamenal Windows (SRUM), dělené jmenovitou rychlostí procesoru.	Czas CPU jak w Menedżerze zadań Windows: cykle procesora zarejestrowane przez Windows (SRUM) podzielone przez znamionową szybkość procesora.
+Odeslaná a přijatá data, která zaznamenal Windows (SRUM).	Dane wysłane i odebrane zarejestrowane przez Windows (SRUM).
+Data přes připojení, která Windows vede jako měřená.	Dane przesłane przez połączenia, które Windows traktuje jako taryfowe.
+Načítám historii aplikací…	Wczytywanie historii aplikacji…
+Historii nelze načíst: {0}	Nie można odczytać historii: {0}
+Využití prostředků od {0} pro aktuální uživatelský účet	Użycie zasobów od {0} dla bieżącego konta użytkownika
+Za toto období Windows nezaznamenal žádné využití.	Windows nie zarejestrował użycia w tym okresie.
+Měřená síť	Sieć taryfowa
+aplikace|aplikace|aplikací	aplikacja|aplikacje|aplikacji
+Služba {0}	Usługa {0}
+Odesláno {0} · přijato {1}	Wysłano {0} · odebrano {1}
+{0}, čas CPU {1}, síť {2}, měřená síť {3}	{0}, czas CPU {1}, sieć {2}, sieć taryfowa {3}
