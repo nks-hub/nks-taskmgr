@@ -84,6 +84,9 @@ private:
     bool diskCompletion(const ProcessTrafficObservation& observation);
     bool diskCandidate(const ProcessTrafficObservation& observation, const EventIdentityIndex& identities, EventIdentityCandidate& candidate, DiskKey& usedInit);
     void consumeDiskEvidence(const ProcessTrafficObservation& observation, const DiskKey& usedInit);
+    std::int64_t previousCompletion(std::uint64_t irp, std::int64_t qpc) const;
+    bool closeIrp(std::uint64_t irp, std::int64_t qpc);
+    void closeDropped(std::uint64_t irp, std::int64_t qpc);
     bool evidenceRoom();
     void expireInitiations(bool full);
     bool commit(const ProcessTrafficObservation& observation, EventIdentityCandidate candidate, ProcessTrafficAttribution attribution);

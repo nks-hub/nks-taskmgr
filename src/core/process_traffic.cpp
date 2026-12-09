@@ -11,7 +11,8 @@ bool add(std::uint64_t& value, std::uint64_t amount = 1) {
     value += (std::min)(amount, UINT64_MAX - value); return overflow;
 }
 constexpr std::int64_t reorderDelayNs = 2'000'000'000;
-// Loss polling (1 s) and the reorder delay bound when a committed network window can still be revoked.
+// Loss polling (1 s) and the reorder delay bound when a committed window, network or disk, can still be revoked: evidence
+// against it carries a timestamp at or before the window and arrives with its peers.
 constexpr std::int64_t settledWindows = 10;
 // Pending entries searched for a same-PID merge target; bounds the per-event cost at about 14 000 events/s.
 constexpr std::size_t mergeScan = 64;
@@ -46,7 +47,7 @@ void ProcessTrafficStore::observe(ProcessTrafficObservation observation, const E
     if (epoch != info.attributionEpoch) { dropped(observation); return; }
     observation.firstQpc = observation.qpc; observation.operations = 1;
     // Sends of one PID in one window share its newest entry, so bursts of several interleaved processes do not overflow the
-    // queue and reset attribution. The same owner at both ends proves one generation held the PID for the whole span.
+    // queue. The same owner at both ends proves one generation held the PID for the whole span.
     if (observation.source != ProcessTrafficSource::physicalDisk) {
         const auto window = observation.qpc / frequency;
         std::size_t scanned = 0;
@@ -66,9 +67,17 @@ void ProcessTrafficStore::observe(ProcessTrafficObservation observation, const E
             break;
         }
     }
-    if (pending.size() == maximumPending) { invalidate(false); dropped(observation); return; }
-    try { pending.push_back(observation); }
-    catch (const std::bad_alloc&) { invalidate(false); dropped(observation); }
+    // A full queue loses only this event: 2 s of a fast SSD's completions (80 000/s) do not fit the shared event budget.
+    bool queued = pending.size() < maximumPending;
+    if (queued) {
+        try { pending.push_back(observation); }
+        catch (const std::bad_alloc&) { queued = false; }
+    }
+    if (!queued) {
+        dropped(observation);
+        if (disk) { completions.erase({observation.irp, observation.qpc}); closeDropped(observation.irp, observation.qpc); }
+        return;
+    }
     if (observation.source == ProcessTrafficSource::physicalDisk) info.diskState = SampleState::gap;
     else info.networkState = SampleState::gap;
 }
@@ -85,8 +94,39 @@ void ProcessTrafficStore::expireInitiations(bool full)
 bool ProcessTrafficStore::evidenceRoom()
 {
     expireInitiations(initiations.size() + completions.size() >= maximumDiskEvidence);
-    if (initiations.size() + completions.size() < maximumDiskEvidence) return true;
-    invalidate(false); add(info.pendingDropped); return false;
+    return initiations.size() + completions.size() < maximumDiskEvidence;
+}
+
+std::int64_t ProcessTrafficStore::previousCompletion(std::uint64_t irp, std::int64_t qpc) const
+{
+    std::int64_t previous = -1;
+    const auto closed = closedDiskIrps.find(irp);
+    if (closed != closedDiskIrps.end() && closed->second < qpc) previous = closed->second;
+    const auto next = completions.lower_bound({irp, qpc});
+    if (next != completions.begin() && std::prev(next)->first.first == irp) previous = (std::max)(previous, std::prev(next)->first.second);
+    return previous;
+}
+
+bool ProcessTrafficStore::closeIrp(std::uint64_t irp, std::int64_t qpc)
+{
+    if (const auto closed = closedDiskIrps.find(irp); closed != closedDiskIrps.end()) { closed->second = (std::max)(closed->second, qpc); return true; }
+    if (closedDiskIrps.size() == maximumClosedDiskIrps) {
+        // Only a timestamp the committed watermark covers may go: metadataIsLate rejects any INIT at or before it.
+        const auto covered = std::find_if(closedDiskIrps.begin(), closedDiskIrps.end(), [this](const auto& entry) { return entry.second <= newestQpc; });
+        if (covered == closedDiskIrps.end()) return false;
+        closedDiskIrps.erase(covered);
+    }
+    closedDiskIrps.emplace(irp, qpc); return true;
+}
+
+void ProcessTrafficStore::closeDropped(std::uint64_t irp, std::int64_t qpc)
+{
+    // The completion still ends its IRP's operation: the INITs only it could pair with go, and the closed timestamp keeps
+    // older INITs (also late ones) away from later completions, so an INIT of a dropped operation never finds an owner.
+    initiations.erase(initiations.upper_bound({irp, previousCompletion(irp, qpc)}), initiations.upper_bound({irp, qpc}));
+    try { if (closeIrp(irp, qpc)) return; }
+    catch (const std::bad_alloc&) {}
+    invalidate(false);
 }
 
 void ProcessTrafficStore::diskInitiated(ProcessDiskInitiation initiation, const EventIdentityIndex& identities)
@@ -99,9 +139,15 @@ void ProcessTrafficStore::diskInitiated(ProcessDiskInitiation initiation, const 
     if (initiation.qpc <= epochFloorQpc) { add(info.pendingDropped); return; }
     const DiskKey key{initiation.irp, initiation.qpc};
     if (initiations.contains(key)) { invalidate(true); add(info.pendingDropped); return; }
-    if (!evidenceRoom()) return;
-    try { initiations.emplace(key, initiation); }
-    catch (const std::bad_alloc&) { invalidate(false); add(info.pendingDropped); return; }
+    // An INIT at or before a dropped completion of its IRP belongs to an operation that is already over.
+    const auto closed = closedDiskIrps.find(initiation.irp);
+    bool stored = (closed == closedDiskIrps.end() || closed->second < initiation.qpc) && evidenceRoom();
+    if (stored) {
+        try { initiations.emplace(key, initiation); }
+        catch (const std::bad_alloc&) { stored = false; }
+    }
+    // Without its INIT the completion finds none after the IRP's previous completion and stays unknown.
+    if (!stored) add(info.pendingDropped);
     drain(initiation.observedAtNs, identities);
 }
 
@@ -112,24 +158,18 @@ bool ProcessTrafficStore::diskCompletion(const ProcessTrafficObservation& observ
     }
     const DiskKey key{observation.irp, observation.qpc};
     if (completions.contains(key)) { invalidate(true); return false; }
-    if (!evidenceRoom()) return false;
-    try { completions.emplace(key, observation.direction); }
-    catch (const std::bad_alloc&) { invalidate(false); return false; }
-    return true;
+    if (evidenceRoom()) {
+        try { completions.emplace(key, observation.direction); return true; }
+        catch (const std::bad_alloc&) {}
+    }
+    closeDropped(observation.irp, observation.qpc); return false;
 }
 
 bool ProcessTrafficStore::diskCandidate(const ProcessTrafficObservation& observation, const EventIdentityIndex& identities,
     EventIdentityCandidate& candidate, DiskKey& usedInit)
 {
-    const auto completion = completions.find({observation.irp, observation.qpc});
-    if (completion == completions.end()) return false;
-    std::int64_t previous = -1;
-    const auto closed = closedDiskIrps.find(observation.irp);
-    if (closed != closedDiskIrps.end() && closed->second < observation.qpc) previous = closed->second;
-    if (completion != completions.begin()) {
-        const auto before = std::prev(completion);
-        if (before->first.first == observation.irp) previous = (std::max)(previous, before->first.second);
-    }
+    if (!completions.contains({observation.irp, observation.qpc})) return false;
+    const auto previous = previousCompletion(observation.irp, observation.qpc);
     const ProcessDiskInitiation* initiation = nullptr;
     // Observed completions delimit reuse even before either operation leaves the 2 s queue.
     for (auto it = initiations.lower_bound({observation.irp, previous});
@@ -148,12 +188,7 @@ void ProcessTrafficStore::consumeDiskEvidence(const ProcessTrafficObservation& o
 {
     if (usedInit.first) initiations.erase(usedInit);
     completions.erase({observation.irp, observation.qpc});
-    auto closed = closedDiskIrps.find(observation.irp);
-    if (closed == closedDiskIrps.end()) {
-        // Evicted closed timestamps remain covered by the committed QPC watermark.
-        if (closedDiskIrps.size() == maximumClosedDiskIrps) closedDiskIrps.erase(closedDiskIrps.begin());
-        closedDiskIrps.emplace(observation.irp, observation.qpc);
-    } else closed->second = (std::max)(closed->second, observation.qpc);
+    if (!closeIrp(observation.irp, observation.qpc)) invalidate(false);
 }
 
 void ProcessTrafficStore::drain(std::int64_t nowNs, const EventIdentityIndex& identities, bool finish)
@@ -180,8 +215,8 @@ void ProcessTrafficStore::drain(std::int64_t nowNs, const EventIdentityIndex& id
         bool committed = false;
         try {
             committed = commit(observation, candidate, attribution);
-            if (committed && observation.source == ProcessTrafficSource::physicalDisk && observation.irp)
-                consumeDiskEvidence(observation, usedInit);
+            // A completion the history could not take still ends its IRP's operation.
+            if (observation.source == ProcessTrafficSource::physicalDisk && observation.irp) consumeDiskEvidence(observation, usedInit);
         }
         catch (const std::bad_alloc&) { invalidate(false); if (!committed) dropped(observation); }
     }
@@ -200,16 +235,13 @@ bool ProcessTrafficStore::commit(const ProcessTrafficObservation& observation, E
     auto found = history.find(key);
     if (found == history.end()) {
         if (history.size() == maximumSamples) {
-            auto victim = history.begin();
-            const auto& old = victim->second.sample;
-            const bool settled = old.attribution == ProcessTrafficAttribution::direct
-                && old.endQpc <= newestQpc - settledWindows * frequency;
-            if ((attributed(old.attribution) && !settled) || victim->second.revocationPending) {
-                invalidate(false);
-                victim = std::find_if(history.begin(), history.end(), [](const auto& entry) { return !entry.second.revocationPending; });
-                if (victim != history.end()) { history.erase(victim); add(info.evictedSamples); }
-                dropped(observation); return false;
-            }
+            // The oldest sample nothing can revoke any more makes room; while every sample still can, only this event is lost.
+            const auto settled = (std::max)(newestQpc, observation.qpc) - settledWindows * frequency;
+            const auto victim = std::find_if(history.begin(), history.end(), [settled](const auto& entry) {
+                const auto& old = entry.second.sample;
+                return !entry.second.revocationPending && (!attributed(old.attribution) || old.endQpc <= settled);
+            });
+            if (victim == history.end()) { dropped(observation); return false; }
             history.erase(victim); add(info.evictedSamples);
         }
         ProcessTrafficSample sample;
