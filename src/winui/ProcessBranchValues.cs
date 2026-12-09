@@ -97,7 +97,8 @@ public sealed partial class ProcessRow
     /// <summary>Heat-map step 0 to 4 of a resource column's cell, from the value the cell shows.</summary>
     internal int HeatStep(int id)
     {
-        if (Ended || Stale) return 0;
+        // The idle process (PID 0) is unused processor time, not load, so it is never tinted.
+        if (Ended || Stale || Key.Pid == 0) return 0;
         static double Valid(Metric value) => value.State == SampleState.Valid ? value.Value : 0;
         double memory = ProcessHeat.PercentOf(scale.PhysicalBytes);
         return id switch {
