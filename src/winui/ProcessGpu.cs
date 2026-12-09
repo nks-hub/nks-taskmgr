@@ -18,18 +18,25 @@ internal static partial class ProcessGpu
         /// <summary>Adapter (resource id like "luid_0x00000000_0x0000c3e6") and type ("3D", "Copy", "VideoDecode") of each process's busiest engine;
         /// a process whose engines are all idle has no entry.</summary>
         internal Dictionary<uint, (string Adapter, string Type)> BusiestEngine { get; init; } = [];
-        /// <summary>Dedicated and shared GPU memory in bytes per PID over all adapters; null when Windows has no GPU Process Memory counters.</summary>
+        /// <summary>Dedicated and shared GPU memory in bytes per PID over all adapters; null when no memory column asks for it
+        /// or Windows has no GPU Process Memory counters.</summary>
         internal Dictionary<uint, double>? Dedicated { get; init; }
         internal Dictionary<uint, double>? Shared { get; init; }
     }
     private static Timer? timer;
     private static uint period;
-    private static nint query, counter, dedicated, shared;
-    private static bool unavailable, primed;
+    private static nint query, counter, memoryQuery, dedicated, shared;
+    private static bool unavailable, primed, memoryOpened;
+    private static volatile bool memoryWanted;
     private static int reading;
 
     /// <summary>Utilization by PID from the newest read; null while not measured or when Windows has no GPU engine counters.</summary>
     internal static Reading? Latest { get { lock (gate) return latest; } }
+    /// <summary>True once Windows refused the GPU engine counters: no process can be shown using a GPU.</summary>
+    internal static bool Unavailable { get { lock (gate) return unavailable; } }
+
+    /// <summary>Cell text of the busiest engine like Task Manager's "GPU 0 - 3D"; <paramref name="adapter"/> is the title Výkon shows for that adapter.</summary>
+    internal static string EngineLabel(string? adapter, string type) => (string.IsNullOrEmpty(adapter) ? "GPU" : adapter) + " - " + type;
 
     /// <summary>The busiest engine when the use of the given processes is added up per engine; null while not measured or for no process.</summary>
     internal static double? Busiest(Reading? reading, IReadOnlyCollection<uint> pids)
@@ -42,9 +49,11 @@ internal static partial class ProcessGpu
         return sums.Count == 0 ? 0 : Math.Min(100, sums.Values.Max());
     }
 
-    /// <summary>Reads every <paramref name="milliseconds"/> while <paramref name="on"/>; calling it again with the same values does nothing.</summary>
-    internal static void Run(bool on, uint milliseconds)
+    /// <summary>Reads every <paramref name="milliseconds"/> while <paramref name="on"/>, with the per-process memory only while
+    /// <paramref name="memory"/>; calling it again with the same values does nothing.</summary>
+    internal static void Run(bool on, uint milliseconds, bool memory = false)
     {
+        memoryWanted = memory;
         lock (gate) {
             if (!on || unavailable) {
                 if (timer is null) return;
@@ -72,22 +81,35 @@ internal static partial class ProcessGpu
     private static bool Open()
     {
         if (PdhOpenQueryW(null, 0, out query) != 0) { query = 0; return false; }
-        if (PdhAddEnglishCounterW(query, @"\GPU Engine(*)\Utilization Percentage", 0, out counter) != 0) { PdhCloseQuery(query); query = 0; return false; }
-        // Per-process memory is optional: without these counters the reading carries no memory.
-        if (PdhAddEnglishCounterW(query, @"\GPU Process Memory(*)\Dedicated Usage", 0, out dedicated) != 0) dedicated = 0;
-        if (PdhAddEnglishCounterW(query, @"\GPU Process Memory(*)\Shared Usage", 0, out shared) != 0) shared = 0;
-        return true;
+        if (PdhAddEnglishCounterW(query, @"\GPU Engine(*)\Utilization Percentage", 0, out counter) == 0) return true;
+        PdhCloseQuery(query); query = 0; return false;
+    }
+
+    // The memory counters have a query of their own, so they are collected only while a memory column is shown.
+    private static bool OpenMemory()
+    {
+        if (memoryOpened) return memoryQuery != 0;
+        memoryOpened = true;
+        if (PdhOpenQueryW(null, 0, out memoryQuery) != 0) { memoryQuery = 0; return false; }
+        if (PdhAddEnglishCounterW(memoryQuery, @"\GPU Process Memory(*)\Dedicated Usage", 0, out dedicated) != 0) dedicated = 0;
+        if (PdhAddEnglishCounterW(memoryQuery, @"\GPU Process Memory(*)\Shared Usage", 0, out shared) != 0) shared = 0;
+        if (dedicated == 0 && shared == 0) { PdhCloseQuery(memoryQuery); memoryQuery = 0; }
+        return memoryQuery != 0;
     }
 
     private static Reading? Collect()
     {
         // With no GPU Engine instance at all Windows answers PDH_NO_DATA: no process uses a GPU engine.
         uint collected = PdhCollectQueryData(query);
-        if (collected == NoData) return new([], []) { Dedicated = dedicated == 0 ? null : [], Shared = shared == 0 ? null : [] };
-        if (collected != 0) return null;
-        var engines = Items(counter, Parse, new([], []));
-        return engines is null ? null : engines with {
-            Dedicated = dedicated == 0 ? null : Items(dedicated, SumByProcess, []), Shared = shared == 0 ? null : Items(shared, SumByProcess, [])
+        Reading? engines = collected == NoData ? new Reading([], []) : collected != 0 ? null : Items(counter, Parse, new([], []));
+        if (engines is null || !memoryWanted || !OpenMemory()) return engines;
+        // No instance at all means no process holds GPU memory; any other failure leaves the memory unknown.
+        collected = PdhCollectQueryData(memoryQuery);
+        if (collected != 0 && collected != NoData) return engines;
+        bool none = collected == NoData;
+        return engines with {
+            Dedicated = dedicated == 0 ? null : none ? [] : Items(dedicated, SumByProcess, []),
+            Shared = shared == 0 ? null : none ? [] : Items(shared, SumByProcess, [])
         };
     }
 
@@ -166,6 +188,9 @@ internal static partial class ProcessGpu
         if (Busiest(synthetic, [1u, 2u]) != 35 || Busiest(synthetic, [1u, 3u, 4u]) != 100 || Busiest(synthetic, [99u]) != 0
             || Busiest(synthetic, []) is not null || Busiest(null, [1u]) is not null)
             throw new InvalidOperationException("The busiest GPU engine of several processes was not summed per engine.");
+        if (EngineLabel("GPU 0", "3D") != "GPU 0 - 3D" || EngineLabel("GPU 1", "VideoDecode") != "GPU 1 - VideoDecode"
+            || EngineLabel(null, "Copy") != "GPU - Copy" || EngineLabel("", "3D") != "GPU - 3D")
+            throw new InvalidOperationException("The GPU engine of a process was not labelled with its adapter and type.");
         CheckParse();
     }
 
@@ -216,4 +241,21 @@ internal static partial class ProcessGpu
     private static partial uint PdhGetFormattedCounterArrayW(nint counter, uint format, ref uint size, out uint count, nint items);
     [LibraryImport("pdh.dll")]
     private static partial uint PdhCloseQuery(nint query);
+}
+
+public sealed partial class ProcessRow
+{
+    /// <summary>Busiest GPU engine as "GPU 0 - 3D", empty while the process uses none; null while not measured.</summary>
+    internal string? GpuEngine { get; private set; }
+    /// <summary>Dedicated and shared GPU memory of the process in bytes; negative while not measured.</summary>
+    internal double GpuDedicated { get; private set; } = -1;
+    internal double GpuShared { get; private set; } = -1;
+
+    internal bool SetGpuDetails(string? engine, double dedicated, double shared, bool notify)
+    {
+        if (GpuEngine == engine && GpuDedicated == dedicated && GpuShared == shared) return false;
+        GpuEngine = engine; GpuDedicated = dedicated; GpuShared = shared;
+        if (notify) PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(ExtraColumnsProperty));
+        return true;
+    }
 }

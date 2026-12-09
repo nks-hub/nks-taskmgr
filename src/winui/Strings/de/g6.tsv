@@ -246,3 +246,13 @@ aplikace|aplikace|aplikací	App|Apps|Apps
 Služba {0}	Dienst {0}
 Odesláno {0} · přijato {1}	Gesendet {0} · empfangen {1}
 {0}, čas CPU {1}, síť {2}, měřená síť {3}	{0}, CPU-Zeit {1}, Netzwerk {2}, getaktetes Netzwerk {3}
+GPU engine	GPU-Engine
+Spotřeba energie	Stromverbrauch
+Trend spotřeby energie	Stromverbrauchstrend
+Velmi nízká	Sehr niedrig
+Velmi vysoká	Sehr hoch
+Adaptér a druh nejvytíženějšího enginu GPU procesu, jako ve Správci úloh Windows; číslo GPU je stejné jako ve Výkonu. Prázdné, když proces GPU právě nepoužívá.	Adapter und Art der am stärksten ausgelasteten GPU-Engine des Prozesses, wie im Windows-Task-Manager; die GPU-Nummer ist dieselbe wie unter Leistung. Leer, solange der Prozess keine GPU verwendet.
+Paměť grafické karty vyhrazená procesu, sečtená přes všechny adaptéry.	Dem Prozess dedizierter Speicher der Grafikkarte, über alle Adapter summiert.
+Systémová paměť RAM, kterou proces používá pro grafiku, sečtená přes všechny adaptéry.	Arbeitsspeicher des Systems, den der Prozess für Grafik verwendet, über alle Adapter summiert.
+Odhad, ne měření: vzorec Správce úloh Windows není zveřejněný. Skóre = vytížené logické procesory + I/O procesu (100 MiB/s = 0,5, víc se nepočítá) + využití GPU (100 % = 2). Pod 0,05 velmi nízká, pod 0,2 nízká, pod 0,5 střední, pod 1 vysoká, jinak velmi vysoká. Pomlčka: některý vstup chybí.	Eine Schätzung, keine Messung: Die Formel des Windows-Task-Managers ist nicht veröffentlicht. Wert = ausgelastete logische Prozessoren + E/A des Prozesses (100 MiB/s = 0,5, mehr zählt nicht) + GPU-Auslastung (100 % = 2). Unter 0,05 sehr niedrig, unter 0,2 niedrig, unter 0,5 mittel, unter 1 hoch, sonst sehr hoch. Strich: Ein Eingangswert fehlt.
+Průměr skóre spotřeby energie za poslední dvě minuty, se stejnými úrovněmi. Vyplní se po půl minutě; historie se sbírá, jen když je sloupec zobrazený.	Mittelwert des Stromverbrauchswerts der letzten zwei Minuten, mit denselben Stufen. Erscheint nach einer halben Minute; der Verlauf wird nur erfasst, solange die Spalte angezeigt wird.

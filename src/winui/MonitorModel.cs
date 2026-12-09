@@ -220,6 +220,7 @@ public sealed partial class MonitorModel : IDisposable
             foreach (var key in removedProcessorKeys) Processors.Remove(key);
             orderChanged |= ApplyProcessNetwork();
             orderChanged |= ApplyProcessGpu();
+            orderChanged |= ApplyProcessEnergy();
             orderChanged |= ApplyProcessQueries();
             bool branchChanged = RefreshProcessBranchValues();
             if ((orderChanged || BranchSort && branchChanged) && !held && ProcessVisualUpdates) Rebuild();

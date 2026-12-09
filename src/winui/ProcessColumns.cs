@@ -27,7 +27,9 @@ public sealed class ProcessColumns
     /// <summary>The first column whose values are read per process off the UI thread by <see cref="ProcessQueries"/>.</summary>
     internal const int FirstQueried = 23;
     /// <summary>Columns with free text, aligned to the left and sorted by text.</summary>
-    internal static bool IsText(int id) => id is >= FirstQueried and <= 29;
+    internal static bool IsText(int id) => id is >= FirstQueried and <= 29 or FirstMeasured;
+    /// <summary>The first column filled from the <see cref="ProcessGpu"/> reading and <see cref="ProcessEnergy"/>: GPU engine, GPU memory and the energy levels.</summary>
+    internal const int FirstMeasured = 32;
     // Offered in the Sloupce menu; optional ones stay hidden by default so the default window keeps its width.
     private readonly List<ProcessColumn> columns = [
         new(0, Loc.T("Proces"), 220, 200), new(1, "PID", 66, 56), new(2, "CPU", 72, 64), new(11, Loc.T("Paměť"), 96, 80),
@@ -43,7 +45,10 @@ public sealed class ProcessColumns
         new(24, Loc.T("Příkazový řádek"), 300, 120, false), new(25, Loc.T("Cesta"), 260, 80, false),
         new(26, Loc.T("Popis"), 200, 80, false), new(27, Loc.T("Platforma"), 90, 76, false),
         new(28, Loc.T("Zvýšená práva"), 108, 100, false), new(29, Loc.T("Virtualizace UAC"), 124, 112, false),
-        new(30, Loc.T("Objekty GDI"), 100, 88, false), new(31, Loc.T("Objekty USER"), 108, 96, false)
+        new(30, Loc.T("Objekty GDI"), 100, 88, false), new(31, Loc.T("Objekty USER"), 108, 96, false),
+        new(32, Loc.T("GPU engine"), 130, 100, false), new(33, Loc.T("Vyhrazená paměť GPU"), 150, 136, false),
+        new(34, Loc.T("Sdílená paměť GPU"), 140, 124, false), new(35, Loc.T("Spotřeba energie"), 130, 116, false),
+        new(36, Loc.T("Trend spotřeby energie"), 170, 156, false)
     ];
     private readonly int[] defaultOrder;
     private static readonly double[] TenColumnDefaults = [260, 70, 86, 120, 126, 108, 108, 104, 80, 100];
@@ -125,7 +130,8 @@ public sealed class ProcessColumns
     {
         var parts = text.Split(';');
         var items = parts[0].Split(',');
-        // A layout saved before newer columns existed lists fewer of them (ten before GPU, eleven before Paměť and the Details columns).
+        // A layout saved before newer columns existed lists fewer of them (ten before GPU, eleven before Paměť and the Details columns,
+        // 32 before the GPU engine, GPU memory and energy columns).
         if (items.Length < 10 || items.Length > columns.Count) return false;
         var parsed = new List<(int Id, double Width, bool Visible)>();
         foreach (string item in items) {

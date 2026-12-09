@@ -593,11 +593,13 @@ public sealed partial class MainWindow : Window
         try {
             bool minimized = IsIconic(windowHandle);
             PaceTimer(minimized);
-            // The GPU counters are read only while their column is on screen.
-            ProcessGpu.Run(!minimized && !model.Paused && (view == DesktopView.Applications
-                || view == DesktopView.Processes && processTable.Columns.Items.Any(column => column.Id == 10 && column.Visible)), Math.Max(1000u, model.Interval));
-            ProcessQueries.Configure(processTable.Columns.Items.Any(column => column.Visible && column.Id is >= ProcessColumns.FirstQueried and < 30),
-                processTable.Columns.Items.Any(column => column.Visible && column.Id >= 30));
+            // The GPU counters are read only while a column that needs them is on screen: GPU, GPU engine, GPU memory or the energy levels.
+            bool Shown(int first, int last) => processTable.Columns.Items.Any(column => column.Visible && column.Id >= first && column.Id <= last);
+            bool processes = view == DesktopView.Processes, gpuDetails = Shown(ProcessColumns.FirstMeasured, 34), energy = Shown(35, 36);
+            model.SetMeasuredColumns(gpuDetails, energy);
+            ProcessGpu.Run(!minimized && !model.Paused && (view == DesktopView.Applications || processes && (gpuDetails || energy || Shown(10, 10))),
+                Math.Max(1000u, model.Interval), processes && Shown(33, 34));
+            ProcessQueries.Configure(Shown(ProcessColumns.FirstQueried, 29), Shown(30, 31));
             // Once-a-second texts (footer, service ages) follow wall time, not a tick count, because the tick period varies.
             long nowMs = Environment.TickCount64; secondTick = nowMs >= nextSecondTick;
             if (secondTick) nextSecondTick = nowMs + 1000;
@@ -756,7 +758,7 @@ public sealed partial class MainWindow : Window
             smokeBranchValues.GetAwaiter().GetResult();
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
-            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); SystemFacts.Check(); TrayIcon.Check(); AppHistory.Check();
+            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); TrayIcon.Check(); AppHistory.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

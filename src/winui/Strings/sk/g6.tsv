@@ -246,3 +246,13 @@ aplikace|aplikace|aplikací	aplikácia|aplikácie|aplikácií
 Služba {0}	Služba {0}
 Odesláno {0} · přijato {1}	Odoslané {0} · prijaté {1}
 {0}, čas CPU {1}, síť {2}, měřená síť {3}	{0}, čas CPU {1}, sieť {2}, meraná sieť {3}
+GPU engine	GPU engine
+Spotřeba energie	Spotreba energie
+Trend spotřeby energie	Trend spotreby energie
+Velmi nízká	Veľmi nízka
+Velmi vysoká	Veľmi vysoká
+Adaptér a druh nejvytíženějšího enginu GPU procesu, jako ve Správci úloh Windows; číslo GPU je stejné jako ve Výkonu. Prázdné, když proces GPU právě nepoužívá.	Adaptér a druh najvyťaženejšieho enginu GPU procesu, ako v Správcovi úloh Windows; číslo GPU je rovnaké ako vo Výkone. Prázdne, keď proces GPU práve nepoužíva.
+Paměť grafické karty vyhrazená procesu, sečtená přes všechny adaptéry.	Pamäť grafickej karty vyhradená procesu, sčítaná cez všetky adaptéry.
+Systémová paměť RAM, kterou proces používá pro grafiku, sečtená přes všechny adaptéry.	Systémová pamäť RAM, ktorú proces používa na grafiku, sčítaná cez všetky adaptéry.
+Odhad, ne měření: vzorec Správce úloh Windows není zveřejněný. Skóre = vytížené logické procesory + I/O procesu (100 MiB/s = 0,5, víc se nepočítá) + využití GPU (100 % = 2). Pod 0,05 velmi nízká, pod 0,2 nízká, pod 0,5 střední, pod 1 vysoká, jinak velmi vysoká. Pomlčka: některý vstup chybí.	Odhad, nie meranie: vzorec Správcu úloh Windows nie je zverejnený. Skóre = vyťažené logické procesory + I/O procesu (100 MiB/s = 0,5, viac sa nepočíta) + využitie GPU (100 % = 2). Pod 0,05 veľmi nízka, pod 0,2 nízka, pod 0,5 stredná, pod 1 vysoká, inak veľmi vysoká. Pomlčka: niektorý vstup chýba.
+Průměr skóre spotřeby energie za poslední dvě minuty, se stejnými úrovněmi. Vyplní se po půl minutě; historie se sbírá, jen když je sloupec zobrazený.	Priemer skóre spotreby energie za posledné dve minúty, s rovnakými úrovňami. Vyplní sa po pol minúte; história sa zbiera, len keď je stĺpec zobrazený.

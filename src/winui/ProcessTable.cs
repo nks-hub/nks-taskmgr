@@ -124,7 +124,8 @@ public sealed partial class ProcessTable : Grid
             if (column.Id == 7) help += " " + ProcessNetwork.Help;
             if (column.Id == 10) help += " " + Loc.T("Nejvytíženější engine GPU procesu, jak ho počítá Správce úloh Windows; bez čítačů GPU ve Windows ukazuje pomlčku.");
             if (column.Id == 11) help += " " + Loc.T("Soukromá pracovní sada: paměť RAM, kterou proces nesdílí s jinými, jako sloupec Paměť ve Správci úloh Windows. Soukromá paměť je potvrzená velikost včetně stránek mimo RAM.");
-            if (column.Id >= ProcessColumns.FirstQueried) help += " " + Loc.T("Čte se na pozadí, jen když je sloupec zobrazený; u procesu, který Windows nedovolí otevřít, ukazuje pomlčku.");
+            if (column.Id >= ProcessColumns.FirstMeasured) help += " " + ProcessEnergy.Help(column.Id);
+            else if (column.Id >= ProcessColumns.FirstQueried) help += " " + Loc.T("Čte se na pozadí, jen když je sloupec zobrazený; u procesu, který Windows nedovolí otevřít, ukazuje pomlčku.");
             ToolTipService.SetToolTip(button, help);
         }
     }

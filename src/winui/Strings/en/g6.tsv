@@ -246,3 +246,13 @@ aplikace|aplikace|aplikací	app|apps|apps
 Služba {0}	Service {0}
 Odesláno {0} · přijato {1}	Sent {0} · received {1}
 {0}, čas CPU {1}, síť {2}, měřená síť {3}	{0}, CPU time {1}, network {2}, metered network {3}
+GPU engine	GPU engine
+Spotřeba energie	Power usage
+Trend spotřeby energie	Power usage trend
+Velmi nízká	Very low
+Velmi vysoká	Very high
+Adaptér a druh nejvytíženějšího enginu GPU procesu, jako ve Správci úloh Windows; číslo GPU je stejné jako ve Výkonu. Prázdné, když proces GPU právě nepoužívá.	The adapter and type of the busiest GPU engine of the process, as in Windows Task Manager; the GPU number is the same as in Performance. Empty while the process is not using a GPU.
+Paměť grafické karty vyhrazená procesu, sečtená přes všechny adaptéry.	Graphics card memory dedicated to the process, added up over all adapters.
+Systémová paměť RAM, kterou proces používá pro grafiku, sečtená přes všechny adaptéry.	System RAM the process uses for graphics, added up over all adapters.
+Odhad, ne měření: vzorec Správce úloh Windows není zveřejněný. Skóre = vytížené logické procesory + I/O procesu (100 MiB/s = 0,5, víc se nepočítá) + využití GPU (100 % = 2). Pod 0,05 velmi nízká, pod 0,2 nízká, pod 0,5 střední, pod 1 vysoká, jinak velmi vysoká. Pomlčka: některý vstup chybí.	An estimate, not a measurement: the formula of Windows Task Manager is not published. Score = busy logical processors + process I/O (100 MiB/s = 0.5, more is not counted) + GPU use (100 % = 2). Below 0.05 very low, below 0.2 low, below 0.5 medium, below 1 high, otherwise very high. A dash: an input is missing.
+Průměr skóre spotřeby energie za poslední dvě minuty, se stejnými úrovněmi. Vyplní se po půl minutě; historie se sbírá, jen když je sloupec zobrazený.	The mean power usage score over the last two minutes, with the same levels. It fills in after half a minute; history is collected only while the column is shown.

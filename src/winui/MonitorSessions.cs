@@ -65,7 +65,56 @@ public sealed partial class MonitorModel
                 : new Metric { Value = values.GetValueOrDefault(row.Key.Pid), State = SampleState.Valid, Source = MetricSource.PerformanceCounter };
             changed |= row.SetGpu(metric, ProcessVisualUpdates);
         }
-        return changed && sortColumn == 10 && Mode != ProcessMode.Applications;
+        bool details = ApplyProcessGpuDetails();
+        return (changed && sortColumn == 10 || details && sortColumn is >= ProcessColumns.FirstMeasured and <= 34) && Mode != ProcessMode.Applications;
+    }
+
+    private bool gpuDetailColumns, energyColumns, gpuDetailsApplied, energyApplied;
+    private ProcessGpu.Reading? labelledReading;
+    private readonly Dictionary<(string Adapter, string Type), string> engineLabels = [];
+
+    /// <summary>Whether the process table shows the GPU engine or GPU memory columns and the energy columns; hidden ones are not computed.</summary>
+    internal void SetMeasuredColumns(bool gpuDetails, bool energy) { gpuDetailColumns = gpuDetails; energyColumns = energy; }
+
+    /// <summary>Copies the busiest engine and the GPU memory of each process to the rows; true when a value changed.</summary>
+    private bool ApplyProcessGpuDetails()
+    {
+        // One more pass after the columns are hidden clears the rows.
+        if (!gpuDetailColumns && !gpuDetailsApplied) return false;
+        gpuDetailsApplied = gpuDetailColumns;
+        var reading = gpuDetailColumns ? GpuReading : null;
+        if (!ReferenceEquals(reading, labelledReading)) { labelledReading = reading; engineLabels.Clear(); }
+        bool changed = false;
+        foreach (var row in processes.Values) {
+            if (reading is null || row.Ended) { changed |= row.SetGpuDetails(null, -1, -1, ProcessVisualUpdates); continue; }
+            string engine = "";
+            if (reading.BusiestEngine.TryGetValue(row.Key.Pid, out var busiest) && !engineLabels.TryGetValue(busiest, out engine!))
+                // The adapter of an engine is the resource id of its GPU in Výkon, so both show the same number.
+                engineLabels[busiest] = engine = ProcessGpu.EngineLabel(resources.TryGetValue(busiest.Adapter, out var adapter) ? adapter.Title : null, busiest.Type);
+            changed |= row.SetGpuDetails(engine, reading.Dedicated?.GetValueOrDefault(row.Key.Pid) ?? -1, reading.Shared?.GetValueOrDefault(row.Key.Pid) ?? -1, ProcessVisualUpdates);
+        }
+        return changed;
+    }
+
+    /// <summary>Scores the energy use of each process from the values its row holds; true when the energy sort order may have changed.</summary>
+    private bool ApplyProcessEnergy()
+    {
+        if (!energyColumns) {
+            if (energyApplied) foreach (var row in processes.Values) row.ClearEnergy(ProcessVisualUpdates);
+            energyApplied = false;
+            return false;
+        }
+        energyApplied = true;
+        // Without GPU counters in Windows no process uses a GPU engine; while a reading is only pending the level stays unknown.
+        bool noGpu = GpuReading is null && ProcessGpu.Unavailable, changed = false;
+        foreach (var row in processes.Values) {
+            // The idle process reports the time nothing ran.
+            bool known = row.Key.Pid != 0 && !row.Ended && !row.Stale && row.Cpu.State == SampleState.Valid && row.ReadIo.State == SampleState.Valid
+                && row.WriteIo.State == SampleState.Valid && (noGpu || row.Gpu.State == SampleState.Valid);
+            changed |= row.SetEnergy(!known ? ProcessEnergy.Unknown : ProcessEnergy.Score(row.Cpu.Value, LogicalProcessors, row.ReadIo.Value + row.WriteIo.Value,
+                noGpu ? 0 : row.Gpu.Value), ProcessTime, ProcessVisualUpdates);
+        }
+        return changed && sortColumn is 35 or 36 && Mode != ProcessMode.Applications;
     }
 
     /// <summary>Copies the background-read column values to the rows; true when their sort order may have changed.</summary>
