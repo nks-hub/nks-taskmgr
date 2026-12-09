@@ -13,10 +13,18 @@ internal static partial class ProcessGpu
     private static Reading? latest;
 
     /// <summary>Busiest engine per PID, and each process's use of every engine for totals over several processes.</summary>
-    internal sealed record Reading(Dictionary<uint, double> ByProcess, Dictionary<uint, Dictionary<string, double>> Engines);
+    internal sealed record Reading(Dictionary<uint, double> ByProcess, Dictionary<uint, Dictionary<string, double>> Engines)
+    {
+        /// <summary>Adapter (resource id like "luid_0x00000000_0x0000c3e6") and type ("3D", "Copy", "VideoDecode") of each process's busiest engine;
+        /// a process whose engines are all idle has no entry.</summary>
+        internal Dictionary<uint, (string Adapter, string Type)> BusiestEngine { get; init; } = [];
+        /// <summary>Dedicated and shared GPU memory in bytes per PID over all adapters; null when Windows has no GPU Process Memory counters.</summary>
+        internal Dictionary<uint, double>? Dedicated { get; init; }
+        internal Dictionary<uint, double>? Shared { get; init; }
+    }
     private static Timer? timer;
     private static uint period;
-    private static nint query, counter;
+    private static nint query, counter, dedicated, shared;
     private static bool unavailable, primed;
     private static int reading;
 
@@ -64,24 +72,34 @@ internal static partial class ProcessGpu
     private static bool Open()
     {
         if (PdhOpenQueryW(null, 0, out query) != 0) { query = 0; return false; }
-        if (PdhAddEnglishCounterW(query, @"\GPU Engine(*)\Utilization Percentage", 0, out counter) == 0) return true;
-        PdhCloseQuery(query); query = 0; return false;
+        if (PdhAddEnglishCounterW(query, @"\GPU Engine(*)\Utilization Percentage", 0, out counter) != 0) { PdhCloseQuery(query); query = 0; return false; }
+        // Per-process memory is optional: without these counters the reading carries no memory.
+        if (PdhAddEnglishCounterW(query, @"\GPU Process Memory(*)\Dedicated Usage", 0, out dedicated) != 0) dedicated = 0;
+        if (PdhAddEnglishCounterW(query, @"\GPU Process Memory(*)\Shared Usage", 0, out shared) != 0) shared = 0;
+        return true;
     }
 
     private static Reading? Collect()
     {
         // With no GPU Engine instance at all Windows answers PDH_NO_DATA: no process uses a GPU engine.
         uint collected = PdhCollectQueryData(query);
-        if (collected == NoData) return new([], []);
+        if (collected == NoData) return new([], []) { Dedicated = dedicated == 0 ? null : [], Shared = shared == 0 ? null : [] };
         if (collected != 0) return null;
+        var engines = Items(counter, Parse, new([], []));
+        return engines is null ? null : engines with {
+            Dedicated = dedicated == 0 ? null : Items(dedicated, SumByProcess, []), Shared = shared == 0 ? null : Items(shared, SumByProcess, [])
+        };
+    }
+
+    private static T? Items<T>(nint handle, Func<nint, uint, T> parse, T empty) where T : class
+    {
         uint size = 0;
-        uint status = PdhGetFormattedCounterArrayW(counter, FormatDouble | NoCap100, ref size, out _, 0);
-        if (status == NoData || status == 0 && size == 0) return new([], []);
+        uint status = PdhGetFormattedCounterArrayW(handle, FormatDouble | NoCap100, ref size, out _, 0);
+        if (status == NoData || status == 0 && size == 0) return empty;
         if (status != MoreData || size == 0) return null;
         nint buffer = Marshal.AllocHGlobal((int)size);
         try {
-            if (PdhGetFormattedCounterArrayW(counter, FormatDouble | NoCap100, ref size, out uint count, buffer) != 0) return null;
-            return Parse(buffer, count);
+            return PdhGetFormattedCounterArrayW(handle, FormatDouble | NoCap100, ref size, out uint count, buffer) != 0 ? null : parse(buffer, count);
         } finally { Marshal.FreeHGlobal(buffer); }
     }
 
@@ -104,7 +122,27 @@ internal static partial class ProcessGpu
             string engine = name[(name.IndexOf('_', 4) + 1)..];
             own[engine] = own.GetValueOrDefault(engine) + value;
         }
-        return new(result, engines);
+        var busiest = new Dictionary<uint, (string Adapter, string Type)>();
+        foreach (var (pid, own) in engines) {
+            var (engine, value) = own.MaxBy(pair => pair.Value);
+            int adapter = engine.IndexOf("_phys_", StringComparison.Ordinal), type = engine.LastIndexOf("_engtype_", StringComparison.Ordinal);
+            if (value > 0 && adapter > 0 && type > adapter && type + 9 < engine.Length)
+                busiest[pid] = (engine[..adapter].ToLowerInvariant(), engine[(type + 9)..]);
+        }
+        return new(result, engines) { BusiestEngine = busiest };
+    }
+
+    /// <summary>Adds up PDH_FMT_COUNTERVALUE_ITEM_W values per PID, for the per-adapter "GPU Process Memory" instances.</summary>
+    internal static Dictionary<uint, double> SumByProcess(nint buffer, uint count)
+    {
+        var result = new Dictionary<uint, double>();
+        for (int i = 0; i < count; ++i) {
+            nint item = buffer + i * 24;
+            if (Marshal.ReadInt32(item, 8) is not (0 or 1) || Pid(Marshal.PtrToStringUni(Marshal.ReadIntPtr(item))) is not { } pid) continue;
+            double value = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(item, 16));
+            if (double.IsFinite(value) && value >= 0) result[pid] = result.GetValueOrDefault(pid) + value;
+        }
+        return result;
     }
 
     /// <summary>The PID of an instance named like "pid_1234_luid_0x00000000_0x0000C3E6_phys_0_eng_0_engtype_3D".</summary>
@@ -133,29 +171,38 @@ internal static partial class ProcessGpu
 
     private static void CheckParse()
     {
-        string[] names = ["pid_7_luid_0x0_0x1_phys_0_eng_0_engtype_3D", "pid_7_luid_0x0_0x1_phys_0_eng_1_engtype_Copy", "pid_7_luid_0x0_0x1_phys_0_eng_0_engtype_3D",
-            "pid_8_luid_0x0_0x1_phys_0_eng_0_engtype_3D", "pid_9_luid_0x0_0x1_phys_0_eng_0_engtype_3D", "pid_0_luid_x", "pid_10_luid_0x0_0x1_phys_0_eng_0_engtype_3D"];
-        double[] values = [20, 5, 30, 150, 40, 50, double.NaN];
-        int[] statuses = [0, 1, 0, 0, 2, 0, 0];
-        nint buffer = Marshal.AllocHGlobal(names.Length * 24);
-        var strings = new nint[names.Length];
-        try {
+        var allocations = new List<nint>();
+        nint Buffer(string[] names, double[] values, int[] statuses)
+        {
+            nint buffer = Marshal.AllocHGlobal(names.Length * 24); allocations.Add(buffer);
             for (int i = 0; i < names.Length; ++i) {
-                strings[i] = Marshal.StringToHGlobalUni(names[i]);
-                Marshal.WriteIntPtr(buffer, i * 24, strings[i]);
+                nint text = Marshal.StringToHGlobalUni(names[i]); allocations.Add(text);
+                Marshal.WriteIntPtr(buffer, i * 24, text);
                 Marshal.WriteInt32(buffer, i * 24 + 8, statuses[i]);
                 Marshal.WriteInt64(buffer, i * 24 + 16, BitConverter.DoubleToInt64Bits(values[i]));
             }
-            var parsed = Parse(buffer, (uint)names.Length);
+            return buffer;
+        }
+        try {
+            string[] names = ["pid_7_luid_0x0_0x1_phys_0_eng_0_engtype_3D", "pid_7_luid_0x0_0x1_phys_0_eng_1_engtype_Copy", "pid_7_luid_0x0_0x1_phys_0_eng_0_engtype_3D",
+                "pid_8_luid_0x0_0x1_phys_0_eng_0_engtype_3D", "pid_9_luid_0x0_0x1_phys_0_eng_0_engtype_3D", "pid_0_luid_x", "pid_10_luid_0x0_0x1_phys_0_eng_0_engtype_3D",
+                "pid_12_luid_0x0_0xA_phys_0_eng_3_engtype_VideoDecode", "pid_12_luid_0x0_0xA_phys_0_eng_0_engtype_3D", "pid_13_luid_0x0_0x1_phys_0_eng_0_engtype_3D"];
+            var parsed = Parse(Buffer(names, [20, 5, 30, 150, 40, 50, double.NaN, 15, 5, 0], [0, 1, 0, 0, 2, 0, 0, 0, 0, 0]), (uint)names.Length);
             // PID 7: busiest single instance 30 and 3D summed over both instances (50); PID 8 is capped at 100;
-            // PID 9 (bad status), PID 0 and a NaN value are skipped.
-            if (parsed.ByProcess.Count != 2 || parsed.ByProcess[7] != 30 || parsed.ByProcess[8] != 100
-                || parsed.Engines.Count != 2 || parsed.Engines[7].Count != 2 || parsed.Engines[7].Values.Sum() != 55
+            // PID 9 (bad status), PID 0 and a NaN value are skipped; PID 13 uses an engine but is idle.
+            if (parsed.ByProcess.Count != 3 || parsed.ByProcess[7] != 30 || parsed.ByProcess[8] != 100 || parsed.ByProcess[12] != 15
+                || parsed.Engines.Count != 4 || parsed.Engines[7].Count != 2 || parsed.Engines[7].Values.Sum() != 55
                 || parsed.Engines[7].Values.Max() != 50 || parsed.Engines[8].Values.Single() != 100)
                 throw new InvalidOperationException("GPU counter items were not decoded.");
+            if (parsed.BusiestEngine.Count != 3 || parsed.BusiestEngine[7] != ("luid_0x0_0x1", "3D") || parsed.BusiestEngine[12] != ("luid_0x0_0xa", "VideoDecode")
+                || parsed.BusiestEngine.ContainsKey(13))
+                throw new InvalidOperationException("The busiest GPU engine of a process was not identified.");
+            string[] memory = ["pid_7_luid_0x0_0x1_phys_0", "pid_7_luid_0x0_0x2_phys_0", "pid_8_luid_0x0_0x1_phys_0", "pid_9_luid_0x0_0x1_phys_0", "pid_0_luid_x", "pid_10_luid_0x0_0x1_phys_0"];
+            var usage = SumByProcess(Buffer(memory, [1048576, 2097152, 0, 4096, 5, double.NaN], [0, 0, 0, 2, 0, 0]), (uint)memory.Length);
+            if (usage.Count != 2 || usage[7] != 3145728 || usage[8] != 0)
+                throw new InvalidOperationException("GPU process memory was not added up per process over adapters.");
         } finally {
-            foreach (nint text in strings) Marshal.FreeHGlobal(text);
-            Marshal.FreeHGlobal(buffer);
+            foreach (nint allocation in allocations) Marshal.FreeHGlobal(allocation);
         }
     }
 
