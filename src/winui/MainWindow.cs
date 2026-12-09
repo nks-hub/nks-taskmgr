@@ -589,7 +589,7 @@ public sealed partial class MainWindow : Window
 
     private void Tick()
     {
-        if (sortBenchmarkRunning || applicationTableCheckRunning || processBranchCheckRunning) return;
+        if (sortBenchmarkRunning || applicationCheckRunning || processBranchCheckRunning) return;
         long cpuTick = BeginLiveCpuTick();
         try {
             bool minimized = IsIconic(windowHandle);

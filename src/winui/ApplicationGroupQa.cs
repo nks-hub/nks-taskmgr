@@ -2,15 +2,15 @@ namespace NksTaskMgr.WinUI;
 
 public sealed partial class MainWindow
 {
-    private bool applicationTableCheckRunning;
+    private bool applicationCheckRunning;
 
     internal async void BeginApplicationGroupChecks()
     {
         try {
             model.SetPaused(true);
-            await CheckApplicationNavigationAsync();
-            applicationTableCheckRunning = true;
-            try { await CheckApplicationTableAsync(); } finally { applicationTableCheckRunning = false; }
+            // Tick would apply live collector frames over the synthetic rows; it stays off until the fixtures are put back.
+            applicationCheckRunning = true;
+            try { await CheckApplicationNavigationAsync(); await CheckApplicationTableAsync(); } finally { applicationCheckRunning = false; }
             ShowApplications(true);
             ShowView(DesktopView.Applications);
             model.SetPaused(false);
