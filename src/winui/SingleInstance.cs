@@ -114,8 +114,8 @@ internal static class LaunchArguments
         Require(Enum.GetValues<DesktopView>().All(view => ViewFromName(ViewName(view)) == view && Parse(["gui", "--view=" + ViewName(view)]).View == view),
             "A view name did not survive the round trip through --view or the saved start page.");
         Require(MainWindow.NavigationOrder.Order().SequenceEqual(Enum.GetValues<DesktopView>()), "The navigation order lost or repeated a view.");
-        Require(MainWindow.CycleView(DesktopView.Applications, 1) == DesktopView.Processes && MainWindow.CycleView(DesktopView.Startup, 1) == DesktopView.Applications
-            && MainWindow.CycleView(DesktopView.Applications, -1) == DesktopView.Startup && MainWindow.CycleView(DesktopView.Services, -1) == DesktopView.Performance,
+        Require(MainWindow.CycleView(DesktopView.Applications, 1) == DesktopView.Processes && MainWindow.CycleView(DesktopView.Startup, 1) == DesktopView.AppHistory && MainWindow.CycleView(DesktopView.AppHistory, 1) == DesktopView.Applications
+            && MainWindow.CycleView(DesktopView.Applications, -1) == DesktopView.AppHistory && MainWindow.CycleView(DesktopView.Services, -1) == DesktopView.Performance,
             "Ctrl+Tab did not follow the sidebar order or did not wrap around.");
     }
 }
