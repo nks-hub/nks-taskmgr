@@ -271,7 +271,8 @@ void ResourceCollector::inventory()
                 if (old != devices.end()) {
                     gpu.temperature = old->temperature;
                     gpu.measurements.temperature = old->measurements.temperature;
-                }
+                    gpu.facts = old->facts;
+                } else gpu.facts = gpuFacts(adapter.Get(), description.AdapterLuid);
                 nextLuids.emplace(gpu.id, gpu.id);
                 nextLuidValues.emplace(gpu.id, description.AdapterLuid);
                 next.push_back(std::move(gpu));

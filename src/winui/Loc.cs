@@ -30,7 +30,7 @@ internal static class Loc
     private static readonly string[] nativeSuffixes = [" operací/s", " požadavků", " logických procesorů"];
     // Parts of longer native texts composed with numbers or names.
     private static readonly string[] nativeFragments = [" · publikovaný vzorek", " · zastaralé nebo nejistý čas", " · publikovaný čas je v budoucnu",
-        " · stáří ", "Neznámý stav ", "Upozornění 0x", "Virtuální · "];
+        " · stáří ", "Neznámý stav ", "Upozornění 0x", "Virtuální · ", "Sběrnice PCI ", ", zařízení ", ", funkce "];
 
     /// <summary>Translates a fixed Czech value produced by the native collectors, or only its unit after a number.</summary>
     internal static string Native(string value)

@@ -78,11 +78,11 @@ public sealed partial class MainWindow
         return result;
     }
 
-    /// <summary>The firmware reports its date as MM/dd/yyyy and the caches in KiB; both are shown the way the rest of the UI writes them.</summary>
+    /// <summary>The firmware and the display driver report their dates as MM/dd/yyyy and the caches in KiB; both are shown the way the rest of the UI writes them.</summary>
     internal static string HardwareValue(string name, string value)
     {
         var invariant = System.Globalization.CultureInfo.InvariantCulture;
-        if (name == "Datum BIOS" && DateTime.TryParseExact(value, "MM/dd/yyyy", invariant, System.Globalization.DateTimeStyles.None, out var date))
+        if (name is "Datum BIOS" or "Datum ovladače" && DateTime.TryParseExact(value, "MM/dd/yyyy", invariant, System.Globalization.DateTimeStyles.None, out var date))
             return date.ToString("d", Loc.Culture);
         if (name.StartsWith("Mezipaměť L", StringComparison.Ordinal) && value.EndsWith(" KiB", StringComparison.Ordinal)
             && ulong.TryParse(value.AsSpan(0, value.Length - 4), System.Globalization.NumberStyles.None, invariant, out ulong kib) && kib >= 1024)
@@ -201,8 +201,10 @@ internal static class SystemFacts
             && MainWindow.HardwareValue("Mezipaměť L3", "garbage KiB") == "garbage KiB" && MainWindow.HardwareValue("Model", "32768 KiB") == "32768 KiB",
             "A cache size was not converted to MiB.");
         Require(MainWindow.HardwareValue("Datum BIOS", "03/07/2024") == new DateTime(2024, 3, 7).ToString("d", Loc.Culture)
-            && MainWindow.HardwareValue("Datum BIOS", "13/45/2024") == "13/45/2024" && MainWindow.HardwareValue("Verze BIOS", "03/07/2024") == "03/07/2024",
-            "The BIOS date was not shown in the UI culture.");
+            && MainWindow.HardwareValue("Datum BIOS", "13/45/2024") == "13/45/2024" && MainWindow.HardwareValue("Verze BIOS", "03/07/2024") == "03/07/2024"
+            && MainWindow.HardwareValue("Datum ovladače", "11/28/2026") == new DateTime(2026, 11, 28).ToString("d", Loc.Culture)
+            && MainWindow.HardwareValue("Datum ovladače", "nedostupné") == "nedostupné",
+            "The BIOS or GPU driver date was not shown in the UI culture.");
     }
 
     internal static Dictionary<string, string> Read()

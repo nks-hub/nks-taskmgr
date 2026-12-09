@@ -1,5 +1,6 @@
 #include "collectors/resource_collector.hpp"
 #include <algorithm>
+#include "core/helper_policy.hpp"
 #include <iostream>
 #include <set>
 #include <thread>
@@ -34,7 +35,10 @@ int main(int argc, char** argv)
         const bool details = argc == 2 && std::string(argv[1]) == "--disk-details";
         const bool sensors = argc == 2 && std::string(argv[1]) == "--cpu-sensors";
         const bool networkDetails = argc == 2 && std::string(argv[1]) == "--network-details";
-        if (argc > 1 && !details && !sensors && !networkDetails) throw std::runtime_error("Usage: nks-resource-sample [--disk-details|--cpu-sensors|--network-details]");
+        const bool gpuDetails = argc == 2 && std::string(argv[1]) == "--gpu-details";
+        if (argc > 1 && !details && !sensors && !networkDetails && !gpuDetails) throw std::runtime_error("Usage: nks-resource-sample [--disk-details|--cpu-sensors|--network-details|--gpu-details]");
+        // The collector worker loads DLLs under this policy, and the GPU facts load the Direct3D runtime and driver.
+        if (gpuDetails && !nks::initializeHelperProcess()) throw std::runtime_error("Cannot apply the helper DLL search policy");
         if (networkDetails) {
             nks::WifiLinks wifi;
             const auto links = wifi.read();
@@ -63,6 +67,8 @@ int main(int argc, char** argv)
             if (resource.kind == nks::ResourceKind::gpu) {
                 ++gpus; if (resource.primary.valid()) ++validGpus;
                 gpuEngines += static_cast<unsigned>(resource.engines.size());
+                if (gpuDetails) for (const auto& fact : resource.facts)
+                    std::cout << utf8(resource.description + L"\t" + fact.name + L"\t" + fact.value + L"\n");
                 if (resource.secondary.valid() && resource.tertiary.valid()) ++validGpuMemory;
             }
             if (resource.kind == nks::ResourceKind::network) { ++networks; if (resource.status == L"Odpojeno") ++disconnected; }

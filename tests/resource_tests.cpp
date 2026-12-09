@@ -149,6 +149,13 @@ int main()
 {
     try {
         gpuTemperatureStates();
+        require(nks::gpuDirectXText(D3D_FEATURE_LEVEL_12_1, true) == L"12 (FL 12.1)" && nks::gpuDirectXText(D3D_FEATURE_LEVEL_12_2, true) == L"12 (FL 12.2)"
+            && nks::gpuDirectXText(D3D_FEATURE_LEVEL_10_1, false) == L"11 (FL 10.1)" && nks::gpuDirectXText(D3D_FEATURE_LEVEL_9_3, false) == L"11 (FL 9.3)",
+            "Wrong DirectX version text");
+        SYSTEMTIME day{2026, 11, 0, 28};
+        FILETIME stored{};
+        require(SystemTimeToFileTime(&day, &stored) && nks::gpuDriverDate(stored) == L"11/28/2026"
+            && nks::gpuDriverDate({0xffffffffu, 0xffffffffu}) == L"nedostupné", "Wrong GPU driver date");
         pdhSampleStates();
         auto rate = nks::networkRate(300, 100, 2);
         require(rate.valid() && rate.value == 800, "Network rate must use bits and actual seconds");
