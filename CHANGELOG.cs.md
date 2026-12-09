@@ -1,0 +1,248 @@
+# Seznam změn
+
+Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho používají. English: [CHANGELOG.md](CHANGELOG.md).
+
+Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
+
+## 0.2.20 (9. 12. 2026)
+
+### Nové
+
+- Procesy: záhlaví sloupců ukazuje nad názvem součet za celý počítač (CPU 16 %, paměť 44 %, propustnost disků a sítě, GPU).
+- Procesy: buňky se podbarvují podle toho, jak je hodnota vysoká, ve čtyřech stupních. Vypnete to v nabídce Sloupce → Barevné odstupňování hodnot.
+- Procesy: paměť, disk a síť umí místo hodnot ukazovat procenta (Sloupce → Hodnoty prostředků). U paměti je to podíl fyzické paměti, u disku a sítě podíl na součtu všech procesů v danou chvíli.
+- Procesy: volitelné sloupce GPU engine (například „GPU 0 - 3D“), Vyhrazená paměť GPU a Sdílená paměť GPU.
+- Procesy: volitelné sloupce Spotřeba energie a Trend spotřeby energie s pěti úrovněmi od velmi nízké po velmi vysokou. Úroveň je náš odhad z vytížení procesoru, disku a GPU. Vzorec Správce úloh Windows není zveřejněný, takže se hodnoty můžou lišit.
+
+### Opravy
+
+- Nečinný proces se už nepodbarvuje jako zátěž.
+
+## 0.2.19 (9. 12. 2026)
+
+### Nové
+
+- Historie aplikací: nový pohled (Ctrl+8) s časem procesoru, sítí a měřenou sítí po aplikacích za posledních 30 dní. Čte stejné záznamy Windows jako Správce úloh a nepotřebuje práva správce. Tlačítko Odstranit historii využití začne nové období, záznamy Windows nemaže.
+- Procesy: sloupec Paměť, který ukazuje totéž co Paměť ve Správci úloh (soukromá pracovní sada). Starší sloupec Soukromá paměť (velikost potvrzení) zůstává.
+- Procesy: 20 volitelných sloupců z karty Podrobnosti Správce úloh: čas procesoru, čas spuštění, ID relace, špička pracovní sady, výpadky stránek, stránkovaný a nestránkovaný fond, základní priorita, operace čtení, zápisu a ostatní, uživatel, příkazový řádek, cesta, popis, platforma, zvýšená práva, virtualizace UAC, objekty GDI a objekty USER.
+- Výkon, paměť: na co se paměť používá (používáno, upraveno, pohotovostní, volné, komprimováno), v číslech i jako proužek.
+- Výkon, disk: typ (SSD nebo HDD), formátovaná kapacita, jestli jde o systémový disk a jestli je na něm stránkovací soubor.
+- Výkon, síť: adresy IPv4 a IPv6, název sítě a u Wi-Fi síla signálu.
+- Výkon, GPU: verze a datum ovladače, úroveň DirectX a umístění na sběrnici PCI.
+- Oznamovací oblast: ikona ukazuje aktuální vytížení procesoru jako sloupec.
+- Po spuštění: volitelné sloupce (typ spouštění, CPU a disk při spuštění, běží nyní, čas zakázání, příkazový řádek). Vyberete je pravým tlačítkem na záhlaví tabulky.
+- Nastavení: Výchozí stránka a Minimalizovat při použití (okno se po přepnutí do jiné aplikace minimalizuje).
+- Ctrl+Tab a Ctrl+Shift+Tab přepínají mezi pohledy.
+
+### Opravy
+
+- Po spuštění: po návštěvě jiných pohledů chyběly u části řádků ikony.
+- Po spuštění: klik na záhlaví sloupce mimo jeho text nedělal nic, řadit šlo jen klikem přímo na text.
+- Po spuštění: při mnoha sloupcích se poslední ořízly, tabulka se teď posouvá do stran.
+- Podvržená hodnota „čas zakázání“ v registru mohla rozbít pohled Po spuštění.
+- Ikona v oznamovací oblasti se mohla po změně měřítka displeje přestat obnovovat.
+
+### Bezpečnost
+
+- Popis souboru se čte jen z místního disku, nikdy ze síťové cesty převzaté z procesu jiného účtu.
+- Čtení Historie aplikací každý záznam před použitím zkontroluje. Na nečekané verzi Windows tak skončí hláškou, ne pádem.
+
+## 0.2.18 (9. 12. 2026)
+
+### Nové
+
+- Procesy a Aplikace: sloupec GPU s nejvytíženějším GPU enginem každého procesu.
+- Výkon, procesor: doba provozu a celkový počet popisovačů.
+- Sestava: edice Windows, verze, sestavení, architektura, název počítače, datum instalace a poslední spuštění.
+- Aplikace: počet aplikací a procesů nad seznamem.
+- Po spuštění: v úzkém okně se schová panel podrobností, aby zůstaly vidět sloupce Stav a Dopad.
+
+### Opravy
+
+- Režim efektivity jde zase vypnout a vrátí řízení Windows.
+- Změna intervalu obnovy už nenechá v grafech špičku.
+- Po spuštění ukazuje jen naplánované úlohy, které se spouštějí přihlášenému uživateli.
+- Dva dialogy otevřené ve stejnou chvíli už nezpůsobí chybu.
+- Psaní do hledání obnoví seznam hned, i při intervalu 5 s.
+- Čtečka obrazovky čte u řádků procesů i jejich stav; opravili jsme několik překladů.
+
+### Bezpečnost
+
+Týká se běhu s právy správce, což je běžný stav, když aplikace nahrazuje Správce úloh.
+
+- Nástroje Windows (Služby, Sledování prostředků) se spouštějí plnou systémovou cestou, takže je program bez práv nepřesměruje jinam.
+- Spustit novou úlohu jako správce začíná v systémové složce, takže nespustí soubor podstrčený do vašeho profilu.
+- Běžný program už nedokáže zabránit spuštění kopie správce.
+- Nastavení, záznam pádů a stažené aktualizace se zapisují tak, že je nejde přesměrovat jinam na disku.
+- Akce se souborem u položek Po spuštění a u procesů (ikona, vlastnosti, otevření umístění) ignorují síťové cesty i odkazy, které na ně vedou.
+
+### Rychlost
+
+- Tabulky se přestavují a texty přepisují méně často, když se nic nemění; kontrola režimu efektivity si drží popisovače mezi obnovami.
+
+## 0.2.17 (8. 12. 2026)
+
+### Nové
+
+- Aplikace: Přepnout na přenese okno aplikace do popředí.
+- Procesy: Analyzovat řetězec čekání ukáže, na který proces zaseknutá aplikace čeká.
+- Procesy v režimu efektivity jsou v seznamu označené.
+- Výkon, procesor: volitelný čas jádra v grafu (čárkovaná čára).
+- Po spuštění: poslední čas BIOS a údaj, jestli položka právě běží; dále vlastnosti souboru a hledání položky na webu.
+- Z pohledu Výkon jde otevřít Sledování prostředků.
+
+### Opravy
+
+- Barvy tlačítek při najetí a stisku odpovídají paletě aplikace ve světlém i tmavém vzhledu.
+
+## 0.2.16 (8. 12. 2026)
+
+### Nové
+
+- Po spuštění: nový pohled s klíči Run, složkami Po spuštění, úlohami při přihlášení a spouštěcími úlohami aplikací ze Storu, s podpisem vydavatele a dopadem na spuštění. Položky se zapínají a vypínají stejně jako ve Windows, nic se nemaže.
+- Klávesnice: Ctrl+1 až Ctrl+7 přepínají pohledy, Delete ukončí vybraný proces, Enter otevře podrobnosti, Ctrl+C zkopíruje vybrané řádky, Esc smaže hledání, Ctrl+N spustí novou úlohu, Ctrl+P pozastaví obnovu, F1 vypíše zkratky a psaním skočíte na řádek.
+- Aplikace si mezi spuštěními pamatuje polohu a velikost okna, pohled, řazení a rozložení sloupců.
+- Dialog Spustit novou úlohu, volitelně s právy správce.
+- Procesy: volitelné sloupce Vlákna a Popisovače; pozastavené procesy jsou označené.
+- Režim efektivity pro proces jako ve Správci úloh.
+- Intervaly obnovy 2 s a 5 s vedle 250 ms a 1 s.
+- Služby: změna typu spouštění (automaticky, opožděně, ručně, zakázáno).
+- Vždy navrchu, souhrnné zobrazení a ikona v oznamovací oblasti s volbou schovat okno při minimalizaci.
+- Restart Průzkumníka Windows z nabídky procesu.
+
+### Opravy
+
+- Pád při zavírání okna.
+
+## 0.2.15 (17. 11. 2026)
+
+- Údržbové vydání bez viditelných změn.
+
+## 0.2.14 (17. 11. 2026)
+
+### Nové
+
+- Výkon: seznamy „procesy podle sítě“ a „procesy podle disku“ ukazují jen procesy, které používají vybraný adaptér nebo disk.
+
+## 0.2.13 (16. 11. 2026)
+
+### Opravy
+
+- Síť po procesech funguje i na sestaveních Windows, která číslují procesy jinak.
+
+## 0.2.12 (16. 11. 2026)
+
+### Nové
+
+- Síť po procesech funguje bez práv správce.
+- Volba Spouštět vždy jako správce pro ty, kdo chtějí i údaje, které Windows dává jen správci.
+
+### Opravy
+
+- Popisky os grafů se už neořezávají; aktivní čas disku vysvětluje popisek.
+
+## 0.2.11 (16. 11. 2026)
+
+### Nové
+
+- Časová osa spuštěných a ukončených procesů s rodičem, příkazovým řádkem, dobou běhu a opakovanými starty.
+- Síť po procesech jako vlastní sloupec, oddělený od diskového I/O, ve všech pohledech i v historii.
+- Podrobnosti procesu: dlaždice I/O a Síť.
+- Aplikace jsou první položkou navigace, Procesy druhou.
+
+### Opravy
+
+- Opakované spouštění se pozná, i když běží víc kopií najednou.
+- Po pádu se uklidí zbylé relace sledování.
+
+## 0.2.10 (15. 11. 2026)
+
+### Nové
+
+- Tažením v kterémkoli grafu vyberete časový úsek a uvidíte souhrn procesů a systému za tento úsek.
+
+### Opravy
+
+- Korektura textů ve všech pěti jazycích.
+
+## 0.2.9 (9. 11. 2026)
+
+- Údržbové vydání bez viditelných změn.
+
+## 0.2.8 (9. 11. 2026)
+
+### Nové
+
+- Aktualizace z GitHubu: aplikace zjistí novou verzi, stáhne podepsaný instalátor a nainstaluje ho, i když je nainstalovaná v Program Files.
+
+## 0.2.7 (9. 11. 2026)
+
+### Opravy
+
+- Aplikace a Uživatelé už neblikají, když procesy začínají a končí.
+- Počet slotů paměti se v ostatních jazycích zobrazuje bez českého slova navíc.
+
+## 0.2.6 (8. 11. 2026)
+
+### Opravy
+
+- Strom procesů v Aplikacích při obnově neposkakuje.
+- Stránka disku ukazuje své procesy a hodnoty SMART v mřížce.
+
+## 0.2.5 (7. 11. 2026)
+
+### Opravy
+
+- Pád při spuštění rovnou do Procesů, Aplikací nebo Uživatelů.
+
+## 0.2.4 (7. 11. 2026)
+
+### Opravy
+
+- Klik na proces ve Výkonu ho vybere v Procesech.
+- Dlaždice Výkonu mají zase popis.
+
+## 0.2.3 (7. 11. 2026)
+
+### Vylepšení
+
+- Úspornější pohled Výkon bez opakovaných popisků.
+
+## 0.2.2 (7. 11. 2026)
+
+### Nové
+
+- NKS Task Manager umí nahradit Správce úloh Windows (Ctrl+Shift+Esc), když je nainstalovaný pro celý počítač. Původní nastavení jde vrátit.
+
+## 0.2.1 (7. 11. 2026)
+
+### Vylepšení
+
+- Dlaždice Výkonu ukazují rychlost procesoru a krátké hodnoty; výchozí okno je menší.
+
+## 0.2.0 (7. 11. 2026)
+
+### Nové
+
+- Rozhraní je v češtině, angličtině, němčině, slovenštině a polštině. Řídí se jazykem Windows a jde nastavit ručně.
+
+### Opravy
+
+- Hledání objektů už nevzdá proces kvůli popisovačům, které nesmí číst.
+- Exportované soubory se pojmenují podle místního času.
+- Když pomocný proces skončí předčasně, hláška je ve vašem jazyce.
+- Každý minigraf prostředku si drží vlastní měřítko.
+
+## 0.1.0 (6. 11. 2026)
+
+První veřejné vydání.
+
+- Procesy jako tabulka, strom a skupiny aplikací, s hledáním, řazením a rozložením sloupců.
+- Podrobnosti procesu: vlákna, moduly, mapa paměti, popisovače a podpisy souborů.
+- Akce s procesem: zavřít, ukončit, ukončit strom, pozastavit, obnovit, priorita, afinita, CPU Sets a výpisy paměti.
+- Výkon: procesor po logických procesorech, paměť, stránkovací soubor, disky se stavem SMART a NVMe, GPU a síťové adaptéry, s grafy historie.
+- Služby: filtry stavu, závislosti, spuštění, zastavení a restart.
+- Uživatelé: přihlášené relace se součty prostředků, odpojení, odhlášení a odeslání zprávy.
+- Sestava počítače (přehled hardwaru).
+- Snímky: export do JSON a porovnání dvou snímků.
+- Instalátor pro jednoho uživatele nebo pro celý počítač.

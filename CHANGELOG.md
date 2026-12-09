@@ -1,0 +1,248 @@
+# Changelog
+
+What changed in each release of NKS Task Manager, written for people who use it. Česky: [CHANGELOG.cs.md](CHANGELOG.cs.md).
+
+Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
+
+## 0.2.20 (2026-12-09)
+
+### New
+
+- Processes: each resource column header shows the system total above its name (CPU 16 %, memory 44 %, disk and network throughput, GPU).
+- Processes: cells are tinted by how heavy the value is, in four steps. Turn it off under Columns → Heat map of values.
+- Processes: memory, disk and network can show percent instead of values (Columns → Resource values). Memory is a share of physical memory; disk and network are a share of the total of all processes at that moment.
+- Processes: optional columns GPU engine (for example "GPU 0 - 3D"), dedicated GPU memory and shared GPU memory.
+- Processes: optional columns Power usage and Power usage trend with five levels from very low to very high. The level is our own estimate from CPU, disk and GPU activity. Windows does not publish the formula Task Manager uses, so the two can differ.
+
+### Fixed
+
+- The idle process is no longer tinted as if it were load.
+
+## 0.2.19 (2026-12-09)
+
+### New
+
+- App history: a new view (Ctrl+8) with CPU time, network and metered network per app for the last 30 days, from the same Windows records Task Manager uses. Works without administrator rights. "Delete usage history" starts a new period; it does not delete the Windows records.
+- Processes: a Memory column that matches Task Manager's Memory (private working set). The older Private memory column (commit size) stays.
+- Processes: 20 optional columns from Task Manager's Details tab: CPU time, start time, session ID, peak working set, page faults, paged and nonpaged pool, base priority, read, write and other I/O operations, user, command line, path, description, platform, elevated, UAC virtualization, GDI objects and USER objects.
+- Performance, memory: what the memory is used for (in use, modified, standby, free, compressed), as values and as a bar.
+- Performance, disk: type (SSD or HDD), formatted capacity, whether it is the system disk and whether it holds a pagefile.
+- Performance, network: IPv4 and IPv6 addresses, the network name and, on Wi-Fi, signal strength.
+- Performance, GPU: driver version and date, DirectX level and the PCI location.
+- Notification area: the icon shows current CPU use as a bar.
+- Startup: optional columns (startup type, CPU and disk at startup, running now, disabled time, command line). Right-click the table header to choose them.
+- Settings: default start page, and "minimize on use" which minimizes the window after you switch to another app.
+- Ctrl+Tab and Ctrl+Shift+Tab move between views.
+
+### Fixed
+
+- Startup: icons were missing on some rows after visiting other views.
+- Startup: clicking a column header beside its text did nothing, so sorting only worked on the text itself.
+- Startup: with many columns the last ones were cut off; the table now scrolls sideways.
+- A tampered "disabled time" value in the registry could break the Startup view.
+- The notification area icon could stop updating after a display scale change.
+
+### Security
+
+- File descriptions are read only from local disks, never from a network path taken from another account's process.
+- Reading App history checks every record before using it, so an unexpected Windows build ends with a message instead of a crash.
+
+## 0.2.18 (2026-12-09)
+
+### New
+
+- Processes and Applications: a GPU column with each process's busiest GPU engine.
+- Performance, CPU: up time and the total number of handles.
+- Hardware: Windows edition, version, build, architecture, computer name, install date and last start.
+- Applications: the number of apps and processes above the list.
+- Startup: the detail panel hides in a narrow window so the State and Impact columns stay visible.
+
+### Fixed
+
+- Efficiency mode can be turned off again and gives control back to Windows.
+- Changing the refresh interval no longer leaves a spike in the graphs.
+- Startup lists only the scheduled tasks that start for the signed-in user.
+- Two dialogs opening at the same time no longer cause an error.
+- Typing in search updates the list at once, even with a 5 s refresh interval.
+- Screen reader names for process rows include their state; several translations were corrected.
+
+### Security
+
+These matter when the app runs as administrator, which is the usual case when it replaces Task Manager.
+
+- Windows tools (Services, Resource Monitor) start by their full system path, so a program without rights cannot redirect them.
+- "Run new task" as administrator starts in the system folder, so a planted file in your profile is not picked up.
+- A standard program can no longer block the administrator's copy from starting.
+- Settings, the crash log and downloaded updates are written in a way that cannot be redirected to another place on disk.
+- Startup and process file actions (icon, properties, open location) ignore network paths and links that lead to one.
+
+### Faster
+
+- Fewer table rebuilds and fewer text updates while nothing changes; the efficiency check keeps its handles between refreshes.
+
+## 0.2.17 (2026-12-08)
+
+### New
+
+- Applications: "Switch to" brings an app's window to the front.
+- Processes: "Analyze wait chain" shows which process a hung app is waiting for.
+- Processes in efficiency mode are marked in the list.
+- Performance, CPU: optional kernel time in the graph (dashed line).
+- Startup: last BIOS time and whether an item is running now, plus file properties and online search for an item.
+- Resource Monitor can be opened from the Performance view.
+
+### Fixed
+
+- Button colours on hover and press now follow the app's palette in both themes.
+
+## 0.2.16 (2026-12-08)
+
+### New
+
+- Startup: a new view with Run keys, Startup folders, logon tasks and Store app startup tasks, with publisher signatures and startup impact. Items are enabled and disabled the way Windows does it; nothing is deleted.
+- Keyboard: Ctrl+1 to Ctrl+7 switch views, Delete ends the selected process, Enter opens details, Ctrl+C copies the selected rows, Esc clears search, Ctrl+N runs a new task, Ctrl+P pauses, F1 lists the shortcuts, and typing jumps to a row.
+- The window position, size, view, sort order and column layout are remembered between starts.
+- "Run new task" dialog, optionally as administrator.
+- Processes: optional Threads and Handles columns; suspended processes are marked.
+- Efficiency mode for a process, as in Task Manager.
+- Refresh intervals of 2 s and 5 s next to 250 ms and 1 s.
+- Services: change the startup type (automatic, delayed, manual, disabled).
+- "Always on top", a summary view, and an icon in the notification area with "hide when minimized".
+- Restart Windows Explorer from the process menu.
+
+### Fixed
+
+- A crash when closing the window.
+
+## 0.2.15 (2026-11-17)
+
+- Maintenance release without visible changes.
+
+## 0.2.14 (2026-11-17)
+
+### New
+
+- Performance: the "processes by network" and "processes by disk" lists show only processes that use the selected adapter or disk.
+
+## 0.2.13 (2026-11-16)
+
+### Fixed
+
+- Network per process now also works on Windows builds that number processes differently.
+
+## 0.2.12 (2026-11-16)
+
+### New
+
+- Network per process works without administrator rights.
+- Setting "Always run as administrator" for people who want the extra data that Windows only gives to administrators.
+
+### Fixed
+
+- Graph axis labels are no longer cut off; the disk active time is explained in a tooltip.
+
+## 0.2.11 (2026-11-16)
+
+### New
+
+- Timeline of started and ended processes with parent, command line, run time and repeated starts.
+- Network per process as its own column, separate from disk I/O, in every view and in history.
+- Process details: I/O and Network tiles.
+- Applications is the first item in the navigation, Processes comes second.
+
+### Fixed
+
+- Repeated starts are recognized even when several copies run at once.
+- Leftover tracing sessions are cleaned up after a crash.
+
+## 0.2.10 (2026-11-15)
+
+### New
+
+- Drag in any graph to select a time range and see a summary of processes and of the system for that range.
+
+### Fixed
+
+- Texts were proofread in all five languages.
+
+## 0.2.9 (2026-11-09)
+
+- Maintenance release without visible changes.
+
+## 0.2.8 (2026-11-09)
+
+### New
+
+- Updates from GitHub: the app checks for a new release, downloads the signed installer and installs it, including installs in Program Files.
+
+## 0.2.7 (2026-11-09)
+
+### Fixed
+
+- Applications and Users no longer flicker when processes start and end.
+- The memory slot count is shown without a stray Czech word in other languages.
+
+## 0.2.6 (2026-11-08)
+
+### Fixed
+
+- The process tree in Applications no longer jumps while it updates.
+- The disk page shows its processes and the SMART values in a grid.
+
+## 0.2.5 (2026-11-07)
+
+### Fixed
+
+- A crash when the app was started directly into Processes, Applications or Users.
+
+## 0.2.4 (2026-11-07)
+
+### Fixed
+
+- Clicking a process on the Performance view selects it in Processes.
+- Performance tiles show their description again.
+
+## 0.2.3 (2026-11-07)
+
+### Improved
+
+- A more compact Performance view without repeated labels.
+
+## 0.2.2 (2026-11-07)
+
+### New
+
+- NKS Task Manager can replace Windows Task Manager (Ctrl+Shift+Esc) from a machine-wide install, and the previous setting can be restored.
+
+## 0.2.1 (2026-11-07)
+
+### Improved
+
+- Performance tiles show the CPU speed and short values; the default window is smaller.
+
+## 0.2.0 (2026-11-07)
+
+### New
+
+- The interface is available in Czech, English, German, Slovak and Polish. It follows the Windows display language and can be set by hand.
+
+### Fixed
+
+- Object search no longer gives up on a process because of handles it may not read.
+- Exported files are named by local time.
+- An error message in your language when a helper process ends early.
+- Each resource mini graph keeps its own scale.
+
+## 0.1.0 (2026-11-06)
+
+First public release.
+
+- Processes as a table, a tree and application groups, with search, sorting and column layout.
+- Process details: threads, modules, memory map, handles and file signatures.
+- Process actions: close, end, end tree, suspend, resume, priority, affinity, CPU Sets and memory dumps.
+- Performance: CPU per logical processor, memory, pagefile, disks with SMART and NVMe health, GPU and network adapters, with history graphs.
+- Services: state filters, dependencies, start, stop and restart.
+- Users: signed-in sessions with resource totals, disconnect, log off and send message.
+- Hardware inventory of the computer.
+- Snapshots: export to JSON and comparison of two snapshots.
+- Installer for one user or for the whole computer.

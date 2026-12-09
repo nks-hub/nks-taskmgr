@@ -26,7 +26,7 @@ A Windows process and system monitor with a C#/WinUI 3 Native AOT interface and 
 - 🕒 **Process starts and ends** - Timeline with parent, command line, run time and repeated starts; exit codes, very short processes and disk attribution when run as administrator.
 - 🔁 **Task Manager replacement** - Optional IFEO registration for a machine-wide install, with restore of the previous value; an opt-in setting starts every launch elevated through UAC.
 - 🌐 **Languages** - Czech, English, German, Slovak and Polish, chosen from the Windows display language or set manually.
-- 📦 **Updates** - Checks GitHub Releases, downloads the signed setup and installs it in the same mode, including Program Files installs through UAC.
+- 📦 **Updates** - Checks GitHub Releases, downloads the signed setup and installs it in the same mode, including Program Files installs through UAC. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 Helpers run as separate processes with the user's own rights. Missing data is shown as unavailable, never as zero.
 
