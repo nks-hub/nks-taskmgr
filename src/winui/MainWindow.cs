@@ -187,19 +187,19 @@ public sealed partial class MainWindow : Window
         performanceNav.Click += (_, _) => ShowView(true);
         servicesNav.Click += (_, _) => ShowView(DesktopView.Services);
         hardwareNav.Click += (_, _) => ShowView(DesktopView.Hardware);
-        // The order of the views in the sidebar; Ctrl+1 to Ctrl+7 open them.
-        DesktopView[] viewKeys = [DesktopView.Applications, DesktopView.Processes, DesktopView.Performance, DesktopView.Services, DesktopView.Users, DesktopView.Hardware, DesktopView.Startup];
         root.PreviewKeyDown += (_, args) => {
             if (args.Handled) return;
             if (args.Key == VirtualKey.F1) { _ = ShowShortcutsAsync(); args.Handled = true; return; }
             if (args.Key == VirtualKey.Escape && compactView) { SetCompactView(false); args.Handled = true; return; }
             if (args.Key == VirtualKey.F5 && view == DesktopView.Startup) { InvokeContextButton(startupReload); args.Handled = true; return; }
-            bool viewKey = args.Key is >= VirtualKey.Number1 and <= VirtualKey.Number7;
-            if (!(viewKey || args.Key is VirtualKey.F or VirtualKey.N or VirtualKey.P)) return;
+            bool viewKey = args.Key is >= VirtualKey.Number1 and <= VirtualKey.Number7, cycle = args.Key == VirtualKey.Tab;
+            if (!(viewKey || cycle || args.Key is VirtualKey.F or VirtualKey.N or VirtualKey.P)) return;
             static bool IsDown(VirtualKey key) => (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) != 0;
-            if (!IsDown(VirtualKey.Control) || IsDown(VirtualKey.Shift) || IsDown(VirtualKey.Menu)
+            // Shift only reverses Ctrl+Tab; with the other shortcuts it means a different key.
+            if (!IsDown(VirtualKey.Control) || (IsDown(VirtualKey.Shift) && !cycle) || IsDown(VirtualKey.Menu)
                 || IsDown(VirtualKey.LeftWindows) || IsDown(VirtualKey.RightWindows)) return;
-            if (viewKey) { ShowView(viewKeys[args.Key - VirtualKey.Number1]); FocusViewList(false); }
+            if (cycle) { ShowView(CycleView(view, IsDown(VirtualKey.Shift) ? -1 : 1)); FocusViewList(false); }
+            else if (viewKey) { ShowView(NavigationOrder[args.Key - VirtualKey.Number1]); FocusViewList(false); }
             else if (args.Key == VirtualKey.N) _ = RunNewTaskAsync();
             else if (args.Key == VirtualKey.P) InvokeContextButton(pause);
             else {
@@ -227,10 +227,7 @@ public sealed partial class MainWindow : Window
         RoutedEventHandler? initialFocus = null;
         initialFocus = (_, _) => {
             applicationNav.GotFocus -= initialFocus;
-            var current = view switch {
-                DesktopView.Performance => performanceNav, DesktopView.Applications => applicationNav, DesktopView.Services => servicesNav,
-                DesktopView.Users => usersNav, DesktopView.Hardware => hardwareNav, DesktopView.Startup => startupNav, _ => processesNav
-            };
+            var current = NavButton(view);
             DispatcherQueue.TryEnqueue(() => current.Focus(FocusState.Pointer));
         };
         applicationNav.GotFocus += initialFocus;
@@ -240,6 +237,19 @@ public sealed partial class MainWindow : Window
         AssignAccessKeys();
         App.Trace("Window initialized");
     }
+
+    /// <summary>The order of the views in the sidebar; Ctrl+1 to Ctrl+7 open them and Ctrl+Tab walks through them.</summary>
+    internal static readonly DesktopView[] NavigationOrder = [DesktopView.Applications, DesktopView.Processes, DesktopView.Performance, DesktopView.Services,
+        DesktopView.Users, DesktopView.Hardware, DesktopView.Startup];
+
+    /// <summary>The view <paramref name="step"/> places after <paramref name="current"/> in the sidebar, wrapping around at both ends.</summary>
+    internal static DesktopView CycleView(DesktopView current, int step) =>
+        NavigationOrder[((Array.IndexOf(NavigationOrder, current) + step) % NavigationOrder.Length + NavigationOrder.Length) % NavigationOrder.Length];
+
+    private Button NavButton(DesktopView target) => target switch {
+        DesktopView.Performance => performanceNav, DesktopView.Applications => applicationNav, DesktopView.Services => servicesNav,
+        DesktopView.Users => usersNav, DesktopView.Hardware => hardwareNav, DesktopView.Startup => startupNav, _ => processesNav
+    };
 
     // Selected labels use HighlightText in high contrast so they stay readable on the Highlight fill.
     private static void MarkNavigation(Button button, bool selected)
@@ -607,6 +617,7 @@ public sealed partial class MainWindow : Window
                 else if (view == DesktopView.Users && model.ProcessTablesChanged) RefreshUsers();
             }
             if (secondTick) UpdateTrayTip();
+            if (secondTick && !minimized && view == DesktopView.Startup) RefreshStartupRunning();
             ++ticks;
             if (secondTick && !minimized && nowMs >= footerNoteUntil) {
                 footer.Text = view == DesktopView.Services ? ServicesFooter() : Loc.F("{0} · {1} procesů · stáří {2}", model.Paused ? Loc.T("Pozastaveno") : Loc.T("Živá data"),
@@ -737,7 +748,7 @@ public sealed partial class MainWindow : Window
             smokeBranchValues.GetAwaiter().GetResult();
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
-            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); SystemFacts.Check();
+            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); SystemFacts.Check(); TrayIcon.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

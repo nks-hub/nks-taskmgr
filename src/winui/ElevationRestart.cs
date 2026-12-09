@@ -12,10 +12,7 @@ public sealed partial class MainWindow
 {
     internal static bool RunningElevated { get; } = LaunchArguments.IsElevated();
 
-    private string CurrentViewArgument() => view switch {
-        DesktopView.Services => "services", DesktopView.Applications => "applications", DesktopView.Processes => "processes",
-        DesktopView.Users => "users", DesktopView.Startup => "startup", DesktopView.Hardware => "hardware", _ => "performance"
-    };
+    private string CurrentViewArgument() => LaunchArguments.ViewName(view);
 
     /// <summary>Starts an elevated copy in the current view and closes this one; false when the UAC prompt was declined or failed.</summary>
     internal bool RestartElevated()

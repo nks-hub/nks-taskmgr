@@ -311,7 +311,7 @@ public sealed partial class MainWindow
         if (IsIconic(window)) ShowWindowAsync(window, 9);
         SetForegroundWindow(window);
         // An always-on-top window would keep covering the application it just switched to.
-        if (windowPresenter.IsAlwaysOnTop) windowPresenter.Minimize();
+        if (minimizeOnUse || windowPresenter.IsAlwaysOnTop) windowPresenter.Minimize();
     }
 
     private async Task SetServiceStartTypeAsync(ServiceRow row, ServiceStartTypes.Choice choice)

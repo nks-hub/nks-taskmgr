@@ -49,12 +49,23 @@ internal static class SessionState
         return numbers;
     }
 
+    /// <summary>The view to open: the fixed start page from the settings, otherwise the view open at the last close.</summary>
+    internal static DesktopView? StartView(Dictionary<string, string> values) =>
+        LaunchArguments.ViewFromName(values.GetValueOrDefault("start", "")) ?? LaunchArguments.ViewFromName(values.GetValueOrDefault("view", ""));
+
     internal static void Check()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
         var parsed = Parse(["view=services", "window=-8,10,900,600", "broken", "=x", "columns=0:260:1"]);
         Require(parsed.Count == 3 && parsed["view"] == "services" && parsed["columns"] == "0:260:1", "Session lines were not parsed.");
         Require(Numbers(parsed["window"]) is [-8, 10, 900, 600] && Numbers("1,x").Length == 0 && Numbers(null).Length == 0, "Session numbers were not parsed.");
+        Require(StartView(Parse(["view=services", "start=users"])) == DesktopView.Users && StartView(Parse(["view=services", "start=last"])) == DesktopView.Services
+            && StartView(Parse(["view=startup", "start=bogus"])) == DesktopView.Startup && StartView(Parse(["start="])) is null && StartView([]) is null,
+            "The start page setting did not decide between the fixed and the last view.");
+        Require(MainWindow.StartupColumnsFrom(null) is [0, 1, 2, 3] && MainWindow.StartupColumnsFrom("") is [0, 1, 2, 3]
+            && MainWindow.StartupColumnsFrom("9,5,5,12,-1,2,4") is [0, 1, 2, 3, 4, 5, 9] && MainWindow.StartupColumnsFrom("5,x") is [0, 1, 2, 3]
+            && MainWindow.StartupColumnsText(MainWindow.StartupColumnsFrom("8,6,7")) == "6,7,8" && MainWindow.StartupColumnsText([0, 1, 2, 3]) == "",
+            "Optional startup columns did not survive the session or accepted an unknown column.");
         var columns = new ProcessColumns();
         string defaults = columns.Serialize();
         columns.Resize(2, 140); columns.SetVisible(5, false); columns.MoveTo(7, 1);
@@ -89,7 +100,9 @@ public sealed partial class MainWindow
 {
     private readonly OverlappedPresenter windowPresenter = OverlappedPresenter.Create();
     private RectInt32? sessionBounds;
-    private bool sessionMaximized;
+    private bool sessionMaximized, minimizeOnUse;
+    // Null opens the view that was open at the last close.
+    private DesktopView? startPage;
     private string? pendingResource, savedServices;
     private long pendingResourceUntil;
 
@@ -130,7 +143,10 @@ public sealed partial class MainWindow
         if (SessionState.Numbers(saved.GetValueOrDefault("apps")) is [int appColumn and >= 0 and not 1, int appReverse and (0 or 1)] && appColumn < GroupColumns.Length) { appSortColumn = appColumn; appSortDescending = appReverse == 1; }
         // Devices join the resource list over the first samples, so the saved one is picked up when it appears.
         if (saved.TryGetValue("resource", out var resource) && resource.Length > 0) { pendingResource = resource; pendingResourceUntil = Environment.TickCount64 + 5000; }
-        return saved.TryGetValue("view", out var name) ? LaunchArguments.ViewFromName(name) : null;
+        startPage = LaunchArguments.ViewFromName(saved.GetValueOrDefault("start", ""));
+        minimizeOnUse = saved.GetValueOrDefault("minimize") == "1";
+        SetStartupColumns(StartupColumnsFrom(saved.GetValueOrDefault("startup")));
+        return SessionState.StartView(saved);
     }
 
     private void SaveSession()
@@ -145,7 +161,9 @@ public sealed partial class MainWindow
             ["columns"] = processTable.Columns.Serialize(), ["range"] = rangeSeconds.ToString(CultureInfo.InvariantCulture),
             ["cpu"] = cpuMode.ToString(CultureInfo.InvariantCulture), ["maximized"] = sessionMaximized ? "1" : "0",
             ["top"] = windowPresenter.IsAlwaysOnTop ? "1" : "0", ["tray"] = trayEnabled ? "1" : "0", ["kernel"] = showKernelTimes ? "1" : "0",
-            ["apps"] = FormattableString.Invariant($"{appSortColumn},{(appSortDescending ? 1 : 0)}")
+            ["apps"] = FormattableString.Invariant($"{appSortColumn},{(appSortDescending ? 1 : 0)}"),
+            ["start"] = startPage is { } start ? LaunchArguments.ViewName(start) : "last", ["minimize"] = minimizeOnUse ? "1" : "0",
+            ["startup"] = StartupColumnsText(startupColumns)
         };
         if (servicesModel is { } services)
             values["services"] = FormattableString.Invariant($"{(int)services.Filter},{services.SortColumn},{(services.SortDescending ? 1 : 0)}");

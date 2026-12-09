@@ -110,6 +110,7 @@ public sealed partial class MainWindow
         try {
             (string Keys, string Text)[] rows = [
                 (Loc.T("Ctrl+1 … Ctrl+7"), Loc.T("Přepnout pohled podle pořadí v levém panelu")),
+                (Loc.T("Ctrl+Tab, Ctrl+Shift+Tab"), Loc.T("Další nebo předchozí pohled v pořadí levého panelu")),
                 (Loc.T("Ctrl+F"), Loc.T("Hledat; šipka dolů nebo Enter přejde do seznamu, Esc hledání vymaže")),
                 (Loc.T("Ctrl+N"), Loc.T("Spustit novou úlohu")),
                 (Loc.T("Ctrl+P"), Loc.T("Pozastavit nebo obnovit sběr hodnot")),
@@ -156,7 +157,22 @@ public sealed partial class MainWindow
         AutomationProperties.SetAutomationId(onTop, "always-on-top");
         onTop.Click += (_, _) => windowPresenter.IsAlwaysOnTop = onTop.IsChecked;
         menu.Items.Add(onTop);
+        var minimize = new ToggleMenuFlyoutItem { Text = Loc.T("Minimalizovat při použití") };
+        AutomationProperties.SetAutomationId(minimize, "minimize-on-use");
+        ToolTipService.SetToolTip(minimize, Loc.T("Po příkazu Přepnout na se okno NKS minimalizuje, jako ve Správci úloh."));
+        minimize.Click += (_, _) => minimizeOnUse = minimize.IsChecked;
+        menu.Items.Add(minimize);
         ConfigureTray(menu);
+        var startPages = new MenuFlyoutSubItem { Text = Loc.T("Výchozí stránka") };
+        AutomationProperties.SetAutomationId(startPages, "start-page");
+        var pages = new List<(DesktopView? Page, RadioMenuFlyoutItem Item)>();
+        foreach (var page in NavigationOrder.Select(page => (DesktopView?)page).Prepend(null)) {
+            var item = new RadioMenuFlyoutItem { Text = page is { } fixedPage ? AutomationProperties.GetName(NavButton(fixedPage)) : Loc.T("Naposledy otevřená"), GroupName = "start-page" };
+            AutomationProperties.SetAutomationId(item, "start-page-" + (page is { } named ? LaunchArguments.ViewName(named) : "last"));
+            item.Click += (_, _) => startPage = page;
+            pages.Add((page, item)); startPages.Items.Add(item);
+        }
+        menu.Items.Add(startPages);
         var shortcuts = new MenuFlyoutItem { Text = Loc.T("Klávesové zkratky"), KeyboardAcceleratorTextOverride = "F1" };
         AutomationProperties.SetAutomationId(shortcuts, "shortcuts");
         shortcuts.Click += async (_, _) => await ShowShortcutsAsync();
@@ -187,7 +203,11 @@ public sealed partial class MainWindow
         menu.Items.Add(new MenuFlyoutSeparator()); menu.Items.Add(language);
         AddReplacementMenu(menu);
         AddElevationMenu(menu);
-        menu.Opening += (_, _) => { onTop.IsChecked = windowPresenter.IsAlwaysOnTop; UpdateChecks(); foreach (var (code, choice) in languages) choice.IsChecked = code == Loc.Preference; };
+        menu.Opening += (_, _) => {
+            onTop.IsChecked = windowPresenter.IsAlwaysOnTop; minimize.IsChecked = minimizeOnUse; UpdateChecks();
+            foreach (var (page, item) in pages) item.IsChecked = page == startPage;
+            foreach (var (code, choice) in languages) choice.IsChecked = code == Loc.Preference;
+        };
         appearance.Flyout = menu; sidebar.Children.Add(appearance);
     }
 }

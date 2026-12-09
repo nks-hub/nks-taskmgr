@@ -14,8 +14,19 @@ internal sealed class StartupRow(StartupEntry entry, string? packageTitle = null
 {
     internal StartupEntry Entry { get; } = entry;
     internal TextBlock? PublisherLabel { get; set; }
-    /// <summary>Impact measured by Windows at the last sign-in; null when nothing was measured or could be read.</summary>
-    internal StartupImpact.Level? Impact { get; set; }
+    internal TextBlock? RunningLabel { get; set; }
+    /// <summary>Usage measured by Windows at the last sign-in; null when nothing was measured or could be read.</summary>
+    internal StartupImpact.Usage? Measured { get; set; }
+    internal StartupImpact.Level? Impact => Measured?.Level;
+    /// <summary>PIDs of running processes started from the item's file, refreshed while the view is open.</summary>
+    internal uint[] Running { get; set; } = [];
+    internal string RunningText => Entry.Target.Length == 0 ? "" : Running.Length == 0 ? Loc.T("Ne") : Loc.T("Ano");
+    internal string TypeText => Entry.Source switch {
+        StartupSource.UserFolder or StartupSource.CommonFolder => Loc.T("Složka"), StartupSource.ScheduledTask => Loc.T("Naplánovaná úloha"),
+        StartupSource.PackagedApp => Loc.T("Aplikace z obchodu"), _ => Loc.T("Registr") };
+    /// <summary>When the item was disabled, from the FILETIME Windows stores in its StartupApproved value; empty when unknown.</summary>
+    internal string DisabledTime => Entry.State == StartupState.Disabled && Entry.ChangedFileTime is > 0 and < 0x7fffffffffffffff
+        ? DateTime.FromFileTimeUtc((long)Entry.ChangedFileTime).ToLocalTime().ToString("g", Loc.Culture) : "";
     /// <summary>
     /// Run, Run32 and Startup folder items switch through StartupApproved like Windows, scheduled tasks through Task Scheduler and
     /// packaged apps through their stored startup task state; RunOnce items and states set by policy cannot be switched.
@@ -35,8 +46,7 @@ internal sealed class StartupRow(StartupEntry entry, string? packageTitle = null
         StartupState.Enabled => Loc.T("Povoleno"), StartupState.Disabled => Loc.T("Zakázáno"), _ => Loc.T("Jednorázově")
     };
     internal string StateDetail => Entry.State switch {
-        StartupState.Disabled when Entry.ChangedFileTime is > 0 and < 0x7fffffffffffffff
-            => Loc.F("Zakázáno {0}", DateTime.FromFileTimeUtc((long)Entry.ChangedFileTime).ToLocalTime().ToString("g", Loc.Culture)),
+        StartupState.Disabled when DisabledTime.Length > 0 => Loc.F("Zakázáno {0}", DisabledTime),
         StartupState.RunOnce => Loc.T("Spustí se jednou při příštím přihlášení a Windows položku pak odstraní."),
         _ => StateText
     };
@@ -128,12 +138,20 @@ internal static class StartupImpact
 {
     internal enum Level { Low, Medium, High }
 
+    /// <summary>CPU time and disk bytes one image used during the measured sign-in, summed over all its starts.</summary>
+    internal readonly record struct Usage(double CpuMicroseconds, double DiskBytes)
+    {
+        internal Level Level => Classify(CpuMicroseconds, DiskBytes);
+        internal string CpuText => Display.Number(CpuMicroseconds / 1000, " ms", 0);
+        internal string DiskText => Display.Bytes((ulong)DiskBytes);
+    }
+
     /// <summary>Microsoft's thresholds: high above 1 s CPU or 3 MB disk, medium above 300 ms or 300 KB.</summary>
     internal static Level Classify(double cpuMicroseconds, double diskBytes) =>
         cpuMicroseconds > 1_000_000 || diskBytes > 3_000_000 ? Level.High : cpuMicroseconds > 300_000 || diskBytes > 300_000 ? Level.Medium : Level.Low;
 
-    /// <summary>Impact by image path from the newest measurement of the current user; null when the folder cannot be read.</summary>
-    internal static Dictionary<string, Level>? Read()
+    /// <summary>Usage by image path from the newest measurement of the current user; null when the folder cannot be read.</summary>
+    internal static Dictionary<string, Usage>? Read()
     {
         try {
             string? sid = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value;
@@ -146,7 +164,7 @@ internal static class StartupImpact
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Xml.XmlException or System.Security.SecurityException) { return null; }
     }
 
-    internal static Dictionary<string, Level> Parse(System.Xml.XmlReader reader)
+    internal static Dictionary<string, Usage> Parse(System.Xml.XmlReader reader)
     {
         var cpu = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase); var disk = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         string? process = null;
@@ -166,7 +184,7 @@ internal static class StartupImpact
             }
         }
         return cpu.Keys.Union(disk.Keys, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(path => path, path => Classify(cpu.GetValueOrDefault(path), disk.GetValueOrDefault(path)), StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(path => path, path => new Usage(cpu.GetValueOrDefault(path), disk.GetValueOrDefault(path)), StringComparer.OrdinalIgnoreCase);
     }
 
     internal static void Check()
@@ -198,12 +216,16 @@ internal static class StartupImpact
             + "<Process Name=\"C:\\B\\b.exe\"><DiskUsage Units=\"bytes\">4000000</DiskUsage><CpuUsage Units=\"us\">1</CpuUsage></Process>"
             + "<Process Name=\"c:\\a\\A.EXE\"><DiskUsage Units=\"bytes\">0</DiskUsage><CpuUsage Units=\"us\">300000</CpuUsage></Process></StartupData>";
         var parsed = Parse(System.Xml.XmlReader.Create(new StringReader(sample)));
-        Require(parsed.Count == 2 && parsed[@"C:\A\a.exe"] == Level.Medium && parsed[@"c:\b\B.exe"] == Level.High, "Startup impact was not parsed.");
+        Require(parsed.Count == 2 && parsed[@"C:\A\a.exe"].Level == Level.Medium && parsed[@"c:\b\B.exe"].Level == Level.High, "Startup impact was not parsed.");
+        Require(parsed[@"C:\A\a.exe"] == new Usage(413_798, 10_240) && parsed[@"C:\B\b.exe"] == new Usage(1, 4_000_000),
+            "The measured CPU time or disk bytes at startup were not summed per image.");
+        Require(parsed[@"C:\A\a.exe"].CpuText == "414 ms" && new Usage(0, 512).DiskText == Display.Bytes(512) && new Usage(0, 0).CpuText == "0 ms",
+            "The startup CPU time was not shown in milliseconds.");
         Require(Classify(1_000_000, 0) == Level.Medium && Classify(1_000_001, 0) == Level.High && Classify(0, 3_000_000) == Level.Medium
             && Classify(0, 3_000_001) == Level.High && Classify(300_000, 300_000) == Level.Low && Classify(300_001, 0) == Level.Medium
             && Classify(0, 300_001) == Level.Medium, "Startup impact thresholds changed.");
         Level Impact(string units, string cpu) => Parse(System.Xml.XmlReader.Create(new StringReader(
-            "<D><Process Name=\"x.exe\"><CpuUsage Units=\"" + units + "\">" + cpu + "</CpuUsage></Process></D>")))["x.exe"];
+            "<D><Process Name=\"x.exe\"><CpuUsage Units=\"" + units + "\">" + cpu + "</CpuUsage></Process></D>")))["x.exe"].Level;
         Require(Impact("ms", "400") == Level.Medium && Impact("ms", "250") == Level.Low && Impact("s", "2") == Level.High && Impact("s", "0.5") == Level.Medium,
             "Startup CPU units were not converted to microseconds.");
         var tasks = new List<(string, bool, string, string)>();
@@ -232,10 +254,48 @@ public sealed partial class MainWindow
     private List<StartupRow> startupRows = [];
     private int startupGeneration;
     private bool startupLoaded;
-    private static readonly GridLength[] StartupColumns = [new(1, GridUnitType.Star), new(180), new(88), new(84)];
+    // Columns 0 to 3 always show; 4 to 9 are the optional ones Task Manager offers, switched from the header's context menu.
+    private static readonly GridLength[] StartupWidths = [new(1, GridUnitType.Star), new(180), new(88), new(84), new(116), new(96), new(96), new(64), new(124), new(1, GridUnitType.Star)];
+    private List<int> startupColumns = [0, 1, 2, 3];
     private int startupSortColumn;
     private bool startupSortDescending;
-    private readonly List<Button> startupHeaders = [];
+    private readonly Dictionary<int, Button> startupHeaders = [];
+    private readonly Grid startupHeader = new() { Padding = new Thickness(12, 0, 12, 0), ColumnSpacing = 12 }, startupBody = new() { ColumnSpacing = 12 };
+    private Border? startupDetailCard;
+
+    private static string StartupHeading(int id) => id switch {
+        0 => Loc.T("Název"), 1 => Loc.T("Vydavatel"), 2 => Loc.T("Stav"), 3 => Loc.T("Dopad"), 4 => Loc.T("Typ spouštění"), 5 => Loc.T("CPU při spuštění"),
+        6 => Loc.T("Disk při spuštění"), 7 => Loc.T("Běží nyní"), 8 => Loc.T("Čas zakázání"), _ => Loc.T("Příkazový řádek")
+    };
+
+    /// <summary>The always shown columns followed by the known optional ones from a saved list, in their fixed order.</summary>
+    internal static List<int> StartupColumnsFrom(string? text) => [0, 1, 2, 3, .. SessionState.Numbers(text).Where(id => id >= 4 && id < StartupWidths.Length).Distinct().Order()];
+
+    internal static string StartupColumnsText(IEnumerable<int> columns) =>
+        string.Join(',', columns.Where(id => id >= 4).Select(id => id.ToString(CultureInfo.InvariantCulture)));
+
+    /// <summary>Shows the given optional columns; the rows are rebuilt and a sort by a hidden column returns to the name.</summary>
+    private void SetStartupColumns(List<int> columns)
+    {
+        startupColumns = columns;
+        StartupGrid(startupHeader);
+        startupHeader.Children.Clear();
+        for (int i = 0; i < columns.Count; ++i) { Grid.SetColumn(startupHeaders[columns[i]], i); startupHeader.Children.Add(startupHeaders[columns[i]]); }
+        if (!columns.Contains(startupSortColumn)) { startupSortColumn = 0; startupSortDescending = false; UpdateStartupHeaders(); SortStartupRows(); }
+        LayoutStartupBody();
+        if (startupRows.Count > 0) RenderStartup(SelectedStartup() is { } current ? current.Entry.Source + "|" + current.Entry.Name : null);
+    }
+
+    /// <summary>The table keeps its padding, column spacing, fixed columns and the minimum of the stretching ones; the detail gets the rest, 300 to 360.</summary>
+    private void LayoutStartupBody()
+    {
+        if (startupDetailCard is null) return;
+        double table = 12 + 24 + 12 * (startupColumns.Count - 1) + startupColumns.Sum(id => StartupWidths[id].IsStar ? 140 : StartupWidths[id].Value);
+        double detail = Math.Min(360, startupBody.ActualWidth - table);
+        bool wide = detail >= 300;
+        startupBody.ColumnDefinitions[1].Width = new GridLength(wide ? detail : 0); startupBody.ColumnSpacing = wide ? 12 : 0;
+        startupDetailCard.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void BuildStartup()
     {
@@ -260,19 +320,30 @@ public sealed partial class MainWindow
         Grid.SetColumn(commands, 1); toolbar.Children.Add(commands); startupPage.Children.Add(toolbar);
 
         var table = new Grid(); table.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) }); table.RowDefinitions.Add(new RowDefinition());
-        var header = StartupGrid(); header.BorderBrush = Display.Brush(0x2c363d); header.BorderThickness = new Thickness(0, 0, 0, 1);
-        string[] headings = [Loc.T("Název"), Loc.T("Vydavatel"), Loc.T("Stav"), Loc.T("Dopad")];
-        for (int i = 0; i < headings.Length; ++i) {
+        startupHeader.BorderBrush = Display.Brush(0x2c363d); startupHeader.BorderThickness = new Thickness(0, 0, 0, 1);
+        for (int i = 0; i < StartupWidths.Length; ++i) {
             int column = i;
-            var button = Button(headings[i]); button.BorderThickness = new Thickness(0); button.Padding = new Thickness(i == 0 ? 26 : 0, 0, 0, 0);
+            var button = Button(StartupHeading(i)); button.BorderThickness = new Thickness(0); button.Padding = new Thickness(i == 0 ? 26 : 0, 0, 0, 0);
             button.FontSize = 11; button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Left;
             button.Background = null; button.Click += (_, _) => SortStartup(column);
             AutomationProperties.SetAutomationId(button, "startup-sort-" + i);
-            Grid.SetColumn(button, i); header.Children.Add(button); startupHeaders.Add(button);
+            startupHeaders.Add(i, button);
         }
-        UpdateStartupHeaders();
         ToolTipService.SetToolTip(startupHeaders[3], Loc.T("Dopad měří Windows při přihlášení (čas CPU a čtení z disku). Číst ho může jen správce."));
-        table.Children.Add(header);
+        foreach (int id in new[] { 5, 6 }) ToolTipService.SetToolTip(startupHeaders[id], Loc.T("Změřeno Windows při posledním přihlášení. Číst to může jen správce."));
+        // Right-clicking any heading, or Shift+F10 on it, offers the optional columns like Task Manager.
+        var columnsMenu = new MenuFlyout();
+        for (int i = 4; i < StartupWidths.Length; ++i) {
+            int column = i;
+            var item = new ToggleMenuFlyoutItem { Text = StartupHeading(column) };
+            AutomationProperties.SetAutomationId(item, "startup-column-" + column);
+            item.Click += (_, _) => SetStartupColumns(StartupColumnsFrom(StartupColumnsText(item.IsChecked ? startupColumns.Append(column) : startupColumns.Where(id => id != column))));
+            columnsMenu.Opening += (_, _) => item.IsChecked = startupColumns.Contains(column);
+            columnsMenu.Items.Add(item);
+        }
+        startupHeader.ContextFlyout = columnsMenu;
+        SetStartupColumns(startupColumns); UpdateStartupHeaders();
+        table.Children.Add(startupHeader);
         var style = new Style { TargetType = typeof(ListViewItem) };
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0))); style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 34d));
         style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)); startupList.ItemContainerStyle = style;
@@ -303,17 +374,11 @@ public sealed partial class MainWindow
         Grid.SetRow(facts, 2); startupDetail.Children.Add(facts);
         AutomationProperties.SetAutomationId(startupDetail, "startup-detail");
 
-        var body = new Grid { ColumnSpacing = 12 };
+        var body = startupBody;
         body.ColumnDefinitions.Add(new ColumnDefinition()); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
         body.Children.Add(Card(table));
-        var detailCard = Card(startupDetail); Grid.SetColumn(detailCard, 1); body.Children.Add(detailCard);
-        body.SizeChanged += (_, args) => {
-            // The table keeps spacing 12 + padding 24 + column spacing 36 + fixed columns 352 + the name column's minimum 140; the detail gets the rest, 300 to 360.
-            double detail = Math.Min(360, args.NewSize.Width - 564);
-            bool wide = detail >= 300;
-            body.ColumnDefinitions[1].Width = new GridLength(wide ? detail : 0); body.ColumnSpacing = wide ? 12 : 0;
-            detailCard.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
-        };
+        startupDetailCard = Card(startupDetail); Grid.SetColumn(startupDetailCard, 1); body.Children.Add(startupDetailCard);
+        body.SizeChanged += (_, _) => LayoutStartupBody();
         Grid.SetRow(body, 1); startupPage.Children.Add(body);
         startupPage.Visibility = Visibility.Collapsed; page.Children.Add(startupPage);
     }
@@ -322,17 +387,24 @@ public sealed partial class MainWindow
 
     private void SortStartup(int column)
     {
-        startupSortDescending = startupSortColumn == column ? !startupSortDescending : column == 3; startupSortColumn = column;
+        startupSortDescending = startupSortColumn == column ? !startupSortDescending : column is 3 or 5 or 6 or 7 or 8; startupSortColumn = column;
         UpdateStartupHeaders(); SortStartupRows();
         RenderStartup(SelectedStartup() is { } current ? current.Entry.Source + "|" + current.Entry.Name : null);
     }
 
     private void SortStartupRows()
     {
+        if (startupSortColumn == 7) foreach (var row in startupRows) row.Running = StartupRunning(row);
         Comparison<StartupRow> order = startupSortColumn switch {
             1 => (a, b) => string.Compare(StartupPublisher(a), StartupPublisher(b), StringComparison.CurrentCultureIgnoreCase),
             2 => (a, b) => a.Entry.State.CompareTo(b.Entry.State),
             3 => (a, b) => (a.Entry.State == StartupState.Enabled ? (int?)a.Impact ?? -1 : -2).CompareTo(b.Entry.State == StartupState.Enabled ? (int?)b.Impact ?? -1 : -2),
+            4 => (a, b) => string.Compare(a.TypeText, b.TypeText, StringComparison.CurrentCultureIgnoreCase),
+            5 => (a, b) => (a.Measured?.CpuMicroseconds ?? -1).CompareTo(b.Measured?.CpuMicroseconds ?? -1),
+            6 => (a, b) => (a.Measured?.DiskBytes ?? -1).CompareTo(b.Measured?.DiskBytes ?? -1),
+            7 => (a, b) => (a.Running.Length > 0).CompareTo(b.Running.Length > 0),
+            8 => (a, b) => (a.DisabledTime.Length > 0 ? a.Entry.ChangedFileTime : 0).CompareTo(b.DisabledTime.Length > 0 ? b.Entry.ChangedFileTime : 0),
+            9 => (a, b) => string.Compare(a.Entry.Command, b.Entry.Command, StringComparison.CurrentCultureIgnoreCase),
             _ => (a, b) => string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase)
         };
         int sign = startupSortDescending ? -1 : 1;
@@ -341,11 +413,10 @@ public sealed partial class MainWindow
 
     private void UpdateStartupHeaders()
     {
-        string[] names = [Loc.T("Název"), Loc.T("Vydavatel"), Loc.T("Stav"), Loc.T("Dopad")];
-        for (int i = 0; i < startupHeaders.Count; ++i) {
-            string arrow = i == startupSortColumn ? startupSortDescending ? " ↓" : " ↑" : "";
-            startupHeaders[i].Content = names[i] + arrow;
-            AutomationProperties.SetName(startupHeaders[i], Loc.F("Řadit podle: {0}", names[i]) + (arrow.Length > 0 ? startupSortDescending ? Loc.T(", sestupně") : Loc.T(", vzestupně") : ""));
+        foreach (var (id, button) in startupHeaders) {
+            string name = StartupHeading(id), arrow = id == startupSortColumn ? startupSortDescending ? " ↓" : " ↑" : "";
+            button.Content = name + arrow;
+            AutomationProperties.SetName(button, Loc.F("Řadit podle: {0}", name) + (arrow.Length > 0 ? startupSortDescending ? Loc.T(", sestupně") : Loc.T(", vzestupně") : ""));
         }
     }
 
@@ -377,11 +448,12 @@ public sealed partial class MainWindow
         if (visible && !startupLoaded) { startupLoaded = true; _ = LoadStartupAsync(); }
     }
 
-    private static Grid StartupGrid()
+    /// <summary>Sets the visible columns on the header or a new row grid.</summary>
+    private Grid StartupGrid(Grid? grid = null)
     {
-        var grid = new Grid { Padding = new Thickness(12, 0, 12, 0), ColumnSpacing = 12 };
-        foreach (var width in StartupColumns) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-        grid.ColumnDefinitions[0].MinWidth = 140;
+        grid ??= new Grid { Padding = new Thickness(12, 0, 12, 0), ColumnSpacing = 12 };
+        grid.ColumnDefinitions.Clear();
+        foreach (int id in startupColumns) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = StartupWidths[id], MinWidth = StartupWidths[id].IsStar ? 140 : 0 });
         return grid;
     }
 
@@ -406,7 +478,7 @@ public sealed partial class MainWindow
             startupEmpty.Text = Loc.F("Seznam nelze načíst: {0}", error.Message); RefreshStartupDetail(); return;
         }
         if (generation != startupGeneration) return;
-        List<PackagedStartup.Item> packaged; Dictionary<string, StartupImpact.Level>? impact;
+        List<PackagedStartup.Item> packaged; Dictionary<string, StartupImpact.Usage>? impact;
         try { (packaged, impact) = await Task.Run(() => (PackagedStartup.Read(), StartupImpact.Read())); }
         catch (Exception error) when (error is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException or InvalidOperationException) {
             // The classic items still show when the package inventory fails.
@@ -415,7 +487,7 @@ public sealed partial class MainWindow
         if (generation != startupGeneration) return;
         startupRows = entries.Select(entry => new StartupRow(entry)).Concat(packaged.Select(task => new StartupRow(task.Entry, task.Title, task.Policy))).ToList();
         foreach (var row in startupRows)
-            if (impact is not null && row.Entry.Target.Length > 0 && impact.TryGetValue(row.Entry.Target, out var level)) row.Impact = level;
+            if (impact is not null && row.Entry.Target.Length > 0 && impact.TryGetValue(row.Entry.Target, out var usage)) row.Measured = usage;
         startupImpactReadable = impact is not null;
         SortStartupRows();
         RenderStartup(selected);
@@ -426,17 +498,34 @@ public sealed partial class MainWindow
     {
         startupList.Items.Clear();
         ListViewItem? reselect = null;
+        bool running = startupColumns.Contains(7);
+        string unmeasured = startupImpactReadable ? Loc.T("Neměřeno") : Loc.T("Dopad měří Windows při přihlášení; číst ho může jen správce.");
         foreach (var row in startupRows) {
             var grid = StartupGrid(); grid.Height = 34;
-            var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-            var icon = new Image { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
-            var title = Label(row.Title, 12, 0xe9eef0); title.VerticalAlignment = VerticalAlignment.Center; title.TextTrimming = TextTrimming.CharacterEllipsis;
-            name.Children.Add(icon); name.Children.Add(title); grid.Children.Add(name);
-            _ = SetStartupIconAsync(row, icon);
-            row.PublisherLabel = StartupCell(grid, 1, StartupPublisher(row), 0x95a4ad);
-            StartupCell(grid, 2, row.StateText, row.Entry.State == StartupState.Enabled ? 0x83bca0u : 0x95a4adu, row.StateDetail);
-            StartupCell(grid, 3, row.ImpactText, 0x95a4ad, row.Impact is null && row.Entry.State == StartupState.Enabled && !startupImpactReadable
-                ? Loc.T("Dopad měří Windows při přihlášení; číst ho může jen správce.") : null);
+            row.RunningLabel = null;
+            if (running) row.Running = StartupRunning(row);
+            for (int i = 0; i < startupColumns.Count; ++i) {
+                switch (startupColumns[i]) {
+                    case 0:
+                        var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+                        var icon = new Image { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
+                        var title = Label(row.Title, 12, 0xe9eef0); title.VerticalAlignment = VerticalAlignment.Center; title.TextTrimming = TextTrimming.CharacterEllipsis;
+                        name.Children.Add(icon); name.Children.Add(title); Grid.SetColumn(name, i); grid.Children.Add(name);
+                        _ = SetStartupIconAsync(row, icon);
+                        break;
+                    case 1: row.PublisherLabel = StartupCell(grid, i, StartupPublisher(row), 0x95a4ad); break;
+                    case 2: StartupCell(grid, i, row.StateText, row.Entry.State == StartupState.Enabled ? 0x83bca0u : 0x95a4adu, row.StateDetail); break;
+                    case 3:
+                        StartupCell(grid, i, row.ImpactText, 0x95a4ad, row.Impact is null && row.Entry.State == StartupState.Enabled && !startupImpactReadable ? unmeasured : null);
+                        break;
+                    case 4: StartupCell(grid, i, row.TypeText, 0x95a4ad); break;
+                    case 5: StartupCell(grid, i, row.Measured?.CpuText ?? "—", 0x95a4ad, row.Measured is null ? unmeasured : null); break;
+                    case 6: StartupCell(grid, i, row.Measured?.DiskText ?? "—", 0x95a4ad, row.Measured is null ? unmeasured : null); break;
+                    case 7: row.RunningLabel = StartupCell(grid, i, row.RunningText, 0x95a4ad, StartupRunningTip(row)); break;
+                    case 8: StartupCell(grid, i, row.DisabledTime, 0x95a4ad); break;
+                    default: StartupCell(grid, i, row.Entry.Command, 0x95a4ad); break;
+                }
+            }
             ToolTipService.SetToolTip(grid, row.Entry.Command);
             var item = new ListViewItem { Content = grid, Tag = row };
             AutomationProperties.SetName(item, row.Title + ", " + row.StateText + ", " + row.Scope + ", " + Loc.F("dopad {0}", row.ImpactText));
@@ -480,9 +569,24 @@ public sealed partial class MainWindow
         Fact(Loc.T("Umístění"), row.Entry.Source == StartupSource.ScheduledTask ? Loc.F("Plánovač úloh · {0}", row.Entry.Name)
             : row.Entry.Source == StartupSource.PackagedApp ? Loc.F("Balíček {0}", row.Entry.Location) : row.Entry.Location);
         Fact(Loc.T("Dopad na spuštění"), row.ImpactText);
-        uint[] running = StartupRunning(row);
-        Fact(Loc.T("Běží nyní"), row.Entry.Target.Length == 0 ? "" : running.Length == 0 ? Loc.T("Ne")
-            : Loc.T("Ano") + " · PID " + string.Join(", ", running.Select(pid => pid.ToString(CultureInfo.InvariantCulture))));
+        Fact(Loc.T("CPU při spuštění"), row.Measured?.CpuText ?? "");
+        Fact(Loc.T("Disk při spuštění"), row.Measured?.DiskText ?? "");
+        row.Running = StartupRunning(row);
+        Fact(Loc.T("Běží nyní"), row.RunningText + (StartupRunningTip(row) is { } pids ? " · " + pids : ""));
+    }
+
+    private static string? StartupRunningTip(StartupRow row) =>
+        row.Running.Length == 0 ? null : "PID " + string.Join(", ", row.Running.Select(pid => pid.ToString(CultureInfo.InvariantCulture)));
+
+    /// <summary>Keeps the running-now column current while the startup view is open.</summary>
+    private void RefreshStartupRunning()
+    {
+        foreach (var row in startupRows) {
+            if (row.RunningLabel is not { } label) continue;
+            uint[] running = StartupRunning(row);
+            if (running.SequenceEqual(row.Running)) continue;
+            row.Running = running; label.Text = row.RunningText; ToolTipService.SetToolTip(label, StartupRunningTip(row));
+        }
     }
 
     /// <summary>Shows the target file's shell icon; items without a file keep an empty slot so names stay aligned.</summary>

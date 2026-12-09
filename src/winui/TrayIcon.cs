@@ -10,16 +10,23 @@ namespace NksTaskMgr.WinUI;
 /// <summary>
 /// The notification area icon. While it is on, a minimized window hides into it; a click restores the window and the
 /// context menu offers restore and exit. Explorer restarts recreate the icon through the TaskbarCreated message.
+/// Like Task Manager, the icon is a small meter of the total CPU usage while a valid value is known.
 /// </summary>
 internal static unsafe partial class TrayIcon
 {
     private const uint CallbackMessage = 0x8000 + 0x4E, NimAdd = 0, NimModify = 1, NimDelete = 2, NimSetVersion = 4;
     private const uint NifMessage = 1, NifIcon = 2, NifTip = 4, NifShowTip = 0x80, NinSelect = 0x400, NinKeySelect = 0x401, ContextMenu = 0x7B;
     private const nuint SubclassId = 0x4E4B5452;
+    private const uint DarkOutline = 0xFFBFBFBF, DarkInside = 0xFF202020, DarkBar = 0xFF5FC35F, LightOutline = 0xFF5A5A5A, LightInside = 0xFFFFFFFF, LightBar = 0xFF1E8E1E;
     private static uint taskbarCreated;
-    private static nint window, icon;
+    private static nint window, appIcon, cpuIcon;
     private static bool added;
-    private static string tip = "NKS Task Manager";
+    private static string tip = "NKS Task Manager", tipSent = "";
+    // Whole percent the icon should show, -1 for the application icon; the worker draws it when it differs from cpuDrawn.
+    private static int cpuWanted = -1, queued;
+    private static (int Percent, bool Light, int Size) cpuDrawn = (-1, false, 0);
+    // Serializes every Shell_NotifyIcon call with the icon swap, so Explorer never gets a handle that is being destroyed.
+    private static readonly Lock gate = new();
     internal static Action? Restore, Exit;
     internal static bool Shown { get; private set; }
 
@@ -44,7 +51,7 @@ internal static unsafe partial class TrayIcon
     {
         if (Shown) return true;
         window = owner;
-        if (icon == 0 && Environment.ProcessPath is { } path) { nint small = 0; if (ExtractIconEx(path, 0, null, &small, 1) > 0) icon = small; }
+        if (appIcon == 0 && Environment.ProcessPath is { } path) { nint small = 0; if (ExtractIconEx(path, 0, null, &small, 1) > 0) appIcon = small; }
         if (taskbarCreated == 0) taskbarCreated = RegisterWindowMessage("TaskbarCreated");
         // An elevated window does not receive messages from the standard-rights Explorer unless it lets them through.
         if (taskbarCreated != 0) ChangeWindowMessageFilterEx(window, taskbarCreated, 1, 0);
@@ -52,49 +59,158 @@ internal static unsafe partial class TrayIcon
         if (!SetWindowSubclass(window, &Procedure, SubclassId, 0)) return false;
         // Before Explorer runs the icon cannot be added; TaskbarCreated adds it once the taskbar exists.
         added = Add(); Shown = true;
+        Queue();
         return true;
     }
 
     internal static void Hide()
     {
         if (!Shown) return;
-        var data = Data(0);
-        if (added) Shell_NotifyIcon(NimDelete, &data);
+        lock (gate) {
+            var data = Data(0);
+            if (added) Shell_NotifyIcon(NimDelete, &data);
+            added = false;
+            if (cpuIcon != 0) { DestroyIcon(cpuIcon); cpuIcon = 0; }
+            cpuDrawn = (-1, false, 0); Volatile.Write(ref cpuWanted, -1);
+        }
         RemoveWindowSubclass(window, &Procedure, SubclassId);
-        Shown = added = false;
+        Shown = false;
     }
 
-    private static int tipQueued;
     internal static bool Added => added;
 
-    internal static void SetTip(string text)
+    /// <summary>Sets the tooltip and the total CPU percent the icon shows, -1 for the application icon.</summary>
+    internal static void Update(string text, int cpu)
     {
-        if (text == tip) return;
-        tip = text;
-        if (!added || Interlocked.Exchange(ref tipQueued, 1) == 1) return;
-        // NIM_MODIFY waits for Explorer; a busy shell must not stall the UI thread every second. The newest text wins.
-        ThreadPool.QueueUserWorkItem(_ => {
-            Volatile.Write(ref tipQueued, 0);
+        if (text == tip && cpu == Volatile.Read(ref cpuWanted)) return;
+        tip = text; Volatile.Write(ref cpuWanted, cpu);
+        Queue();
+    }
+
+    private static void Queue()
+    {
+        if (!added || Interlocked.Exchange(ref queued, 1) == 1) return;
+        // NIM_MODIFY waits for Explorer; a busy shell must not stall the UI thread every second. The newest state wins.
+        ThreadPool.QueueUserWorkItem(_ => { Volatile.Write(ref queued, 0); Send(); });
+    }
+
+    /// <summary>Sends what changed since the last call; the meter is redrawn only for a new whole percent, taskbar theme or icon size.</summary>
+    private static void Send()
+    {
+        lock (gate) {
             if (!added) return;
-            var data = Data(NifTip | NifShowTip);
-            Shell_NotifyIcon(NimModify, &data);
-        });
+            string text = tip;
+            uint flags = text != tipSent ? NifTip | NifShowTip : 0;
+            int percent = Volatile.Read(ref cpuWanted);
+            (int Percent, bool Light, int Size) wanted = percent < 0 ? (-1, false, 0) : (percent, LightTaskbar(), IconSize());
+            nint previous = 0;
+            if (wanted != cpuDrawn) {
+                nint created = percent < 0 ? 0 : CreateMeterIcon(Meter(wanted.Size, percent, wanted.Light), wanted.Size);
+                // Without GDI resources the previous icon stays and the next update tries again.
+                if (percent < 0 || created != 0) { previous = cpuIcon; cpuIcon = created; cpuDrawn = wanted; flags |= NifIcon; }
+            }
+            if (flags == 0) return;
+            var data = Data(flags);
+            // A shell that timed out gets everything again with the next update.
+            if (Shell_NotifyIcon(NimModify, &data)) tipSent = text;
+            else { tipSent = ""; cpuDrawn = (-1, false, 0); }
+            // Explorer keeps its own copy of the icon, so the previous handle can go.
+            if (previous != 0) DestroyIcon(previous);
+        }
     }
 
     private static bool Add()
     {
-        var data = Data(NifMessage | NifIcon | NifTip | NifShowTip);
-        if (!Shell_NotifyIcon(NimAdd, &data)) return false;
-        data.Version = 4;
-        Shell_NotifyIcon(NimSetVersion, &data);
-        return true;
+        lock (gate) {
+            var data = Data(NifMessage | NifIcon | NifTip | NifShowTip);
+            if (!Shell_NotifyIcon(NimAdd, &data)) return false;
+            tipSent = tip;
+            data.Version = 4;
+            Shell_NotifyIcon(NimSetVersion, &data);
+            return true;
+        }
     }
 
     private static NotifyIconData Data(uint flags)
     {
-        var data = new NotifyIconData { Size = (uint)sizeof(NotifyIconData), Window = window, Id = 1, Flags = flags, Callback = CallbackMessage, Icon = icon };
+        var data = new NotifyIconData { Size = (uint)sizeof(NotifyIconData), Window = window, Id = 1, Flags = flags, Callback = CallbackMessage, Icon = cpuIcon != 0 ? cpuIcon : appIcon };
         tip.AsSpan(0, Math.Min(tip.Length, 127)).CopyTo(new Span<char>(data.Tip, 128));
         return data;
+    }
+
+    /// <summary>The taskbar colours follow SystemUsesLightTheme, not the app theme; a missing value means the dark taskbar.</summary>
+    private static bool LightTaskbar()
+    {
+        try {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("SystemUsesLightTheme") is int value && value != 0;
+        } catch (Exception error) when (error is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+    }
+
+    /// <summary>Small icon size at the taskbar's DPI, 16 pixels at 100 %.</summary>
+    private static int IconSize()
+    {
+        nint taskbar = FindWindow("Shell_TrayWnd", null);
+        uint dpi = taskbar != 0 ? GetDpiForWindow(taskbar) : 0;
+        return Math.Clamp(GetSystemMetricsForDpi(49, dpi != 0 ? dpi : GetDpiForSystem()), 16, 64);
+    }
+
+    /// <summary>Top-down BGRA pixels of a framed vertical bar filled from the bottom to <paramref name="percent"/>; the sides stay transparent.</summary>
+    internal static uint[] Meter(int size, int percent, bool light)
+    {
+        var pixels = new uint[size * size];
+        int line = Math.Max(1, size / 16), left = size * 3 / 16, right = size - left;
+        int inner = size - 2 * line, filled = percent <= 0 ? 0 : Math.Max(1, (int)Math.Round(inner * Math.Min(percent, 100) / 100d));
+        for (int y = 0; y < size; ++y)
+            for (int x = left; x < right; ++x)
+                pixels[y * size + x] = x < left + line || x >= right - line || y < line || y >= size - line ? light ? LightOutline : DarkOutline
+                    : y >= size - line - filled ? light ? LightBar : DarkBar : light ? LightInside : DarkInside;
+        return pixels;
+    }
+
+    /// <summary>Creates an alpha icon from <see cref="Meter"/> pixels; the caller destroys it. Returns zero when GDI fails.</summary>
+    internal static nint CreateMeterIcon(uint[] pixels, int size)
+    {
+        var header = new BitmapHeader { Size = (uint)sizeof(BitmapHeader), Width = size, Height = -size, Planes = 1, BitCount = 32 };
+        void* bits;
+        nint color = CreateDIBSection(0, &header, 0, &bits, 0, 0);
+        if (color == 0) return 0;
+        // With a 32-bit colour bitmap the alpha channel decides; the mask is still required and stays all zero.
+        var maskBits = new byte[(size + 15) / 16 * 2 * size];
+        nint mask;
+        fixed (byte* zero = maskBits) mask = CreateBitmap(size, size, 1, 1, zero);
+        try {
+            if (mask == 0) return 0;
+            pixels.AsSpan(0, size * size).CopyTo(new Span<uint>(bits, size * size));
+            var info = new IconInfo { Icon = 1, Mask = mask, Color = color };
+            return CreateIconIndirect(&info);
+        } finally {
+            DeleteObject(color);
+            if (mask != 0) DeleteObject(mask);
+        }
+    }
+
+    internal static void Check()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        static int Count(uint[] pixels, uint color) => pixels.Count(pixel => pixel == color);
+        // At 16 px the frame spans columns 3 to 12, so the bar is 8 px wide and up to 14 px high.
+        Require(Count(Meter(16, 0, false), DarkBar) == 0 && Count(Meter(16, 100, false), DarkBar) == 8 * 14 && Count(Meter(16, 100, false), DarkInside) == 0
+            && Count(Meter(16, 50, true), LightBar) == 8 * 7 && Count(Meter(16, 50, true), LightInside) == 8 * 7 && Count(Meter(16, 50, true), DarkBar) == 0
+            && Count(Meter(32, 1, false), DarkBar) == 16 && Count(Meter(16, 250, false), DarkBar) == 8 * 14,
+            "The tray meter did not fill its frame by the CPU percent.");
+        var half = Meter(16, 50, false);
+        Require(half[0] == 0 && half[15] == 0 && half[3] == DarkOutline && half[15 * 16 + 12] == DarkOutline && half[14 * 16 + 4] == DarkBar && half[16 + 4] == DarkInside,
+            "The tray meter frame or its transparent sides moved.");
+        nint process = GetCurrentProcess();
+        int gdi = (int)GetGuiResources(process, 0), user = (int)GetGuiResources(process, 1);
+        for (int i = 0; i < 300; ++i) {
+            int size = 16 + i % 3 * 8;
+            nint icon = CreateMeterIcon(Meter(size, i % 101, i % 2 == 0), size);
+            Require(icon != 0, "A tray meter icon could not be created.");
+            DestroyIcon(icon);
+        }
+        Require((int)GetGuiResources(process, 0) - gdi < 20 && (int)GetGuiResources(process, 1) - user < 20, "Tray meter icons leaked GDI or USER objects.");
     }
 
     [UnmanagedCallersOnly]
@@ -107,7 +223,7 @@ internal static unsafe partial class TrayIcon
             return 0;
         }
         // A restarted Explorer forgets every icon; it announces itself with TaskbarCreated.
-        if (taskbarCreated != 0 && message == taskbarCreated && Shown) added = Add();
+        if (taskbarCreated != 0 && message == taskbarCreated && Shown) { added = Add(); Queue(); }
         return DefSubclassProc(hwnd, message, wParam, lParam);
     }
 
@@ -129,6 +245,50 @@ internal static unsafe partial class TrayIcon
     }
 
     private struct Point { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapHeader
+    {
+        public uint Size;
+        public int Width, Height;
+        public ushort Planes, BitCount;
+        public uint Compression, SizeImage;
+        public int XPelsPerMeter, YPelsPerMeter;
+        public uint ColorsUsed, ColorsImportant;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IconInfo
+    {
+        public int Icon;
+        public uint HotspotX, HotspotY;
+        public nint Mask, Color;
+    }
+
+    [LibraryImport("gdi32.dll")]
+    private static partial nint CreateDIBSection(nint dc, BitmapHeader* info, uint usage, void** bits, nint section, uint offset);
+    [LibraryImport("gdi32.dll")]
+    private static partial nint CreateBitmap(int width, int height, uint planes, uint bitCount, void* bits);
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeleteObject(nint handle);
+    [LibraryImport("user32.dll")]
+    private static partial nint CreateIconIndirect(IconInfo* info);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DestroyIcon(nint icon);
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetricsForDpi(int index, uint dpi);
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint window);
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForSystem();
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindow(string? className, string? title);
+    [LibraryImport("user32.dll")]
+    private static partial uint GetGuiResources(nint process, uint flags);
+    [LibraryImport("kernel32.dll")]
+    private static partial nint GetCurrentProcess();
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -206,9 +366,11 @@ public sealed partial class MainWindow
     private void UpdateTrayTip()
     {
         if (!trayEnabled) return;
-        string cpu = model.Resources.FirstOrDefault(row => row.Kind == ResourceKind.Cpu)?.Summary ?? "";
+        var processor = model.Resources.FirstOrDefault(row => row.Kind == ResourceKind.Cpu);
+        string cpu = processor?.Summary ?? "";
         string memory = model.Resources.FirstOrDefault(row => row.Kind == ResourceKind.Memory)?.Summary ?? "";
-        TrayIcon.SetTip("NKS Task Manager" + (cpu.Length > 0 ? "\n" + Loc.T("Procesor") + ": " + cpu : "") + (memory.Length > 0 ? "\n" + Loc.T("Paměť") + ": " + memory : ""));
+        int percent = processor is { Stale: false, Primary.State: SampleState.Valid } ? (int)Math.Round(Math.Clamp(processor.Primary.Value, 0, 100)) : -1;
+        TrayIcon.Update("NKS Task Manager" + (cpu.Length > 0 ? "\n" + Loc.T("Procesor") + ": " + cpu : "") + (memory.Length > 0 ? "\n" + Loc.T("Paměť") + ": " + memory : ""), percent);
     }
 
     /// <summary>

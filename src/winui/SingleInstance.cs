@@ -70,6 +70,11 @@ internal static class LaunchArguments
         "services" => DesktopView.Services, "applications" => DesktopView.Applications, "processes" => DesktopView.Processes, "users" => DesktopView.Users,
         "startup" => DesktopView.Startup, "hardware" => DesktopView.Hardware, "performance" => DesktopView.Performance, _ => null };
 
+    internal static string ViewName(DesktopView view) => view switch {
+        DesktopView.Services => "services", DesktopView.Applications => "applications", DesktopView.Processes => "processes",
+        DesktopView.Users => "users", DesktopView.Startup => "startup", DesktopView.Hardware => "hardware", _ => "performance"
+    };
+
     internal static void Check()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
@@ -97,6 +102,12 @@ internal static class LaunchArguments
         Require(Filter(["gui", "--check-dump=x", "--smoke=y", "--bench-sort-no-icons", "--profile-ticks=z", "--diagnose-gaps=w", "--view=services"], true)
             is ["gui", "--view=services"], "An elevated process kept a QA or diagnostic switch.");
         Require(!Parse(Filter(["gui", "--check-dump=x"], true)).Independent, "An elevated QA launch stayed independent.");
+        Require(Enum.GetValues<DesktopView>().All(view => ViewFromName(ViewName(view)) == view && Parse(["gui", "--view=" + ViewName(view)]).View == view),
+            "A view name did not survive the round trip through --view or the saved start page.");
+        Require(MainWindow.NavigationOrder.Order().SequenceEqual(Enum.GetValues<DesktopView>()), "The navigation order lost or repeated a view.");
+        Require(MainWindow.CycleView(DesktopView.Applications, 1) == DesktopView.Processes && MainWindow.CycleView(DesktopView.Startup, 1) == DesktopView.Applications
+            && MainWindow.CycleView(DesktopView.Applications, -1) == DesktopView.Startup && MainWindow.CycleView(DesktopView.Services, -1) == DesktopView.Performance,
+            "Ctrl+Tab did not follow the sidebar order or did not wrap around.");
     }
 }
 
