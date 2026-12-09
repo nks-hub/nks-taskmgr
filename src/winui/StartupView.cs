@@ -25,7 +25,9 @@ internal sealed class StartupRow(StartupEntry entry, string? packageTitle = null
         StartupSource.UserFolder or StartupSource.CommonFolder => Loc.T("Složka"), StartupSource.ScheduledTask => Loc.T("Naplánovaná úloha"),
         StartupSource.PackagedApp => Loc.T("Aplikace z obchodu"), _ => Loc.T("Registr") };
     /// <summary>When the item was disabled, from the FILETIME Windows stores in its StartupApproved value; empty when unknown.</summary>
-    internal string DisabledTime => Entry.State == StartupState.Disabled && Entry.ChangedFileTime is > 0 and < 0x7fffffffffffffff
+    // The last FILETIME that DateTime accepts (31 December 9999); any program of the user can write the registry value.
+    private const ulong LastFileTime = 2650467743999999999;
+    internal string DisabledTime => Entry.State == StartupState.Disabled && Entry.ChangedFileTime is > 0 and <= LastFileTime
         ? DateTime.FromFileTimeUtc((long)Entry.ChangedFileTime).ToLocalTime().ToString("g", Loc.Culture) : "";
     /// <summary>
     /// Run, Run32 and Startup folder items switch through StartupApproved like Windows, scheduled tasks through Task Scheduler and
@@ -251,6 +253,7 @@ public sealed partial class MainWindow
     private readonly Grid startupDetail = new() { RowSpacing = 12, Padding = new Thickness(16), Visibility = Visibility.Collapsed };
     private readonly Dictionary<string, string> startupPublishers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Task<ImageSource?>> startupIcons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<ProcessKey, string?> startupImagePaths = [];
     private List<StartupRow> startupRows = [];
     private int startupGeneration;
     private bool startupLoaded;
@@ -262,6 +265,7 @@ public sealed partial class MainWindow
     private readonly Dictionary<int, Button> startupHeaders = [];
     private readonly Grid startupHeader = new() { Padding = new Thickness(12, 0, 12, 0), ColumnSpacing = 12 }, startupBody = new() { ColumnSpacing = 12 };
     private Border? startupDetailCard;
+    private readonly Grid startupTable = new();
 
     private static string StartupHeading(int id) => id switch {
         0 => Loc.T("Název"), 1 => Loc.T("Vydavatel"), 2 => Loc.T("Stav"), 3 => Loc.T("Dopad"), 4 => Loc.T("Typ spouštění"), 5 => Loc.T("CPU při spuštění"),
@@ -291,6 +295,7 @@ public sealed partial class MainWindow
     {
         if (startupDetailCard is null) return;
         double table = 12 + 24 + 12 * (startupColumns.Count - 1) + startupColumns.Sum(id => StartupWidths[id].IsStar ? 140 : StartupWidths[id].Value);
+        startupTable.MinWidth = table - 12;
         double detail = Math.Min(360, startupBody.ActualWidth - table);
         bool wide = detail >= 300;
         startupBody.ColumnDefinitions[1].Width = new GridLength(wide ? detail : 0); startupBody.ColumnSpacing = wide ? 12 : 0;
@@ -319,7 +324,7 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(startupReload, Loc.T("Znovu načíst položky po spuštění"));
         Grid.SetColumn(commands, 1); toolbar.Children.Add(commands); startupPage.Children.Add(toolbar);
 
-        var table = new Grid(); table.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) }); table.RowDefinitions.Add(new RowDefinition());
+        var table = startupTable; table.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) }); table.RowDefinitions.Add(new RowDefinition());
         startupHeader.BorderBrush = Display.Brush(0x2c363d); startupHeader.BorderThickness = new Thickness(0, 0, 0, 1);
         startupHeader.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         for (int i = 0; i < StartupWidths.Length; ++i) {
@@ -380,7 +385,9 @@ public sealed partial class MainWindow
 
         var body = startupBody;
         body.ColumnDefinitions.Add(new ColumnDefinition()); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
-        body.Children.Add(Card(table));
+        // With many optional columns the table is wider than its card; it then scrolls sideways instead of losing the last columns.
+        body.Children.Add(Card(new ScrollViewer { Content = table, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollMode = ScrollMode.Disabled }));
         startupDetailCard = Card(startupDetail); Grid.SetColumn(startupDetailCard, 1); body.Children.Add(startupDetailCard);
         body.SizeChanged += (_, _) => LayoutStartupBody();
         Grid.SetRow(body, 1); startupPage.Children.Add(body);
@@ -439,8 +446,16 @@ public sealed partial class MainWindow
         if (row.Entry.Target.Length == 0) return [];
         string file = Path.GetFileName(row.Entry.Target);
         return model.Processes.Where(process => !process.Ended && string.Equals(process.Name, file, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(ProcessIcons.ImagePath(process.Key), row.Entry.Target, StringComparison.OrdinalIgnoreCase))
+                && string.Equals(StartupImagePath(process.Key), row.Entry.Target, StringComparison.OrdinalIgnoreCase))
             .Select(process => process.Key.Pid).Order().ToArray();
+    }
+
+    /// <summary>The key holds the process generation, so a path read once stays right; the running column asks every second.</summary>
+    private string? StartupImagePath(ProcessKey key)
+    {
+        if (startupImagePaths.TryGetValue(key, out string? path)) return path;
+        if (startupImagePaths.Count >= 4096) startupImagePaths.Clear();
+        return startupImagePaths[key] = ProcessIcons.ImagePath(key);
     }
 
     private StartupRow? SelectedStartup() => (startupList.SelectedItem as ListViewItem)?.Tag as StartupRow;
@@ -599,7 +614,8 @@ public sealed partial class MainWindow
         string path = row.Entry.Target;
         if (!LocalFile(path) || !File.Exists(path)) return;
         if (!startupIcons.TryGetValue(path, out var task)) startupIcons[path] = task = LoadFileIconAsync(path);
-        if (await task is { } source) image.Source = source;
+        // The detail shows one item at a time, and an earlier selection may still have been waiting in the queue.
+        if (await task is { } source) { if (image != startupDetailIcon || SelectedStartup() == row) image.Source = source; }
         // A failed load is not kept, so the next refresh asks again.
         else if (startupIcons.TryGetValue(path, out var kept) && kept == task) startupIcons.Remove(path);
     }

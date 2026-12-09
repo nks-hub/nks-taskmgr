@@ -210,7 +210,8 @@ internal static partial class ProcessFacts
         // shortcut: the fallback names the PID without opening it, so a reuse right after the snapshot is not detected; display only.
         string? path = ProcessIcons.ImagePath(key) ?? ImageNameById(key.Pid);
         string description = "", company = "", version = "";
-        if (path is not null) {
+        // Only a local file is opened: the image of another account's process can sit on a share, and reading it would sign in there.
+        if (path is not null && MainWindow.LocalFile(path)) {
             try {
                 var info = FileVersionInfo.GetVersionInfo(path);
                 description = info.FileDescription?.Trim() ?? ""; company = info.CompanyName?.Trim() ?? ""; version = info.ProductVersion?.Trim() ?? info.FileVersion?.Trim() ?? "";
@@ -390,10 +391,11 @@ internal static partial class ProcessFacts
 /// </summary>
 internal static class ProcessQueries
 {
-    internal readonly record struct GuiObjects(uint Gdi, uint User);
+    /// <summary><paramref name="Available"/> is false for a process that was read and gave no counts, as opposed to one not read yet.</summary>
+    internal readonly record struct GuiObjects(uint Gdi, uint User, bool Available = true);
     private const long GuiRefreshMs = 5000;
     private static readonly ConcurrentDictionary<ProcessKey, ProcessFacts.Facts> facts = new();
-    private static readonly ConcurrentDictionary<ProcessKey, GuiObjects?> gui = new();
+    private static readonly ConcurrentDictionary<ProcessKey, GuiObjects> gui = new();
     private static bool factsWanted, guiWanted;
     private static int running;
     private static long guiReadAt;
@@ -421,7 +423,7 @@ internal static class ProcessQueries
         _ = Task.Run(() => {
             try {
                 foreach (var key in missing) facts[key] = Read(key);
-                foreach (var key in counted) gui[key] = ProcessFacts.ReadGuiObjects(key);
+                foreach (var key in counted) gui[key] = ProcessFacts.ReadGuiObjects(key) ?? new(0, 0, false);
             } finally { Volatile.Write(ref running, 0); }
         });
     }
@@ -429,7 +431,8 @@ internal static class ProcessQueries
     private static ProcessFacts.Facts Read(ProcessKey key)
     {
         // A failed read is kept as unavailable, so the next pass does not retry it every second.
-        try { return ProcessFacts.Read(key); }
+        // The command line is the process's own text; tabs and line ends in it would forge cells in a copied row.
+        try { var read = ProcessFacts.Read(key); return read with { CommandLine = GlobalObjectSearchText.Flat(read.CommandLine, 2048) }; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or Win32Exception) { return new(null, "", "", "", "", ""); }
     }
 

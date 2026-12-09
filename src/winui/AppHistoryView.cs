@@ -17,7 +17,8 @@ internal static class AppHistoryReset
     internal static DateTime? Read()
     {
         try {
-            return File.Exists(path) && long.TryParse(File.ReadAllText(path).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long ticks)
+            // The file sits in a folder any program of the user can write, so its size is checked before it is read.
+            return new FileInfo(path) is { Exists: true, Length: <= 32 } && long.TryParse(File.ReadAllText(path).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long ticks)
                 && ticks <= DateTime.MaxValue.Ticks ? new DateTime(ticks, DateTimeKind.Utc) : null;
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
@@ -33,6 +34,8 @@ public sealed partial class MainWindow
     private readonly ListView appHistoryList = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0), BorderThickness = new Thickness(0) };
     private readonly TextBlock appHistorySince = Label("", 11, 0x95a4ad), appHistoryStatus = Label("", 11, 0x95a4ad), appHistoryEmpty = Label("", 12, 0x95a4ad);
     private readonly List<Button> appHistoryHeaders = [];
+    // Held for the window's lifetime: the compiled bindings of the row template live in this object.
+    private readonly AppHistoryTemplates appHistoryTemplates = new();
     private AppHistoryRow[] appHistoryRows = [];
     private Task? appHistoryLoad;
     private int appHistorySortColumn = 1;
@@ -70,7 +73,7 @@ public sealed partial class MainWindow
             Loc.T("Odeslaná a přijatá data, která zaznamenal Windows (SRUM)."), Loc.T("Data přes připojení, která Windows vede jako měřená.")];
         for (int i = 0; i < AppHistoryColumns.Length; ++i) {
             int column = i;
-            var button = Button(""); button.BorderThickness = new Thickness(0); button.Padding = new Thickness(0); button.Background = null; button.FontSize = 11;
+            var button = Button(""); button.BorderThickness = new Thickness(0); button.Padding = new Thickness(0); button.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent); button.FontSize = 11;
             button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = i == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             button.Click += (_, _) => SortAppHistory(column);
             if (tips[i].Length > 0) ToolTipService.SetToolTip(button, tips[i]);
@@ -82,7 +85,7 @@ public sealed partial class MainWindow
         var style = new Style { TargetType = typeof(ListViewItem) };
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0))); style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 34d));
         style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)); appHistoryList.ItemContainerStyle = style;
-        appHistoryList.ItemTemplate = (DataTemplate)new AppHistoryTemplates()["AppHistoryRow"];
+        appHistoryList.ItemTemplate = (DataTemplate)appHistoryTemplates["AppHistoryRow"];
         AutomationProperties.SetName(appHistoryList, Loc.T("Historie aplikací"));
         AutomationProperties.SetAutomationId(appHistoryList, "apphistory-list");
         Grid.SetRow(appHistoryList, 1); table.Children.Add(appHistoryList);

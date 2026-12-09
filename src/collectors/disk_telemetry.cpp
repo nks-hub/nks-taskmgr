@@ -215,6 +215,8 @@ std::wstring volumeOf(const wchar_t* path)
 BOOL CALLBACK pageFileVolume(void* context, PENUM_PAGE_FILE_INFORMATION, LPCWSTR file)
 {
     auto& layout = *static_cast<VolumeLayout*>(context);
+    // Some Windows versions report the NT form; GetVolumePathNameW would answer it with the current drive.
+    if (file && !wcsncmp(file, L"\\??\\", 4)) file += 4;
     auto volume = volumeOf(file);
     if (volume.empty()) layout.pageFilesValid = false;
     else layout.pageFileVolumes.push_back(std::move(volume));

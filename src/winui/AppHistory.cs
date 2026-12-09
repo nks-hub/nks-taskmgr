@@ -82,11 +82,18 @@ internal static unsafe partial class AppHistory
     private static void Accumulate(uint table, RecordSet* set, Dictionary<string, AppUsage>[] apps)
     {
         if (set is null || set->Records is null) return;
+        // The layout comes from one Windows build and is not documented: nothing is read through a pointer before the memory behind
+        // it is known to be readable and the counts look like records, so another layout ends as an error instead of a crash.
+        var memory = new ReadableMemory();
+        if (set->Count > MaximumRecords || !memory.Covers(set->Records, (nuint)set->Count * (nuint)sizeof(Record))) throw new Win32Exception(ErrorInvalidData);
         for (uint i = 0; i < set->Count; ++i) {
             var record = set->Records + i;
+            if (record->IdType is < 0 or > 4 || record->FieldCount > MaximumFields) throw new Win32Exception(ErrorInvalidData);
             // srumapi stores a name string only for these identity types.
             if (record->IdType is not (0 or 1 or 2 or 4) || record->Name is null || record->Fields is null) continue;
-            var name = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(record->Name);
+            int length = memory.TextLength(record->Name, MaximumName);
+            if (length < 0 || !memory.Covers(record->Fields, (nuint)record->FieldCount * (nuint)sizeof(Field))) throw new Win32Exception(ErrorInvalidData);
+            var name = new ReadOnlySpan<char>(record->Name, length);
             var lookup = apps[record->IdType].GetAlternateLookup<ReadOnlySpan<char>>();
             if (!lookup.TryGetValue(name, out var app)) apps[record->IdType].Add(name.ToString(), app = new AppUsage(name.ToString(), record->IdType));
             ulong sent = 0, received = 0; bool metered = false;
@@ -105,9 +112,47 @@ internal static unsafe partial class AppHistory
         }
     }
 
+    private const int ErrorInvalidData = 13, MaximumFields = 256, MaximumName = 32768;
+    private const uint MaximumRecords = 16_000_000;
+
+    /// <summary>Answers whether addresses are committed, readable memory; keeps the last region, since the records sit together.</summary>
+    private struct ReadableMemory
+    {
+        private nuint start, end;
+
+        internal bool Covers(void* address, nuint size)
+        {
+            nuint from = (nuint)address, to = from + size;
+            if (address is null || to < from) return false;
+            while (from < to) {
+                if (from < start || from >= end) {
+                    MemoryBasicInformation info;
+                    if (VirtualQuery((void*)from, &info, (nuint)sizeof(MemoryBasicInformation)) == 0 || info.State != MemCommit
+                        || (info.Protect & (PageNoAccess | PageGuard)) != 0 || info.Protect == 0) return false;
+                    start = info.BaseAddress; end = info.BaseAddress + info.RegionSize;
+                }
+                from = end;
+            }
+            return true;
+        }
+
+        /// <summary>Characters before the terminating zero, or -1 when the text is not readable or longer than <paramref name="maximum"/>.</summary>
+        internal int TextLength(char* text, int maximum)
+        {
+            for (int length = 0; length <= maximum; ++length) {
+                if (!Covers(text + length, sizeof(char))) return -1;
+                if (text[length] == 0) return length;
+            }
+            return -1;
+        }
+    }
+
     internal static void Check()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        var probe = new ReadableMemory(); char* held = stackalloc char[4]; held[0] = 'a'; held[1] = 'b'; held[2] = ' ';
+        Require(probe.Covers(held, 8) && probe.TextLength(held, 8) == 2 && probe.TextLength(held, 1) == -1 && !probe.Covers(null, 1) && !probe.Covers((void*)16, 8)
+            && !probe.Covers((void*)nuint.MaxValue, 8) && probe.TextLength((char*)16, 8) == -1, "Unreadable memory passed the history record check.");
         var now = new DateTime(2026, 12, 9, 10, 0, 0, DateTimeKind.Utc);
         Require(PeriodStart(now, null) == now - Period && PeriodStart(now, now.AddDays(-2)) == now.AddDays(-2)
             && PeriodStart(now, now.AddDays(-40)) == now - Period && PeriodStart(now, now.AddMinutes(5)) == now - Period,
@@ -183,6 +228,15 @@ internal static unsafe partial class AppHistory
     [LibraryImport("srumapi.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial void SruFreeRecordSet(RecordSet* set);
 
+    private const uint MemCommit = 0x1000, PageNoAccess = 0x01, PageGuard = 0x100;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryBasicInformation
+    {
+        public nuint BaseAddress, AllocationBase; public uint AllocationProtect; public ushort PartitionId; public nuint RegionSize; public uint State, Protect, Type;
+    }
+
+    [LibraryImport("kernel32.dll")] private static partial nuint VirtualQuery(void* address, MemoryBasicInformation* info, nuint length);
     [LibraryImport("ole32.dll")] private static partial int CoInitializeEx(nint reserved, uint model);
     [LibraryImport("ole32.dll")] private static partial void CoUninitialize();
     [LibraryImport("kernel32.dll")] private static partial uint GetActiveProcessorCount(ushort group);

@@ -146,9 +146,9 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         if (id == 11) return Ended ? Loc.T("Ukončeno") : Stale ? Loc.T("Zastaralé") : ExtraKnown ? Display.Number(Extra.PrivateWorkingSetBytes / 1048576d, " MiB") : "—";
         if (Ended) return "";
         if (id == 12) return CpuTimeText(CpuTime100ns);
-        if (id == 13) return Created100ns is > 0 and <= long.MaxValue ? Display.Timestamp(DateTime.FromFileTimeUtc((long)Created100ns).ToLocalTime()) : "—";
+        if (id == 13) return Created100ns is > 0 and <= 2650467743999999999 ? Display.Timestamp(DateTime.FromFileTimeUtc((long)Created100ns).ToLocalTime()) : "—";
         if (id >= ProcessColumns.FirstQueried) {
-            if (id >= 30) return GuiObjects is not { } gui ? (Queried is null ? "" : "—") : (id == 30 ? gui.Gdi : gui.User).ToString("N0", Loc.Culture);
+            if (id >= 30) return GuiObjects is not { } gui ? "" : !gui.Available ? "—" : (id == 30 ? gui.Gdi : gui.User).ToString("N0", Loc.Culture);
             if (Queried is not { } facts) return "";
             string text = id switch {
                 23 => facts.User[(facts.User.LastIndexOf('\\') + 1)..], 24 => facts.CommandLine, 25 => facts.Path ?? "",
@@ -180,7 +180,7 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     /// <summary>Numeric sort key of a column from <see cref="ProcessColumns.FirstExtra"/> on; unknown values sort below every known one.</summary>
     internal double ExtraSortValue(int id) => id switch {
         12 => CpuTime100ns, 13 => Created100ns,
-        30 => GuiObjects?.Gdi ?? -1d, 31 => GuiObjects?.User ?? -1d,
+        30 => GuiObjects is { Available: true } gdi ? gdi.Gdi : -1d, 31 => GuiObjects is { Available: true } user ? user.User : -1d,
         _ when !ExtraKnown => -1,
         11 => Extra.PrivateWorkingSetBytes, 14 => Extra.SessionId, 15 => Extra.PeakWorkingSetBytes, 16 => Extra.PageFaults,
         17 => Extra.PagedPoolBytes, 18 => Extra.NonpagedPoolBytes, 19 => Extra.BasePriority, 20 => Extra.ReadOperations,

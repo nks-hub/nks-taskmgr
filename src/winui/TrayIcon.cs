@@ -67,7 +67,7 @@ internal static unsafe partial class TrayIcon
     {
         if (!Shown) return;
         lock (gate) {
-            var data = Data(0);
+            var data = Data(0, "");
             if (added) Shell_NotifyIcon(NimDelete, &data);
             added = false;
             if (cpuIcon != 0) { DestroyIcon(cpuIcon); cpuIcon = 0; }
@@ -110,7 +110,7 @@ internal static unsafe partial class TrayIcon
                 if (percent < 0 || created != 0) { previous = cpuIcon; cpuIcon = created; cpuDrawn = wanted; flags |= NifIcon; }
             }
             if (flags == 0) return;
-            var data = Data(flags);
+            var data = Data(flags, text);
             // A shell that timed out gets everything again with the next update.
             if (Shell_NotifyIcon(NimModify, &data)) tipSent = text;
             else { tipSent = ""; cpuDrawn = (-1, false, 0); }
@@ -122,8 +122,9 @@ internal static unsafe partial class TrayIcon
     private static bool Add()
     {
         lock (gate) {
-            var data = Data(NifMessage | NifIcon | NifTip | NifShowTip);
-            if (!Shell_NotifyIcon(NimAdd, &data)) return false;
+            var data = Data(NifMessage | NifIcon | NifTip | NifShowTip, tip);
+            // TaskbarCreated also arrives when the icon survived (a scale change); adding it again fails, so it is updated instead.
+            if (!Shell_NotifyIcon(NimAdd, &data) && !Shell_NotifyIcon(NimModify, &data)) return false;
             tipSent = tip;
             data.Version = 4;
             Shell_NotifyIcon(NimSetVersion, &data);
@@ -131,10 +132,10 @@ internal static unsafe partial class TrayIcon
         }
     }
 
-    private static NotifyIconData Data(uint flags)
+    private static NotifyIconData Data(uint flags, string text)
     {
         var data = new NotifyIconData { Size = (uint)sizeof(NotifyIconData), Window = window, Id = 1, Flags = flags, Callback = CallbackMessage, Icon = cpuIcon != 0 ? cpuIcon : appIcon };
-        tip.AsSpan(0, Math.Min(tip.Length, 127)).CopyTo(new Span<char>(data.Tip, 128));
+        text.AsSpan(0, Math.Min(text.Length, 127)).CopyTo(new Span<char>(data.Tip, 128));
         return data;
     }
 
