@@ -68,8 +68,9 @@ public sealed partial class MainWindow
                 if (mode == ProcessMode.Tree) model.Toggle(rows[121]);
                 processQuery = text; ShowView(DesktopView.Processes); RefreshProcesses();
                 await SetNavigationQueryAsync(text);
-                SelectNavigationRows(rows[5], rows[8]);
-                await ScrollNavigationAsync(model.VisibleProcesses[70], 20);
+                SelectNavigationRows(rows[5], rows[8], "process view " + mode);
+                NavigationRequire(model.VisibleProcesses.Count > 70, "The process table has too few rows to scroll: " + DescribeProcessTable(rows[5], rows[8]));
+                await ScrollNavigationAsync(model.VisibleProcesses[70], "process view " + mode, 20);
                 var processes = CaptureProcessNavigation();
                 NavigationRequire(processes.VerticalOffset > 0 && processes.Anchor is not null && processes.Anchor != processes.Primary,
                     "Process navigation did not capture a distinct visible scroll anchor: " + Describe(processes));
@@ -165,12 +166,18 @@ public sealed partial class MainWindow
         });
     }
 
-    private void SelectNavigationRows(ProcessRow primary, ProcessRow secondary)
+    private void SelectNavigationRows(ProcessRow primary, ProcessRow secondary, string stage)
     {
+        model.SetHeld(false);
+        NavigationRequire(slotsByRow.ContainsKey(primary), $"Navigation fixture row {primary.Key.Pid} is not in the production table ({stage}): " + DescribeProcessTable(primary, secondary));
         SelectProcess(primary, false);
-        NavigationRequire(slotsByRow.TryGetValue(secondary, out var slot), "Navigation fixture row is not in the production table.");
+        NavigationRequire(slotsByRow.TryGetValue(secondary, out var slot), $"Navigation fixture row {secondary.Key.Pid} is not in the production table ({stage}): " + DescribeProcessTable(primary, secondary));
         processList.SelectedItems.Add(slot!);
     }
+
+    /// <summary>Which view and mode are active, what the process table holds (count, first PIDs) and where the wanted fixture rows are.</summary>
+    private string DescribeProcessTable(params ProcessRow[] wanted) => FormattableString.Invariant(
+        $"view={view};mode={model.Mode};held={model.Held};query={model.ProcessQuery};sort={model.SortColumn}/{model.SortDescending};model={model.Processes.Count()};visible={model.VisibleProcesses.Count};slots={slotsByRow.Count};listBound={ReferenceEquals(processList.ItemsSource, processSlots)};page={processPage.Visibility};firstPids={string.Join(",", model.VisibleProcesses.Take(6).Select(row => row.Key.Pid))};wanted={string.Join(";", wanted.Select(row => $"{row.Key.Pid}:{row.Key.Generation}/current={model.IsCurrent(row)}/visible={model.VisibleProcesses.Contains(row)}/slot={slotsByRow.ContainsKey(row)}/ended={row.Ended}"))}");
 
     private async Task SetNavigationQueryAsync(string text)
     {
@@ -186,9 +193,9 @@ public sealed partial class MainWindow
             $"A normal user query did not reach the active view's model: wanted={text};model={model.ProcessQuery};view={processQuery};service={servicesModel?.Query}");
     }
 
-    private async Task ScrollNavigationAsync(ProcessRow row, double horizontal = 80)
+    private async Task ScrollNavigationAsync(ProcessRow row, string stage, double horizontal = 80)
     {
-        NavigationRequire(slotsByRow.TryGetValue(row, out var slot), "Navigation anchor is not in the production table.");
+        NavigationRequire(slotsByRow.TryGetValue(row, out var slot), $"Navigation anchor {row.Key.Pid} is not in the production table ({stage}): " + DescribeProcessTable(row));
         processList.ScrollIntoView(slot!, ScrollIntoViewAlignment.Leading);
         processList.UpdateLayout();
         processTable.HorizontalScroll.ChangeView(Math.Min(horizontal, processTable.HorizontalScroll.ScrollableWidth), null, null, true);

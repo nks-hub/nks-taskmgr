@@ -31,8 +31,8 @@ public sealed partial class MainWindow
             model.Toggle(branch); RefreshProcesses();
             var rows = model.VisibleProcesses.Where(row => model.IsCurrent(row) && HasNavigationIdentity(row)).ToArray();
             NavigationRequire(rows.Length > 8, "Hidden navigation has too few current rows for selection and scrolling.");
-            SelectNavigationRows(rows[2], rows[5]);
-            await ScrollNavigationAsync(rows[rows.Length / 2], 0);
+            SelectNavigationRows(rows[2], rows[5], "hidden process view");
+            await ScrollNavigationAsync(rows[rows.Length / 2], "hidden process view", 0);
             var expected = CaptureProcessNavigation();
             var scroll = Descendant<ScrollViewer>(processList);
             NavigationRequire(expected.Primary == rows[2].Key && expected.Selection.Length == 2

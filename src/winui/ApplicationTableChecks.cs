@@ -56,7 +56,8 @@ public sealed partial class MainWindow
 
             // Selecting a member line selects its application and process, and the selection survives a re-sort.
             ToggleAppGroup(appGroupItems[gamma.Key]); await NavigationRenderedAsync();
-            var line = appProcessItems[gammaOne.Key];
+            var line = appProcessItems.GetValueOrDefault(gammaOne.Key);
+            TableRequire(line is not null && appItems.Contains(line), "The expanded Gamma group does not list its member: " + DescribeTable());
             appsList.SelectedItem = line; RefreshProcesses(); await NavigationRenderedAsync();
             TableRequire(model.Applications.Selected?.Key == gamma.Key && SelectedProcess?.Key == gammaOne.Key && ReferenceEquals(appsList.SelectedItem, line),
                 $"Selecting a member line did not select its application and process: group={model.Applications.Selected?.Key.Pid};process={SelectedProcess?.Key.Pid};selected={(appsList.SelectedItem as GroupLine)?.Title}");
