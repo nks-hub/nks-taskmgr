@@ -269,3 +269,21 @@ Nad názvem je součet čtení všech disků.	Nad nazwą jest suma odczytów wsz
 Nad názvem je součet zápisu všech disků.	Nad nazwą jest suma zapisów wszystkich dysków.
 Nad názvem je příjem a odesílání nejvytíženějšího připojeného adaptéru.	Nad nazwą jest odbiór i wysyłanie najbardziej obciążonej podłączonej karty.
 Nad názvem je vytížení nejvytíženějšího grafického adaptéru.	Nad nazwą jest obciążenie najbardziej obciążonej karty graficznej.
+Připojit…	Połącz…
+Přepnout uživatelský účet…	Przełącz konto użytkownika…
+{0}: relace se mezitím změnila nebo skončila, akce nebyla provedena.	{0}: sesja w międzyczasie zmieniła się lub zakończyła, akcja nie została wykonana.
+{0}: hotovo.	{0}: gotowe.
+{0}: přeskočeno, pro stav {1} akce neplatí.	{0}: pominięto, akcja nie dotyczy stanu {1}.
+Zadejte heslo vybraného uživatele:	Wprowadź hasło wybranego użytkownika:
+Tato obrazovka nebo okno vzdálené plochy přejde do relace tohoto uživatele a vaše relace se odpojí. Vaše programy dál poběží.	Ten ekran lub okno pulpitu zdalnego przełączy się na sesję tego użytkownika, a Twoja sesja zostanie rozłączona. Twoje programy będą nadal działać.
+Připojit k relaci uživatele	Połącz z sesją użytkownika
+Připojit	Połącz
+Přepnout uživatelský účet?	Przełączyć konto użytkownika?
+Přepnout uživatele	Przełącz użytkownika
+Příjemci:	Odbiorcy:
+Přeskočí se, pro jejich stav akce neplatí: {0}	Zostaną pominięte, akcja nie dotyczy ich stanu: {0}
+Tato relace se odpojí a Windows zobrazí přihlašovací obrazovku, kde zvolíte účet. Vaše programy včetně NKS Task Manageru dál poběží a po novém přihlášení k tomuto účtu se k nim vrátíte.	Ta sesja zostanie rozłączona, a Windows wyświetli ekran logowania, na którym wybierzesz konto. Twoje programy, w tym NKS Task Manager, będą nadal działać i wrócisz do nich po ponownym zalogowaniu się na to konto.
+Zvolte tam účet {0}.	Wybierz tam konto {0}.
+Toto připojení ke vzdálené ploše se ukončí a relace zůstane spuštěná ve stavu Odpojeno. Přihlašovací obrazovka se v okně vzdálené plochy neukáže, jiný účet zvolíte při novém připojení. Vaše programy dál poběží.	To połączenie pulpitu zdalnego zostanie zakończone, a sesja będzie nadal działać w stanie Rozłączony. Ekran logowania nie pojawi się w oknie pulpitu zdalnego; inne konto wybierzesz przy następnym połączeniu. Twoje programy będą nadal działać.
+K relaci uživatele {0} (id relace={1}) se nepodařilo připojit.	Nie można połączyć z sesją użytkownika {0} (identyfikator sesji={1}).
+Uživatelský účet se nepodařilo přepnout.	Nie można przełączyć konta użytkownika.

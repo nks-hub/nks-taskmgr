@@ -269,3 +269,21 @@ Nad názvem je součet čtení všech disků.	The sum of reads of all disks is a
 Nad názvem je součet zápisu všech disků.	The sum of writes of all disks is above the name.
 Nad názvem je příjem a odesílání nejvytíženějšího připojeného adaptéru.	Receive plus send of the busiest connected adapter is above the name.
 Nad názvem je vytížení nejvytíženějšího grafického adaptéru.	The load of the busiest graphics adapter is above the name.
+Připojit…	Connect…
+Přepnout uživatelský účet…	Switch user account…
+{0}: relace se mezitím změnila nebo skončila, akce nebyla provedena.	{0}: the session changed or ended in the meantime, the action was not performed.
+{0}: hotovo.	{0}: done.
+{0}: přeskočeno, pro stav {1} akce neplatí.	{0}: skipped, the action does not apply to the state {1}.
+Zadejte heslo vybraného uživatele:	Enter the password of the selected user:
+Tato obrazovka nebo okno vzdálené plochy přejde do relace tohoto uživatele a vaše relace se odpojí. Vaše programy dál poběží.	This screen or Remote Desktop window switches to this user's session and your session is disconnected. Your programs keep running.
+Připojit k relaci uživatele	Connect to the user's session
+Připojit	Connect
+Přepnout uživatelský účet?	Switch user account?
+Přepnout uživatele	Switch user
+Příjemci:	Recipients:
+Přeskočí se, pro jejich stav akce neplatí: {0}	Will be skipped, the action does not apply to their state: {0}
+Tato relace se odpojí a Windows zobrazí přihlašovací obrazovku, kde zvolíte účet. Vaše programy včetně NKS Task Manageru dál poběží a po novém přihlášení k tomuto účtu se k nim vrátíte.	This session is disconnected and Windows shows the sign-in screen, where you choose an account. Your programs, NKS Task Manager included, keep running, and you return to them when you sign in to this account again.
+Zvolte tam účet {0}.	Choose the account {0} there.
+Toto připojení ke vzdálené ploše se ukončí a relace zůstane spuštěná ve stavu Odpojeno. Přihlašovací obrazovka se v okně vzdálené plochy neukáže, jiný účet zvolíte při novém připojení. Vaše programy dál poběží.	This Remote Desktop connection ends and the session keeps running as Disconnected. The sign-in screen does not appear in the Remote Desktop window; you choose another account when you connect again. Your programs keep running.
+K relaci uživatele {0} (id relace={1}) se nepodařilo připojit.	Unable to connect to the session of user {0} (session id={1}).
+Uživatelský účet se nepodařilo přepnout.	Unable to switch the user account.
