@@ -54,8 +54,17 @@ public sealed partial class MainWindow
         list.ContainerContentChanging += (_, args) => {
             if (args.InRecycleQueue || args.Item is not GroupLine line) return;
             AutomationProperties.SetName(args.ItemContainer, line.Accessible); line.Container = args.ItemContainer as ListViewItem;
+            if (args.ItemContainer.ContentTemplateRoot is Grid { Children.Count: GroupValueCells + 2 } grid) {
+                var cells = new TextBlock[GroupValueCells];
+                for (int i = 0; i < cells.Length; ++i) { if (grid.Children[2 + i] is TextBlock cell) cells[i] = cell; else return; }
+                line.SetValueCells(cells);
+            }
         };
+        Appearance.Changed += () => { foreach (var line in items) line.MuteValues(true); };
     }
+
+    // CPU, memory, I/O, network and GPU: the cells after the name and the state in the row template.
+    private const int GroupValueCells = 5;
 
     /// <summary>Received and sent totals of the measured rows as a tooltip line; empty when no row has a network measurement.</summary>
     internal static string NetworkTip(IEnumerable<ProcessRow> rows)

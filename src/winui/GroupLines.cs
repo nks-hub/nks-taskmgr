@@ -60,6 +60,29 @@ public sealed partial class GroupLine : INotifyPropertyChanged
     internal string Accessible { get; private set; } = "";
     /// <summary>The list container currently showing this line; its screen reader name follows state changes.</summary>
     internal ListViewItem? Container { get; set; }
+    // The CPU, memory, I/O, network and GPU cells of that container, and one bit per cell that shows zero or no value.
+    private TextBlock[]? valueCells;
+    private int quiet;
+
+    /// <summary>Takes the value cells of the container that now shows this line and colours all of them.</summary>
+    internal void SetValueCells(TextBlock[] cells) { valueCells = cells; MuteValues(true); }
+
+    /// <summary>
+    /// Draws zero and missing values muted. A colour is written only for a cell whose state flipped, or for every cell with <paramref name="all"/>
+    /// (a recycled container, a high contrast switch); a container that already shows another line is left alone.
+    /// </summary>
+    internal void MuteValues(bool all = false)
+    {
+        int wanted = QuietBits(Appearance.IsHighContrast, Cpu, Memory, Disk, Network, Gpu);
+        if (!all && wanted == quiet) return;
+        int changed = all ? 31 : wanted ^ quiet; quiet = wanted;
+        if (valueCells is not { } cells || Container is not { } item || !ReferenceEquals(item.Content, this)) return;
+        for (int i = 0; i < cells.Length; ++i) if ((changed >> i & 1) != 0) QuietValue.Apply(cells[i], (wanted >> i & 1) != 0);
+    }
+
+    /// <summary>One bit per value text that reads as zero or is missing; none in high contrast.</summary>
+    internal static int QuietBits(bool contrast, string cpu, string memory, string disk, string network, string gpu) => contrast ? 0
+        : (QuietValue.Is(cpu) ? 1 : 0) | (QuietValue.Is(memory) ? 2 : 0) | (QuietValue.Is(disk) ? 4 : 0) | (QuietValue.Is(network) ? 8 : 0) | (QuietValue.Is(gpu) ? 16 : 0);
     internal string SortName { get; private set; } = "";
     internal double CpuValue { get; private set; }
     internal double MemoryValue { get; private set; }
@@ -86,6 +109,7 @@ public sealed partial class GroupLine : INotifyPropertyChanged
         Update(Disk, disk, value => Disk = value, nameof(Disk));
         Update(Network, network, value => Network = value, nameof(Network));
         Update(Tip, tip, value => Tip = value, nameof(Tip));
+        MuteValues();
         if (Accessible == accessible) return;
         Accessible = accessible;
         if (Container is { } item && ReferenceEquals(item.Content, this)) AutomationProperties.SetName(item, accessible);
@@ -96,7 +120,7 @@ public sealed partial class GroupLine : INotifyPropertyChanged
         SortName = name; CpuValue = cpu; MemoryValue = memory; DiskValue = disk; NetworkValue = network;
     }
 
-    internal void SetGpu(string text, double value) { Update(Gpu, text, written => Gpu = written, nameof(Gpu)); GpuValue = value; }
+    internal void SetGpu(string text, double value) { Update(Gpu, text, written => Gpu = written, nameof(Gpu)); GpuValue = value; MuteValues(); }
 
     // Writing only changed texts keeps the per-second refresh from re-laying out unchanged cells.
     private void Update(string current, string value, Action<string> assign, string property)

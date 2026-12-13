@@ -44,6 +44,77 @@ internal static class ProcessHeat
     internal static string Share(double value, double total) => Display.Number(value / PercentOf(total), " %");
 }
 
+/// <summary>Zero and missing values of the tables are drawn in the secondary text colour, so the rows that do something stand out.</summary>
+internal static class QuietValue
+{
+    /// <summary>The secondary text of the palette; in high contrast nothing is muted, see <see cref="Apply"/>.</summary>
+    internal static Microsoft.UI.Xaml.Media.SolidColorBrush Brush => Display.Brush(0x95a4ad);
+
+    /// <summary>
+    /// True for the dash of a missing value and for a number that reads as zero in any display format:
+    /// "0", "0,0 %", "0.0 MiB/s", "≥ 0,0 %", "0 B", "0:00:00". State texts and empty cells are not quiet.
+    /// </summary>
+    internal static bool Is(string text)
+    {
+        if (text.Length == 0) return false;
+        if (text == "—") return true;
+        int i = text.StartsWith("≥ ", StringComparison.Ordinal) ? 2 : 0;
+        bool zero = false;
+        for (; i < text.Length; ++i) {
+            char c = text[i];
+            if (c == '0') zero = true;
+            else if (c is >= '1' and <= '9') return false;
+            // Decimal, group and time separators of the supported languages; anything else starts the unit.
+            else if (c is not (',' or '.' or ':' or ' ' or '\u00a0' or '\u202f' or '\'' or '’')) break;
+        }
+        if (!zero) return false;
+        for (; i < text.Length; ++i) if (char.IsAsciiDigit(text[i])) return false;
+        return true;
+    }
+
+    /// <summary>Mutes or restores a value cell; restoring clears the local colour, so a selected row keeps the colour its container gives it.</summary>
+    internal static void Apply(TextBlock cell, bool quiet)
+    {
+        if (quiet && !Appearance.IsHighContrast) cell.Foreground = Brush; else cell.ClearValue(TextBlock.ForegroundProperty);
+    }
+
+    /// <summary>WCAG contrast ratio of two opaque sRGB colours given as 0xRRGGBB.</summary>
+    internal static double Contrast(uint first, uint second)
+    {
+        static double Luminance(uint color)
+        {
+            static double Channel(uint value) { double c = value / 255d; return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4); }
+            return 0.2126 * Channel(color >> 16 & 0xff) + 0.7152 * Channel(color >> 8 & 0xff) + 0.0722 * Channel(color & 0xff);
+        }
+        double a = Luminance(first), b = Luminance(second);
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
+
+    internal static void Check()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        // Czech, Slovak, Polish and German write a decimal comma, English a point.
+        foreach (string text in new[] { "—", "0", "0 %", "0,0 %", "0.0 %", "0,0 MiB/s", "0.0 MiB/s", "0,00 GiB", "0 B", "0 MiB", "≥ 0,0 %", "≥ 0.0 Mb/s", "0:00:00",
+                     Display.Number(0, " %"), Display.Number(0.04, " MiB/s"), Display.Number(0.4, " MiB", 0), Display.Bytes(0), 0.ToString("N0", Loc.Culture), ProcessRow.CpuTimeText(0) })
+            Require(Is(text), "A zero or missing value was not recognised: " + text);
+        foreach (string text in new[] { "", "0,1 %", "0.1 %", "10 %", "100", "1 024", "1,024", "≥ 0,1 %", "0:00:01", "10:00:00", "-", "GPU 0 - 3D", "x64", "0x10",
+                     Loc.T("Zastaralé"), Loc.T("Měření nedostupné"), Loc.T("První vzorek"), Display.Number(0.06, " %"), Display.Number(0.6, " MiB", 0), Display.Bytes(1),
+                     1.ToString("N0", Loc.Culture), ProcessRow.CpuTimeText(10_000_000) })
+            Require(!Is(text), "A value or a state text was taken for zero: " + text);
+        Require(ProcessColumns.IsQuantity(2) && ProcessColumns.IsQuantity(7) && ProcessColumns.IsQuantity(8) && ProcessColumns.IsQuantity(12) && ProcessColumns.IsQuantity(30)
+            && !ProcessColumns.IsQuantity(0) && !ProcessColumns.IsQuantity(1) && !ProcessColumns.IsQuantity(14) && !ProcessColumns.IsQuantity(19)
+            && !ProcessColumns.IsQuantity(24) && !ProcessColumns.IsQuantity(26) && !ProcessColumns.IsQuantity(32), "A name, identifier or text column was taken for a value column.");
+        Require(GroupLine.QuietBits(false, "0,0 %", "12 MiB", "0.0 MiB/s", "—", "") == (1 | 4 | 8) && GroupLine.QuietBits(false, "≥ 0,1 %", "0 MiB", "1,5 MiB/s", "0,2 Mb/s", "0 %") == (2 | 16)
+            && GroupLine.QuietBits(true, "0 %", "0 MiB", "—", "—", "—") == 0, "A grouped table line muted the wrong values or muted in high contrast.");
+        // Secondary text on the row background of the dark and the light palette must stay readable (WCAG AA for small text).
+        Require(Math.Abs(Contrast(0x000000, 0xffffff) - 21) < 0.01 && Contrast(0x95a4ad, 0x181b1e) >= 4.5 && Contrast(0x5e707d, 0xf5f7f9) >= 4.5,
+            "The muted value colour lost its contrast against the row background.");
+        static uint Rgb(Windows.UI.Color color) => (uint)(color.R << 16 | color.G << 8 | color.B);
+        Require(Appearance.IsHighContrast || Contrast(Rgb(ThemePalette.Color(0x95a4ad)), Rgb(ThemePalette.Color(0x171d21))) >= 4.5,
+            "The muted value colour of the current palette is too close to the row background.");
+    }
+}
+
 public sealed class ProcessColumns
 {
     /// <summary>Tints the resource cells by how heavy their value is.</summary>
@@ -72,6 +143,8 @@ public sealed class ProcessColumns
     internal static bool IsText(int id) => id is >= FirstQueried and <= 29 or FirstMeasured;
     /// <summary>The first column filled from the <see cref="ProcessGpu"/> reading and <see cref="ProcessEnergy"/>: GPU engine, GPU memory and the energy levels.</summary>
     internal const int FirstMeasured = 32;
+    /// <summary>Columns whose zero or missing value is drawn muted: all but the name, the identifiers (PID, session), the priority class and the text columns.</summary>
+    internal static bool IsQuantity(int id) => id is not (0 or 1 or 14 or 19) && !IsText(id);
     // Offered in the Sloupce menu; optional ones stay hidden by default so the default window keeps its width.
     private readonly List<ProcessColumn> columns = [
         new(0, Loc.T("Proces"), 220, 200), new(1, "PID", 66, 56), new(2, "CPU", 72, 64), new(11, Loc.T("Paměť"), 96, 80),

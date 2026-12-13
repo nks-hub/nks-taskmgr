@@ -214,6 +214,9 @@ public sealed partial class ProcessRowGrid : Grid
     private readonly byte[] heatSteps = new byte[HeatColumns.Length];
     private TextBlock? network, threads, handles, gpu;
     private TextBlock[] extra = [];
+    // Value cells by column id and one bit per column whose cell is drawn muted because it shows zero or no value.
+    private TextBlock?[] valueCells = [];
+    private ulong quietCells;
     /// <summary>Text of a value cell, whether it is a plain text or a tinted one.</summary>
     internal static string? CellText(UIElement cell) => (cell as TextBlock ?? (cell as Border)?.Child as TextBlock)?.Text;
     private ProcessSlot? slot;
@@ -273,7 +276,7 @@ public sealed partial class ProcessRowGrid : Grid
             row = nextRow;
             if (row is not null) row.PropertyChanged += RowChanged;
         }
-        UpdateNetwork();
+        UpdateNetwork(); MuteBound(null);
     }
     internal void NameSlotChanged() => BindNetwork();
     private void SlotChanged(object? sender, PropertyChangedEventArgs args)
@@ -284,8 +287,35 @@ public sealed partial class ProcessRowGrid : Grid
     {
         if (string.IsNullOrEmpty(args.PropertyName) || args.PropertyName is nameof(ProcessRow.TableNetworkText) or nameof(ProcessRow.Threads)
             or nameof(ProcessRow.Handles) or nameof(ProcessRow.GpuText) or ProcessRow.ExtraColumnsProperty) UpdateNetwork();
-        else UpdateHeat();
+        else { UpdateHeat(); MuteBound(args.PropertyName); }
+        if (string.IsNullOrEmpty(args.PropertyName)) MuteBound(null);
     }
+    /// <summary>Mutes the template's CPU, memory and I/O cells; with a property name only the cell bound to that property is looked at.</summary>
+    private void MuteBound(string? property)
+    {
+        if (network is null) return;
+        switch (property) {
+            case nameof(ProcessRow.TableCpuText): Mute(2, row?.TableCpuText); break;
+            case nameof(ProcessRow.TableWorkingText): Mute(3, row?.TableWorkingText); break;
+            case nameof(ProcessRow.TablePrivateText): Mute(4, row?.TablePrivateText); break;
+            case nameof(ProcessRow.TableReadText): Mute(5, row?.TableReadText); break;
+            case nameof(ProcessRow.TableWriteText): Mute(6, row?.TableWriteText); break;
+            case null:
+                Mute(2, row?.TableCpuText); Mute(3, row?.TableWorkingText); Mute(4, row?.TablePrivateText);
+                Mute(5, row?.TableReadText); Mute(6, row?.TableWriteText); break;
+        }
+    }
+    /// <summary>Draws a value cell muted while it shows zero or no value; the colour is written only when that state flips.</summary>
+    private void Mute(int id, string? text)
+    {
+        if (valueCells[id] is not { } cell) return;
+        bool muted = text is not null && !Appearance.IsHighContrast && QuietValue.Is(text);
+        ulong bit = 1UL << id;
+        if ((quietCells & bit) != 0 == muted) return;
+        quietCells ^= bit; QuietValue.Apply(cell, muted);
+    }
+    /// <summary>True when the cell of this column is currently drawn muted.</summary>
+    internal bool Muted(int id) => (quietCells & 1UL << id) != 0;
     // Eight comparisons per change; a brush from the shared set is assigned only when a cell moves to another step.
     private void UpdateHeat()
     {
@@ -303,12 +333,17 @@ public sealed partial class ProcessRowGrid : Grid
         UpdateHeat();
         string text = row?.TableNetworkText ?? "";
         if (network.Text != text) network.Text = text;
+        Mute(NetworkColumn, text);
         text = row?.ThreadsText ?? ""; if (threads!.Text != text) threads.Text = text;
+        Mute(8, text);
         text = row?.HandlesText ?? ""; if (handles!.Text != text) handles.Text = text;
+        Mute(9, text);
         text = row?.GpuText ?? ""; if (gpu!.Text != text) gpu.Text = text;
+        Mute(10, text);
         for (int i = 0; i < extra.Length; ++i) {
             text = row?.ExtraText(ProcessColumns.FirstExtra + i) ?? "";
             if (extra[i].Text != text) extra[i].Text = text;
+            Mute(ProcessColumns.FirstExtra + i, text);
         }
     }
     private void Attach()
@@ -324,7 +359,7 @@ public sealed partial class ProcessRowGrid : Grid
     private void Apply()
     {
         if (columns is null || Children.Count == 0) return;
-        if (contrast != Appearance.IsHighContrast) { contrast = Appearance.IsHighContrast; (Children[0] as ProcessNameCell)?.RefreshLabel(); }
+        if (contrast != Appearance.IsHighContrast) { contrast = Appearance.IsHighContrast; (Children[0] as ProcessNameCell)?.RefreshLabel(); UpdateNetwork(); MuteBound(null); }
         if (network is null && Children.Count == NetworkColumn && columns.Items.Count > ProcessColumns.FirstExtra) {
             TextBlock Cell(bool text = false, bool heat = false) {
                 // A text cell stretches so its right edge still meets the heading's; the text itself starts on the left.
@@ -335,6 +370,11 @@ public sealed partial class ProcessRowGrid : Grid
             network = Cell(heat: true); threads = Cell(); handles = Cell(); gpu = Cell(heat: true);
             extra = new TextBlock[columns.Items.Count - ProcessColumns.FirstExtra];
             for (int i = 0; i < extra.Length; ++i) extra[i] = Cell(ProcessColumns.IsText(ProcessColumns.FirstExtra + i), i == 0);
+            valueCells = new TextBlock?[columns.Items.Count];
+            for (int id = 2; id < valueCells.Length; ++id) {
+                if (!ProcessColumns.IsQuantity(id)) continue;
+                valueCells[id] = id < NetworkColumn ? (Children[id] as Border)?.Child as TextBlock : id switch { NetworkColumn => network, 8 => threads, 9 => handles, 10 => gpu, _ => extra[id - ProcessColumns.FirstExtra] };
+            }
             BindNetwork();
         }
         UpdateHeat();
