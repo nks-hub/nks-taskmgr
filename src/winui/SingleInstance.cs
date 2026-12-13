@@ -7,12 +7,16 @@ namespace NksTaskMgr.WinUI;
 
 /// <param name="Independent">True for QA and diagnostic launches, which never join the single GUI instance.</param>
 /// <param name="View">Requested start view, or null for the default.</param>
-internal readonly record struct LaunchRequest(bool Independent, DesktopView? View);
+/// <param name="Hidden">True for a background start: the window stays unshown and the notification area icon brings it up.</param>
+internal readonly record struct LaunchRequest(bool Independent, DesktopView? View, bool Hidden = false);
 
 internal static class LaunchArguments
 {
     // Keep in sync with the QA and diagnostic switches read in App and MainWindow.
     private static readonly string[] IndependentPrefixes = ["--smoke=", "--bench-sort", "--check-", "--profile-ticks=", "--diagnose-gaps"];
+
+    /// <summary>Starts without showing the window; the start after sign-in passes it.</summary>
+    internal const string HiddenSwitch = "--hidden";
 
     /// <summary>The command line this process honors; every reader of switches uses this instead of the raw arguments.</summary>
     internal static string[] Current { get; } = Filter(Environment.GetCommandLineArgs(), IsElevated());
@@ -54,16 +58,18 @@ internal static class LaunchArguments
     /// </summary>
     internal static LaunchRequest Parse(string[] args)
     {
-        bool independent = false;
+        bool independent = false, hidden = false;
         DesktopView? view = null;
         for (int i = 1; i < args.Length; ++i) {
             string arg = args[i];
             if (i == 1 && string.Equals(Path.GetFileName(arg), "taskmgr.exe", StringComparison.OrdinalIgnoreCase)) break;
             if (arg.StartsWith("--view=", StringComparison.OrdinalIgnoreCase))
                 view ??= ViewFromName(arg[7..]);
+            else if (string.Equals(arg, HiddenSwitch, StringComparison.OrdinalIgnoreCase)) hidden = true;
             else if (IndependentPrefixes.Any(prefix => arg.StartsWith(prefix, StringComparison.Ordinal))) independent = true;
         }
-        return new LaunchRequest(independent, view);
+        // A QA or diagnostic run drives the window, so it never starts hidden.
+        return new LaunchRequest(independent, view, hidden && !independent);
     }
 
     internal static DesktopView? ViewFromName(string name) => name.ToLowerInvariant() switch {
@@ -112,6 +118,19 @@ internal static class LaunchArguments
         Require(MainWindow.CycleView(DesktopView.Applications, 1) == DesktopView.Processes && MainWindow.CycleView(DesktopView.Startup, 1) == DesktopView.AppHistory && MainWindow.CycleView(DesktopView.AppHistory, 1) == DesktopView.Applications
             && MainWindow.CycleView(DesktopView.Applications, -1) == DesktopView.AppHistory && MainWindow.CycleView(DesktopView.Services, -1) == DesktopView.Performance,
             "Ctrl+Tab did not follow the sidebar order or did not wrap around.");
+        Require(Parse(["gui", "--hidden"]) == new LaunchRequest(false, null, true) && Parse(["gui", "--HIDDEN"]).Hidden
+            && Parse(["gui", "--hidden", "--view=services"]) == new LaunchRequest(false, DesktopView.Services, true)
+            && Parse(["gui", "--view=users", "--hidden"]) == new LaunchRequest(false, DesktopView.Users, true), "The hidden start was not parsed alone or beside a view.");
+        Require(!Parse(["gui"]).Hidden && !Parse(["gui", "hidden"]).Hidden && !Parse(["gui", "--hidden=1"]).Hidden && !Parse(["gui", "--hiddenx"]).Hidden
+            && !Parse(["gui", "/hidden"]).Hidden, "A different argument started the application hidden.");
+        Require(Parse(["gui", "--hidden", "--smoke=a"]) == new LaunchRequest(true, null) && Parse(["gui", "--check-dump=a", "--hidden"]) == new LaunchRequest(true, null),
+            "A QA run started hidden.");
+        Require(!Parse(["gui", taskmgr, "--hidden"]).Hidden && Filter(["gui", taskmgr, "--hidden"], false) is ["gui"]
+            && Filter(["gui", "--view=services", "taskmgr.exe", "--hidden"], true) is ["gui", "--view=services"], "A hidden start asked for by the caller of Task Manager was honored.");
+        Require(Filter(["gui", "--hidden", "--view=services"], true) is ["gui", "--hidden", "--view=services"] && Parse(Filter(["gui", "--hidden", "--smoke=a"], true)).Hidden,
+            "An elevated process lost the hidden start, or a QA switch it drops still showed the window.");
+        Require(ElevationPreference.RelaunchArguments(true, false, ["gui", "--hidden"]) is ["--hidden", _] relaunch && Parse(["gui", .. relaunch]) == new LaunchRequest(false, null, true),
+            "The relaunch as administrator lost the hidden start.");
     }
 }
 
@@ -140,6 +159,8 @@ internal static partial class SingleInstance
                 return true;
             }
             using (handle) {
+                // A background start finds the application running and leaves its window where it is.
+                if (LaunchArguments.Parse(LaunchArguments.Current).Hidden) return false;
                 using var self = System.Diagnostics.Process.GetCurrentProcess();
                 foreach (var other in System.Diagnostics.Process.GetProcessesByName(self.ProcessName)) {
                     using (other) if (other.Id != self.Id && other.SessionId == self.SessionId) AllowSetForegroundWindow(other.Id);

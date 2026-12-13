@@ -43,6 +43,8 @@ public sealed partial class MainWindow
 
     private void OnMainEventsClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
+        // The close button may only hide the window; the capture then goes on with the application.
+        if (KeepRunningOnClose()) { args.Cancel = true; DispatcherQueue.TryEnqueue(() => { if (KeepRunningOnClose()) HideToTray(); }); return; }
         if (allowMainEventsClose || processCapture is not { Active: true } && liveCpuProfile is null) return;
         args.Cancel = true;
         RequestMainClose();
@@ -54,11 +56,13 @@ public sealed partial class MainWindow
     {
         if (waitingForEventsStop) return;
         var capture = processCapture;
-        if (capture is not { Active: true } && liveCpuProfile is null) { Close(); return; }
+        if (capture is not { Active: true } && liveCpuProfile is null) { Quit(); return; }
         waitingForEventsStop = true; processEventsButton.IsEnabled = false;
         bool clean = capture is null || await capture.StopForCloseAsync();
         if (allowMainEventsClose) return;
         if (!clean) {
+            // Exit from the notification area icon reaches here with the window hidden; the question needs it on screen.
+            if (!AppWindow.IsVisible) RestoreFromTray();
             var dialog = new ContentDialog { XamlRoot = root.XamlRoot, Title = Loc.T("Zastavení a dočtení záznamu nebylo potvrzené"),
                 PrimaryButtonText = Loc.T("Zavřít i tak"), CloseButtonText = Loc.T("Ponechat aplikaci otevřenou"),
                 Content = Loc.T("Nepodařilo se potvrdit úklid vlastní relace ETW nebo dočíst její události. Relace může dál zaznamenávat a při zavření se mohou ztratit dosud nepřečtené události. Aplikaci lze ponechat otevřenou a zkusit zastavení znovu.") };
@@ -71,7 +75,7 @@ public sealed partial class MainWindow
                 if (Environment.ExitCode == 0) Environment.ExitCode = 2;
                 System.Diagnostics.Debug.WriteLine("Tick CPU profile incomplete; persistence HRESULT=" + liveCpuProfile?.PersistenceError);
             }
-            allowMainEventsClose = true; DispatcherQueue.TryEnqueue(() => { processEventsWindow?.Close(); Close(); });
-        } else { waitingForEventsStop = false; capture?.Resume(); processEventsButton.IsEnabled = true; }
+            allowMainEventsClose = true; DispatcherQueue.TryEnqueue(() => { processEventsWindow?.Close(); Quit(); });
+        } else { waitingForEventsStop = quitting = false; capture?.Resume(); processEventsButton.IsEnabled = true; }
     }
 }

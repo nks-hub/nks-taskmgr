@@ -218,7 +218,8 @@ public sealed partial class MainWindow
             AppWindow.MoveAndResize(new RectInt32(Math.Clamp(x, area.X, area.X + area.Width - width), Math.Clamp(y, area.Y, area.Y + area.Height - height), width, height));
         }
         // Maximizing before the first activation is lost when the window is shown, so it runs right after it.
-        if (saved.GetValueOrDefault("maximized") == "1") DispatcherQueue.TryEnqueue(() => windowPresenter.Maximize());
+        // A hidden start has no activation yet; the first show applies it.
+        if (saved.GetValueOrDefault("maximized") == "1") { maximizeOnReveal = true; if (!LaunchArguments.Parse(LaunchArguments.Current).Hidden) ShowDeferredMaximize(); }
         if (SessionState.Numbers(saved.GetValueOrDefault("interval")) is [int refresh and (250 or 2000 or 5000)]) SetRefreshInterval((uint)refresh);
         if (saved.TryGetValue("columns", out var layout)) processTable.Columns.Restore(layout);
         processTable.Columns.RestoreDisplay(saved.GetValueOrDefault("heat"), saved.GetValueOrDefault("values"));
@@ -232,6 +233,7 @@ public sealed partial class MainWindow
         if (SessionState.Numbers(saved.GetValueOrDefault("cpu")) is [int cpu and >= 0 and <= 2]) cpuMode = cpu;
         if (saved.GetValueOrDefault("top") == "1") windowPresenter.IsAlwaysOnTop = true;
         if (saved.GetValueOrDefault("tray") == "1") SetTrayEnabled(true);
+        if (saved.GetValueOrDefault("closetray") == "1") SetCloseToTray(true);
         showKernelTimes = saved.GetValueOrDefault("kernel") == "1";
         // Services load on first visit, so their saved filter and sort wait until then.
         savedServices = saved.GetValueOrDefault("services");
@@ -255,7 +257,7 @@ public sealed partial class MainWindow
             ["view"] = CurrentViewArgument(), ["interval"] = model.Interval.ToString(CultureInfo.InvariantCulture),
             ["mode"] = mode == ProcessMode.Active ? "active" : mode == ProcessMode.Tree ? "tree" : "all",
             ["columns"] = processTable.Columns.Serialize(), ["heat"] = processTable.Columns.HeatText, ["values"] = processTable.Columns.PercentText, ["range"] = rangeSeconds.ToString(CultureInfo.InvariantCulture),
-            ["cpu"] = cpuMode.ToString(CultureInfo.InvariantCulture), ["maximized"] = sessionMaximized ? "1" : "0",
+            ["cpu"] = cpuMode.ToString(CultureInfo.InvariantCulture), ["maximized"] = sessionMaximized || maximizeOnReveal ? "1" : "0",
             ["top"] = windowPresenter.IsAlwaysOnTop ? "1" : "0", ["tray"] = trayEnabled ? "1" : "0", ["kernel"] = showKernelTimes ? "1" : "0",
             ["apps"] = FormattableString.Invariant($"{appSortColumn},{(appSortDescending ? 1 : 0)}"),
             ["start"] = startPage is { } start ? LaunchArguments.ViewName(start) : "last", ["minimize"] = minimizeOnUse ? "1" : "0",
@@ -271,6 +273,7 @@ public sealed partial class MainWindow
         if (model.Mode != ProcessMode.Applications || parked is not null)
             values["sort"] = FormattableString.Invariant($"{parked?.SortColumn ?? model.SortColumn},{((parked?.Descending ?? model.SortDescending) ? 1 : 0)}");
         if (sessionBounds is { } bounds) values["window"] = FormattableString.Invariant($"{bounds.X},{bounds.Y},{bounds.Width},{bounds.Height}");
+        values["closetray"] = closeToTray ? "1" : "0";
         SessionState.Save(values);
     }
 }

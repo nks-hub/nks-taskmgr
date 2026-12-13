@@ -99,7 +99,7 @@ public partial class App : Application
         Trace("Constructing window");
         var main = new MainWindow();
         window = main;
-        main.Activate();
+        if (!main.StartHidden()) main.Activate();
         if (shared) {
             SingleInstance.Listen(main.DispatcherQueue, main.ActivateExisting);
             main.Closed += (_, _) => SingleInstance.Stop();

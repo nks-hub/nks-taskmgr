@@ -79,6 +79,14 @@ internal static unsafe partial class TrayIcon
 
     internal static bool Added => added;
 
+    /// <summary>Tries again to add an icon the shell did not take, as it happens while Explorer is still starting after sign-in.</summary>
+    internal static void Retry()
+    {
+        if (!Shown || added) return;
+        added = Add();
+        Queue();
+    }
+
     /// <summary>Sets the tooltip and the total CPU percent the icon shows, -1 for the application icon.</summary>
     internal static void Update(string text, int cpu)
     {
@@ -331,28 +339,129 @@ public sealed partial class MainWindow
 {
     private bool trayEnabled, compactView, compactRestoreMaximized;
     private Windows.Graphics.RectInt32? compactRestoreBounds;
+    // The icon exists while minimizing or closing hides into it, and for the whole run after a hidden start.
+    private bool closeToTray, trayForRun;
+    // After a hidden start the window has not been shown yet; a saved maximized state waits for the first show.
+    private bool hiddenStart, maximizeOnReveal;
+    private bool quitting;
 
-    /// <summary>Turns the notification area icon on or off; off brings a hidden window back.</summary>
+    /// <summary>Hides a minimized window into the notification area icon or stops doing so.</summary>
     private void SetTrayEnabled(bool enabled)
     {
         trayEnabled = enabled;
-        if (enabled) {
+        if (!SyncTrayIcon() && enabled) { trayEnabled = false; Note(Loc.T("Ikonu v oznamovací oblasti se nepodařilo přidat.")); }
+    }
+
+    /// <summary>Makes the close button hide the window into the notification area icon, or close the application again.</summary>
+    private void SetCloseToTray(bool enabled)
+    {
+        closeToTray = enabled;
+        if (!SyncTrayIcon() && enabled) { closeToTray = false; Note(Loc.T("Ikonu v oznamovací oblasti se nepodařilo přidat.")); }
+    }
+
+    /// <summary>
+    /// Shows the icon while something needs it and removes it otherwise; removing it brings a hidden window back.
+    /// Returns false when a wanted icon could not be set up.
+    /// </summary>
+    private bool SyncTrayIcon()
+    {
+        if (trayEnabled || closeToTray || trayForRun) {
             // The window procedure only queues the work; an exception there would end the process without a trace.
             TrayIcon.Restore = () => DispatcherQueue.TryEnqueue(() => RestoreFromTray());
-            TrayIcon.Exit = () => DispatcherQueue.TryEnqueue(() => Close());
-            if (!TrayIcon.Show(windowHandle)) { trayEnabled = false; Note(Loc.T("Ikonu v oznamovací oblasti se nepodařilo přidat.")); }
-        } else {
-            TrayIcon.Hide();
-            if (!AppWindow.IsVisible) RestoreFromTray();
+            TrayIcon.Exit = () => DispatcherQueue.TryEnqueue(() => Quit());
+            return TrayIcon.Show(windowHandle);
         }
+        TrayIcon.Hide();
+        if (!AppWindow.IsVisible) RestoreFromTray();
+        return true;
     }
+
+    /// <summary>True while the icon sits in the notification area, so a hidden window stays within reach.</summary>
+    private bool TrayReachable => TrayIcon.Shown && TrayIcon.Added && FindWindow("Shell_TrayWnd", null) != 0;
 
     private void RestoreFromTray()
     {
-        AppWindow.Show();
+        // The first show after a hidden start is the activation a normal start performs.
+        if (!hiddenStart) AppWindow.Show();
         if (windowPresenter.State == OverlappedPresenterState.Minimized) windowPresenter.Restore();
         Activate();
         ActivateExisting();
+    }
+
+    /// <summary>Minimizes the window and takes it off the taskbar; the caller checked <see cref="TrayReachable"/>.</summary>
+    private void HideToTray()
+    {
+        // Nothing else saves the session of an application that stays in the background until Windows shuts down.
+        SaveSession();
+        // Minimized first, so the windows it owns hide with it and everything that rests while minimized rests now.
+        windowPresenter.Minimize();
+        AppWindow.Hide();
+    }
+
+    /// <summary>True when the close button only hides the window: the setting is on and the icon is there to bring it back.</summary>
+    private bool KeepRunningOnClose() => closeToTray && !quitting && TrayReachable;
+
+    /// <summary>Closes the window for good, whatever the close button is set to do.</summary>
+    private void Quit()
+    {
+        quitting = true;
+        Close();
+    }
+
+    /// <summary>
+    /// Honors a hidden start: the window stays unshown and the icon is the way to it. Returns false when the icon cannot
+    /// exist, so the caller shows the window and the application never runs out of reach.
+    /// </summary>
+    internal bool StartHidden()
+    {
+        if (LaunchArguments.Parse(LaunchArguments.Current).Hidden) {
+            trayForRun = true;
+            if (SyncTrayIcon()) {
+                hiddenStart = true;
+                if (!TrayReachable) AwaitTrayIcon();
+                return true;
+            }
+            trayForRun = false;
+        }
+        ShowDeferredMaximize();
+        return false;
+    }
+
+    /// <summary>
+    /// Right after sign-in the shell may not take the icon yet. It is offered again for a while, and a window still without
+    /// its icon then shows itself.
+    /// </summary>
+    private void AwaitTrayIcon()
+    {
+        int attempts = 0;
+        var retry = DispatcherQueue.CreateTimer(); retry.Interval = TimeSpan.FromSeconds(1);
+        retry.Tick += (_, _) => {
+            if (!hiddenStart) { retry.Stop(); return; }
+            TrayIcon.Retry();
+            if (TrayReachable) { retry.Stop(); return; }
+            if (++attempts < TrayIconAttempts) return;
+            retry.Stop(); RestoreFromTray();
+        };
+        retry.Start();
+    }
+
+    private const int TrayIconAttempts = 15;
+
+    /// <summary>Called by every path that shows the window; ends the hidden start and applies what waited for the first show.</summary>
+    private void EndHiddenStart()
+    {
+        if (!hiddenStart) return;
+        hiddenStart = false;
+        ShowDeferredMaximize();
+        PaceTimer();
+    }
+
+    private void ShowDeferredMaximize()
+    {
+        if (!maximizeOnReveal) return;
+        maximizeOnReveal = false;
+        // Maximizing before the first activation is lost when the window is shown, so it runs right after it.
+        DispatcherQueue.TryEnqueue(() => windowPresenter.Maximize());
     }
 
     /// <summary>Called on every window change; a minimized window leaves the taskbar while the icon is on.</summary>
@@ -361,12 +470,12 @@ public sealed partial class MainWindow
         // Hiding inside AppWindow.Changed would re-enter it, so it runs right after.
         // Without an icon in the notification area (Explorer not running or the icon not added) the window would vanish entirely.
         if (trayEnabled && TrayIcon.Added && FindWindow("Shell_TrayWnd", null) != 0 && windowPresenter.State == OverlappedPresenterState.Minimized && AppWindow.IsVisible)
-            DispatcherQueue.TryEnqueue(() => { if (trayEnabled && windowPresenter.State == OverlappedPresenterState.Minimized) AppWindow.Hide(); });
+            DispatcherQueue.TryEnqueue(() => { if (trayEnabled && windowPresenter.State == OverlappedPresenterState.Minimized && AppWindow.IsVisible) { SaveSession(); AppWindow.Hide(); } });
     }
 
     private void UpdateTrayTip()
     {
-        if (!trayEnabled) return;
+        if (!TrayIcon.Shown) return;
         var processor = model.Resources.FirstOrDefault(row => row.Kind == ResourceKind.Cpu);
         string cpu = processor?.Summary ?? "";
         string memory = model.Resources.FirstOrDefault(row => row.Kind == ResourceKind.Memory)?.Summary ?? "";

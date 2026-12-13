@@ -32,6 +32,9 @@ internal abstract record SettingRow(string Key, SettingSection Section, string T
     internal string? Tip { get; init; }
     /// <summary>Runs each time the page opens, for a row that shows a state it has to read first.</summary>
     internal Action? Opened { get; init; }
+    /// <summary>Automation id of the control when it is not "settings-" and the key.</summary>
+    internal string? AutomationId { get; init; }
+    internal string ControlId => AutomationId ?? "settings-" + Key;
     internal virtual bool HasDefault => false;
     internal virtual bool AtDefault => true;
     /// <summary>The reset button is offered only while the value differs from a known default.</summary>
@@ -356,7 +359,7 @@ public sealed partial class MainWindow
             default: throw new ArgumentException("The settings page has no control for " + row.GetType().Name + ".", nameof(row));
         }
         control.HorizontalAlignment = HorizontalAlignment.Right; control.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetAutomationId(control, "settings-" + row.Key);
+        AutomationProperties.SetAutomationId(control, row.ControlId);
         AutomationProperties.SetName(control, row.Title);
         AutomationProperties.SetHelpText(control, description.Text);
         if (row.Tip is { } tip) ToolTipService.SetToolTip(control, tip);
@@ -491,13 +494,15 @@ public sealed partial class MainWindow
         Require(settingRows.Count == settings.Rows.Count && settingRows.Count >= 9 && settingSections.Count >= 4
             && settingRows.Select(row => row.Row.Key).Distinct().Count() == settingRows.Count, "The settings page did not build one row per registered setting.");
         foreach (var row in settingRows) {
-            Require(AutomationProperties.GetAutomationId(row.Control) == "settings-" + row.Row.Key && AutomationProperties.GetName(row.Control) == row.Row.Title
+            Require(AutomationProperties.GetAutomationId(row.Control) == row.Row.ControlId && AutomationProperties.GetName(row.Control).StartsWith(row.Row.Title, StringComparison.Ordinal)
                 && row.Row.Title.Length > 0 && row.Row.Description.Length > 0, "A settings control lost its id or its accessible name: " + row.Row.Key);
             Require((row.Reset is not null) == row.Row.HasDefault && (row.Reset?.Visibility == Visibility.Visible) == row.Row.CanReset,
                 "The reset button does not follow the difference from the default: " + row.Row.Key);
         }
         foreach (string key in new[] { "theme", "language", "always-on-top", "minimize-on-use", "start-page", "always-elevated", "replace-task-manager", "shortcuts" })
             Require(settingRows.Exists(row => row.Row.Key == key), "The settings page lacks the row " + key + ".");
+        foreach (var (key, id) in new[] { ("close-to-tray", "setting-close-to-tray") })
+            Require(settingRows.Find(row => row.Row.Key == key) is { } named && AutomationProperties.GetAutomationId(named.Control) == id, "The settings page lacks the background setting " + key + ".");
         var onTop = settingRows.Find(row => row.Row.Key == "always-on-top")!;
         settingsSearch.Text = SettingsSearch.Fold(onTop.Row.Title).ToUpperInvariant(); FilterSettings();
         Require(onTop.Line.Visibility == Visibility.Visible && settingRows.Exists(row => row.Line.Visibility == Visibility.Collapsed)

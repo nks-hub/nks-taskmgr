@@ -29,7 +29,7 @@ public sealed partial class MainWindow
             _ = ShowElevationFailureAsync(error.Message);
             return false;
         }
-        Close();
+        Quit();
         return true;
     }
 

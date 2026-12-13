@@ -1,0 +1,4 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Zavřít do oznamovací oblasti	In den Infobereich schließen
+Zavírací tlačítko okno jen skryje, program běží dál s ikonou u hodin.	Die Schließen-Schaltfläche blendet das Fenster nur aus, das Programm läuft mit dem Symbol neben der Uhr weiter.
+Program ukončíte z nabídky ikony. Když ikonu nejde zobrazit, zavírací tlačítko ho ukončí.	Beenden Sie das Programm über das Menü des Symbols. Kann das Symbol nicht angezeigt werden, beendet die Schließen-Schaltfläche das Programm.

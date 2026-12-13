@@ -29,6 +29,11 @@ public sealed partial class MainWindow : Window
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetForegroundWindow(nint window);
     private readonly nint windowHandle;
+    /// <summary>
+    /// True while the window is minimized or, after a hidden start, has not been shown yet; what only feeds the screen rests then.
+    /// A window hidden into the notification area was minimized first, so it counts as well.
+    /// </summary>
+    private bool WindowResting => hiddenStart || IsIconic(windowHandle);
     private readonly MonitorModel model = new();
     private readonly Grid root = new() { Background = Display.Brush(0x171d21) };
     private readonly Grid page = new();
@@ -491,6 +496,7 @@ public sealed partial class MainWindow : Window
     internal void ActivateExisting()
     {
         if (SingleInstance.TakeRequestedView() is { } requested) ShowView(requested);
+        EndHiddenStart();
         if (IsIconic(windowHandle)) ShowWindow(windowHandle, 9);
         Activate();
         SetForegroundWindow(windowHandle);
@@ -570,7 +576,7 @@ public sealed partial class MainWindow : Window
     private void PaceTimer()
     {
         // Deferred: ShowWindow inside Tick can raise AppWindow.Changed synchronously.
-        if (PaceTimer(IsIconic(windowHandle))) DispatcherQueue.TryEnqueue(Tick);
+        if (PaceTimer(WindowResting)) DispatcherQueue.TryEnqueue(Tick);
     }
 
     // Minimized ticks only drain the newest-frame mailbox and history; half the sampling interval still reads
@@ -596,7 +602,7 @@ public sealed partial class MainWindow : Window
         if (sortBenchmarkRunning || applicationCheckRunning || processBranchCheckRunning) return;
         long cpuTick = BeginLiveCpuTick();
         try {
-            bool minimized = IsIconic(windowHandle);
+            bool minimized = WindowResting;
             PaceTimer(minimized);
             // The GPU counters are read only while a column that needs them is on screen: GPU, GPU engine, GPU memory or the energy levels.
             bool Shown(int first, int last) => processTable.Columns.Items.Any(column => column.Visible && column.Id >= first && column.Id <= last);

@@ -245,6 +245,10 @@ public sealed partial class MainWindow
             Loc.T("Po příkazu Přepnout na se okno NKS minimalizuje, jako ve Správci úloh."), () => minimizeOnUse, on => minimizeOnUse = on));
         settings.Add(new ToggleSetting("tray", SettingSection.Window, Loc.T("Při minimalizaci skrýt do oznamovací oblasti"),
             Loc.T("Minimalizované okno zmizí z hlavního panelu, zůstane ikona u hodin."), () => trayEnabled, on => SetTrayEnabled(on)));
+        settings.Add(new ToggleSetting("close-to-tray", SettingSection.Window, Loc.T("Zavřít do oznamovací oblasti"),
+            Loc.T("Zavírací tlačítko okno jen skryje, program běží dál s ikonou u hodin."), () => closeToTray, on => { SetCloseToTray(on); SaveSession(); }) {
+            AutomationId = "setting-close-to-tray", Tip = Loc.T("Program ukončíte z nabídky ikony. Když ikonu nejde zobrazit, zavírací tlačítko ho ukončí.")
+        });
         settings.Add(new ChoiceSetting("start-page", SettingSection.Window, Loc.T("Výchozí stránka"), Loc.T("Pohled, který se otevře po spuštění."),
             [new("last", Loc.T("Naposledy otevřená")), .. NavigationOrder.Select(page => new SettingOption(LaunchArguments.ViewName(page), AutomationProperties.GetName(NavButton(page))))],
             () => startPage is { } page ? LaunchArguments.ViewName(page) : "last", id => startPage = LaunchArguments.ViewFromName(id), "last"));
