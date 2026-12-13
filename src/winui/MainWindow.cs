@@ -528,7 +528,7 @@ public sealed partial class MainWindow : Window
         processColumnsButton.Visibility = applications ? Visibility.Collapsed : Visibility.Visible;
         servicesPage.Visibility = services ? Visibility.Visible : Visibility.Collapsed;
         hardwarePage.Visibility = hardware ? Visibility.Visible : Visibility.Collapsed;
-        search.Visibility = performance || hardware || startup || appHistory ? Visibility.Collapsed : Visibility.Visible;
+        search.Visibility = performance || hardware || appHistory ? Visibility.Collapsed : Visibility.Visible;
         overviewScroll.Visibility = next == DesktopView.Processes ? Visibility.Visible : Visibility.Collapsed;
         interval.Visibility = services || hardware || startup || appHistory ? Visibility.Collapsed : Visibility.Visible;
         search.PlaceholderText = TableState.SearchPlaceholder(next) ?? "";

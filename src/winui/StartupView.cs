@@ -491,16 +491,10 @@ public sealed partial class MainWindow
     {
         startupPage.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         MarkNavigation(startupNav, visible);
-        if (visible) {
-            // The shared search box filters this view by a text of its own, like the ones of Processes and Services.
-            search.Visibility = Visibility.Visible; search.PlaceholderText = StartupSearchPlaceholder;
-            AutomationProperties.SetName(search, Loc.T("Hledat název, vydavatele, příkaz nebo poznámku"));
-            SetNavigationSearchText(startupQuery);
-        }
+        // The shared search box filters this view by a text of its own, like the ones of Processes and Services.
+        if (visible) SetNavigationSearchText(startupQuery);
         if (visible && !startupLoaded) { startupLoaded = true; _ = LoadStartupAsync(); }
     }
-
-    internal static string StartupSearchPlaceholder => Loc.T("Hledat název nebo poznámku");
 
     /// <summary>Shows only the items whose name, publisher, command line or note contains the text of the search box.</summary>
     private void SetStartupQuery(string text)
