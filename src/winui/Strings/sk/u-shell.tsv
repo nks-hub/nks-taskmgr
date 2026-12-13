@@ -1,0 +1,6 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Správce	Správca
+Běžný uživatel	Bežný používateľ
+Aplikace běží s právy správce.	Aplikácia beží s právami správcu.
+Některé hodnoty a akce u procesů jiných uživatelů vyžadují práva správce.	Niektoré hodnoty a akcie pri procesoch iných používateľov vyžadujú práva správcu.
+Oprávnění aplikace: {0}	Oprávnenia aplikácie: {0}

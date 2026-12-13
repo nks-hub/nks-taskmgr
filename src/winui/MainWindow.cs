@@ -360,7 +360,7 @@ public sealed partial class MainWindow : Window
         Grid.SetRow(shellHeader, 1); Grid.SetColumn(shellHeader, 1); root.Children.Add(shellHeader);
         page.Margin = new Thickness(16, 0, 16, 8); Grid.SetRow(page, 2); Grid.SetColumn(page, 1); root.Children.Add(page);
         var status = statusBar; status.BorderBrush = Display.Brush(0x2c363d); status.BorderThickness = new Thickness(0, 1, 0, 0);
-        status.Padding = new Thickness(16, 3, 10, 0); status.Child = footer;
+        status.Padding = new Thickness(16, 3, 10, 0); status.Child = BuildStatusLine();
         Grid.SetRow(status, 3); Grid.SetColumn(status, 1); root.Children.Add(status);
     }
 
@@ -764,6 +764,7 @@ public sealed partial class MainWindow : Window
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
             RowNotes.Check();
             DeviceLayout.Check();
+            ElevationBadge.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace NksTaskMgr.WinUI;
 
@@ -53,6 +56,58 @@ public sealed partial class MainWindow
         } catch (System.Runtime.InteropServices.COMException) { Note(Loc.T("Spuštění jako správce selhalo") + ": " + message); }
     }
 
+    private readonly Button elevationBadge = new() {
+        MinWidth = 0, MinHeight = 0, Height = 16, Padding = new Thickness(5, 0, 5, 0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(3),
+        Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Foreground = Display.Brush(RunningElevated ? 0xe9eef0u : 0x95a4adu),
+        // Top-aligned like the summary beside it, so both texts share a line; the focus frame stays inside the bar.
+        VerticalAlignment = VerticalAlignment.Top, FocusVisualMargin = new Thickness(0)
+    };
+    private readonly TextBlock elevationBadgeText = new() {
+        Text = ElevationBadge.Text(RunningElevated), FontFamily = UiTypography.Font, FontSize = 11, VerticalAlignment = VerticalAlignment.Center
+    };
+    private bool? compactElevationBadge;
+
+    /// <summary>
+    /// The status bar content: the live summary on the left and the privilege badge at the right end. A standard user opens
+    /// the restart offer with the badge; in an elevated copy it only names the state.
+    /// </summary>
+    private Grid BuildStatusLine()
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        content.Children.Add(new FontIcon { Glyph = "", FontSize = 12 });
+        content.Children.Add(elevationBadgeText);
+        elevationBadge.Content = content;
+        AutomationProperties.SetAutomationId(elevationBadge, "status-elevation");
+        AutomationProperties.SetName(elevationBadge, ElevationBadge.Name(RunningElevated));
+        AutomationProperties.SetHelpText(elevationBadge, ElevationBadge.Hint(RunningElevated));
+        ToolTipService.SetToolTip(elevationBadge, ElevationBadge.ToolTip(RunningElevated, false));
+        if (!RunningElevated) elevationBadge.Click += async (_, _) => await OfferElevationFromBadgeAsync();
+        root.SizeChanged += (_, _) => ResizeElevationBadge();
+        var line = new Grid { ColumnSpacing = 8 };
+        line.ColumnDefinitions.Add(new ColumnDefinition()); line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.Children.Add(footer); Grid.SetColumn(elevationBadge, 1); line.Children.Add(elevationBadge);
+        return line;
+    }
+
+    private void ResizeElevationBadge()
+    {
+        if (root.ActualWidth <= 0) return;
+        bool compact = ElevationBadge.Compact(root.ActualWidth);
+        if (compactElevationBadge == compact) return;
+        compactElevationBadge = compact;
+        elevationBadgeText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ToolTipService.SetToolTip(elevationBadge, ElevationBadge.ToolTip(RunningElevated, compact));
+    }
+
+    /// <summary>Offers the restart as administrator from the status bar; it holds the guard of the shortcuts overview, so no second dialog opens over it.</summary>
+    private async Task OfferElevationFromBadgeAsync()
+    {
+        if (shortcutsOpen || runTaskOpen || processActionBusy || serviceActionBusy || userActionBusy || replacementBusy) return;
+        shortcutsOpen = true;
+        try { await OfferRestartElevatedAsync(ElevationBadge.Hint(false)); }
+        finally { shortcutsOpen = false; }
+    }
+
     private void AddElevationMenu(MenuFlyout menu)
     {
         menu.Items.Add(new MenuFlyoutSeparator());
@@ -69,6 +124,36 @@ public sealed partial class MainWindow
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(item, "restart-elevated");
         item.Click += (_, _) => RestartElevated();
         menu.Items.Add(item);
+    }
+}
+
+/// <summary>Texts and the compact rule of the privilege badge in the status bar; pure, so they are checked without a window.</summary>
+internal static class ElevationBadge
+{
+    /// <summary>Up to this window width in DIP the badge keeps only its icon; the sidebar used the same limit for its icon-only buttons.</summary>
+    internal const double CompactWidth = 1000;
+
+    internal static string Text(bool elevated) => elevated ? Loc.T("Správce") : Loc.T("Běžný uživatel");
+
+    internal static string Hint(bool elevated) => elevated ? Loc.T("Aplikace běží s právy správce.")
+        : Loc.T("Některé hodnoty a akce u procesů jiných uživatelů vyžadují práva správce.");
+
+    internal static string Name(bool elevated) => Loc.F("Oprávnění aplikace: {0}", Text(elevated));
+
+    /// <summary>The icon-only badge moves its text into the tooltip.</summary>
+    internal static string ToolTip(bool elevated, bool compact) => compact ? Text(elevated) + "\n" + Hint(elevated) : Hint(elevated);
+
+    internal static bool Compact(double width) => width <= CompactWidth;
+
+    internal static void Check()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        Require(Text(false) == Loc.T("Běžný uživatel") && Text(true) == Loc.T("Správce") && Text(false) != Text(true), "The privilege badge names both states alike.");
+        Require(Name(false).Contains(Text(false), StringComparison.Ordinal) && Name(true).Contains(Text(true), StringComparison.Ordinal) && Name(false) != Name(true),
+            "The accessible name of the privilege badge lost its state.");
+        Require(Hint(false) != Hint(true) && ToolTip(false, false) == Hint(false) && ToolTip(true, false) == Hint(true), "The full badge repeats its text in the tooltip.");
+        Require(ToolTip(false, true) == Text(false) + "\n" + Hint(false) && ToolTip(true, true) == Text(true) + "\n" + Hint(true), "The icon-only badge lost its text.");
+        Require(Compact(760) && Compact(CompactWidth) && !Compact(CompactWidth + 1) && !Compact(1920), "The privilege badge switches to its icon at the wrong width.");
     }
 }
 

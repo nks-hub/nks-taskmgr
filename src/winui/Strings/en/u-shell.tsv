@@ -1,0 +1,6 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Správce	Administrator
+Běžný uživatel	Standard user
+Aplikace běží s právy správce.	The app runs with administrator rights.
+Některé hodnoty a akce u procesů jiných uživatelů vyžadují práva správce.	Some values and actions for other users' processes need administrator rights.
+Oprávnění aplikace: {0}	App rights: {0}
