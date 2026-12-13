@@ -718,6 +718,64 @@ bool pipeTransferIsNotStorage()
     return true;
 }
 
+// Sockets are no storage either. The transfer stays on the loopback interface, so nothing leaves this computer.
+bool loopbackTransferIsNotStorage()
+{
+    constexpr std::int64_t size = 16 * mib;
+    constexpr int chunk = 16 * 1024;
+    WSADATA data{};
+    require(WSAStartup(MAKEWORD(2, 2), &data) == 0, "WSAStartup failed");
+    struct Sockets {
+        SOCKET listener{INVALID_SOCKET}, sender{INVALID_SOCKET}, receiver{INVALID_SOCKET};
+        ~Sockets()
+        {
+            for (const SOCKET socket : {sender, receiver, listener}) if (socket != INVALID_SOCKET) closesocket(socket);
+            WSACleanup();
+        }
+    } sockets;
+    sockaddr_in address{}; address.sin_family = AF_INET; address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int length = sizeof(address);
+    sockets.listener = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    sockets.sender = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    require(sockets.listener != INVALID_SOCKET && sockets.sender != INVALID_SOCKET
+        && bind(sockets.listener, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0 && listen(sockets.listener, 1) == 0
+        && getsockname(sockets.listener, reinterpret_cast<sockaddr*>(&address), &length) == 0
+        && connect(sockets.sender, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0, "Cannot connect a loopback socket pair");
+    sockets.receiver = accept(sockets.listener, nullptr, nullptr);
+    require(sockets.receiver != INVALID_SOCKET, "Cannot accept the loopback connection");
+    std::vector<char> buffer(chunk, '.');
+    ProcessCollector collector;
+    (void)collector.collect();
+    const auto before = collector.collect();
+    bool moved = true;
+    for (std::int64_t done = 0; moved && done < size; done += chunk) {
+        moved = send(sockets.sender, buffer.data(), chunk, 0) == chunk;
+        for (int received = 0; moved && received < chunk;) {
+            const int count = recv(sockets.receiver, buffer.data(), chunk - received, 0);
+            moved = count > 0; received += count;
+        }
+    }
+    require(moved, "The loopback transfer failed");
+    // The network counter of a process moves about once a second.
+    std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+    const auto after = collector.collect();
+    const auto& idle = self(before); const auto& busy = self(after);
+    if (!busy.extension.valid()) {
+        std::printf("SKIP loopback transfer against storage counters: this Windows build has no trusted extended process entry\n");
+        return false;
+    }
+    require(idle.extension.valid(), "The own process gained its extended entry between two snapshots");
+    const auto storedRead = difference(busy.extension.diskReadBytes, idle.extension.diskReadBytes);
+    const auto storedWrite = difference(busy.extension.diskWriteBytes, idle.extension.diskWriteBytes);
+    require(storedRead >= 0 && storedRead <= mib && storedWrite >= 0 && storedWrite <= mib, "The storage counters counted a socket transfer");
+    std::printf("PASS 16 MiB through a loopback socket: storage counters read +%.2f MiB, write +%.2f MiB; I/O counters read +%.2f MiB, "
+        "write +%.2f MiB; network counter +%.2f MiB\n", storedRead / double(mib), storedWrite / double(mib),
+        difference(busy.counters.readIoBytes, idle.counters.readIoBytes) / double(mib),
+        difference(busy.counters.writeIoBytes, idle.counters.writeIoBytes) / double(mib),
+        difference(busy.extension.networkBytes, idle.extension.networkBytes) / double(mib));
+    return true;
+}
+
 constexpr wchar_t writerFileVariable[] = L"NKS_STORAGE_WRITER_FILE";
 constexpr std::int64_t writerSize = 64 * mib;
 
@@ -844,7 +902,7 @@ int main(int argc, char** argv)
         knownPrivateAllocation();
         knownProcessAndDiskIo();
         const int network = efficiencyMode() + knownNetworkSend() + adapterReconnectTotals() + knownGpuLoad() + clockShiftIdentity()
-            + extensionAgainstHandles() + knownStorageWriteOfChild() + pipeTransferIsNotStorage();
+            + extensionAgainstHandles() + knownStorageWriteOfChild() + pipeTransferIsNotStorage() + loopbackTransferIsNotStorage();
         std::cout << 3 + network << '/' << 3 + network << " live collector checks passed\n";
         return 0;
     } catch (const std::exception& error) {
