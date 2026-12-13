@@ -15,6 +15,8 @@ internal sealed class StartupRow(StartupEntry entry, string? packageTitle = null
     internal StartupEntry Entry { get; } = entry;
     internal TextBlock? PublisherLabel { get; set; }
     internal TextBlock? RunningLabel { get; set; }
+    /// <summary>The switch of the row as it is drawn now; an earlier one, left over from a redraw, no longer speaks for the row.</summary>
+    internal ToggleSwitch? Switch { get; set; }
     /// <summary>Usage measured by Windows at the last sign-in; null when nothing was measured or could be read.</summary>
     internal StartupImpact.Usage? Measured { get; set; }
     internal StartupImpact.Level? Impact => Measured?.Level;
@@ -36,6 +38,9 @@ internal sealed class StartupRow(StartupEntry entry, string? packageTitle = null
     internal bool Switchable => !policy && Entry.Source is StartupSource.UserRun or StartupSource.UserFolder or StartupSource.MachineRun
         or StartupSource.MachineRun32 or StartupSource.CommonFolder or StartupSource.ScheduledTask or StartupSource.PackagedApp;
     internal bool Policy => policy;
+    /// <summary>Windows runs the item once and removes it, so there is no state to switch.</summary>
+    internal bool OneShot => Entry.State == StartupState.RunOnce
+        || Entry.Source is StartupSource.UserRunOnce or StartupSource.MachineRunOnce or StartupSource.MachineRunOnce32;
     /// <summary>Machine-wide items need an administrator; a standard user is offered a restart through UAC.</summary>
     internal bool NeedsAdministrator => Entry.Source is StartupSource.MachineRun or StartupSource.MachineRun32 or StartupSource.CommonFolder;
     internal string Title => packageTitle ?? (Entry.Name.Length == 0 ? Loc.T("(výchozí hodnota)")
@@ -267,7 +272,7 @@ public sealed partial class MainWindow
     private int startupGeneration;
     private bool startupLoaded;
     // Columns 0 to 3 always show; 4 to 9 are the optional ones Task Manager offers, switched from the header's context menu.
-    private static readonly GridLength[] StartupWidths = [new(1, GridUnitType.Star), new(180), new(88), new(84), new(116), new(96), new(96), new(64), new(124), new(1, GridUnitType.Star)];
+    private static readonly GridLength[] StartupWidths = [new(1, GridUnitType.Star), new(180), new(124), new(84), new(116), new(96), new(96), new(64), new(124), new(1, GridUnitType.Star)];
     private List<int> startupColumns = [0, 1, 2, 3];
     private int startupSortColumn;
     private bool startupSortDescending;
@@ -369,6 +374,7 @@ public sealed partial class MainWindow
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0))); style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 34d));
         style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)); startupList.ItemContainerStyle = style;
         startupList.ContextRequested += StartupContextRequested;
+        Closed += (_, _) => startupClosed = true;
         startupList.SelectionChanged += (_, _) => RefreshStartupDetail();
         AutomationProperties.SetName(startupList, Loc.T("Aplikace po spuštění"));
         AutomationProperties.SetAutomationId(startupList, "startup-list");
@@ -496,6 +502,47 @@ public sealed partial class MainWindow
         return cell;
     }
 
+    private bool startupSwitchBusy, startupClosed;
+
+    /// <summary>
+    /// The compact switch of a row; null for a one-shot item. Toggling it selects the row and takes the same path as the button
+    /// of the detail panel. Only a state that differs from the one Windows has is a request, so putting the switch back never writes.
+    /// </summary>
+    private ToggleSwitch? StartupSwitch(StartupRow row, ListViewItem item)
+    {
+        if (row.OneShot) return null;
+        var toggle = new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0, Width = 40, VerticalAlignment = VerticalAlignment.Center,
+            IsOn = row.Entry.State == StartupState.Enabled, IsEnabled = row.Switchable };
+        AutomationProperties.SetAutomationId(toggle, "startup-row-toggle");
+        AutomationProperties.SetName(toggle, Loc.F("Povolit {0}", row.Title));
+        if (row.Policy) AutomationProperties.SetHelpText(toggle, Loc.T("Stav určuje zásada organizace."));
+        else if (row.Switchable) ToolTipService.SetToolTip(toggle, row.StateDetail
+            + (row.NeedsAdministrator && !RunningElevated ? Loc.T(" Položka pro celý počítač vyžaduje správce, nabídne se výzva UAC.") : ""));
+        toggle.Toggled += async (_, _) => {
+            if (!ReferenceEquals(row.Switch, toggle) || toggle.IsOn == (row.Entry.State == StartupState.Enabled)) return;
+            if (startupSwitchBusy || !row.Switchable) { SyncStartupSwitch(row, toggle); return; }
+            startupSwitchBusy = true;
+            try {
+                startupList.SelectedItem = item;
+                await SetStartupEnabledAsync(row, toggle.IsOn);
+                SyncStartupSwitch(row, toggle);
+            } catch (Exception error) {
+                if (!startupClosed) { startupStatus.Text = Loc.F("Změnu nelze provést: {0}", error.Message); SyncStartupSwitch(row, toggle); }
+            } finally { startupSwitchBusy = false; }
+        };
+        row.Switch = toggle;
+        return toggle;
+    }
+
+    /// <summary>Returns a switch to the state Windows has after a declined or failed change; a row redrawn meanwhile already shows it.</summary>
+    private void SyncStartupSwitch(StartupRow row, ToggleSwitch toggle)
+    {
+        // A restart as administrator has closed the window by now.
+        if (startupClosed || !ReferenceEquals(row.Switch, toggle) || !startupRows.Contains(row)) return;
+        bool enabled = row.Entry.State == StartupState.Enabled;
+        if (toggle.IsOn != enabled) toggle.IsOn = enabled;
+    }
+
     private async Task LoadStartupAsync()
     {
         int generation = ++startupGeneration;
@@ -533,7 +580,8 @@ public sealed partial class MainWindow
         string unmeasured = startupImpactReadable ? Loc.T("Neměřeno") : Loc.T("Dopad měří Windows při přihlášení; číst ho může jen správce.");
         foreach (var row in startupRows) {
             var grid = StartupGrid(); grid.Height = 34;
-            row.RunningLabel = null;
+            var item = new ListViewItem { Tag = row };
+            row.RunningLabel = null; row.Switch = null;
             if (running) row.Running = StartupRunning(row);
             for (int i = 0; i < startupColumns.Count; ++i) {
                 switch (startupColumns[i]) {
@@ -545,7 +593,16 @@ public sealed partial class MainWindow
                         _ = SetStartupIconAsync(row, icon);
                         break;
                     case 1: row.PublisherLabel = StartupCell(grid, i, StartupPublisher(row), 0x95a4ad); break;
-                    case 2: StartupCell(grid, i, row.StateText, row.Entry.State == StartupState.Enabled ? 0x83bca0u : 0x95a4adu, row.StateDetail); break;
+                    case 2:
+                        // The switch has a fixed slot, so the state texts of rows without one stay in line.
+                        var state = new Grid { ColumnSpacing = 8 };
+                        state.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) }); state.ColumnDefinitions.Add(new ColumnDefinition());
+                        if (StartupSwitch(row, item) is { } toggle) state.Children.Add(toggle);
+                        // A disabled control shows no tooltip of its own, so the cell around it gives the reason.
+                        if (row.Policy) { state.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent); ToolTipService.SetToolTip(state, Loc.T("Stav určuje zásada organizace.")); }
+                        StartupCell(state, 1, row.StateText, row.Entry.State == StartupState.Enabled ? 0x83bca0u : 0x95a4adu, row.StateDetail);
+                        Grid.SetColumn(state, i); grid.Children.Add(state);
+                        break;
                     case 3:
                         StartupCell(grid, i, row.ImpactText, 0x95a4ad, row.Impact is null && row.Entry.State == StartupState.Enabled && !startupImpactReadable ? unmeasured : null);
                         break;
@@ -558,7 +615,7 @@ public sealed partial class MainWindow
                 }
             }
             ToolTipService.SetToolTip(grid, row.Entry.Command);
-            var item = new ListViewItem { Content = grid, Tag = row };
+            item.Content = grid;
             AutomationProperties.SetName(item, row.Title + ", " + row.StateText + ", " + row.Scope + ", " + Loc.F("dopad {0}", row.ImpactText));
             startupList.Items.Add(item);
             if (selected == row.Entry.Source + "|" + row.Entry.Name) reselect = item;
