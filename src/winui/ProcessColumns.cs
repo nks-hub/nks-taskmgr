@@ -106,9 +106,12 @@ internal static class QuietValue
             && !ProcessColumns.IsQuantity(24) && !ProcessColumns.IsQuantity(26) && !ProcessColumns.IsQuantity(32), "A name, identifier or text column was taken for a value column.");
         Require(GroupLine.QuietBits(false, "0,0 %", "12 MiB", "0.0 MiB/s", "—", "") == (1 | 4 | 8) && GroupLine.QuietBits(false, "≥ 0,1 %", "0 MiB", "1,5 MiB/s", "0,2 Mb/s", "0 %") == (2 | 16)
             && GroupLine.QuietBits(true, "0 %", "0 MiB", "—", "—", "—") == 0, "A grouped table line muted the wrong values or muted in high contrast.");
-        // Secondary text on the row background of the dark and the light palette must stay readable (WCAG AA for small text).
-        Require(Math.Abs(Contrast(0x000000, 0xffffff) - 21) < 0.01 && Contrast(0x95a4ad, 0x181b1e) >= 4.5 && Contrast(0x5e707d, 0xf5f7f9) >= 4.5,
-            "The muted value colour lost its contrast against the row background.");
+        // Secondary text must stay readable (WCAG AA for small text) on a plain, a hovered and a selected row of the dark and the light palette.
+        Require(Math.Abs(Contrast(0x000000, 0xffffff) - 21) < 0.01, "The contrast ratio of black on white is not 21.");
+        foreach (uint fill in new uint[] { 0x171d21, 0x263138, 0x28343b })
+            foreach (bool dark in new[] { true, false })
+                Require(Contrast(ThemePalette.Resolve(0x95a4ad, dark), ThemePalette.Resolve(fill, dark)) >= 4.5,
+                    $"The muted value colour lost its contrast against the row fill {fill:x6} of the {(dark ? "dark" : "light")} palette.");
         static uint Rgb(Windows.UI.Color color) => (uint)(color.R << 16 | color.G << 8 | color.B);
         Require(Appearance.IsHighContrast || Contrast(Rgb(ThemePalette.Color(0x95a4ad)), Rgb(ThemePalette.Color(0x171d21))) >= 4.5,
             "The muted value colour of the current palette is too close to the row background.");

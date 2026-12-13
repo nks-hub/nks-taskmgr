@@ -23,6 +23,24 @@ internal static class ThemePalette
     internal static SolidColorBrush? Heat(int step) => step <= 0 ? null : Brush(HeatBase + (uint)Math.Min(step, 4));
     private const uint HeatBase = 0x02000000;
 
+    /// <summary>Colour a palette key stands for in the dark or the light palette, as 0xRRGGBB.</summary>
+    internal static uint Resolve(uint color, bool dark) => dark ? color switch {
+        0x12181c => 0x14171a, 0x171d21 => 0x181b1e, 0x1d252a => 0x202428,
+        0x222d34 => 0x242a2f, 0x232d34 => 0x252c32, 0x253039 => 0x29323a,
+        0x263138 => 0x293137, 0x28343b => 0x2c363e, 0x2c363d => 0x30363b,
+        _ => color
+    } : color switch {
+        0x12181c => 0xedf1f4, 0x171d21 => 0xf5f7f9, 0x1d252a => 0xffffff,
+        0x22282d => 0xe8edf1, 0x222d34 => 0xe9eff3, 0x232d34 => 0xe9eff3, 0x253039 => 0xdce6ec,
+        0x263138 => 0xe6ebef, 0x28343b => 0xdce7ee, 0x2c363d => 0xd5dde3,
+        0x31494b => 0xd7eeeb, 0x33414a => 0xcddce6, 0x3b3024 => 0xfae8ce,
+        0x3b4851 => 0xc5cfd6, 0x52616a => 0x8d9da8, 0x95a4ad => 0x566874,
+        0xd7dfe3 => 0x26333c, 0xe9eef0 => 0x1b2832, 0xedc08b => 0x8a5214,
+        0xef835f => 0xaa3818, 0x80c5c0 => 0x177e79, 0x83bca0 => 0x2a815d,
+        0xabb0f1 => 0x6158b3, 0xcc9bb6 => 0x9d4278, 0xdfaf76 => 0x916224,
+        _ => color
+    };
+
     internal static Windows.UI.Color Color(uint color, byte alpha = 255)
     {
         if (color >> 24 == HeatBase >> 24) {
@@ -42,22 +60,7 @@ internal static class ThemePalette
             var system = Appearance.SystemColor(HighContrastRole(color));
             return Windows.UI.Color.FromArgb(alpha, system.R, system.G, system.B);
         }
-        uint value = Appearance.IsDark ? color switch {
-            0x12181c => 0x14171a, 0x171d21 => 0x181b1e, 0x1d252a => 0x202428,
-            0x222d34 => 0x242a2f, 0x232d34 => 0x252c32, 0x253039 => 0x29323a,
-            0x263138 => 0x293137, 0x28343b => 0x2c363e, 0x2c363d => 0x30363b,
-            _ => color
-        } : color switch {
-            0x12181c => 0xedf1f4, 0x171d21 => 0xf5f7f9, 0x1d252a => 0xffffff,
-            0x22282d => 0xe8edf1, 0x222d34 => 0xe9eff3, 0x232d34 => 0xe9eff3, 0x253039 => 0xdce6ec,
-            0x263138 => 0xe6ebef, 0x28343b => 0xdce7ee, 0x2c363d => 0xd5dde3,
-            0x31494b => 0xd7eeeb, 0x33414a => 0xcddce6, 0x3b3024 => 0xfae8ce,
-            0x3b4851 => 0xc5cfd6, 0x52616a => 0x8d9da8, 0x95a4ad => 0x5e707d,
-            0xd7dfe3 => 0x26333c, 0xe9eef0 => 0x1b2832, 0xedc08b => 0x8a5214,
-            0xef835f => 0xaa3818, 0x80c5c0 => 0x177e79, 0x83bca0 => 0x2a815d,
-            0xabb0f1 => 0x6158b3, 0xcc9bb6 => 0x9d4278, 0xdfaf76 => 0x916224,
-            _ => color
-        };
+        uint value = Resolve(color, Appearance.IsDark);
         return Windows.UI.Color.FromArgb(alpha, (byte)(value >> 16), (byte)(value >> 8), (byte)value);
     }
 
