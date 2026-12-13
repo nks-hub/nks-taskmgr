@@ -1,2 +1,8 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
 Název jako popis a soubor	Nazwa jako opis i plik
+Hledat proces nebo PID	Szukaj procesu lub PID
+Hledat aplikaci nebo proces	Szukaj aplikacji lub procesu
+{0}, filtr je aktivní	{0}, filtr aktywny
+{0} · {1} z {2} procesů · stáří {3}	{0} · procesy: {1} z {2} · wiek {3}
+{0} · {1} z {2} služeb · stáří {3}	{0} · usługi: {1} z {2} · wiek {3}
+, pořadí přidrženo	, kolejność wstrzymana

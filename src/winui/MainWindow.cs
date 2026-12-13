@@ -142,7 +142,7 @@ public sealed partial class MainWindow : Window
         resourceList.SelectionChanged += (_, _) => { selectedResource = resourceList.SelectedItem as ResourceRow; RefreshPerformance(); };
         processList.SelectionChanged += (_, _) => RefreshSelection();
         processList.PointerMoved += HoldRows;
-        processList.PointerExited += (_, _) => { if (!IsIconic(windowHandle)) model.SetHeld(false); };
+        processList.PointerExited += (_, _) => { if (!IsIconic(windowHandle)) { model.SetHeld(false); processTable.SetHeld(false); } };
         processList.DoubleTapped += (_, args) => {
             if (ContextAncestor<ListViewItem>(args.OriginalSource as DependencyObject, processList) is null || SelectedProcess is not { } row) return;
             if (model.Mode == ProcessMode.Tree && row.HasChildren) model.Toggle(row); else InvokeContextButton(processDetailsButton);
@@ -165,6 +165,7 @@ public sealed partial class MainWindow : Window
         intervalMenu.Opening += (_, _) => { foreach (var (value, item) in intervalChoices) item.IsChecked = value == model.Interval; };
         interval.Flyout = intervalMenu;
         search.TextChanged += (_, _) => {
+            UpdateSearchState(true);
             if (navigationSearchText is { } expected) {
                 navigationSearchText = null;
                 if (search.Text == expected) return;
@@ -356,7 +357,7 @@ public sealed partial class MainWindow : Window
         heading.VerticalAlignment = VerticalAlignment.Center; context.Children.Add(heading);
         overviewScroll.Content = overview; Grid.SetColumn(overviewScroll, 1); context.Children.Add(overviewScroll); shellHeader.Children.Add(context);
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        tools.Children.Add(search); tools.Children.Add(interval); tools.Children.Add(pause); Grid.SetColumn(tools, 1); shellHeader.Children.Add(tools);
+        tools.Children.Add(SearchHost()); tools.Children.Add(interval); tools.Children.Add(pause); Grid.SetColumn(tools, 1); shellHeader.Children.Add(tools);
         Grid.SetRow(shellHeader, 1); Grid.SetColumn(shellHeader, 1); root.Children.Add(shellHeader);
         page.Margin = new Thickness(16, 0, 16, 8); Grid.SetRow(page, 2); Grid.SetColumn(page, 1); root.Children.Add(page);
         var status = statusBar; status.BorderBrush = Display.Brush(0x2c363d); status.BorderThickness = new Thickness(0, 1, 0, 0);
@@ -530,8 +531,7 @@ public sealed partial class MainWindow : Window
         search.Visibility = performance || hardware || startup || appHistory ? Visibility.Collapsed : Visibility.Visible;
         overviewScroll.Visibility = next == DesktopView.Processes ? Visibility.Visible : Visibility.Collapsed;
         interval.Visibility = services || hardware || startup || appHistory ? Visibility.Collapsed : Visibility.Visible;
-        search.PlaceholderText = services ? Loc.T("Hledat službu, účet nebo PID") : Loc.T("Hledat název nebo PID");
-        AutomationProperties.SetName(search, search.PlaceholderText);
+        search.PlaceholderText = TableState.SearchPlaceholder(next) ?? "";
         SetNavigationSearchText(services ? servicesModel!.Query : processQuery);
         if (!services) model.SetQuery(processQuery);
         MarkNavigation(performanceNav, performance);
@@ -548,6 +548,7 @@ public sealed partial class MainWindow : Window
         if (hardware) RefreshHardware(); else if (services) RefreshServices(); else if (performance) RefreshPerformance(); else if (!startup && !appHistory) RefreshProcesses();
         processTable.SetSort(model.SortColumn, model.SortDescending);
         ResumeProcessNavigation();
+        UpdateSearchState(false);
     }
 
     private void Resize()
@@ -612,6 +613,7 @@ public sealed partial class MainWindow : Window
             bool changed = model.Tick(!minimized && view != DesktopView.Services);
             MarkLiveCpuModel(cpuTick, false);
             if (model.RefreshProcessNames() && view == DesktopView.Processes) RefreshProcesses();
+            processTable.SetHeld(model.Held);
             processTimeline.Observe(model);
             if (!minimized) {
                 bool canExport = !exporting && model.ProcessTime > 0;
@@ -635,8 +637,7 @@ public sealed partial class MainWindow : Window
             if (secondTick && !minimized && view == DesktopView.Startup) RefreshStartupRunning();
             ++ticks;
             if (secondTick && !minimized && nowMs >= footerNoteUntil) {
-                footer.Text = view == DesktopView.Services ? ServicesFooter() : Loc.F("{0} · {1} procesů · stáří {2}", model.Paused ? Loc.T("Pozastaveno") : Loc.T("Živá data"),
-                    model.Processes.Count, Display.Number((NativeMonitor.MonotonicNowNs - model.ProcessTime) / 1_000_000_000d, " s"))
+                footer.Text = view == DesktopView.Services ? ServicesFooter() : ProcessesFooter()
                     + (model.ProcessError.Length == 0 ? "" : " · " + model.ProcessError) + (model.ResourceError.Length == 0 ? "" : " · " + model.ResourceError);
                 if (model.HistoryWarning.Length != 0) footer.Text += " · " + model.HistoryWarning;
                 ToolTipService.SetToolTip(footer, Loc.T("Doba sběru") + " " + Display.Number(model.CollectionMs, " ms"));
@@ -672,7 +673,7 @@ public sealed partial class MainWindow : Window
             if (element is ListViewItem item && item.Content is ProcessSlot) { row = true; break; }
             element = VisualTreeHelper.GetParent(element);
         }
-        model.SetHeld(row);
+        model.SetHeld(row); processTable.SetHeld(model.Held);
     }
 
     private void RefreshProcesses()
@@ -682,7 +683,7 @@ public sealed partial class MainWindow : Window
         if (processValueMode.Visibility != valueModeVisibility) processValueMode.Visibility = valueModeVisibility;
         int selectedValue = model.TableValueMode == ProcessTableValueMode.ProcessWithDescendants ? 1 : 0;
         if (processValueMode.SelectedIndex != selectedValue) processValueMode.SelectedIndex = selectedValue;
-        processTable.SetBranchValues(treeValues && selectedValue == 1);
+        processTable.SetBranchValues(treeValues && selectedValue == 1); processTable.SetHeld(model.Held);
         foreach (var item in processModeButtons) {
             var background = item.Mode == model.Mode ? choiceSelected : choiceIdle;
             var foreground = item.Mode == model.Mode ? performanceInk : performanceMuted;
@@ -779,6 +780,7 @@ public sealed partial class MainWindow : Window
             MonoText.Check(); MonoTextView.Check();
             ProcessNames.Check();
             QuietValue.Check();
+            TableState.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

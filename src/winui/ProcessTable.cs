@@ -21,7 +21,10 @@ public sealed partial class ProcessTable : Grid
     private ProcessValuePercent shownPercent;
     private int? draggedColumn;
     private int sortColumn;
-    private bool descending, branchValues;
+    private bool descending, branchValues, held;
+    /// <summary>Stands in for the sort arrow while the row order is held under the pointer; a character of the interface font, not an emoji.</summary>
+    internal const string HeldMark = " ‖";
+    internal bool Held => held;
     public ProcessColumns Columns { get; } = new();
     internal Grid Header => header;
     internal ScrollViewer HorizontalScroll => scroll;
@@ -150,6 +153,7 @@ public sealed partial class ProcessTable : Grid
     {
         string total = captions[column.Id].Total.Text;
         return column.Title + (total.Length > 0 ? ", " + total : "") + (column.Id is >= 2 and <= 7 ? branchValues ? Loc.T(", proces s potomky") : Loc.T(", vlastní hodnoty") : "")
+            + (column.Id == sortColumn && held ? Loc.T(", pořadí přidrženo") : "")
             + (column.Id == sortColumn ? descending ? Loc.T(", sestupně") : Loc.T(", vzestupně") : Loc.T(", seřadit"));
     }
 
@@ -157,6 +161,19 @@ public sealed partial class ProcessTable : Grid
     {
         sortColumn = id; descending = reverse;
         UpdateHeadings();
+    }
+
+    /// <summary>What follows the title of a heading: nothing, the sort arrow, or the pause mark while the order is held.</summary>
+    internal static string SortMark(bool sorted, bool held, bool descending) => !sorted ? "" : held ? HeldMark : descending ? " ↓" : " ↑";
+
+    /// <summary>Swaps the sort arrow of the sorted column for the pause mark while the row order is held, and back; only that heading is rewritten.</summary>
+    internal void SetHeld(bool value)
+    {
+        if (held == value) return;
+        held = value;
+        if (!captions.TryGetValue(sortColumn, out var sorted)) return;
+        sorted.Title.Text = sorted.Column.Title + SortMark(true, held, descending);
+        AutomationProperties.SetName(headings[sortColumn], HeadingName(sorted.Column));
     }
 
     internal void SetBranchValues(bool value)
@@ -170,7 +187,7 @@ public sealed partial class ProcessTable : Grid
         foreach (var column in Columns.Items) {
             var button = headings[column.Id];
             bool metric = column.Id is >= 2 and <= 7;
-            string caption = column.Title + (column.Id == sortColumn ? descending ? " ↓" : " ↑" : "");
+            string caption = column.Title + SortMark(column.Id == sortColumn, held, descending);
             if (captions[column.Id].Title.Text != caption) captions[column.Id].Title.Text = caption;
             AutomationProperties.SetName(button, HeadingName(column));
             string help = Loc.T("Kliknutím seřadit, přetažením přesunout. Pravé tlačítko otevře další volby.");

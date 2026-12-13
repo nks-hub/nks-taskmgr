@@ -286,7 +286,7 @@ public sealed partial class MainWindow
     {
         foreach (var column in processTable.Columns.Items) {
             var button = NavigationSortButton(column.Id);
-            string arrow = column.Id == expected.SortColumn ? expected.Descending ? " ↓" : " ↑" : "";
+            string arrow = ProcessTable.SortMark(column.Id == expected.SortColumn, processTable.Held, expected.Descending);
             string order = column.Id == expected.SortColumn ? expected.Descending ? Loc.T(", sestupně") : Loc.T(", vzestupně") : Loc.T(", seřadit");
             NavigationRequire(processTable.HeadingText(column.Id) == column.Title + arrow
                 && AutomationProperties.GetName(button).StartsWith(column.Title, StringComparison.Ordinal)

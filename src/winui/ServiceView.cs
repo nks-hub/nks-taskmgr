@@ -171,7 +171,8 @@ public sealed partial class MainWindow
     private string ServicesFooter()
     {
         if (servicesModel is null) return Loc.T("Načítám služby…");
-        return Loc.F("{0} · {1} služeb · stáří {2}", model.Paused ? Loc.T("Pozastaveno") : servicesModel.Stale ? Loc.T("Zastaralá data") : Loc.T("Živá data"), servicesModel.All.Count,
+        return TableState.ServiceFooter(model.Paused ? Loc.T("Pozastaveno") : servicesModel.Stale ? Loc.T("Zastaralá data") : Loc.T("Živá data"),
+                servicesModel.Query.Length > 0 ? servicesModel.Visible.Count : null, servicesModel.All.Count,
                 servicesModel.Time == 0 ? "—" : Display.Number((NativeMonitor.MonotonicNowNs - servicesModel.Time) / 1_000_000_000d, " s"))
             + (servicesModel.Error.Length == 0 ? "" : " · " + servicesModel.Error);
     }
