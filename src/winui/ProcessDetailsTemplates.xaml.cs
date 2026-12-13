@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 
 namespace NksTaskMgr.WinUI;
 
@@ -32,6 +33,16 @@ public sealed partial class ProcessDetailsRow
         ProcessThreadInfo thread => thread.TimesState == NksTaskMgr.Native.SampleState.Valid && thread.Created100ns is > 0 and <= long.MaxValue
             ? DateTime.FromFileTimeUtc((long)thread.Created100ns).ToLocalTime().ToString(Loc.Language == "cs" ? "d. M. HH:mm:ss" : "G", Loc.Culture) : "—",
         ProcessModuleInfo module => module.Path, ProcessMemoryRegion region => Loc.F("ochrana 0x{0}", region.Protection.ToString("X")), _ => "" };
+
+    // The first, third and fourth cell can hold an address, a mask or a path; the second is always a size, a priority or a type name.
+    public FontFamily FirstFont => Face(0);
+    public FontFamily ThirdFont => Face(2);
+    public FontFamily FourthFont => Face(3);
+    private FontFamily Face(int column) => MonoColumn(Source, column) ? UiTypography.Mono : UiTypography.Font;
+
+    /// <summary>True for a table cell that holds an address, an access or protection mask, or a path; those use the monospaced face.</summary>
+    internal static bool MonoColumn(object source, int column) => source switch {
+        ProcessModuleInfo => column is 2 or 3, ProcessMemoryRegion => column is 0 or 3, ProcessHandleInfo => column is 0 or 2, _ => false };
 
     internal static string[] Headers(ProcessDetailsCommand mode) => mode switch {
         ProcessDetailsCommand.Threads => [Loc.T("Vlákno"), Loc.T("Priorita"), Loc.T("Čas CPU"), Loc.T("Spuštěno")],

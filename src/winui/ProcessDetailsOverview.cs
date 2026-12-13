@@ -149,17 +149,18 @@ internal sealed partial class ProcessDetailsView
         string description = string.Join(" · ", new[] { facts.Description, facts.Company, facts.Version is { Length: > 0 } version ? Loc.F("verze {0}", version) : "" }.Where(part => part.Length > 0));
         overviewDescription.Text = description.Length > 0 ? description : Loc.T("Popis souboru není dostupný.");
         overviewFacts.Children.Clear();
-        void Fact(string label, string value, UIElement? extra = null) {
+        void Fact(string label, string value, UIElement? extra = null, bool mono = false) {
             var block = new StackPanel { Spacing = 3 };
             block.Children.Add(Label(label, 11));
             var text = Label(value.Length > 0 ? value : Loc.T("Nedostupné"), 12); text.Foreground = Display.Brush(0xe9eef0);
+            if (mono) text.FontFamily = UiTypography.Mono;
             text.TextWrapping = TextWrapping.Wrap; text.IsTextSelectionEnabled = true; block.Children.Add(text);
             if (extra is not null) block.Children.Add(extra);
             overviewFacts.Children.Add(block);
         }
-        Fact(Loc.T("Soubor"), facts.Path ?? "", facts.Path is null ? null : openLocation);
+        Fact(Loc.T("Soubor"), facts.Path ?? "", facts.Path is null ? null : openLocation, facts.Path is { Length: > 0 });
         string hidden = MainWindow.RunningElevated ? Loc.T("Nedostupné") : Loc.T("Nedostupné bez práv správce");
-        Fact(Loc.T("Příkazový řádek"), facts.CommandLine.Length > 0 ? facts.CommandLine : hidden);
+        Fact(Loc.T("Příkazový řádek"), facts.CommandLine.Length > 0 ? facts.CommandLine : hidden, mono: facts.CommandLine.Length > 0);
         Fact(Loc.T("Uživatel"), facts.User.Length > 0 ? facts.User : hidden);
         uint parent = row?.ParentPid ?? 0;
         Button? showParent = null;

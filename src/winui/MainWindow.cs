@@ -767,6 +767,7 @@ public sealed partial class MainWindow : Window
             DeviceLayout.Check();
             ElevationBadge.Check();
             SettingsRegistry.Check(); CheckSettingsPage();
+            MonoText.Check(); MonoTextView.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

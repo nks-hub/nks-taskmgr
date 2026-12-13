@@ -23,23 +23,23 @@ internal sealed partial class ProcessDetailsView
         if (mode is not (ProcessDetailsCommand.Memory or ProcessDetailsCommand.Handles)) return false;
         var text = new StringBuilder();
         if (SelectedRow is ProcessMemoryRegion region) {
-            text.Append(Loc.F("Základní adresa: 0x{0}", region.BaseAddress.ToString("X16"))).AppendLine();
-            text.Append(Loc.F("Konec oblasti: 0x{0}", (region.BaseAddress + region.RegionSize).ToString("X16"))).AppendLine();
+            text.Append(Loc.F("Základní adresa: 0x{0}", MonoText.Mark(region.BaseAddress.ToString("X16")))).AppendLine();
+            text.Append(Loc.F("Konec oblasti: 0x{0}", MonoText.Mark((region.BaseAddress + region.RegionSize).ToString("X16")))).AppendLine();
             text.Append(Loc.F("Velikost: {0} B", region.RegionSize.ToString("N0", Czech))).AppendLine();
             text.Append(Loc.F("Stav: {0}", ProcessMemoryRegion.StateText(region.State))).AppendLine();
             text.Append(Loc.F("Typ: {0}", ProcessMemoryRegion.TypeText(region.Type))).AppendLine();
-            text.Append(Loc.F("Ochrana: {0}", region.State == 0x1000 ? Protection(region.Protection) : Loc.T("Pro tento stav není určena"))).AppendLine();
-            text.Append(Loc.F("Základní adresa alokace: {0}", region.State == 0x10000 ? Loc.T("Volná oblast") : "0x" + region.AllocationBase.ToString("X16"))).AppendLine();
-            text.Append(Loc.F("Původní ochrana alokace: {0}", region.State == 0x10000 ? Loc.T("Volná oblast") : Protection(region.AllocationProtection)));
+            text.Append(Loc.F("Ochrana: {0}", region.State == 0x1000 ? Protection(region.Protection, true) : Loc.T("Pro tento stav není určena"))).AppendLine();
+            text.Append(Loc.F("Základní adresa alokace: {0}", region.State == 0x10000 ? Loc.T("Volná oblast") : MonoText.Mark("0x" + region.AllocationBase.ToString("X16")))).AppendLine();
+            text.Append(Loc.F("Původní ochrana alokace: {0}", region.State == 0x10000 ? Loc.T("Volná oblast") : Protection(region.AllocationProtection, true)));
         } else if (SelectedHandle is { } handle) {
-            text.Append(Loc.F("Hodnota handle: 0x{0}", handle.Value.ToString("X"))).AppendLine();
-            text.Append(Loc.F("Přístup ve snímku: 0x{0}", handle.GrantedAccess.ToString("X8"))).AppendLine();
+            text.Append(Loc.F("Hodnota handle: 0x{0}", MonoText.Mark(handle.Value.ToString("X")))).AppendLine();
+            text.Append(Loc.F("Přístup ve snímku: 0x{0}", MonoText.Mark(handle.GrantedAccess.ToString("X8")))).AppendLine();
             text.Append(Loc.F("Typ objektu: {0} (index {1})", ProcessFacts.ObjectTypeName(handle.TypeIndex), handle.TypeIndex.ToString(Czech))).AppendLine();
-            text.Append(Loc.F("Atributy ve snímku: 0x{0}", handle.Attributes.ToString("X8"))).AppendLine().AppendLine();
+            text.Append(Loc.F("Atributy ve snímku: 0x{0}", MonoText.Mark(handle.Attributes.ToString("X8")))).AppendLine().AppendLine();
             if (observation is not null && ReferenceEquals(observationHandle, handle)) {
                 text.Append(Loc.F("Aktuálně zachycený typ: {0}", ObjectText(observation.Type, observation.TypeState, observation.TypeNtStatus, false))).AppendLine();
                 text.Append(Loc.F("Aktuálně zachycený název: {0}", ObjectText(observation.Name, observation.NameState, observation.NameNtStatus, true))).AppendLine();
-                if (observation.Fingerprint.Present) text.Append(Loc.F("Otisk objektu: {0}", observation.Fingerprint.Text)).AppendLine();
+                if (observation.Fingerprint.Present) text.Append(Loc.F("Otisk objektu: {0}", MonoText.Mark(observation.Fingerprint.Text))).AppendLine();
                 text.Append(Loc.F("Pozorováno: {0}", observationTime?.LocalDateTime.ToString("g", Czech))).AppendLine();
             } else text.AppendLine(Loc.T("Typ a název objektu zatím nebyly zjištěné."));
             text.AppendLine().Append(Loc.T("Dotaz zachytí objekt aktuálně duplikovaný pod touto hodnotou. Po uzavření a opětovném použití handle může jít o jiný objekt než ve snímku."));
@@ -48,10 +48,11 @@ internal sealed partial class ProcessDetailsView
     }
 
     private static string ObjectText(string value, SampleState state, int status, bool name)
-        => state == SampleState.Valid ? value.Length == 0 ? name ? Loc.T("Nepojmenovaný objekt") : Loc.T("Prázdný typ") : value
-            : MetricState(state, 0) + (status == 0 ? "" : " (NT 0x" + unchecked((uint)status).ToString("X8") + ")");
+        => state == SampleState.Valid ? value.Length == 0 ? name ? Loc.T("Nepojmenovaný objekt") : Loc.T("Prázdný typ") : name ? MonoText.MarkPath(value) : value
+            : MetricState(state, 0) + (status == 0 ? "" : " (NT " + MonoText.Mark("0x" + unchecked((uint)status).ToString("X8")) + ")");
 
-    private static string Protection(uint value)
+    /// <summary>Names the protection and appends its mask; <paramref name="marked"/> sets the mask in the monospaced face of the detail text.</summary>
+    private static string Protection(uint value, bool marked = false)
     {
         string basis = (value & 0xff) switch {
             1 => Loc.T("Bez přístupu"), 2 => Loc.T("Čtení"), 4 => Loc.T("Čtení / zápis"), 8 => Loc.T("Kopie při zápisu"),
@@ -60,7 +61,8 @@ internal sealed partial class ProcessDetailsView
         if ((value & 0x100) != 0) basis += " · GUARD";
         if ((value & 0x200) != 0) basis += " · NOCACHE";
         if ((value & 0x400) != 0) basis += " · WRITECOMBINE";
-        return basis + " (0x" + value.ToString("X8") + ")";
+        string mask = "0x" + value.ToString("X8");
+        return basis + " (" + (marked ? MonoText.Mark(mask) : mask) + ")";
     }
 
     private void ConfigureHandleClose() => list.ContextRequested += (_, args) => {
@@ -131,15 +133,16 @@ internal sealed partial class ProcessDetailsView
     }
 
     private string HandleSummary(ProcessHandleSpec spec) => Loc.F("Proces: {0} · PID {1}", processName, Key.Pid.ToString(Czech))
-        + "\n" + Loc.F("Handle: 0x{0} · přístup 0x{1}", spec.Value.ToString("X"), spec.GrantedAccess.ToString("X8"))
-        + "\n" + Loc.F("Objekt: {0} · {1}", spec.Type, spec.Name is null ? Loc.T("název nelze ověřit") : spec.Name.Length == 0 ? Loc.T("nepojmenovaný") : Flat(spec.Name))
-        + (spec.Fingerprint.Present ? "\n" + Loc.F("Otisk: {0}", spec.Fingerprint.Text) : "");
+        + "\n" + Loc.F("Handle: 0x{0} · přístup 0x{1}", MonoText.Mark(spec.Value.ToString("X")), MonoText.Mark(spec.GrantedAccess.ToString("X8")))
+        + "\n" + Loc.F("Objekt: {0} · {1}", spec.Type, spec.Name is null ? Loc.T("název nelze ověřit") : spec.Name.Length == 0 ? Loc.T("nepojmenovaný") : MonoText.MarkPath(Flat(spec.Name)))
+        + (spec.Fingerprint.Present ? "\n" + Loc.F("Otisk: {0}", MonoText.Mark(spec.Fingerprint.Text)) : "");
 
     private ContentDialog HandleDialog(string heading, string text, UIElement? extra = null)
     {
         var content = new StackPanel { Spacing = 10, MinWidth = 320 };
-        content.Children.Add(new TextBlock { Text = text, FontFamily = UiTypography.Font, FontSize = 12, TextWrapping = TextWrapping.Wrap,
-            IsTextSelectionEnabled = true, Foreground = Display.Brush(0xe9eef0) });
+        var block = new TextBlock { FontFamily = UiTypography.Font, FontSize = 12, TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = true, Foreground = Display.Brush(0xe9eef0) };
+        MonoText.Fill(block, text); content.Children.Add(block);
         if (extra is not null) content.Children.Add(extra);
         return Appearance.Dialog(new ContentDialog { Title = heading, XamlRoot = layout.XamlRoot, CloseButtonText = Loc.T("Zavřít"),
             DefaultButton = ContentDialogButton.Close, Content = new ScrollViewer { Content = content, MaxHeight = 460,

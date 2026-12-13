@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using NksTaskMgr.Native;
 using Windows.Graphics;
@@ -72,8 +73,7 @@ internal sealed partial class ProcessDetailsView : Window
     private readonly Grid body = new() { ColumnSpacing = 12, RowSpacing = 8 };
     private readonly Button threads = Command(Loc.T("Vlákna")), modules = Command(Loc.T("Moduly")), refresh = Command(Loc.T("Obnovit")), cancel = Command(Loc.T("Zrušit")), verify = Command(Loc.T("Ověřit podpis souboru"));
     private readonly TextBlock title = Label("", 18), state = Label(Loc.T("Podrobnosti se načítají na vyžádání."), 12), count = Label("", 12);
-    private readonly TextBox detail = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
-        FontFamily = UiTypography.Font, FontSize = 12, MinHeight = 0, Text = Loc.T("Vyberte řádek ze seznamu.") };
+    private readonly MonoTextView detail = new(Loc.T("Vyberte řádek ze seznamu."));
     private readonly ListView list = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0) };
     private readonly ProcessDetailsTemplates templates = new();
     private readonly Grid inspector = new() { RowSpacing = 8 };
@@ -122,12 +122,14 @@ internal sealed partial class ProcessDetailsView : Window
         listPane.Children.Add(listHeader); listPane.Children.Add(list); Grid.SetRow(list, 1);
         body.Children.Add(listPane);
         inspector.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); inspector.RowDefinitions.Add(new RowDefinition()); inspector.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        inspector.Children.Add(verify); inspector.Children.Add(detail); Grid.SetRow(detail, 1);
+        inspector.Children.Add(verify); inspector.Children.Add(detail.Element); Grid.SetRow(detail.Element, 1);
         signatureNote.TextWrapping = TextWrapping.Wrap; inspector.Children.Add(signatureNote); Grid.SetRow(signatureNote, 2); body.Children.Add(inspector);
         Grid.SetRow(body, 4); layout.Children.Add(body); Grid.SetRow(count, 5); layout.Children.Add(count);
         Grid.SetRow(overview, 3); Grid.SetRowSpan(overview, 2); layout.Children.Add(overview);
         Identify(list, "process-details-list", Loc.T("Vlákna nebo moduly vybraného procesu"));
-        Identify(detail, "process-details-selection", Loc.T("Údaje vybraného vlákna nebo modulu pouze pro čtení"));
+        // The block names itself by its text, so a screen reader reads the values; what they belong to is its help text.
+        AutomationProperties.SetAutomationId(detail.Block, "process-details-selection");
+        AutomationProperties.SetHelpText(detail.Block, Loc.T("Údaje vybraného vlákna nebo modulu pouze pro čtení"));
         Identify(state, "process-details-status", Loc.T("Stav načítání podrobností"));
         Identify(refresh, "process-details-refresh", Loc.T("Obnovit podrobnosti stejného procesu"));
         Identify(cancel, "process-details-cancel", Loc.T("Zrušit dotaz a ukončit jeho pracovníka"));
@@ -268,14 +270,14 @@ internal sealed partial class ProcessDetailsView : Window
             text.Append(Loc.F("Čas v jádře: {0}", Time(thread.Kernel100ns, thread.TimesState, thread.TimesError))).AppendLine();
             text.Append(Loc.F("Čas v uživatelském režimu: {0}", Time(thread.User100ns, thread.TimesState, thread.TimesError)));
         } else if (SelectedModule is { } module) {
-            text.Append(module.Name.Length == 0 ? Loc.T("Název nedostupný") : module.Name).AppendLine().AppendLine().Append(Loc.F("Základní adresa: 0x{0}", module.BaseAddress.ToString("X16", Czech))).AppendLine();
+            text.Append(module.Name.Length == 0 ? Loc.T("Název nedostupný") : module.Name).AppendLine().AppendLine().Append(Loc.F("Základní adresa: 0x{0}", MonoText.Mark(module.BaseAddress.ToString("X16", Czech)))).AppendLine();
             text.Append(Loc.F("Velikost obrazu: {0} B", module.ImageSize.ToString("N0", Czech))).AppendLine();
-            text.Append(Loc.F("Cesta: {0}", module.Path.Length == 0 ? Loc.T("Nedostupná") : module.Path)).AppendLine().AppendLine();
+            text.Append(Loc.F("Cesta: {0}", module.Path.Length == 0 ? Loc.T("Nedostupná") : MonoText.Mark(module.Path))).AppendLine().AppendLine();
             if (signature is not null && string.Equals(signature.Path, module.Path, StringComparison.OrdinalIgnoreCase)) {
                 text.Append(Loc.F("Podpis souboru na disku: {0}", signature.State switch { ModuleSignatureState.Valid => Loc.T("Platný podle místního ověření Windows"), ModuleSignatureState.Unsigned => Loc.T("Bez podpisu"), ModuleSignatureState.Untrusted => Loc.T("Nedůvěryhodný nebo neplatný"), _ => Loc.T("Nedostupný") })).AppendLine();
                 text.Append(Loc.F("Zdroj: {0}", signature.Source switch { ModuleSignatureSource.Embedded => Loc.T("Vložený podpis"), ModuleSignatureSource.Catalog => Loc.T("Katalog"), _ => Loc.T("Nezjištěn") })).AppendLine();
                 text.Append(Loc.F("Vydavatel: {0}", signature.Publisher.Length == 0 ? Loc.T("Nedostupný") : signature.Publisher)).AppendLine();
-                text.Append(Loc.F("Výsledek Windows: 0x{0}", unchecked((uint)signature.TrustCode).ToString("X8", Czech))).AppendLine();
+                text.Append(Loc.F("Výsledek Windows: 0x{0}", MonoText.Mark(unchecked((uint)signature.TrustCode).ToString("X8", Czech)))).AppendLine();
                 text.Append(Loc.F("Načteno: {0}", signatureTime?.LocalDateTime.ToString("g", Czech)));
             } else text.Append(Loc.T("Podpis souboru zatím není ověřený."));
         }
@@ -302,4 +304,125 @@ internal sealed partial class ProcessDetailsView : Window
         ProcessDetailsState.LimitExceeded => Loc.T("Dotaz překročil datový limit; neúplná data se nezobrazují."), _ => Loc.T("Pracovník ohlásil chybu dotazu.")
     }) + (snapshot.Error == 0 ? "" : " Windows " + snapshot.Error.ToString(Czech) + ".")
         + (snapshot.NtStatus == 0 ? "" : " NT 0x" + unchecked((uint)snapshot.NtStatus).ToString("X8", Czech) + ".");
+}
+
+/// <summary>
+/// Markup for a text in two faces. A value that belongs in the monospaced face (an address, a mask, a path) is wrapped by
+/// <see cref="Mark"/> before it enters a translated line, so its label keeps the UI font wherever the translation puts the value.
+/// </summary>
+internal static class MonoText
+{
+    // Control characters cannot occur in a file name, and Mark removes them from any other value.
+    private const char Start = '\u0001', End = '\u0002';
+
+    internal static string Mark(string value) => value.Length == 0 ? value : Start + value.Replace(Start, ' ').Replace(End, ' ') + End;
+
+    /// <summary>Marks an object name that is a path, such as a file or a registry key; other names keep the UI font.</summary>
+    internal static string MarkPath(string value) => value.Contains('\\') ? Mark(value) : value;
+
+    /// <summary>The text as a reader sees and copies it.</summary>
+    internal static string Plain(string text) => text.Replace(Start.ToString(), "").Replace(End.ToString(), "");
+
+    /// <summary>Splits a marked text into runs of one face each; a "0x" written right before a marked number belongs to the number.</summary>
+    internal static List<(string Text, bool Mono)> Spans(string text)
+    {
+        var spans = new List<(string Text, bool Mono)>();
+        var part = new StringBuilder();
+        bool mono = false;
+        void Flush()
+        {
+            if (part.Length == 0) return;
+            if (spans.Count > 0 && spans[^1].Mono == mono) spans[^1] = (spans[^1].Text + part.ToString(), mono); else spans.Add((part.ToString(), mono));
+            part.Clear();
+        }
+        foreach (char letter in text) {
+            if (letter == Start && !mono) {
+                bool prefix = part.Length >= 2 && part[part.Length - 2] == '0' && part[part.Length - 1] == 'x';
+                if (prefix) part.Length -= 2;
+                Flush(); mono = true;
+                if (prefix) part.Append("0x");
+            } else if (letter == End && mono) { Flush(); mono = false; }
+            // A text block breaks the line at the line feed alone.
+            else if (letter is not (Start or End or '\r')) part.Append(letter);
+        }
+        Flush();
+        return spans;
+    }
+
+    /// <summary>Shows a marked text in a text block; the unmarked parts keep the face of the block.</summary>
+    internal static void Fill(TextBlock block, string text)
+    {
+        block.Inlines.Clear();
+        foreach (var (part, mono) in Spans(text)) {
+            var run = new Run { Text = part };
+            if (mono) run.FontFamily = UiTypography.Mono;
+            block.Inlines.Add(run);
+        }
+    }
+
+    internal static void Check()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        static string Shape(string text) => string.Join("|", Spans(text).Select(span => (span.Mono ? "M:" : "U:") + span.Text));
+        Require(Shape("Adresa: 0x" + Mark("00007FF6") + "\r\nVelikost: 4 096 B") == "U:Adresa: |M:0x00007FF6|U:\nVelikost: 4 096 B",
+            "A marked address lost its 0x prefix, its label or the line break after it.");
+        Require(Shape("Cesta: " + Mark(@"X:\dir\file.dll") + " (" + Mark("0x2") + ")") == @"U:Cesta: |M:X:\dir\file.dll|U: (|M:0x2|U:)", "A marked path or mask is not one run of its own.");
+        Require(Shape(Mark("a") + Mark("b") + " c") == "M:ab|U: c" && Shape("bez značek") == "U:bez značek" && Spans("").Count == 0 && Mark("") == "",
+            "Neighbouring runs of one face are not joined, or an empty value produced a run.");
+        Require(Shape(Mark("x" + Start + "y" + End + "z")) == "M:x y z" && Shape("a" + End + "b") == "U:ab" && Shape("a" + Start + "b") == "U:a|M:b",
+            "A stray mark changed the face of the text around it.");
+        Require(Plain("Adresa: 0x" + Mark("1F") + " (" + Mark("0x2") + ")") == "Adresa: 0x1F (0x2)" && Plain("bez značek") == "bez značek", "The plain text kept a mark.");
+        Require(MarkPath(@"\Device\Volume\file") == Mark(@"\Device\Volume\file") && MarkPath("Event") == "Event", "Only an object name that is a path is marked.");
+        var module = new ProcessModuleInfo(0x10000, 4096, "file.dll", @"X:\dir\file.dll"); var region = new ProcessMemoryRegion(0x10000, 0x10000, 4096, 0x1000, 4, 4, 0x20000);
+        var handle = new ProcessHandleInfo(0x1c, 0x1f0003, 7, 0);
+        var thread = new ProcessThreadInfo(1, 8, 0, 0, 0, 0, SampleState.Valid, 0, SampleState.Valid, 0);
+        static string Columns(object source) => string.Concat(Enumerable.Range(0, 4).Select(column => ProcessDetailsRow.MonoColumn(source, column) ? 'M' : 'U'));
+        Require(Columns(module) == "UUMM" && Columns(region) == "MUUM" && Columns(handle) == "MUMU" && Columns(thread) == "UUUU",
+            "A details table sets a name, a size or a time in the monospaced face, or an address, a mask or a path in the UI font.");
+    }
+}
+
+/// <summary>
+/// The read-only text beside the details list. A text box draws one face only, so the text is a selectable block in a scroll
+/// viewer: values marked with <see cref="MonoText.Mark"/> use the monospaced face and their labels keep the UI font.
+/// </summary>
+internal sealed class MonoTextView
+{
+    private readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(10, 6, 10, 6) };
+    private string? marked;
+    private string text = "";
+
+    internal TextBlock Block { get; } = new() { FontFamily = UiTypography.Font, FontSize = 12, Foreground = Display.Brush(0xe9eef0),
+        TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, IsTabStop = true };
+    internal Border Element { get; }
+
+    internal MonoTextView(string initial)
+    {
+        scroll.Content = Block;
+        Element = new Border { Child = scroll, Background = Display.Brush(0x1d252a), BorderBrush = Display.Brush(0x2c363d),
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4) };
+        Text = initial;
+    }
+
+    /// <summary>Reads the text without its marks; a new text starts at its first line again, like a text box.</summary>
+    internal string Text {
+        get => text;
+        set {
+            if (value == marked) return;
+            marked = value; text = MonoText.Plain(value);
+            MonoText.Fill(Block, value);
+            if (scroll.IsLoaded) scroll.ChangeView(null, 0, null, true);
+        }
+    }
+
+    /// <summary>Builds the runs of a marked text in a block that is not shown anywhere.</summary>
+    internal static void Check()
+    {
+        var view = new MonoTextView("Adresa: 0x" + MonoText.Mark("1F") + "\r\nStav: v pořádku");
+        if (view.Text != "Adresa: 0x1F\r\nStav: v pořádku" || view.Block.Inlines.Count != 3)
+            throw new InvalidOperationException("The detail text did not split a marked value into its own run.");
+        view.Text = "bez značek";
+        if (view.Text != "bez značek" || view.Block.Inlines.Count != 1) throw new InvalidOperationException("A new detail text kept runs of the previous one.");
+    }
 }
