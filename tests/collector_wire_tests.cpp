@@ -152,9 +152,9 @@ void arrayGuards()
 void headerPackets()
 {
     const nks::collector::Header value{nks::collector::Kind::processes, 0, 0x0102030405060708ull, 0x1234};
-    const auto expected = octets({0x4e, 0x4b, 0x43, 0x31, 8, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+    const auto expected = octets({0x4e, 0x4b, 0x43, 0x31, 9, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
         8, 7, 6, 5, 4, 3, 2, 1, 0x34, 0x12, 0, 0, 0, 0, 0, 0});
-    require(nks::collector::encodeHeader(value) == expected, "Protocol-8 header bytes changed");
+    require(nks::collector::encodeHeader(value) == expected, "Protocol-9 header bytes changed");
     const auto read = nks::collector::decodeHeader(expected);
     require(read.kind == value.kind && read.status == value.status && read.requestId == value.requestId
         && read.payloadBytes == value.payloadBytes, "Header did not round trip");
@@ -165,7 +165,7 @@ void headerPackets()
     for (const auto offset : {0u, 4u, 8u, 12u, 28u}) {
         auto corrupt = expected;
         // The version byte is corrupted to a neighbouring version, the other fields to a value they never take.
-        corrupt[offset] = std::byte{offset == 0 ? static_cast<unsigned char>(0) : offset == 4 ? static_cast<unsigned char>(7) : static_cast<unsigned char>(5)};
+        corrupt[offset] = std::byte{offset == 0 ? static_cast<unsigned char>(0) : offset == 4 ? static_cast<unsigned char>(8) : static_cast<unsigned char>(5)};
         rejects<std::runtime_error>([&] { nks::collector::decodeHeader(corrupt); }, "Invalid header field was accepted");
     }
     auto zeroId = expected; std::fill(zeroId.begin() + 16, zeroId.begin() + 24, std::byte{0});
@@ -235,14 +235,67 @@ void processFlagsRoundTrip()
     rejects<std::runtime_error>([&] { nks::collector::decodeProcesses(nks::collector::encode(priority)); }, "Base priority above 31 was accepted");
 }
 
+void processExtensionRoundTrip()
+{
+    nks::ProcessSnapshot plain;
+    for (std::uint32_t i = 0; i < 5; ++i) {
+        nks::ProcessRecord record;
+        record.identity.pid = i + 1; record.identity.generationKind = nks::GenerationKind::sequenceNumber; record.identity.generation = 50 + i;
+        record.name = L"proc" + std::to_wstring(i); record.sessionId = 7;
+        plain.processes.push_back(std::move(record));
+    }
+    auto snapshot = plain;
+    snapshot.processes[1].extension = {0x1122334455667788ull, 2, 3, 4, 5, nks::SampleState::valid};
+    // A block whose counters are all zero is a measured zero and must not turn into a missing block.
+    snapshot.processes[2].extension = {0, 0, 0, 0, 0, nks::SampleState::valid};
+    snapshot.processes[3].extension = {~0ull, ~0ull - 1, ~0ull - 2, ~0ull - 3, ~0ull - 4, nks::SampleState::valid};
+    snapshot.processes[1].cpuPercent = {12.5, nks::SampleState::valid, nks::MetricSource::processExtension};
+    const auto bytes = nks::collector::encode(snapshot);
+    const auto decoded = nks::collector::decodeProcesses(bytes);
+    require(decoded.processes.size() == snapshot.processes.size(), "Process count changed on the wire");
+    for (std::size_t i = 0; i < snapshot.processes.size(); ++i) {
+        const auto& before = snapshot.processes[i]; const auto& after = decoded.processes[i];
+        require(after.extension == before.extension, "Extension counters or their availability changed on the wire");
+        require(after.identity == before.identity && after.name == before.name && after.sessionId == before.sessionId,
+            "Process fields next to the extension shifted");
+        // The rates are derived after decoding; the wire must not invent them.
+        for (const auto* rate : {&after.diskReadBytesPerSecond, &after.diskWriteBytesPerSecond, &after.networkBytesPerSecond, &after.contextSwitchesPerSecond})
+            require(rate->state == nks::SampleState::unavailable && rate->value == 0, "An extension rate appeared on the wire");
+    }
+    require(decoded.processes[1].cpuPercent.source == nks::MetricSource::processExtension, "The extension metric source was not accepted");
+    require(!decoded.processes[0].extension.valid() && decoded.processes[2].extension.valid() && !decoded.processes[4].extension.valid(),
+        "A missing block and a block of zeros were confused");
+
+    const auto plainBytes = nks::collector::encode(plain);
+    require(bytes.size() == plainBytes.size() + 3 * 40, "A present block does not cost exactly five counters");
+    auto single = plain; single.processes[4].extension = {1, 2, 3, 4, 5, nks::SampleState::valid};
+    const auto singleBytes = nks::collector::encode(single);
+    const auto marker = static_cast<std::size_t>(std::mismatch(plainBytes.begin(), plainBytes.end(), singleBytes.begin()).first - plainBytes.begin());
+    require(marker < plainBytes.size() && plainBytes[marker] == std::byte{0} && singleBytes[marker] == std::byte{1},
+        "The availability marker is not one byte per process");
+    auto hostile = plainBytes; hostile[marker] = std::byte{2};
+    rejects<std::runtime_error>([&] { nks::collector::decodeProcesses(hostile); }, "An unknown extension marker was accepted");
+    // The marker promises five counters; a payload of the old length does not hold them.
+    auto promised = plainBytes; promised[marker] = std::byte{1};
+    rejects<std::runtime_error>([&] { nks::collector::decodeProcesses(promised); }, "A block without its counters was accepted");
+
+    // Counters under any other state were never read from a trusted block and are not sent.
+    auto untrusted = plain; untrusted.processes[0].extension = {9, 9, 9, 9, 9, nks::SampleState::gap};
+    require(nks::collector::encode(untrusted) == plainBytes
+        && nks::collector::decodeProcesses(nks::collector::encode(untrusted)).processes[0].extension == nks::ProcessExtension{},
+        "Counters of an unavailable block crossed the wire");
+    auto source = plain; source.processes[0].cpuPercent.source = static_cast<nks::MetricSource>(8);
+    rejects<std::runtime_error>([&] { nks::collector::decodeProcesses(nks::collector::encode(source)); }, "An unknown metric source was accepted");
+}
+
 }
 
 int main()
 {
     try {
         primitiveBytes(); primitiveEdges(); textBytes(); textLimits(); finiteAndEnumGuards(); arrayGuards(); headerPackets(); payloadBounds();
-        processFlagsRoundTrip();
-        std::cout << "Collector wire checks passed: 9 cases\n";
+        processFlagsRoundTrip(); processExtensionRoundTrip();
+        std::cout << "Collector wire checks passed: 10 cases\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << "Collector wire checks failed: " << error.what() << '\n'; return 1; }
 }

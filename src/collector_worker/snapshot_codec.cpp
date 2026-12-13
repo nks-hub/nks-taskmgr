@@ -8,7 +8,7 @@ void metric(Writer& out, const Metric<double>& value) {
     out.real(value.value); enumeration(out, value.state); enumeration(out, value.source);
 }
 Metric<double> metric(Reader& in) {
-    return {in.real(), in.enumeration<SampleState>(7), in.enumeration<MetricSource>(6)};
+    return {in.real(), in.enumeration<SampleState>(7), in.enumeration<MetricSource>(7)};
 }
 void metadata(Writer& out, const MeasurementMetadata& value) {
     out.number(static_cast<std::uint8_t>(value.unit)); out.number(static_cast<std::uint8_t>(value.normalization));
@@ -73,6 +73,24 @@ ProcessCounters counters(Reader& in) {
     // The parser keeps KPRIORITY in 0..31; anything else is a damaged stream.
     if (priority > 31) throw std::runtime_error("Invalid process base priority");
     value.basePriority = static_cast<std::int32_t>(priority);
+    return value;
+}
+// One byte tells whether the block was read, so a system without it pays a byte per process instead of five counters.
+// The rates of these counters are computed by the sampler after decoding and are not transported.
+void extension(Writer& out, const ProcessExtension& value) {
+    out.number<std::uint8_t>(value.valid() ? 1 : 0);
+    if (!value.valid()) return;
+    out.number(value.diskReadBytes); out.number(value.diskWriteBytes); out.number(value.contextSwitches);
+    out.number(value.networkBytes); out.number(value.sequenceNumber);
+}
+ProcessExtension extension(Reader& in) {
+    const auto present = in.number<std::uint8_t>();
+    if (present > 1) throw std::runtime_error("Invalid process extension marker");
+    if (!present) return {};
+    ProcessExtension value;
+    value.diskReadBytes = in.number<std::uint64_t>(); value.diskWriteBytes = in.number<std::uint64_t>();
+    value.contextSwitches = in.number<std::uint64_t>(); value.networkBytes = in.number<std::uint64_t>();
+    value.sequenceNumber = in.number<std::uint64_t>(); value.state = SampleState::valid;
     return value;
 }
 void memory(Writer& out, const SystemMemory& value) {
@@ -145,7 +163,7 @@ std::vector<std::byte> encode(const ProcessSnapshot& value)
     for (const auto& process : value.processes) {
         identity(out, process.identity); out.number(process.parentPid); out.text(process.name); counters(out, process.counters);
         metric(out, process.cpuPercent); metric(out, process.readIoBytesPerSecond); metric(out, process.writeIoBytesPerSecond);
-        out.number(process.created100ns); out.number(process.sessionId);
+        out.number(process.created100ns); out.number(process.sessionId); extension(out, process.extension);
     }
     processMetadata(out, value.measurements); return std::move(out.bytes);
 }
@@ -174,7 +192,8 @@ ProcessSnapshot decodeProcesses(std::span<const std::byte> payload)
         ProcessRecord process;
         process.identity = identity(in); process.parentPid = in.number<std::uint32_t>(); process.name = in.text(); process.counters = counters(in);
         process.cpuPercent = metric(in); process.readIoBytesPerSecond = metric(in); process.writeIoBytesPerSecond = metric(in);
-        process.created100ns = in.number<std::uint64_t>(); process.sessionId = in.number<std::uint32_t>(); value.processes.push_back(std::move(process));
+        process.created100ns = in.number<std::uint64_t>(); process.sessionId = in.number<std::uint32_t>();
+        process.extension = extension(in); value.processes.push_back(std::move(process));
     }
     value.measurements = processMetadata(in); in.finished(); return value;
 }
