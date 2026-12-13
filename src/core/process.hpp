@@ -14,7 +14,9 @@ enum class SampleState : std::uint8_t {
 };
 
 enum class MetricSource : std::uint8_t {
-    nativeProcess, processorTime, performanceInfo, performanceCounter, networkInterface, dxgi, gpuAdapter
+    nativeProcess, processorTime, performanceInfo, performanceCounter, networkInterface, dxgi, gpuAdapter,
+    /// The block that Windows 11 24H2 and later append to each entry of the process list.
+    processExtension
 };
 
 template<class T>
@@ -71,6 +73,20 @@ constexpr std::uint32_t processSuspended = 1;
 /// The process runs with throttled execution speed (EcoQoS), set by Task Manager or by the process itself.
 constexpr std::uint32_t processEfficiency = 2;
 
+/// Cumulative values from the block that Windows 11 24H2 and later append to each entry of the process list.
+/// They carry a value only while state is valid: a missing or untrusted block is unavailable, never zero.
+struct ProcessExtension {
+    /// Bytes the process read from and wrote to storage devices, without pipes, network and other device I/O.
+    std::uint64_t diskReadBytes{}, diskWriteBytes{};
+    std::uint64_t contextSwitches{};
+    /// Received and sent bytes together, as the kernel's energy accounting keeps them.
+    std::uint64_t networkBytes{};
+    std::uint64_t sequenceNumber{};
+    SampleState state{SampleState::unavailable};
+    bool valid() const noexcept { return state == SampleState::valid; }
+    bool operator==(const ProcessExtension&) const = default;
+};
+
 struct ProcessRecord {
     ProcessIdentity identity;
     std::uint32_t parentPid{};
@@ -81,6 +97,12 @@ struct ProcessRecord {
     Metric<double> writeIoBytesPerSecond;
     std::uint64_t created100ns{};
     std::uint32_t sessionId{};
+    ProcessExtension extension;
+    /// Rates of the extension counters; unavailable whenever the extension is.
+    Metric<double> diskReadBytesPerSecond{0, SampleState::unavailable, MetricSource::processExtension};
+    Metric<double> diskWriteBytesPerSecond{0, SampleState::unavailable, MetricSource::processExtension};
+    Metric<double> networkBytesPerSecond{0, SampleState::unavailable, MetricSource::processExtension};
+    Metric<double> contextSwitchesPerSecond{0, SampleState::unavailable, MetricSource::processExtension};
 };
 
 struct SystemMemory {

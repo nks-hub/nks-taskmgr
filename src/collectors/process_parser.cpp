@@ -8,8 +8,26 @@
 #include <stdexcept>
 
 namespace nks {
+namespace {
 
-std::vector<ProcessRecord> parseProcesses(std::span<const std::byte> buffer, BootIdentifier boot)
+/// Reads the block between the thread records (begin) and the image name or the end of the entry (end).
+ProcessExtension readExtension(std::span<const std::byte> entry, std::size_t begin, std::size_t end, std::uint32_t windowsBuild)
+{
+    using Block = SYSTEM_PROCESS_INFORMATION_EXTENSION;
+    // The offsets that were checked against a live system; a changed header must not move them silently.
+    static_assert(sizeof(Block) == 368 && offsetof(Block, DiskCounters) == 0 && offsetof(Block, ContextSwitches) == 40
+        && offsetof(Block, EnergyValues) + offsetof(PROCESS_ENERGY_VALUES, NetworkTxRxBytes) == 152
+        && offsetof(Block, ProcessSequenceNumber) == 360);
+    if (windowsBuild < processExtensionBuild || begin > end || end > entry.size() || end - begin < sizeof(Block)) return {};
+    Block block;
+    std::memcpy(&block, entry.data() + begin, sizeof(block));
+    return {block.DiskCounters.BytesRead, block.DiskCounters.BytesWritten, block.ContextSwitches,
+        block.EnergyValues.NetworkTxRxBytes, block.ProcessSequenceNumber, SampleState::valid};
+}
+
+}
+
+std::vector<ProcessRecord> parseProcesses(std::span<const std::byte> buffer, BootIdentifier boot, std::uint32_t windowsBuild)
 {
     constexpr auto fixedSize = offsetof(SYSTEM_PROCESS_INFORMATION, Threads);
     if (buffer.size() < fixedSize)
@@ -77,6 +95,8 @@ std::vector<ProcessRecord> parseProcesses(std::span<const std::byte> buffer, Boo
             suspended = thread.ThreadState == Waiting && thread.WaitReason == Suspended;
         }
         if (suspended) record.counters.flags |= processSuspended;
+        record.extension = readExtension(buffer.subspan(offset, entrySize), namesBegin,
+            raw.ImageName.Length ? nameOffset : entrySize, windowsBuild);
         records.push_back(std::move(record));
         if (!raw.NextEntryOffset)
             return records;
@@ -129,6 +149,18 @@ std::vector<BasicProcessIdentity> parseBasicProcesses(std::span<const std::byte>
     if (std::adjacent_find(records.begin(), records.end(), [](const auto& a, const auto& b) { return a.pid == b.pid; }) != records.end())
         throw std::runtime_error("Duplicate basic process identifier");
     return records;
+}
+
+bool processExtensionTrusted(std::span<const ProcessRecord> processes, std::uint32_t pid, std::uint64_t sequenceNumber) noexcept
+{
+    if (!sequenceNumber) return false;
+    const auto own = std::find_if(processes.begin(), processes.end(), [pid](const ProcessRecord& process) { return process.identity.pid == pid; });
+    return own != processes.end() && own->extension.valid() && own->extension.sequenceNumber == sequenceNumber;
+}
+
+void discardProcessExtensions(std::span<ProcessRecord> processes) noexcept
+{
+    for (auto& process : processes) process.extension = {};
 }
 
 bool applySequenceIdentities(std::vector<ProcessRecord>& processes,

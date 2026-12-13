@@ -7,11 +7,18 @@
 namespace nks {
 namespace {
 
-Metric<double> rate(std::uint64_t current, std::uint64_t before, double seconds)
+Metric<double> rate(std::uint64_t current, std::uint64_t before, double seconds, MetricSource source = MetricSource::nativeProcess)
 {
     if (current < before)
-        return {0, SampleState::gap, MetricSource::nativeProcess};
-    return {static_cast<double>(current - before) / seconds, SampleState::valid, MetricSource::nativeProcess};
+        return {0, SampleState::gap, source};
+    return {static_cast<double>(current - before) / seconds, SampleState::valid, source};
+}
+
+/// Gives the four extension rates one state: unavailable without the block, otherwise first or gap until a baseline matches.
+void extensionRates(ProcessRecord& process, SampleState state)
+{
+    const Metric<double> value{0, process.extension.valid() ? state : SampleState::unavailable, MetricSource::processExtension};
+    process.diskReadBytesPerSecond = process.diskWriteBytesPerSecond = process.networkBytesPerSecond = process.contextSwitchesPerSecond = value;
 }
 
 }
@@ -54,7 +61,8 @@ void ProcessSampler::remember(const ProcessSnapshot& snapshot)
     for (std::size_t i = 0; i < snapshot.processes.size(); ++i) {
         const auto& process = snapshot.processes[i];
         const auto& counters = process.counters;
-        value.processes[i] = {process.identity, counters.kernel100ns, counters.user100ns, counters.readIoBytes, counters.writeIoBytes};
+        value.processes[i] = {process.identity, counters.kernel100ns, counters.user100ns, counters.readIoBytes, counters.writeIoBytes,
+            process.extension};
     }
     for (std::size_t i = 0; i < snapshot.processors.size(); ++i) {
         const auto& processor = snapshot.processors[i];
@@ -87,6 +95,7 @@ void ProcessSampler::apply(ProcessSnapshot& snapshot)
         process.cpuPercent = {};
         process.readIoBytesPerSecond = {};
         process.writeIoBytesPerSecond = {};
+        extensionRates(process, SampleState::first);
     }
     if (!previous) {
         remember(snapshot);
@@ -100,6 +109,7 @@ void ProcessSampler::apply(ProcessSnapshot& snapshot)
             process.cpuPercent.state = SampleState::gap;
             process.readIoBytesPerSecond.state = SampleState::gap;
             process.writeIoBytesPerSecond.state = SampleState::gap;
+            extensionRates(process, SampleState::gap);
         }
         snapshot.systemCpuPercent.state = snapshot.systemKernelPercent.state = SampleState::gap;
         for (auto& processor : snapshot.processors) processor.cpuPercent.state = SampleState::gap;
@@ -127,6 +137,14 @@ void ProcessSampler::apply(ProcessSnapshot& snapshot)
         }
         process.readIoBytesPerSecond = rate(now.readIoBytes, before.readIoBytes, seconds);
         process.writeIoBytesPerSecond = rate(now.writeIoBytes, before.writeIoBytes, seconds);
+        // A block that only now became readable has no earlier counter to subtract, so its rates stay at first.
+        const auto& extension = process.extension;
+        if (!extension.valid() || !before.extension.valid()) continue;
+        const auto source = MetricSource::processExtension;
+        process.diskReadBytesPerSecond = rate(extension.diskReadBytes, before.extension.diskReadBytes, seconds, source);
+        process.diskWriteBytesPerSecond = rate(extension.diskWriteBytes, before.extension.diskWriteBytes, seconds, source);
+        process.networkBytesPerSecond = rate(extension.networkBytes, before.extension.networkBytes, seconds, source);
+        process.contextSwitchesPerSecond = rate(extension.contextSwitches, before.extension.contextSwitches, seconds, source);
     }
 
     if (snapshot.processorState == SampleState::valid && previous->processorState == SampleState::valid

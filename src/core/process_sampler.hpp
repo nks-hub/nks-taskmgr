@@ -19,6 +19,7 @@ private:
     struct ProcessBaseline {
         ProcessIdentity identity;
         std::uint64_t kernel100ns{}, user100ns{}, readIoBytes{}, writeIoBytes{};
+        ProcessExtension extension;
     };
     struct ProcessorBaseline {
         std::uint16_t group{}, index{};

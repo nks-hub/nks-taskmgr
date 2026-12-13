@@ -6,6 +6,7 @@
 #include "collectors/processor_query.hpp"
 #include "core/process_sampler.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -52,6 +53,80 @@ nks::ProcessSnapshot sample(std::int64_t seconds = 1) {
     process.identity = {{100, 200}, 42, nks::GenerationKind::creationTime, 500};
     value.processes.push_back(process);
     return value;
+}
+
+constexpr std::size_t fixedBytes = offsetof(SYSTEM_PROCESS_INFORMATION, Threads);
+constexpr std::size_t blockBytes = sizeof(SYSTEM_PROCESS_INFORMATION_EXTENSION);
+
+/// One fabricated entry of the process list. gap is the distance from the end of the thread records to the name, or to
+/// the end of the entry when there is no name; as much of the extension block as fits into the gap is written there.
+struct ListedProcess {
+    std::uintptr_t pid;
+    std::uint64_t seed;
+    std::size_t gap;
+    const wchar_t* name;
+    ULONG threads{};
+};
+
+std::vector<std::byte> processList(std::initializer_list<ListedProcess> entries) {
+    std::vector<std::size_t> sizes;
+    std::size_t total = 0;
+    for (const auto& entry : entries) {
+        auto size = fixedBytes + entry.threads * sizeof(SYSTEM_THREAD_INFORMATION) + entry.gap
+            + (entry.name ? std::wcslen(entry.name) * sizeof(wchar_t) : 0);
+        // Every entry but the last starts the next one on a pointer boundary; the last ends with the buffer.
+        if (sizes.size() + 1 < entries.size()) size = (size + 7) & ~std::size_t{7};
+        sizes.push_back(size); total += size;
+    }
+    std::vector<std::byte> bytes(total);
+    std::size_t offset = 0, index = 0;
+    for (const auto& entry : entries) {
+        const auto threadsEnd = offset + fixedBytes + entry.threads * sizeof(SYSTEM_THREAD_INFORMATION);
+        SYSTEM_PROCESS_INFORMATION_EXTENSION block;
+        // Fields the parser must not pick up hold a pattern that no expected value matches.
+        std::memset(&block, 0xa5, sizeof(block));
+        block.DiskCounters.BytesRead = entry.seed + 1; block.DiskCounters.BytesWritten = entry.seed + 2;
+        block.ContextSwitches = entry.seed + 3; block.EnergyValues.NetworkTxRxBytes = entry.seed + 4;
+        block.ProcessSequenceNumber = entry.seed + 5;
+        std::memcpy(bytes.data() + threadsEnd, &block, (std::min)(entry.gap, blockBytes));
+        SYSTEM_PROCESS_INFORMATION raw{};
+        raw.NextEntryOffset = index + 1 < entries.size() ? static_cast<ULONG>(sizes[index]) : 0;
+        raw.NumberOfThreads = entry.threads; raw.UniqueProcessId = reinterpret_cast<HANDLE>(entry.pid);
+        raw.CreateTime.QuadPart = 1000 + static_cast<LONGLONG>(entry.pid);
+        if (entry.name) {
+            const auto length = std::wcslen(entry.name) * sizeof(wchar_t);
+            auto* text = bytes.data() + threadsEnd + entry.gap;
+            std::memcpy(text, entry.name, length);
+            raw.ImageName.Buffer = reinterpret_cast<PWSTR>(text);
+            raw.ImageName.Length = raw.ImageName.MaximumLength = static_cast<USHORT>(length);
+        }
+        std::memcpy(bytes.data() + offset, &raw, fixedBytes);
+        offset += sizes[index++];
+    }
+    return bytes;
+}
+
+bool extensionRead(const nks::ProcessRecord& process, std::uint64_t seed) {
+    return process.extension == nks::ProcessExtension{seed + 1, seed + 2, seed + 3, seed + 4, seed + 5, nks::SampleState::valid};
+}
+
+bool extensionAbsent(const nks::ProcessRecord& process) { return process.extension == nks::ProcessExtension{}; }
+
+nks::ProcessSnapshot extended(std::int64_t seconds, std::uint64_t read, std::uint64_t written, std::uint64_t switches, std::uint64_t network) {
+    auto value = sample(seconds);
+    value.processes[0].extension = {read, written, switches, network, 77, nks::SampleState::valid};
+    return value;
+}
+
+std::array<const nks::Metric<double>*, 4> extensionRates(const nks::ProcessRecord& process) {
+    return {&process.diskReadBytesPerSecond, &process.diskWriteBytesPerSecond, &process.networkBytesPerSecond, &process.contextSwitchesPerSecond};
+}
+
+bool extensionRatesAre(const nks::ProcessRecord& process, nks::SampleState state) {
+    const auto rates = extensionRates(process);
+    return std::all_of(rates.begin(), rates.end(), [state](const auto* rate) {
+        return rate->state == state && rate->value == 0 && rate->source == nks::MetricSource::processExtension;
+    });
 }
 
 ULONG queryCalls{};
@@ -213,6 +288,138 @@ std::initializer_list<std::pair<KTHREAD_STATE, KWAIT_REASON>> states, std::uintp
         {"missing creation time is explicit", [] { NativeEntry e; const auto rows = nks::parseProcesses(e.bytes, {1, 2}); require(rows[0].identity.generationKind == nks::GenerationKind::missing, "Missing identity was treated as known"); }},
         {"maximum even UNICODE_STRING length", [] { NativeEntry e; e.bytes.resize(offsetof(SYSTEM_PROCESS_INFORMATION, Threads) + 65534); const std::wstring name(32767, L'x'); e.named(name.c_str()); const auto rows = nks::parseProcesses(e.bytes, {1, 2}); require(rows[0].name == name, "Maximum-length name was truncated"); }},
         {"process chain requires final zero offset", [] { rejected([](auto& e) { const auto size = static_cast<ULONG>(e.bytes.size()); e.set([size](auto& raw) { raw.NextEntryOffset = size; }); }); }},
+        {"extension block of the 24H2 layout is read between the threads and the name", [] {
+            // The second entry carries variable data (a SID or a package name) between the block and its name.
+            const auto bytes = processList({{4, 100, blockBytes, L"System", 3}, {42, 200, blockBytes + 44, L"packaged.exe", 1}, {43, 300, blockBytes, L"last.exe"}});
+            const auto rows = nks::parseProcesses(bytes, {1, 2}, nks::processExtensionBuild);
+            require(rows.size() == 3 && rows[0].name == L"System" && rows[1].name == L"packaged.exe" && rows[2].name == L"last.exe"
+                && rows[1].identity.pid == 42 && rows[1].counters.threads == 1, "The extension block shifted the ordinary process fields");
+            require(extensionRead(rows[0], 100) && extensionRead(rows[1], 200) && extensionRead(rows[2], 300),
+                "Storage, context switch, network or sequence values were not read from the block");
+            require(extensionRead(nks::parseProcesses(bytes, {1, 2}, 30000)[1], 200), "A later build lost the extension block");
+        }},
+        {"name right after the threads leaves the extension unavailable", [] {
+            const auto bytes = processList({{42, 100, 0, L"old.exe", 2}, {43, 200, 0, L"last.exe"}});
+            for (const std::uint32_t build : {nks::processExtensionBuild, 30000u}) {
+                const auto rows = nks::parseProcesses(bytes, {1, 2}, build);
+                require(rows.size() == 2 && rows[0].name == L"old.exe" && rows[1].name == L"last.exe", "The old layout was not parsed");
+                require(extensionAbsent(rows[0]) && extensionAbsent(rows[1]), "The old layout produced extension values");
+            }
+        }},
+        {"gap one byte short of the block is not read", [] {
+            const auto bytes = processList({{42, 100, blockBytes - 1, L"short.exe", 1}, {43, 200, blockBytes, L"last.exe"}});
+            const auto rows = nks::parseProcesses(bytes, {1, 2}, nks::processExtensionBuild);
+            require(rows.size() == 2 && rows[0].name == L"short.exe" && extensionAbsent(rows[0]), "A truncated block was read as a whole one");
+            require(extensionRead(rows[1], 200), "A short neighbour hid a whole block");
+        }},
+        {"extension block is ignored below build 26100", [] {
+            const auto bytes = processList({{42, 100, blockBytes, L"new.exe", 1}});
+            for (const std::uint32_t build : {0u, 22621u, nks::processExtensionBuild - 1})
+                require(extensionAbsent(nks::parseProcesses(bytes, {1, 2}, build).front()), "An older build was trusted to carry the block");
+            require(extensionAbsent(nks::parseProcesses(bytes, {1, 2}).front()), "The block was read without a build number");
+            require(extensionRead(nks::parseProcesses(bytes, {1, 2}, nks::processExtensionBuild).front(), 100), "Build 26100 did not read the block");
+        }},
+        {"entry without a name measures the gap to the end of the entry", [] {
+            const auto whole = nks::parseProcesses(processList({{0, 100, blockBytes, nullptr, 2}, {42, 200, blockBytes, L"next.exe"}}), {1, 2}, nks::processExtensionBuild);
+            require(whole.size() == 2 && whole[0].name == L"System Idle Process" && extensionRead(whole[0], 100) && extensionRead(whole[1], 200),
+                "A nameless entry lost its extension block");
+            // Eight bytes less end the entry inside the block; the following entry must not lend its bytes.
+            const auto cut = nks::parseProcesses(processList({{0, 100, blockBytes - 8, nullptr, 2}, {42, 200, blockBytes, L"next.exe"}}), {1, 2}, nks::processExtensionBuild);
+            require(cut.size() == 2 && extensionAbsent(cut[0]) && extensionRead(cut[1], 200), "A block was read across the end of its entry");
+        }},
+        {"last entry with a zero next offset ends with the buffer", [] {
+            const auto exact = nks::parseProcesses(processList({{42, 100, blockBytes, L"first.exe", 1}, {0, 200, blockBytes, nullptr, 1}}), {1, 2}, nks::processExtensionBuild);
+            require(exact.size() == 2 && extensionRead(exact[0], 100) && extensionRead(exact[1], 200), "A block ending exactly with the buffer was not read");
+            const auto shorter = nks::parseProcesses(processList({{42, 100, blockBytes, L"first.exe", 1}, {0, 200, blockBytes - 1, nullptr, 1}}), {1, 2}, nks::processExtensionBuild);
+            require(shorter.size() == 2 && extensionRead(shorter[0], 100) && extensionAbsent(shorter[1]), "A block was read past the end of the buffer");
+            const auto longer = nks::parseProcesses(processList({{0, 300, blockBytes + 60, nullptr}}), {1, 2}, nks::processExtensionBuild);
+            require(longer.size() == 1 && extensionRead(longer[0], 300), "Data after the block of the last entry hid the block");
+        }},
+        {"name that would leave room for the block only beyond its entry is rejected", [] {
+            auto bytes = processList({{42, 100, 0, nullptr, 1}, {43, 200, blockBytes, L"next.exe"}});
+            const auto firstSize = fixedBytes + sizeof(SYSTEM_THREAD_INFORMATION);
+            SYSTEM_PROCESS_INFORMATION raw{};
+            std::memcpy(&raw, bytes.data(), fixedBytes);
+            require(raw.NextEntryOffset == firstSize && bytes.size() > firstSize + blockBytes + 4, "The fixture does not place the name in the next entry");
+            raw.ImageName.Buffer = reinterpret_cast<PWSTR>(bytes.data() + firstSize + blockBytes);
+            raw.ImageName.Length = raw.ImageName.MaximumLength = 4;
+            std::memcpy(bytes.data(), &raw, fixedBytes);
+            try { (void)nks::parseProcesses(bytes, {1, 2}, nks::processExtensionBuild); }
+            catch (const std::runtime_error&) { return; }
+            throw std::runtime_error("A block running into the following entry was accepted");
+        }},
+        {"extension is trusted only when the own entry reports the kernel's sequence number", [] {
+            const auto bytes = processList({{4, 100, blockBytes, L"System", 1}, {42, 200, blockBytes, L"self.exe", 1}, {43, 300, blockBytes, L"last.exe"}});
+            auto rows = nks::parseProcesses(bytes, {1, 2}, nks::processExtensionBuild);
+            require(nks::processExtensionTrusted(rows, 42, 205), "The matching sequence number of the own process was not trusted");
+            require(!nks::processExtensionTrusted(rows, 42, 206) && !nks::processExtensionTrusted(rows, 42, 105),
+                "A sequence number that differs from the kernel's was trusted");
+            require(!nks::processExtensionTrusted(rows, 44, 205), "A list without the own process was trusted");
+            require(!nks::processExtensionTrusted(rows, 42, 0), "A failed sequence number query was trusted");
+            const auto old = nks::parseProcesses(processList({{42, 200, 0, L"self.exe", 1}}), {1, 2}, nks::processExtensionBuild);
+            require(!nks::processExtensionTrusted(old, 42, 205) && !nks::processExtensionTrusted(old, 42, 0), "An own entry without the block was trusted");
+            nks::discardProcessExtensions(rows);
+            require(std::all_of(rows.begin(), rows.end(), extensionAbsent) && rows[1].name == L"self.exe" && rows[1].identity.pid == 42,
+                "A rejected block left values behind or damaged the process list");
+        }},
+        {"extension rates start as first and use the actual interval", [] {
+            nks::ProcessSampler sampler;
+            auto first = extended(1, 1000, 2000, 30, 400); sampler.apply(first);
+            require(extensionRatesAre(first.processes[0], nks::SampleState::first), "A single snapshot produced an extension rate");
+            auto second = extended(3, 1000 + 8192, 2000 + 4096, 30 + 500, 400 + 2048); sampler.apply(second);
+            const auto& row = second.processes[0];
+            for (const auto* rate : extensionRates(row))
+                require(rate->valid() && rate->source == nks::MetricSource::processExtension, "An extension rate was not measured from two snapshots");
+            require(row.diskReadBytesPerSecond.value == 4096 && row.diskWriteBytesPerSecond.value == 2048
+                && row.contextSwitchesPerSecond.value == 250 && row.networkBytesPerSecond.value == 1024, "An extension rate ignored the real interval");
+            auto idle = second; idle.measuredAt += std::chrono::seconds(1); sampler.apply(idle);
+            require(extensionRatesAre(idle.processes[0], nks::SampleState::valid), "Unchanged extension counters were not a measured zero");
+        }},
+        {"missing extension never becomes a rate", [] {
+            nks::ProcessSampler sampler;
+            auto first = sample(); sampler.apply(first);
+            auto second = sample(2); sampler.apply(second);
+            require(extensionRatesAre(first.processes[0], nks::SampleState::unavailable) && extensionRatesAre(second.processes[0], nks::SampleState::unavailable)
+                && second.processes[0].readIoBytesPerSecond.valid(), "A process without the block reported an extension rate");
+            // A block that appears has no earlier counter; one that disappears takes its rates with it.
+            auto appeared = extended(3, 5000, 5000, 5000, 5000); sampler.apply(appeared);
+            require(extensionRatesAre(appeared.processes[0], nks::SampleState::first), "The first block was subtracted from nothing");
+            auto measured = extended(4, 6024, 5000, 5000, 5000); sampler.apply(measured);
+            require(measured.processes[0].diskReadBytesPerSecond.valid() && measured.processes[0].diskReadBytesPerSecond.value == 1024,
+                "The second block did not use the first as its baseline");
+            auto lost = sample(5); sampler.apply(lost);
+            require(extensionRatesAre(lost.processes[0], nks::SampleState::unavailable), "A lost block kept a rate");
+        }},
+        {"extension counter going backwards is a gap for its own rate only", [] {
+            for (std::size_t field = 0; field < 4; ++field) {
+                nks::ProcessSampler sampler;
+                auto before = extended(1, 5000, 5000, 5000, 5000); sampler.apply(before);
+                auto after = extended(2, 6000, 6000, 6000, 6000);
+                auto& extension = after.processes[0].extension;
+                (field == 0 ? extension.diskReadBytes : field == 1 ? extension.diskWriteBytes : field == 2 ? extension.networkBytes : extension.contextSwitches) = 1;
+                sampler.apply(after);
+                const auto rates = extensionRates(after.processes[0]);
+                for (std::size_t i = 0; i < rates.size(); ++i)
+                    require(i == field ? rates[i]->state == nks::SampleState::gap && rates[i]->value == 0 : rates[i]->valid() && rates[i]->value == 1000,
+                        "A counter that went backwards produced a rate or spoiled its neighbours");
+                auto next = extended(3, 7000, 7000, 7000, 7000); next.processes[0].extension = after.processes[0].extension;
+                sampler.apply(next);
+                require(extensionRatesAre(next.processes[0], nks::SampleState::valid), "The lower counter did not become the next baseline");
+            }
+        }},
+        {"extension rates follow process identity and interval gaps", [] {
+            nks::ProcessSampler reuse;
+            auto before = extended(1, 5000, 5000, 5000, 5000); reuse.apply(before);
+            auto reused = extended(2, 9000, 9000, 9000, 9000); reused.processes[0].identity.generation++; reuse.apply(reused);
+            require(extensionRatesAre(reused.processes[0], nks::SampleState::first), "A new process generation inherited extension counters");
+            nks::ProcessSampler suspend;
+            auto asleep = extended(1, 5000, 5000, 5000, 5000); suspend.apply(asleep);
+            auto awake = extended(100, 9000, 9000, 9000, 9000); suspend.apply(awake);
+            require(extensionRatesAre(awake.processes[0], nks::SampleState::gap), "An interval over 30 s produced extension rates");
+            auto resumed = extended(101, 10000, 9000, 9000, 9000); suspend.apply(resumed);
+            require(resumed.processes[0].diskReadBytesPerSecond.valid() && resumed.processes[0].diskReadBytesPerSecond.value == 1000,
+                "The sample after a gap did not become the baseline");
+        }},
         {"query retains successful buffer", [] { queryTest(QueryCase::success, STATUS_SUCCESS, 1); }},
         {"query grows after mismatch", [] { queryTest(QueryCase::grow, STATUS_SUCCESS, 2); }},
         {"query rejects excessive allocation", [] { queryTest(QueryCase::enormous, STATUS_INSUFFICIENT_RESOURCES, 1); }},

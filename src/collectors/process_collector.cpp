@@ -88,6 +88,8 @@ ProcessCollector::ProcessCollector(ProcessIdentityPreference preference)
     SYSTEM_TIMEOFDAY_INFORMATION time{};
     const auto status = NtQuerySystemInformation(SystemTimeOfDayInformation, &time, sizeof(time), nullptr);
     if (NT_SUCCESS(status) && time.BootTime.QuadPart > 0) bootTime = static_cast<std::uint64_t>(time.BootTime.QuadPart);
+    RTL_OSVERSIONINFOW version{sizeof(version)};
+    if (NT_SUCCESS(RtlGetVersion(&version))) extensionBuild = version.dwBuildNumber;
 }
 
 ProcessCollector::~ProcessCollector()
@@ -145,7 +147,18 @@ std::vector<ProcessRecord> ProcessCollector::collectProcesses(std::chrono::stead
     requireProcessQuery(processStatus, "process counters", budget.remaining_attempts);
     measuredAt = std::chrono::steady_clock::now();
     wallTime = std::chrono::system_clock::now();
-    auto processes = parseProcesses({static_cast<const std::byte*>(buffer), used}, boot.id);
+    auto processes = parseProcesses({static_cast<const std::byte*>(buffer), used}, boot.id, extensionBuild);
+    if (!extensionChecked) {
+        // One comparison with a value the kernel reports another way decides for the whole life of this collector.
+        extensionChecked = true;
+        ULONGLONG own = 0; ULONG ownSize = 0;
+        if (!NT_SUCCESS(NtQueryInformationProcess(GetCurrentProcess(), ProcessSequenceNumber, &own, sizeof(own), &ownSize))
+            || ownSize != sizeof(own)) own = 0;
+        if (!processExtensionTrusted(processes, GetCurrentProcessId(), own)) {
+            extensionBuild = 0;
+            discardProcessExtensions(processes);
+        }
+    }
     // The handle queries run after the identity reads so they do not widen the window between them.
     if (!sequenceEnabled) { markEfficiency(processes); return processes; }
     const auto afterStatus = NksQueryProcessBufferBudgeted(queryProcesses, SystemBasicProcessInformation,

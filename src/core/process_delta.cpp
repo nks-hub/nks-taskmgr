@@ -12,7 +12,11 @@ bool equal(const ProcessRecord& left, const ProcessRecord& right) {
     return left.identity == right.identity && left.parentPid == right.parentPid && left.name == right.name
         && left.created100ns == right.created100ns && left.sessionId == right.sessionId && left.counters == right.counters
         && metricEqual(left.cpuPercent, right.cpuPercent) && metricEqual(left.readIoBytesPerSecond, right.readIoBytesPerSecond)
-        && metricEqual(left.writeIoBytesPerSecond, right.writeIoBytesPerSecond);
+        && metricEqual(left.writeIoBytesPerSecond, right.writeIoBytesPerSecond) && left.extension == right.extension
+        && metricEqual(left.diskReadBytesPerSecond, right.diskReadBytesPerSecond)
+        && metricEqual(left.diskWriteBytesPerSecond, right.diskWriteBytesPerSecond)
+        && metricEqual(left.networkBytesPerSecond, right.networkBytesPerSecond)
+        && metricEqual(left.contextSwitchesPerSecond, right.contextSwitchesPerSecond);
 }
 ProcessChange change(ProcessChangeKind kind, const ProcessRecord& row, std::uint32_t index) {
     return {kind, index, row.identity.pid, row.identity.generationKind, row.identity.generation};

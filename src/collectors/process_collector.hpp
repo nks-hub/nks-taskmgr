@@ -25,6 +25,9 @@ private:
     void* basicBuffer{};
     ULONG basicCapacity{};
     bool sequenceChecked{}, sequenceEnabled{};
+    /// Build number handed to the parser; zero once the extension block failed its check, which then holds for this collector.
+    std::uint32_t extensionBuild{};
+    bool extensionChecked{};
     std::uint64_t bootTime{};
     BootIdentity boot;
     std::map<std::pair<std::uint32_t, std::uint64_t>, HANDLE> efficiencyHandles;
