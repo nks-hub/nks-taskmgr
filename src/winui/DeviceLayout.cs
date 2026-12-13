@@ -40,6 +40,34 @@ internal sealed class DeviceLayout
         _ => description
     };
 
+    /// <summary>
+    /// The name the layout knows a device by. The capacity of a disk arrives after the disk itself and is missing without media,
+    /// so a disk without a capacity takes the name of the only remembered disk of its model, and a disk whose own name is not
+    /// remembered takes the remembered name without a capacity.
+    /// </summary>
+    internal string Resolve(ResourceKind kind, string description, string? capacity = null)
+    {
+        string exact = Name(kind, description, capacity);
+        if (kind != ResourceKind.Disk || Remembers(exact)) return exact;
+        if (capacity is { Length: > 0 }) return Remembers(description) ? description : exact;
+        string prefix = description + " | ";
+        string? only = null;
+        foreach (var keys in (IEnumerable<DeviceKey>[])[order, hidden])
+            foreach (var key in keys) {
+                if (key.Kind != ResourceKind.Disk || key.Name == only || !key.Name.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                if (only is not null) return exact;
+                only = key.Name;
+            }
+        return only ?? exact;
+    }
+
+    private bool Remembers(string disk)
+    {
+        foreach (var key in order) if (key.Kind == ResourceKind.Disk && key.Name == disk) return true;
+        foreach (var key in hidden) if (key.Kind == ResourceKind.Disk && key.Name == disk) return true;
+        return false;
+    }
+
     /// <summary>Numbers the devices, given in the default order, that share a kind and a name.</summary>
     internal static DeviceKey[] Keys(IReadOnlyList<(ResourceKind Kind, string Name)> devices)
     {
@@ -231,6 +259,23 @@ internal sealed class DeviceLayout
         Require(twins.SequenceEqual([new(Cpu, "", 0), new(Memory, "", 0), new(Disk, "Twin | 1", 0), new(Disk, "Twin | 1", 1), new(Disk, "Twin | 2", 0),
             new(Network, "Twin | 1", 0), new(Disk, "Twin | 1", 2)]) && twins.Distinct().Count() == twins.Length,
             "Identical devices were not told apart by their order, or different devices shared a number.");
+
+        // A disk is named before its capacity arrives and a card reader has none without a card.
+        var late = new DeviceLayout();
+        DeviceKey[] drives = [new(Disk, "Example SSD | 931 GiB", 0), new(Disk, "Example reader", 0), new(Disk, "Twin stick | 14 GiB", 0), new(Disk, "Twin stick | 29 GiB", 0)];
+        Require(late.Resolve(Disk, "Example SSD") == "Example SSD" && late.Resolve(Disk, "Example SSD", "931 GiB") == "Example SSD | 931 GiB"
+            && late.Resolve(Network, "Example SSD") == "Example SSD", "A layout that remembers nothing renamed a device.");
+        late.Arrange(drives);
+        Require(late.Hide(drives[0], drives) && late.Hide(drives[1], drives) && late.Hide(drives[2], drives), "The layout with late capacities was not built.");
+        Require(late.Resolve(Disk, "Example SSD") == "Example SSD | 931 GiB" && late.Resolve(Disk, "Example SSD", "931 GiB") == "Example SSD | 931 GiB",
+            "A hidden disk lost its name while its capacity was not read yet.");
+        Require(late.Resolve(Disk, "Example reader") == "Example reader" && late.Resolve(Disk, "Example reader", "29 GiB") == "Example reader",
+            "A card reader hidden without a card got another name with a card.");
+        Require(late.Resolve(Disk, "Example SSD", "465 GiB") == "Example SSD | 465 GiB" && late.Resolve(Disk, "Twin stick", "29 GiB") == "Twin stick | 29 GiB"
+            && late.Resolve(Disk, "Twin stick") == "Twin stick | 14 GiB" && late.Resolve(Disk, "Example") == "Example" && late.Resolve(Gpu, "Example SSD") == "Example SSD",
+            "A disk of another capacity, another model or another kind took the name of a remembered disk.");
+        Require(late.Place(drives[3], drives[0], false) && late.Resolve(Disk, "Twin stick") == "Twin stick" && late.Resolve(Disk, "Twin stick", "14 GiB") == "Twin stick | 14 GiB",
+            "A disk without a capacity took one of two remembered names of its model.");
 
         DeviceKey cpu = new(Cpu, "", 0), memory = new(Memory, "", 0), diskA = new(Disk, "Disk A", 0), diskB = new(Disk, "Disk B", 0), diskC = new(Disk, "Disk C", 0),
             gpu = new(Gpu, "Adapter G", 0), netA = new(Network, "Adapter A", 0), netB = new(Network, "Adapter B", 0), netC = new(Network, "Adapter C", 0);

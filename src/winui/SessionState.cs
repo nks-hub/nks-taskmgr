@@ -238,7 +238,7 @@ public sealed partial class MainWindow
         if (SessionState.Numbers(saved.GetValueOrDefault("apps")) is [int appColumn and >= 0 and not 1, int appReverse and (0 or 1)] && appColumn < GroupColumns.Length) { appSortColumn = appColumn; appSortDescending = appReverse == 1; }
         // Devices join the resource list over the first samples, so the saved one is picked up when it appears.
         if (saved.TryGetValue("resource", out var resource) && resource.Length > 0) { pendingResource = resource; pendingResourceUntil = Environment.TickCount64 + 5000; }
-        model.Devices.Restore(saved.GetValueOrDefault(DeviceLayout.HiddenKey), saved.GetValueOrDefault(DeviceLayout.OrderKey));
+        model.RestoreDevices(saved.GetValueOrDefault(DeviceLayout.HiddenKey), saved.GetValueOrDefault(DeviceLayout.OrderKey));
         startPage = LaunchArguments.ViewFromName(saved.GetValueOrDefault("start", ""));
         minimizeOnUse = saved.GetValueOrDefault("minimize") == "1";
         SetStartupColumns(StartupColumnsFrom(saved.GetValueOrDefault("startup")));

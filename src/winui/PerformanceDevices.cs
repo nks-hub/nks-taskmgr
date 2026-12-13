@@ -23,6 +23,9 @@ public sealed partial class MonitorModel
     private static string? DiskCapacity(ResourceRow row) =>
         row.Kind == ResourceKind.Disk && row.HardwareFacts.TryGetValue("Kapacita disku", out var capacity) ? capacity : null;
 
+    /// <summary>Takes the saved layout and names the connected devices against it.</summary>
+    internal void RestoreDevices(string? hidden, string? order) { Devices.Layout.Restore(hidden, order); SyncShownResources(); }
+
     // Runs when the device set, a device name or the network filter changed, never on a plain refresh.
     private void SyncShownResources()
     {
@@ -30,7 +33,7 @@ public sealed partial class MonitorModel
         var names = new (ResourceKind, string)[rows.Length];
         var listed = new bool[rows.Length];
         for (int i = 0; i < rows.Length; ++i) {
-            names[i] = (rows[i].Kind, DeviceLayout.Name(rows[i].Kind, rows[i].Description, DiskCapacity(rows[i])));
+            names[i] = (rows[i].Kind, Devices.Layout.Resolve(rows[i].Kind, rows[i].Description, DiskCapacity(rows[i])));
             listed[i] = NetworkResourceFilter.Includes(rows[i], NetworkFilters);
         }
         Devices.Update(rows, DeviceLayout.Keys(names), listed);
