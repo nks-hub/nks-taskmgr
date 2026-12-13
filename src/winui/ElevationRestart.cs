@@ -108,16 +108,25 @@ public sealed partial class MainWindow
         finally { shortcutsOpen = false; }
     }
 
+    private static string AlwaysElevatedHint => Loc.T("Při každém spuštění, i přes Ctrl+Shift+Esc, se Windows zeptá na práva správce (výzva UAC). Bez nich chybí návratové kódy a velmi krátké procesy, síť není rozdělená na příjem a odeslání a podrobnosti cizích procesů nejsou dostupné.");
+
+    /// <summary>Stores the choice to start every launch elevated; the gear menu and the settings page both change it here.</summary>
+    private void SetAlwaysElevated(bool always)
+    {
+        if (!ElevationPreference.Select(always)) { Note(Loc.T("Volbu se nepodařilo uložit.")); return; }
+        // Turning the choice off ends the note about the next start; the live summary returns with the next tick.
+        if (always && !RunningElevated) Note(Loc.T("Od příštího spuštění poběží NKS jako správce.")); else footerNoteUntil = 0;
+    }
+
     private void AddElevationMenu(MenuFlyout menu)
     {
         menu.Items.Add(new MenuFlyoutSeparator());
         var always = new ToggleMenuFlyoutItem { Text = Loc.T("Spouštět vždy jako správce"), IsChecked = ElevationPreference.Always };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(always, "always-elevated");
-        ToolTipService.SetToolTip(always, Loc.T("Při každém spuštění, i přes Ctrl+Shift+Esc, se Windows zeptá na práva správce (výzva UAC). Bez nich chybí návratové kódy a velmi krátké procesy, síť není rozdělená na příjem a odeslání a podrobnosti cizích procesů nejsou dostupné."));
-        always.Click += (_, _) => {
-            if (!ElevationPreference.Select(always.IsChecked)) { always.IsChecked = ElevationPreference.Always; footer.Text = Loc.T("Volbu se nepodařilo uložit."); return; }
-            footer.Text = always.IsChecked && !RunningElevated ? Loc.T("Od příštího spuštění poběží NKS jako správce.") : "";
-        };
+        ToolTipService.SetToolTip(always, AlwaysElevatedHint);
+        always.Click += (_, _) => { SetAlwaysElevated(always.IsChecked); always.IsChecked = ElevationPreference.Always; };
+        // The settings page changes the same choice.
+        menu.Opening += (_, _) => always.IsChecked = ElevationPreference.Always;
         menu.Items.Add(always);
         if (RunningElevated) return;
         var item = new MenuFlyoutItem { Text = Loc.T("Spustit znovu jako správce"), Icon = new FontIcon { Glyph = "" } };

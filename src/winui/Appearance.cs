@@ -114,6 +114,7 @@ public sealed partial class MainWindow
                 (Loc.T("Ctrl+F"), Loc.T("Hledat; šipka dolů nebo Enter přejde do seznamu, Esc hledání vymaže")),
                 (Loc.T("Ctrl+N"), Loc.T("Spustit novou úlohu")),
                 (Loc.T("Ctrl+P"), Loc.T("Pozastavit nebo obnovit sběr hodnot")),
+                (Loc.T("Ctrl+,"), Loc.T("Všechna nastavení; Esc vrátí předchozí pohled")),
                 (Loc.T("Delete"), Loc.T("Ukončit vybraný proces")),
                 (Loc.T("Enter"), Loc.T("Podrobnosti vybraného procesu")),
                 (Loc.T("Ctrl+C"), Loc.T("Zkopírovat vybrané řádky")),
@@ -183,10 +184,7 @@ public sealed partial class MainWindow
         foreach (var (mode, label) in new[] { (AppAppearance.System, Loc.T("Podle Windows")), (AppAppearance.Light, Loc.T("Světlý")), (AppAppearance.Dark, Loc.T("Tmavý")) }) {
             var item = new ToggleMenuFlyoutItem { Text = label };
             AutomationProperties.SetAutomationId(item, "appearance-" + mode.ToString().ToLowerInvariant());
-            item.Click += (_, _) => {
-                bool saved = Appearance.Select(mode); UpdateChecks();
-                if (!saved) footer.Text = Loc.T("Vzhled je změněný, ale volbu se nepodařilo uložit pro příští spuštění.");
-            };
+            item.Click += (_, _) => { SelectAppearance(mode); UpdateChecks(); };
             choices.Add(mode, item); menu.Items.Add(item);
         }
         var language = new MenuFlyoutSubItem { Text = Loc.T("Jazyk") };
@@ -196,7 +194,7 @@ public sealed partial class MainWindow
             var item = new ToggleMenuFlyoutItem { Text = code == Loc.SystemPreference ? Loc.T("Podle Windows") : Loc.NativeName(code) };
             AutomationProperties.SetAutomationId(item, "language-" + code);
             item.Click += (_, _) => {
-                footer.Text = Loc.Select(code) ? Loc.T("Jazyk se změní po restartu aplikace.") : Loc.T("Jazyk se nepodařilo uložit.");
+                SelectLanguage(code);
                 foreach (var (other, choice) in languages) choice.IsChecked = other == Loc.Preference;
             };
             languages.Add(code, item); language.Items.Add(item);
@@ -204,11 +202,60 @@ public sealed partial class MainWindow
         menu.Items.Add(new MenuFlyoutSeparator()); menu.Items.Add(language);
         AddReplacementMenu(menu);
         AddElevationMenu(menu);
+        var allSettings = new MenuFlyoutItem { Text = Loc.T("Všechna nastavení"), KeyboardAcceleratorTextOverride = Loc.T("Ctrl+,") };
+        AutomationProperties.SetAutomationId(allSettings, "settings-open");
+        allSettings.Click += (_, _) => ShowSettings();
+        menu.Items.Add(new MenuFlyoutSeparator()); menu.Items.Add(allSettings);
         menu.Opening += (_, _) => {
             onTop.IsChecked = windowPresenter.IsAlwaysOnTop; minimize.IsChecked = minimizeOnUse; UpdateChecks();
             foreach (var (page, item) in pages) item.IsChecked = page == startPage;
             foreach (var (code, choice) in languages) choice.IsChecked = code == Loc.Preference;
         };
-        appearance.Flyout = menu; sidebar.Children.Add(appearance);
+        // An item of the menu may have changed a value the open settings page shows; its handler has run by the time this is dequeued.
+        menu.Closed += (_, _) => DispatcherQueue.TryEnqueue(() => RefreshSettings());
+        appearanceMenu = menu; appearance.Flyout = menu; sidebar.Children.Add(appearance);
+        ConfigureSettings(); RegisterShellSettings();
+    }
+
+    /// <summary>Applies and stores the theme; the gear menu and the settings page both change it here.</summary>
+    private void SelectAppearance(AppAppearance mode)
+    {
+        if (!Appearance.Select(mode)) Note(Loc.T("Vzhled je změněný, ale volbu se nepodařilo uložit pro příští spuštění."));
+    }
+
+    /// <summary>Stores the language for the next start; the gear menu and the settings page both change it here.</summary>
+    private void SelectLanguage(string code) => Note(Loc.Select(code) ? Loc.T("Jazyk se změní po restartu aplikace.") : Loc.T("Jazyk se nepodařilo uložit."));
+
+    /// <summary>
+    /// Registers the settings the gear menu also offers. Every row reads and writes the state the menu uses, so the two cannot disagree.
+    /// </summary>
+    private void RegisterShellSettings()
+    {
+        (AppAppearance Mode, string Id, string Label)[] themes = [(AppAppearance.System, "system", Loc.T("Podle Windows")),
+            (AppAppearance.Light, "light", Loc.T("Světlý")), (AppAppearance.Dark, "dark", Loc.T("Tmavý"))];
+        settings.Add(new ChoiceSetting("theme", SettingSection.Appearance, Loc.T("Motiv"), Loc.T("Světlé nebo tmavé barvy aplikace."),
+            [.. themes.Select(theme => new SettingOption(theme.Id, theme.Label))], () => themes.First(theme => theme.Mode == Appearance.Preference).Id,
+            id => SelectAppearance(themes.First(theme => theme.Id == id).Mode), "system"));
+        settings.Add(new ChoiceSetting("language", SettingSection.Appearance, Loc.T("Jazyk"), Loc.T("Změna se projeví po restartu aplikace."),
+            [new(Loc.SystemPreference, Loc.T("Podle Windows")), .. Loc.Languages.Select(code => new SettingOption(code, Loc.NativeName(code)))],
+            () => Loc.Preference, code => SelectLanguage(code), Loc.SystemPreference));
+        settings.Add(new ToggleSetting("always-on-top", SettingSection.Window, Loc.T("Vždy navrchu"), Loc.T("Okno zůstane nad ostatními okny."),
+            () => windowPresenter.IsAlwaysOnTop, on => windowPresenter.IsAlwaysOnTop = on));
+        settings.Add(new ToggleSetting("minimize-on-use", SettingSection.Window, Loc.T("Minimalizovat při použití"),
+            Loc.T("Po příkazu Přepnout na se okno NKS minimalizuje, jako ve Správci úloh."), () => minimizeOnUse, on => minimizeOnUse = on));
+        settings.Add(new ToggleSetting("tray", SettingSection.Window, Loc.T("Při minimalizaci skrýt do oznamovací oblasti"),
+            Loc.T("Minimalizované okno zmizí z hlavního panelu, zůstane ikona u hodin."), () => trayEnabled, on => SetTrayEnabled(on)));
+        settings.Add(new ChoiceSetting("start-page", SettingSection.Window, Loc.T("Výchozí stránka"), Loc.T("Pohled, který se otevře po spuštění."),
+            [new("last", Loc.T("Naposledy otevřená")), .. NavigationOrder.Select(page => new SettingOption(LaunchArguments.ViewName(page), AutomationProperties.GetName(NavButton(page))))],
+            () => startPage is { } page ? LaunchArguments.ViewName(page) : "last", id => startPage = LaunchArguments.ViewFromName(id), "last"));
+        settings.Add(new ToggleSetting("always-elevated", SettingSection.Rights, Loc.T("Spouštět vždy jako správce"),
+            Loc.T("Windows se při každém spuštění zeptá na práva správce."), () => ElevationPreference.Always, on => SetAlwaysElevated(on)) { Tip = AlwaysElevatedHint });
+        settings.Add(new ButtonSetting("replace-task-manager", SettingSection.Rights, Loc.T("Nahradit Správce úloh Windows"),
+            Loc.T("Ctrl+Shift+Esc otevře NKS místo Správce úloh Windows."), Loc.T("Změnit…"), () => _ = ChangeReplacementAsync()) {
+            Tip = Loc.T("Ctrl+Shift+Esc, Ctrl+Alt+Del → Správce úloh, hlavní panel, Win+X a Win+R taskmgr pak otevřou NKS Task Manager."),
+            Opened = () => _ = RefreshReplacementSettingAsync()
+        });
+        settings.Add(new ButtonSetting("shortcuts", SettingSection.Keyboard, Loc.T("Klávesové zkratky"), Loc.T("Přehled otevře i klávesa F1."),
+            Loc.T("Zobrazit"), () => _ = ShowShortcutsAsync()));
     }
 }

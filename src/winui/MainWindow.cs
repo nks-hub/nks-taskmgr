@@ -497,6 +497,7 @@ public sealed partial class MainWindow : Window
     private void ShowView(bool value) => ShowView(value ? DesktopView.Performance : DesktopView.Processes);
     private void ShowView(DesktopView next)
     {
+        HideSettings();
         pendingReveal = null;
         if (compactView && next != DesktopView.Performance) SetCompactView(false);
         if (view == DesktopView.Processes && model.Mode != ProcessMode.Applications && next != DesktopView.Processes && next != DesktopView.Applications) {
@@ -765,6 +766,7 @@ public sealed partial class MainWindow : Window
             RowNotes.Check();
             DeviceLayout.Check();
             ElevationBadge.Check();
+            SettingsRegistry.Check(); CheckSettingsPage();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

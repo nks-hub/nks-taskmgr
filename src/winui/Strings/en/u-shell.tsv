@@ -3,4 +3,24 @@ Správce	Administrator
 Běžný uživatel	Standard user
 Aplikace běží s právy správce.	The app runs with administrator rights.
 Některé hodnoty a akce u procesů jiných uživatelů vyžadují práva správce.	Some values and actions for other users' processes need administrator rights.
-Oprávnění aplikace: {0}	App rights: {0}
+Oprávnění aplikace: {0}	App privileges: {0}
+Všechna nastavení	All settings
+Ctrl+,	Ctrl+,
+Všechna nastavení; Esc vrátí předchozí pohled	All settings; Esc returns to the previous view
+Hledat v nastavení	Search settings
+Obnovit výchozí	Reset to default
+Obnovit výchozí: {0}	Reset to default: {0}
+Okno	Window
+Oprávnění	Privileges
+Klávesnice	Keyboard
+Motiv	Theme
+Světlé nebo tmavé barvy aplikace.	Light or dark colors of the app.
+Změna se projeví po restartu aplikace.	The change takes effect after the app restarts.
+Okno zůstane nad ostatními okny.	The window stays above other windows.
+Minimalizované okno zmizí z hlavního panelu, zůstane ikona u hodin.	The minimized window leaves the taskbar; its icon stays next to the clock.
+Pohled, který se otevře po spuštění.	The view that opens at startup.
+Windows se při každém spuštění zeptá na práva správce.	Windows asks for administrator rights at every start.
+Ctrl+Shift+Esc otevře NKS místo Správce úloh Windows.	Ctrl+Shift+Esc opens NKS instead of Windows Task Manager.
+Změnit…	Change…
+Přehled otevře i klávesa F1.	F1 opens the overview too.
+Zobrazit	Show

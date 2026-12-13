@@ -59,8 +59,27 @@ public sealed partial class MainWindow
     {
         var item = new MenuFlyoutItem { Text = Loc.T("Nahradit Správce úloh Windows…") };
         AutomationProperties.SetAutomationId(item, "taskmgr-replacement");
-        item.Click += async (_, _) => await ShowReplacementAsync();
+        item.Click += async (_, _) => await ChangeReplacementAsync();
         menu.Items.Add(new MenuFlyoutSeparator()); menu.Items.Add(item);
+    }
+
+    /// <summary>Opens the replacement dialog for the gear menu and the settings page; the settings row then shows the state the change left.</summary>
+    private async Task ChangeReplacementAsync()
+    {
+        // The dialog below has no guard against these; a second open ContentDialog throws.
+        if (shortcutsOpen || runTaskOpen || serviceActionBusy || userActionBusy) return;
+        await ShowReplacementAsync();
+        await RefreshReplacementSettingAsync();
+    }
+
+    /// <summary>Reads the registration off the UI thread and shows it as the sentence of the settings row.</summary>
+    private async Task RefreshReplacementSettingAsync()
+    {
+        if (!settingsOpen) return;
+        string path = Environment.ProcessPath ?? "", text;
+        try { text = ReplacementText.Title(await Task.Run(() => NativeReplacement.Read(path))); }
+        catch (NativeMonitorException) { text = Loc.T("nelze přečíst"); }
+        if (!processActionsClosed) SetSettingNote("replace-task-manager", Loc.F("Stav: {0}", text));
     }
 
     private static string CurrentReplacementText()

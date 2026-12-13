@@ -4,3 +4,23 @@ Běžný uživatel	Użytkownik standardowy
 Aplikace běží s právy správce.	Aplikacja działa z uprawnieniami administratora.
 Některé hodnoty a akce u procesů jiných uživatelů vyžadují práva správce.	Niektóre wartości i działania dla procesów innych użytkowników wymagają uprawnień administratora.
 Oprávnění aplikace: {0}	Uprawnienia aplikacji: {0}
+Všechna nastavení	Wszystkie ustawienia
+Ctrl+,	Ctrl+,
+Všechna nastavení; Esc vrátí předchozí pohled	Wszystkie ustawienia; Esc wraca do poprzedniego widoku
+Hledat v nastavení	Szukaj w ustawieniach
+Obnovit výchozí	Przywróć domyślne
+Obnovit výchozí: {0}	Przywróć domyślne: {0}
+Okno	Okno
+Oprávnění	Uprawnienia
+Klávesnice	Klawiatura
+Motiv	Motyw
+Světlé nebo tmavé barvy aplikace.	Jasne lub ciemne kolory aplikacji.
+Změna se projeví po restartu aplikace.	Zmiana zacznie działać po ponownym uruchomieniu aplikacji.
+Okno zůstane nad ostatními okny.	Okno pozostaje nad innymi oknami.
+Minimalizované okno zmizí z hlavního panelu, zůstane ikona u hodin.	Zminimalizowane okno znika z paska zadań, zostaje ikona obok zegara.
+Pohled, který se otevře po spuštění.	Widok otwierany po uruchomieniu.
+Windows se při každém spuštění zeptá na práva správce.	Windows przy każdym uruchomieniu pyta o uprawnienia administratora.
+Ctrl+Shift+Esc otevře NKS místo Správce úloh Windows.	Ctrl+Shift+Esc otwiera NKS zamiast Menedżera zadań Windows.
+Změnit…	Zmień…
+Přehled otevře i klávesa F1.	Przegląd otwiera też klawisz F1.
+Zobrazit	Pokaż
