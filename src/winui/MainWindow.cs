@@ -170,6 +170,7 @@ public sealed partial class MainWindow : Window
                 if (search.Text == expected) return;
             }
             if (view == DesktopView.Services) UpdateServices(() => servicesModel!.SetQuery(search.Text));
+            else if (view == DesktopView.Startup) SetStartupQuery(search.Text);
             else {
                 processQuery = search.Text; model.SetQuery(search.Text);
                 // Tables otherwise wait for the next process frame, up to the 5 s interval.
@@ -205,7 +206,7 @@ public sealed partial class MainWindow : Window
             else if (args.Key == VirtualKey.N) _ = RunNewTaskAsync();
             else if (args.Key == VirtualKey.P) InvokeContextButton(pause);
             else {
-                if (view is DesktopView.Performance or DesktopView.Hardware or DesktopView.Startup or DesktopView.Users or DesktopView.AppHistory) ShowView(false);
+                if (view is DesktopView.Performance or DesktopView.Hardware or DesktopView.Users or DesktopView.AppHistory) ShowView(false);
                 search.Focus(FocusState.Keyboard);
             }
             args.Handled = true;
@@ -761,6 +762,7 @@ public sealed partial class MainWindow : Window
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
+            RowNotes.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

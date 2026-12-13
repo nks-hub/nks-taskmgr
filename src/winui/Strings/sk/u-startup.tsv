@@ -1,2 +1,19 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
 Povolit {0}	Povoliť {0}
+Připnout	Pripnúť
+Odepnout	Odopnúť
+Připnuto	Pripnuté
+Přidat poznámku…	Pridať poznámku…
+Upravit poznámku…	Upraviť poznámku…
+Smazat poznámku	Zmazať poznámku
+Poznámka	Poznámka
+Poznámka: {0}	Poznámka: {0}
+poznámka: {0}	poznámka: {0}
+Krátká poznámka k řádku	Krátka poznámka k riadku
+Uložit	Uložiť
+Poznámku teď nelze upravit.	Poznámku teraz nemožno upraviť.
+Poznámky a připnutí se nepodařilo uložit.	Poznámky a pripnutia sa nepodarilo uložiť.
+Poznámku nebo připnutí může mít nejvýše {0} řádků.	Poznámku alebo pripnutie môže mať najviac {0} riadkov.
+Hledat název nebo poznámku	Hľadať názov alebo poznámku
+Hledat název, vydavatele, příkaz nebo poznámku	Hľadať názov, vydavateľa, príkaz alebo poznámku
+{0} z {1} · povoleno {2}	{0} z {1} · povolené {2}

@@ -1,2 +1,19 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
 Povolit {0}	{0} aktivieren
+Připnout	Anheften
+Odepnout	Nicht mehr anheften
+Připnuto	Angeheftet
+Přidat poznámku…	Notiz hinzufügen…
+Upravit poznámku…	Notiz bearbeiten…
+Smazat poznámku	Notiz löschen
+Poznámka	Notiz
+Poznámka: {0}	Notiz: {0}
+poznámka: {0}	Notiz: {0}
+Krátká poznámka k řádku	Kurze Notiz zur Zeile
+Uložit	Speichern
+Poznámku teď nelze upravit.	Die Notiz kann gerade nicht bearbeitet werden.
+Poznámky a připnutí se nepodařilo uložit.	Notizen und Anheftungen konnten nicht gespeichert werden.
+Poznámku nebo připnutí může mít nejvýše {0} řádků.	Höchstens {0} Zeilen können eine Notiz oder Anheftung haben.
+Hledat název nebo poznámku	Name oder Notiz suchen
+Hledat název, vydavatele, příkaz nebo poznámku	Name, Herausgeber, Befehl oder Notiz suchen
+{0} z {1} · povoleno {2}	{0} von {1} · aktiviert {2}

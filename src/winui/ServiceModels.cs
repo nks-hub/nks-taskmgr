@@ -64,6 +64,19 @@ public sealed partial class ServiceRow(string name) : INotifyPropertyChanged
     public string Account => Config.Error == 0 ? Config.Account : ServiceText.Error(Config.Error);
     private SolidColorBrush? stateBrush;
     public SolidColorBrush StateBrush => stateBrush ??= Display.Brush(State == 4 ? 0x83bca0u : 0x95a4adu);
+    private RowNote note = RowNote.None;
+    public bool Pinned => note.Pinned;
+    public string Note => note.Text;
+    public string AccessibleName => Title + " (" + Name + ")" + RowNotes.Spoken(note);
+    /// <summary>Takes over the pin and note the user attached to the service; false when nothing changed.</summary>
+    internal bool SetNote(RowNote value)
+    {
+        if (note == value) return false;
+        note = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Pinned)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Note)));
+        return true;
+    }
     public event PropertyChangedEventHandler? PropertyChanged;
     public unsafe bool Update(in ServiceInfo source)
     {
@@ -86,7 +99,8 @@ public sealed partial class ServiceRow(string name) : INotifyPropertyChanged
     public bool Matches(ServiceFilter filter, string query) => (filter switch {
         ServiceFilter.Running => State == 4, ServiceFilter.Stopped => State == 1, ServiceFilter.Other => State != 1 && State != 4, _ => true
     }) && (query.Length == 0 || Name.Contains(query, StringComparison.OrdinalIgnoreCase) || Title.Contains(query, StringComparison.OrdinalIgnoreCase)
-        || Config.Account.Contains(query, StringComparison.OrdinalIgnoreCase) || (Pid != 0 && PidText == query));
+        || Config.Account.Contains(query, StringComparison.OrdinalIgnoreCase) || (Pid != 0 && PidText == query)
+        || note.Text.Contains(query, StringComparison.OrdinalIgnoreCase));
 }
 
 public sealed record ServiceDetailData(long Time, string Name, string Description, ServiceConfiguration Config,

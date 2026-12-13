@@ -45,6 +45,8 @@ public sealed class ServiceModel : IDisposable
     }
     public void Select(string name) { if (rows.ContainsKey(name)) { selected = name; SyncSelection(); } }
     public ServiceRow? Find(string name) => rows.GetValueOrDefault(name);
+    /// <summary>Takes over the pin and note the user set for a service; the list is ordered and filtered again when they changed.</summary>
+    public void Annotate(string name) { if (rows.TryGetValue(name, out var row) && row.SetNote(RowNotes.Get(RowNotes.ServiceKey(row.Name)))) Rebuild(); }
     public IReadOnlyList<ServiceRow> ReportedHostServices(ServiceRow row) => row.Pid != 0 && reportedHosts.TryGetValue(row.Pid, out var group) ? group : [];
     public bool Tick()
     {
@@ -65,7 +67,9 @@ public sealed class ServiceModel : IDisposable
             bool changed = false;
             for (uint i = 0; i < view.Data.ServiceCount; ++i) {
                 var value = view.Data.Services[i]; string name = value.Name.Copy(); seen.Add(name);
-                if (!rows.TryGetValue(name, out var row)) { rows.Add(name, row = new ServiceRow(name)); changed = true; }
+                if (!rows.TryGetValue(name, out var row)) {
+                    rows.Add(name, row = new ServiceRow(name)); row.SetNote(RowNotes.Get(RowNotes.ServiceKey(name))); changed = true;
+                }
                 changed |= row.Update(value);
             }
             foreach (string name in rows.Keys.Where(name => !seen.Contains(name)).ToArray()) { rows.Remove(name); changed = true; }
@@ -87,6 +91,7 @@ public sealed class ServiceModel : IDisposable
     {
         var visible = rows.Values.Where(Matches).ToList();
         visible.Sort((a, b) => {
+            if (RowNotes.PinnedFirst(a.Pinned, b.Pinned) is not 0 and var pinned) return pinned;
             int value = sortColumn switch { 1 => a.State.CompareTo(b.State), 2 => StringComparer.OrdinalIgnoreCase.Compare(a.Startup, b.Startup),
                 3 => a.Pid.CompareTo(b.Pid), 4 => StringComparer.OrdinalIgnoreCase.Compare(a.Account, b.Account), _ => StringComparer.OrdinalIgnoreCase.Compare(a.Title, b.Title) };
             if (value == 0) value = StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);

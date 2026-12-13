@@ -17,6 +17,9 @@ internal sealed class StartupRow(StartupEntry entry, string? packageTitle = null
     internal TextBlock? RunningLabel { get; set; }
     /// <summary>The switch of the row as it is drawn now; an earlier one, left over from a redraw, no longer speaks for the row.</summary>
     internal ToggleSwitch? Switch { get; set; }
+    /// <summary>Key of the row's pin and note: where the item lives and its name, neither of them a translated text.</summary>
+    internal string NoteKey { get; } = RowNotes.StartupKey(entry.Source, entry.Name);
+    internal RowNote Note { get; set; } = RowNote.None;
     /// <summary>Usage measured by Windows at the last sign-in; null when nothing was measured or could be read.</summary>
     internal StartupImpact.Usage? Measured { get; set; }
     internal StartupImpact.Level? Impact => Measured?.Level;
@@ -269,6 +272,7 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, Task<ImageSource?>> startupIcons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<ProcessKey, string?> startupImagePaths = [];
     private List<StartupRow> startupRows = [];
+    private string startupQuery = "";
     private int startupGeneration;
     private bool startupLoaded;
     // Columns 0 to 3 always show; 4 to 9 are the optional ones Task Manager offers, switched from the header's context menu.
@@ -437,7 +441,10 @@ public sealed partial class MainWindow
             _ => (a, b) => string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase)
         };
         int sign = startupSortDescending ? -1 : 1;
-        startupRows.Sort((a, b) => { int value = sign * order(a, b); return value != 0 ? value : string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase); });
+        startupRows.Sort((a, b) => {
+            if (RowNotes.PinnedFirst(a.Note.Pinned, b.Note.Pinned) is not 0 and var pinned) return pinned;
+            int value = sign * order(a, b); return value != 0 ? value : string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase);
+        });
     }
 
     private void UpdateStartupHeaders()
@@ -478,11 +485,47 @@ public sealed partial class MainWindow
 
     private StartupRow? SelectedStartup() => (startupList.SelectedItem as ListViewItem)?.Tag as StartupRow;
 
+    private string? SelectedStartupKey => SelectedStartup() is { } row ? row.Entry.Source + "|" + row.Entry.Name : null;
+
     private void ShowStartupPage(bool visible)
     {
         startupPage.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         MarkNavigation(startupNav, visible);
+        if (visible) {
+            // The shared search box filters this view by a text of its own, like the ones of Processes and Services.
+            search.Visibility = Visibility.Visible; search.PlaceholderText = StartupSearchPlaceholder;
+            AutomationProperties.SetName(search, Loc.T("Hledat název, vydavatele, příkaz nebo poznámku"));
+            SetNavigationSearchText(startupQuery);
+        }
         if (visible && !startupLoaded) { startupLoaded = true; _ = LoadStartupAsync(); }
+    }
+
+    internal static string StartupSearchPlaceholder => Loc.T("Hledat název nebo poznámku");
+
+    /// <summary>Shows only the items whose name, publisher, command line or note contains the text of the search box.</summary>
+    private void SetStartupQuery(string text)
+    {
+        if (startupQuery == text) return;
+        startupQuery = text;
+        if (startupRows.Count > 0) RenderStartup(SelectedStartupKey);
+    }
+
+    internal static bool StartupMatches(string query, string title, string publisher, string command, string note) =>
+        query.Length == 0 || title.Contains(query, StringComparison.OrdinalIgnoreCase) || publisher.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || command.Contains(query, StringComparison.OrdinalIgnoreCase) || note.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A publisher counts once its signature is verified; the text shown while it is not would match a search for its own words.</summary>
+    private bool StartupMatches(StartupRow row) => StartupMatches(startupQuery, row.Title,
+        row.Entry.Target.Length > 0 && startupPublishers.TryGetValue(row.Entry.Target, out var publisher) ? publisher : "", row.Entry.Command, row.Note.Text);
+
+    /// <summary>Shows a pin or note that changed: the order of the rows, the tag after the name and the search by note.</summary>
+    private void StartupNoteChanged(StartupRow changed)
+    {
+        // A reload during the note dialog has replaced the row objects; the item is still the same one.
+        foreach (var row in startupRows)
+            if (string.Equals(row.NoteKey, changed.NoteKey, StringComparison.OrdinalIgnoreCase)) row.Note = RowNotes.Get(row.NoteKey);
+        SortStartupRows(); RenderStartup(changed.Entry.Source + "|" + changed.Entry.Name);
+        if (view == DesktopView.Startup) FocusViewList(false);
     }
 
     /// <summary>Sets the visible columns on the header or a new row grid.</summary>
@@ -564,8 +607,10 @@ public sealed partial class MainWindow
         }
         if (generation != startupGeneration) return;
         startupRows = entries.Select(entry => new StartupRow(entry)).Concat(packaged.Select(task => new StartupRow(task.Entry, task.Title, task.Policy))).ToList();
-        foreach (var row in startupRows)
+        foreach (var row in startupRows) {
+            row.Note = RowNotes.Get(row.NoteKey);
             if (impact is not null && row.Entry.Target.Length > 0 && impact.TryGetValue(row.Entry.Target, out var usage)) row.Measured = usage;
+        }
         startupImpactReadable = impact is not null;
         SortStartupRows();
         RenderStartup(selected);
@@ -579,17 +624,20 @@ public sealed partial class MainWindow
         bool running = startupColumns.Contains(7);
         string unmeasured = startupImpactReadable ? Loc.T("Neměřeno") : Loc.T("Dopad měří Windows při přihlášení; číst ho může jen správce.");
         foreach (var row in startupRows) {
+            row.PublisherLabel = null; row.RunningLabel = null; row.Switch = null;
+            if (!StartupMatches(row)) continue;
             var grid = StartupGrid(); grid.Height = 34;
             var item = new ListViewItem { Tag = row };
-            row.RunningLabel = null; row.Switch = null;
             if (running) row.Running = StartupRunning(row);
             for (int i = 0; i < startupColumns.Count; ++i) {
                 switch (startupColumns[i]) {
                     case 0:
-                        var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+                        var name = new Grid { ColumnSpacing = 10, VerticalAlignment = VerticalAlignment.Center };
+                        name.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) }); name.ColumnDefinitions.Add(new ColumnDefinition());
                         var icon = new Image { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
-                        var title = Label(row.Title, 12, 0xe9eef0); title.VerticalAlignment = VerticalAlignment.Center; title.TextTrimming = TextTrimming.CharacterEllipsis;
-                        name.Children.Add(icon); name.Children.Add(title); Grid.SetColumn(name, i); grid.Children.Add(name);
+                        var title = new RowTitleCell { Title = row.Title, Pinned = row.Note.Pinned, Note = row.Note.Text };
+                        title.TitleLabel.FontWeight = Microsoft.UI.Text.FontWeights.Normal; title.TitleLabel.Foreground = Display.Brush(0xe9eef0);
+                        name.Children.Add(icon); name.Children.Add(title); Grid.SetColumn(title, 1); Grid.SetColumn(name, i); grid.Children.Add(name);
                         _ = SetStartupIconAsync(row, icon);
                         break;
                     case 1: row.PublisherLabel = StartupCell(grid, i, StartupPublisher(row), 0x95a4ad); break;
@@ -616,15 +664,18 @@ public sealed partial class MainWindow
             }
             ToolTipService.SetToolTip(grid, row.Entry.Command);
             item.Content = grid;
-            AutomationProperties.SetName(item, row.Title + ", " + row.StateText + ", " + row.Scope + ", " + Loc.F("dopad {0}", row.ImpactText));
+            AutomationProperties.SetName(item, row.Title + ", " + row.StateText + ", " + row.Scope + ", " + Loc.F("dopad {0}", row.ImpactText) + RowNotes.Spoken(row.Note));
             startupList.Items.Add(item);
             if (selected == row.Entry.Source + "|" + row.Entry.Name) reselect = item;
         }
         int enabled = startupRows.Count(row => row.Entry.State == StartupState.Enabled);
-        startupCount.Text = Plural(startupRows.Count, "položka", "položky", "položek") + Loc.F(" · povoleno {0}", enabled)
+        int shown = startupList.Items.Count;
+        startupCount.Text = (startupQuery.Length > 0 ? Loc.F("{0} z {1} · povoleno {2}", shown, startupRows.Count, enabled)
+                : Plural(startupRows.Count, "položka", "položky", "položek") + Loc.F(" · povoleno {0}", enabled))
             + (LastBiosMilliseconds() is { } bios ? Loc.F(" · poslední čas BIOS {0} s", (bios / 1000.0).ToString("0.0", Loc.Culture)) : "");
-        startupEmpty.Text = Loc.T("Žádné položky po spuštění.");
-        startupEmpty.Visibility = startupRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        startupEmpty.Text = shown == 0 && startupRows.Count > 0 ? Loc.F("Hledání „{0}“ nic nenašlo. Esc v poli hledání ho vymaže.", startupQuery)
+            : Loc.T("Žádné položky po spuštění.");
+        startupEmpty.Visibility = shown == 0 ? Visibility.Visible : Visibility.Collapsed;
         startupList.SelectedItem = reselect ?? (startupList.Items.Count > 0 ? startupList.Items[0] : null);
         RefreshStartupDetail();
     }
@@ -772,6 +823,9 @@ public sealed partial class MainWindow
                 startupPublishers[path] = text;
             }
             if (generation != startupGeneration) return;
+            // A row left out of the search result for its unverified publisher shows once the publisher matches.
+            if (startupQuery.Length > 0 && startupRows.Any(row => row.PublisherLabel is null && string.Equals(row.Entry.Target, path, StringComparison.OrdinalIgnoreCase) && StartupMatches(row)))
+                RenderStartup(SelectedStartupKey);
             foreach (var row in startupRows.Where(row => string.Equals(row.Entry.Target, path, StringComparison.OrdinalIgnoreCase) && row.PublisherLabel is not null)) {
                 row.PublisherLabel!.Text = startupPublishers[path]; ToolTipService.SetToolTip(row.PublisherLabel, startupPublishers[path] + "\n" + path);
             }
@@ -817,6 +871,7 @@ public sealed partial class MainWindow
         if (!RunningElevated)
             menu.Items.Add(ContextItem(Loc.T("Hledat online"), "context-startup-online", true, () => ShellOpen("https://www.bing.com/search?q="
                 + Uri.EscapeDataString(row.Entry.Target.Length > 0 ? row.Title + " " + Path.GetFileName(row.Entry.Target) : row.Title))));
+        AddRowNoteItems(menu, "startup", row.NoteKey, row.Title, () => StartupNoteChanged(row));
         ShowContextMenu(menu, startupList, args);
     }
 

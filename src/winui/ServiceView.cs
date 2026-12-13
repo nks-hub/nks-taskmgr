@@ -75,7 +75,7 @@ public sealed partial class MainWindow
         style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)); serviceList.ItemContainerStyle = style;
         serviceList.ItemTemplate = serviceHostTemplates["ServiceHostTemplate"].As<DataTemplate>();
         serviceList.ContainerContentChanging += (_, args) => {
-            if (!args.InRecycleQueue && args.Item is ServiceRow row) AutomationProperties.SetName(args.ItemContainer, row.Title + " (" + row.Name + ")");
+            if (!args.InRecycleQueue && args.Item is ServiceRow row) AutomationProperties.SetName(args.ItemContainer, row.AccessibleName);
         };
         serviceList.SelectionChanged += (_, _) => {
             if (updatingServices || servicesModel is null) return;
@@ -100,6 +100,16 @@ public sealed partial class MainWindow
         updatingServices = true;
         try { update(); } finally { updatingServices = false; }
         RefreshServices();
+    }
+    /// <summary>Shows a pin or note that changed: the order, the row's tag and accessible name, and the search by note.</summary>
+    private void ServiceNoteChanged(string name)
+    {
+        if (servicesModel is null) return;
+        UpdateServices(() => servicesModel.Annotate(name));
+        if (servicesModel.Find(name) is not { } row) return;
+        // A row that moved gets its name with its new container; one that stayed is named here.
+        if (serviceList.ContainerFromItem(row) is { } container) AutomationProperties.SetName(container, row.AccessibleName);
+        if (view == DesktopView.Services && ReferenceEquals(servicesModel.Selected, row)) FocusViewList(false);
     }
     private void TickServices(bool active)
     {
