@@ -642,6 +642,7 @@ public sealed partial class MainWindow : Window
                 else if (view == DesktopView.Users && model.ProcessTablesChanged) RefreshUsers();
             }
             if (secondTick) UpdateTrayTip();
+            if (secondTick || idleMemory.Released) ReleaseIdleMemory(minimized);
             if (secondTick && !minimized && view == DesktopView.Startup) RefreshStartupRunning();
             ++ticks;
             if (secondTick && !minimized && nowMs >= footerNoteUntil) {
@@ -782,7 +783,7 @@ public sealed partial class MainWindow : Window
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
-            Autostart.Check(); GlobalHotkey.Check();
+            Autostart.Check(); GlobalHotkey.Check(); IdleMemory.Check();
             RowNotes.Check();
             DeviceLayout.Check();
             ElevationBadge.Check();

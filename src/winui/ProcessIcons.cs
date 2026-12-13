@@ -45,6 +45,12 @@ internal static partial class ProcessIcons
         return bytes;
     }
 
+    /// <summary>Forgets the icons read so far; the next request for a path reads its icon again.</summary>
+    internal static void ReleaseCache()
+    {
+        lock (cache) { cache.Clear(); cachedPaths.Clear(); }
+    }
+
     /// <summary>Image path of the exact process generation, or null when it ended, was reused or is not readable.</summary>
     internal static unsafe string? ImagePath(ProcessKey key)
     {

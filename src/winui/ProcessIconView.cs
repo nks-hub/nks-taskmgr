@@ -30,6 +30,12 @@ public sealed partial class ProcessIconView : Grid
         return task;
     }
 
+    /// <summary>Forgets the decoded pictures. Rows on screen keep theirs; a row shown later decodes its icon again.</summary>
+    internal static void ReleaseCache()
+    {
+        decoded.Clear(); decodedOrder.Clear();
+    }
+
     private static async Task<BitmapImage> DecodeBitmap(byte[] bytes)
     {
         ++DecodedImagesCreated;

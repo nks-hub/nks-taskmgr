@@ -29,6 +29,8 @@ public sealed partial class ChartView : Grid
     private readonly List<ShapePath> overlayPaths = [];
     private DoubleCollection? secondDashes;
     private long[] renderedOverlayTimes = [];
+    // Charts in a window, so their drawn shapes can be dropped while nobody sees them.
+    private static readonly List<ChartView> loaded = [];
 
     public void SetOverlays(IReadOnlyList<(string Name, HistorySeries History, uint Color)> values)
     {
@@ -57,8 +59,8 @@ public sealed partial class ChartView : Grid
         Grid.SetColumn(canvas, 1);
         Children.Add(plotFrame); Grid.SetColumn(plotFrame, 1);
         BuildAxes(); BuildInteraction();
-        Loaded += (_, _) => { Appearance.Changed += AppearanceChanged; AppearanceChanged(); };
-        Unloaded += (_, _) => Appearance.Changed -= AppearanceChanged;
+        Loaded += (_, _) => { Appearance.Changed += AppearanceChanged; if (!loaded.Contains(this)) loaded.Add(this); AppearanceChanged(); };
+        Unloaded += (_, _) => { Appearance.Changed -= AppearanceChanged; loaded.Remove(this); };
         canvas.SizeChanged += (_, _) => {
             for (int i = 0; i < horizontal.Count; ++i) {
                 var line = horizontal[i]; line.X2 = canvas.ActualWidth; line.Y1 = line.Y2 = canvas.ActualHeight * i / 4;
@@ -74,6 +76,22 @@ public sealed partial class ChartView : Grid
     private void AppearanceChanged()
     {
         paintedColor = null; rendered = null; Render();
+    }
+
+    /// <summary>Drops the shapes every chart has drawn, for a window nobody sees; <see cref="RestoreGeometry"/> draws them again.</summary>
+    internal static void ReleaseGeometry()
+    {
+        foreach (var chart in loaded) {
+            chart.areaPath.Data = chart.linePath.Data = chart.secondaryPath.Data = null;
+            foreach (var path in chart.overlayPaths) path.Data = null;
+            chart.rendered = null;
+        }
+    }
+
+    /// <summary>Draws the dropped shapes again from the values each chart already has; a paused chart would otherwise stay empty.</summary>
+    internal static void RestoreGeometry()
+    {
+        foreach (var chart in loaded) if (chart.rendered is null) chart.Render();
     }
 
     internal static double ScaleMaximum(double observed, double capacity)
