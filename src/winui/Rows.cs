@@ -193,6 +193,12 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         };
     }
 
+    /// <summary>Text the process table shows in the cell of a column: the composed name in the first one, the formatted value in the others.</summary>
+    internal string CellText(int id) => id switch {
+        0 => LabelText, 1 => PidText, 2 => TableCpuText, 3 => TableWorkingText, 4 => TablePrivateText, 5 => TableReadText, 6 => TableWriteText,
+        7 => TableNetworkText, 8 => ThreadsText, 9 => HandlesText, 10 => GpuText, _ => ExtraText(id)
+    };
+
     /// <summary>Numeric sort key of a column from <see cref="ProcessColumns.FirstExtra"/> on; unknown values sort below every known one.</summary>
     internal double ExtraSortValue(int id) => id switch {
         >= ProcessColumns.FirstMeasured => MeasuredSortValue(id),

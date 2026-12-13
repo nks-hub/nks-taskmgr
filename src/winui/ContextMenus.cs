@@ -132,8 +132,11 @@ public sealed partial class MainWindow
         if (args.Handled || view is not (DesktopView.Processes or DesktopView.Applications)) return;
         args.Handled = true;
         activeContextMenu?.Hide();
-        if (ContextRow(processList, args) is not ProcessSlot) return;
-        ShowContextMenu(ProcessContextMenu(), processList, args);
+        if (ContextRow(processList, args) is not ProcessSlot slot) return;
+        // A menu opened by the pointer knows the cell under it; one opened from the keyboard has no cell.
+        (ProcessRow Row, int Column)? cell = args.TryGetPosition(processTable.Header, out var point) && processTable.Columns.ColumnAt(point.X) is int column
+            ? (slot.Row, column) : null;
+        ShowContextMenu(ProcessContextMenu(cell), processList, args);
     }
 
     /// <summary>Aplikace keeps the process selection in step with its own rows, so the process commands apply to the row under the pointer.</summary>
@@ -148,7 +151,7 @@ public sealed partial class MainWindow
         if (processList.SelectedItems.Count > 0) ShowContextMenu(ProcessContextMenu(), appsList, args);
     }
 
-    private MenuFlyout ProcessContextMenu()
+    private MenuFlyout ProcessContextMenu((ProcessRow Row, int Column)? cell = null)
     {
         var snapshot = new ProcessContextSnapshot(processList);
         bool Current() => (view is DesktopView.Processes or DesktopView.Applications) && snapshot.Matches(model, processList);
@@ -218,6 +221,11 @@ public sealed partial class MainWindow
         copy.Items.Add(ContextItem(Loc.T("Název"), "context-process-copy-name", true, () => { if (Current()) CopyText(string.Join("\r\n", ActionSelection().Select(row => row.Name))); }));
         copy.Items.Add(ContextItem("PID", "context-process-copy-pid", true, () => { if (Current()) CopyText(string.Join("\r\n", ActionSelection().Select(row => row.PidText))); }));
         copy.Items.Add(ContextItem(Loc.T("Cesta k souboru"), "context-process-copy-path", path is not null, () => CopyText(path!)));
+        if (cell is { } pointed) {
+            // The text is taken as it stood when the menu opened: the value the pointer was on.
+            string shown = pointed.Row.CellText(pointed.Column);
+            menu.Items.Add(ContextItem(Loc.F("Kopírovat „{0}“", processTable.Columns.Title(pointed.Column)), "context-copy-cell", shown.Length > 0, () => CopyText(shown)));
+        }
         menu.Items.Add(copy);
         return menu;
     }

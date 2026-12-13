@@ -15,6 +15,8 @@ public sealed partial class ProcessTable : Grid
     internal const double RowHeight = 28;
     private readonly Grid content = new(), header = new() { Background = Display.Brush(0x1d252a), Padding = new Thickness(16, 0, 16, 0) };
     private readonly ScrollViewer scroll;
+    private readonly ListView list;
+    private static TextBlock? probe;
     private readonly Dictionary<int, Button> headings = [];
     // The line above a resource column's name carries the system-wide value; other columns leave it empty.
     private readonly Dictionary<int, (ProcessColumn Column, TextBlock Title, TextBlock Total)> captions = [];
@@ -31,6 +33,7 @@ public sealed partial class ProcessTable : Grid
 
     public ProcessTable(ListView rows, Action<int> sort)
     {
+        list = rows;
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(42) });
         content.RowDefinitions.Add(new RowDefinition());
         // ProcessColumns.Apply finds a heading by its id, so the cells are added in id order rather than display order.
@@ -61,8 +64,13 @@ public sealed partial class ProcessTable : Grid
             var grip = new Thumb { Style = (Style)Application.Current.Resources["ColumnGripStyle"] }; area.Children.Add(grip);
             AutomationProperties.SetName(grip, Loc.F("Šířka sloupce {0}", column.Title));
             double initial = 0, delta = 0;
-            grip.DragStarted += (_, _) => { initial = Columns.WidthOf(column.Id); delta = 0; };
-            grip.DragDelta += (_, args) => { delta += args.HorizontalChange; Columns.Resize(column.Id, initial + delta); };
+            // A double-click fits the column. Its second press also starts a drag, whichever of the two is reported first;
+            // that drag must not move the fitted column, so its deltas are dropped until it completes.
+            bool dragging = false, fitted = false; long fitAt = -1000;
+            grip.DragStarted += (_, _) => { dragging = true; initial = Columns.WidthOf(column.Id); delta = 0; fitted = Environment.TickCount64 - fitAt < 300; };
+            grip.DragDelta += (_, args) => { if (fitted) return; delta += args.HorizontalChange; Columns.Resize(column.Id, initial + delta); };
+            grip.DragCompleted += (_, _) => { dragging = false; fitted = false; };
+            grip.DoubleTapped += (_, args) => { args.Handled = true; fitAt = Environment.TickCount64; fitted = dragging; AutoFit(column.Id); };
             cell.Children.Add(area); header.Children.Add(cell);
         }
         content.Children.Add(header); Grid.SetRow(rows, 1); content.Children.Add(rows);
@@ -86,6 +94,8 @@ public sealed partial class ProcessTable : Grid
         menu.Items.Add(new MenuFlyoutSeparator());
         var narrower = Item(Loc.T("Zúžit o 20 bodů"), () => Columns.Resize(column.Id, Columns.WidthOf(column.Id) - 20));
         var wider = Item(Loc.T("Rozšířit o 20 bodů"), () => Columns.Resize(column.Id, Columns.WidthOf(column.Id) + 20));
+        // The keyboard way to what a double-click on the column's right edge does.
+        AutomationProperties.SetAutomationId(Item(Loc.T("Přizpůsobit šířku obsahu"), () => AutoFit(column.Id)), "process-column-fit");
         if (column.Id != 0) { menu.Items.Add(new MenuFlyoutSeparator()); Item(Loc.T("Skrýt sloupec"), () => Columns.SetVisible(column.Id, false)); }
         menu.Opening += (_, _) => {
             left.IsEnabled = Columns.CanMove(column.Id, -1); right.IsEnabled = Columns.CanMove(column.Id, 1);
@@ -134,6 +144,38 @@ public sealed partial class ProcessTable : Grid
         Choice(Loc.T("Síť"), "network", SharePercentHelp, percent => percent.Network, (percent, value) => percent with { Network = value });
         menu.Items.Add(values);
         return menu;
+    }
+
+    /// <summary>
+    /// Makes a column as wide as its heading (the title with room for the sort arrow, and the total above it) and the cells of the rows
+    /// on screen need. Rows that are scrolled away are not measured; recycled containers show no item and are skipped.
+    /// </summary>
+    internal void AutoFit(int id)
+    {
+        var (column, title, total) = captions[id];
+        double heading = Math.Max(TextWidth(column.Title + " ↓", UiTypography.Font, title.FontSize), TextWidth(total.Text, UiTypography.Font, total.FontSize, true)) + 12;
+        double cells = 0;
+        if (list.ItemsPanelRoot is { } panel)
+            foreach (var container in panel.Children)
+                if (list.ItemFromContainer(container) is ProcessSlot slot) cells = Math.Max(cells, CellWidth(slot.Row, id));
+        Columns.Fit(id, heading, cells);
+    }
+
+    /// <summary>Width a cell needs for its whole text: the text, 12 DIP kept free on its right and, in the name cell, the tree indent, the branch arrow and the icon.</summary>
+    private static double CellWidth(ProcessRow row, int id)
+    {
+        string text = row.CellText(id);
+        return text.Length == 0 ? 0 : TextWidth(text, UiTypography.Font, 12) + (id == 0 ? row.Indent.Left + 14 + 6 + 18 + 6 + 12 : 12);
+    }
+
+    /// <summary>Width of one line of text, measured on a block that is never shown.</summary>
+    private static double TextWidth(string text, FontFamily font, double size, bool bold = false)
+    {
+        if (text.Length == 0) return 0;
+        probe ??= new TextBlock();
+        probe.FontFamily = font; probe.FontSize = size; probe.FontWeight = bold ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal; probe.Text = text;
+        probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return probe.DesiredSize.Width;
     }
 
     private static string MemoryPercentHelp => Loc.T("Procenta fyzické paměti počítače.");

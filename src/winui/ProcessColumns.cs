@@ -203,6 +203,52 @@ public sealed class ProcessColumns
         NotifyChanged();
     }
 
+    /// <summary>Space the header and every row keep free on the left and on the right of their cells.</summary>
+    internal const double SidePadding = 16;
+
+    /// <summary>
+    /// Sets a column as wide as its heading and the texts of its cells on screen need, with 2 DIP to spare for rounding.
+    /// <see cref="Resize"/> keeps the column between its minimum and the largest width a column may have.
+    /// </summary>
+    internal void Fit(int id, double heading, double cells) => Resize(id, Math.Ceiling(Math.Max(heading, cells)) + 2);
+
+    /// <summary>Id of the visible column at a horizontal offset from the left edge of the header or of a row; null beside the cells.</summary>
+    internal int? ColumnAt(double x)
+    {
+        double left = SidePadding;
+        if (x < left) return null;
+        foreach (var column in columns) {
+            if (!column.Visible) continue;
+            double width = WidthOf(column.Id);
+            if (x < left + width) return column.Id;
+            left += width;
+        }
+        return null;
+    }
+
+    internal string Title(int id) => columns.Single(column => column.Id == id).Title;
+
+    internal static void Check()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        var layout = new ProcessColumns();
+        // Default order: Proces 220, PID 66, CPU 72, Paměť 96, Pracovní sada 110, Soukromá paměť 118, Čtení 96, Zápis 96, Síť 96, then GPU; Vlákna and Popisovače are hidden.
+        Require(layout.ColumnAt(-1) is null && layout.ColumnAt(SidePadding - .5) is null && layout.ColumnAt(SidePadding) == 0 && layout.ColumnAt(SidePadding + 219.5) == 0
+            && layout.ColumnAt(SidePadding + 220) == 1 && layout.ColumnAt(SidePadding + 286) == 2 && layout.ColumnAt(SidePadding + 358) == 11
+            && layout.ColumnAt(SidePadding + 970) == 10 && layout.ColumnAt(SidePadding + 1039.5) == 10 && layout.ColumnAt(SidePadding + 1040) is null,
+            "A horizontal offset in the process table maps to the wrong column.");
+        layout.MoveTo(2, 1);
+        Require(layout.ColumnAt(SidePadding + 220) == 2 && layout.ColumnAt(SidePadding + 292) == 1, "A moved column is not found at its new place.");
+        layout.Fit(2, 80.2, 70); Require(layout.WidthOf(2) == 83, "A fitted column does not take the width of its heading.");
+        layout.Fit(2, 40, 90.5); Require(layout.WidthOf(2) == 93, "A fitted column does not take the width of its widest cell.");
+        layout.Fit(2, 10, 20); Require(layout.WidthOf(2) == 64, "A fitted column went below its minimum width.");
+        layout.SetVisible(24, true); layout.Fit(24, 100, 5000); Require(layout.WidthOf(24) == 500, "A fitted column went above the largest column width.");
+        layout.Fit(0, 60, 310.2);
+        Require(layout.WidthOf(0) == 313 && layout.Serialize().Contains("0:313:1", StringComparison.Ordinal) && layout.Serialize().Contains("2:64:1", StringComparison.Ordinal)
+            && !layout.Serialize().EndsWith(";fill", StringComparison.Ordinal), "A fitted width is not saved like a width set by dragging.");
+        Require(layout.Title(1) == "PID" && layout.Title(2) == "CPU", "A column title is looked up by position instead of by id.");
+    }
+
     public void SetVisible(int id, bool visible)
     {
         var column = columns.Single(column => column.Id == id);
