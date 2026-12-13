@@ -1,0 +1,9 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Skrýt zařízení	Gerät ausblenden
+Zobrazená zařízení	Angezeigte Geräte
+Posunout nahoru	Nach oben verschieben
+Posunout dolů	Nach unten verschieben
+Obnovit výchozí zobrazení a pořadí	Standardanzeige und -reihenfolge wiederherstellen
+Skrytá zařízení: {0}. Vrátíte je z nabídky pravého tlačítka.	Ausgeblendete Geräte: {0}. Über das Kontextmenü blenden Sie sie wieder ein.
+Skryto: {0}. Znovu zobrazit lze v nabídce Zobrazená zařízení.	Ausgeblendet: {0}. Über das Menü „Angezeigte Geräte“ lässt es sich wieder einblenden.
+Posunout zařízení v seznamu Výkonu	Gerät in der Leistungsliste verschieben

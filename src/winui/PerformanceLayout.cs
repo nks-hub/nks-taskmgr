@@ -37,6 +37,7 @@ public sealed partial class MainWindow
         resourceCount.FontSize = 11; resourceCount.HorizontalAlignment = HorizontalAlignment.Right; resourceCount.VerticalAlignment = VerticalAlignment.Center;
         inventoryHeader.Children.Add(inventoryLabel); inventoryHeader.Children.Add(resourceCount); inventory.Children.Add(inventoryHeader);
         ConfigureNetworkFilters(inventoryHeader);
+        ConfigureDeviceList();
         Grid.SetRow(resourceList, 1); inventory.Children.Add(resourceList); performancePage.Children.Add(inventory);
         performanceDetailScroll.Content = performanceBody;
         AutomationProperties.SetAutomationId(performanceDetailScroll, "performance-detail-scroll");

@@ -29,7 +29,7 @@ internal static class SessionState
         if (!Enabled) return [];
         try {
             var info = new FileInfo(path);
-            return info.Exists && info.Length <= 4096 ? Parse(File.ReadAllLines(path)) : [];
+            return info.Exists && info.Length <= 16384 ? Parse(File.ReadAllLines(path)) : [];
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
     }
 
@@ -236,6 +236,7 @@ public sealed partial class MainWindow
         if (SessionState.Numbers(saved.GetValueOrDefault("apps")) is [int appColumn and >= 0 and not 1, int appReverse and (0 or 1)] && appColumn < GroupColumns.Length) { appSortColumn = appColumn; appSortDescending = appReverse == 1; }
         // Devices join the resource list over the first samples, so the saved one is picked up when it appears.
         if (saved.TryGetValue("resource", out var resource) && resource.Length > 0) { pendingResource = resource; pendingResourceUntil = Environment.TickCount64 + 5000; }
+        model.Devices.Restore(saved.GetValueOrDefault(DeviceLayout.HiddenKey), saved.GetValueOrDefault(DeviceLayout.OrderKey));
         startPage = LaunchArguments.ViewFromName(saved.GetValueOrDefault("start", ""));
         minimizeOnUse = saved.GetValueOrDefault("minimize") == "1";
         SetStartupColumns(StartupColumnsFrom(saved.GetValueOrDefault("startup")));
@@ -262,6 +263,7 @@ public sealed partial class MainWindow
             values["services"] = FormattableString.Invariant($"{(int)services.Filter},{services.SortColumn},{(services.SortDescending ? 1 : 0)}");
         else if (savedServices is { Length: <= 32 } previous && !previous.AsSpan().ContainsAny('\r', '\n')) values["services"] = previous;
         if (selectedResource is { Id: { Length: > 0 and <= 200 } id } && !id.AsSpan().ContainsAny('\r', '\n')) values["resource"] = id;
+        model.Devices.Layout.Save(values);
         if (model.Mode != ProcessMode.Applications || parked is not null)
             values["sort"] = FormattableString.Invariant($"{parked?.SortColumn ?? model.SortColumn},{((parked?.Descending ?? model.SortDescending) ? 1 : 0)}");
         if (sessionBounds is { } bounds) values["window"] = FormattableString.Invariant($"{bounds.X},{bounds.Y},{bounds.Width},{bounds.Height}");

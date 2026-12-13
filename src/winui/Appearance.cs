@@ -120,6 +120,7 @@ public sealed partial class MainWindow
                 ("← →", Loc.T("Sbalit nebo rozbalit skupinu či větev")),
                 (Loc.T("Shift+F10"), Loc.T("Nabídka vybraného řádku")),
                 ("A … Z", Loc.T("Skočit v seznamu na řádek, který začíná psaným textem")),
+                ("Alt+↑, Alt+↓", Loc.T("Posunout zařízení v seznamu Výkonu")),
                 ("F5", Loc.T("Znovu načíst položky po spuštění")),
                 ("Esc", Loc.T("Zavřít okno podrobností nebo událostí, ukončit souhrnné zobrazení")),
                 ("Alt", Loc.T("Ukáže písmena pro přepnutí pohledu a otevření nastavení")),

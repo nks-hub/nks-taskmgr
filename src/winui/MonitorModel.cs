@@ -235,8 +235,11 @@ public sealed partial class MonitorModel : IDisposable
                 if (!resources.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(id, out var row)) row = Resource(id.ToString(), source.Kind);
                 currentResourceIds.Add(row.Id);
                 bool included = NetworkResourceFilter.Includes(row, NetworkFilters);
+                string described = row.Description;
                 row.Update(source, ResourceTime, visualUpdates && resourceViewVisible && recordHistory, recordHistory);
                 resourceMembershipDirty |= included != NetworkResourceFilter.Includes(row, NetworkFilters);
+                // The device layout knows a device by its description; an unchanged one keeps its string.
+                resourceMembershipDirty |= !ReferenceEquals(described, row.Description);
             }
             removedResourceIds.Clear();
             foreach (var id in resources.Keys) if (!currentResourceIds.Contains(id)) removedResourceIds.Add(id);
@@ -319,8 +322,11 @@ public sealed partial class MonitorModel : IDisposable
         hardwareFacts.Apply(data, scope);
         foreach (var row in resources.Values) {
             bool included = NetworkResourceFilter.Includes(row, NetworkFilters);
+            string? capacity = DiskCapacity(row);
             row.HardwareFacts = Hardware.TryGetValue(row.Id, out var values) ? values : EmptyHardwareFacts;
             resourceMembershipDirty |= included != NetworkResourceFilter.Includes(row, NetworkFilters);
+            // The capacity is part of the name the device layout knows a disk by.
+            resourceMembershipDirty |= !string.Equals(capacity, DiskCapacity(row), StringComparison.Ordinal);
         }
     }
 
@@ -339,6 +345,7 @@ public sealed partial class MonitorModel : IDisposable
             if (found >= 0) Resources.Move(found, i); else Resources.Insert(i, rows[i]);
         }
         resourceMembershipDirty = false;
+        SyncShownResources();
     }
 
     private List<ProcessRow> Ordered()

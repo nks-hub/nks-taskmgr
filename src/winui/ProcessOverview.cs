@@ -59,7 +59,7 @@ public sealed partial class MainWindow
             content.Children.Add(label); content.Children.Add(metric); button.Content = content;
             button.Click += (_, _) => {
                 if (button.DataContext is not ResourceRow row || !model.Resources.Contains(row)) return;
-                resourceList.SelectedItem = row; ShowView(DesktopView.Performance);
+                SelectResource(row); ShowView(DesktopView.Performance);
             };
             AutomationProperties.SetAutomationId(button, "process-overview-" + kind.ToString().ToLowerInvariant());
             value = (button, label, metric); overviewValues.Add(kind, value); overview.Children.Add(button);

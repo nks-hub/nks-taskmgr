@@ -503,7 +503,9 @@ public sealed partial class MainWindow
         if (args.Handled || view != DesktopView.Performance) return;
         args.Handled = true;
         activeContextMenu?.Hide();
-        var menu = ContextRow(resourceList, args) is ResourceRow row ? PerformanceContextMenu(row) : new MenuFlyout();
+        var tile = ContextRow(resourceList, args) as ResourceRow;
+        var menu = tile is null ? new MenuFlyout() : PerformanceContextMenu(tile);
+        AddDeviceItems(menu, tile);
         AddNetworkItems(menu);
         ShowContextMenu(menu, resourceList, args);
     }

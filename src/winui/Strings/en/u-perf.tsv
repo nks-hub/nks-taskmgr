@@ -1,0 +1,9 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Skrýt zařízení	Hide device
+Zobrazená zařízení	Shown devices
+Posunout nahoru	Move up
+Posunout dolů	Move down
+Obnovit výchozí zobrazení a pořadí	Restore default visibility and order
+Skrytá zařízení: {0}. Vrátíte je z nabídky pravého tlačítka.	Hidden devices: {0}. Bring them back from the right-click menu.
+Skryto: {0}. Znovu zobrazit lze v nabídce Zobrazená zařízení.	Hidden: {0}. Show it again from the Shown devices menu.
+Posunout zařízení v seznamu Výkonu	Move a device in the Performance list

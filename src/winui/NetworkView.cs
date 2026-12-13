@@ -12,7 +12,7 @@ public sealed partial class MainWindow
         model.SetNetworkFilters(NetworkViewPreference.Read());
         inventoryHeader.ContextRequested += (_, args) => {
             if (args.Handled || view != DesktopView.Performance) return;
-            var menu = new MenuFlyout(); AddNetworkItems(menu);
+            var menu = new MenuFlyout(); AddDeviceItems(menu, null); AddNetworkItems(menu);
             ShowContextMenu(menu, inventoryHeader, args);
         };
     }
@@ -33,7 +33,7 @@ public sealed partial class MainWindow
     {
         var previous = selectedResource;
         model.SetNetworkFilters(value);
-        resourceList.SelectedItem = NetworkResourceFilter.SelectionAfterFilter(model.Resources, previous);
+        resourceList.SelectedItem = NetworkResourceFilter.SelectionAfterFilter(model.ShownResources, previous);
         RefreshPerformance();
         if (!NetworkViewPreference.Save(value)) footer.Text = Loc.T("Pohled sítě je změněný, ale volbu se nepodařilo uložit pro příští spuštění.");
     }

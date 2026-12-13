@@ -124,7 +124,7 @@ public sealed partial class MainWindow : Window
         App.Trace("Window layout created");
         Content = root;
         App.Trace("Content assigned");
-        resourceList.ItemsSource = model.Resources;
+        resourceList.ItemsSource = model.ShownResources;
         App.Trace("Resource source assigned");
         // The default cache realizes four extra viewports of rows; every per-second text change in them costs layout.
         // NativeAOT exposes the panel through its base projection, so the value is set without a cast.
@@ -617,10 +617,10 @@ public sealed partial class MainWindow : Window
             }
             TickServices(!minimized && view == DesktopView.Services);
             if (changed && !minimized) {
-                if (selectedResource is null || !model.Resources.Contains(selectedResource)) resourceList.SelectedItem = model.Resources.FirstOrDefault();
-                if (selectedResource is not null && !ReferenceEquals(selectedResource, model.Resources.FirstOrDefault())) pendingResource = null;
+                if (selectedResource is null || !model.ShownResources.Contains(selectedResource)) resourceList.SelectedItem = DeviceToSelect();
+                if (selectedResource is not null && !ReferenceEquals(selectedResource, model.ShownResources.FirstOrDefault())) pendingResource = null;
                 if (pendingResource is { } saved) {
-                    if (model.Resources.FirstOrDefault(row => row.Id == saved) is { } wanted) { resourceList.SelectedItem = wanted; pendingResource = null; }
+                    if (model.ShownResources.FirstOrDefault(row => row.Id == saved) is { } wanted) { resourceList.SelectedItem = wanted; pendingResource = null; }
                     else if (nowMs > pendingResourceUntil) pendingResource = null;
                 }
                 if (performance) RefreshPerformance();
@@ -763,6 +763,7 @@ public sealed partial class MainWindow : Window
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
             RowNotes.Check();
+            DeviceLayout.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);
