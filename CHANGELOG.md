@@ -4,6 +4,27 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## Unreleased
+
+### New
+
+- Processes: the Name column shows the program description followed by the file name, for example "Windows Explorer  explorer.exe". Search and sorting use both. To see file names only, switch off "Name as description and file" in the column menu or in Settings.
+- Processes: an optional side panel for the selected process with its parent, start time, user, integrity level, command line, CPU and memory curves and the End and Details actions. It is off by default; switch it on in Settings or in the column menu. It hides in windows narrower than 900 px.
+- Tables: zeros and values that cannot be measured are greyed in Processes, Applications and Users, so rows that do something stand out. High contrast keeps the system colours.
+- Search: while the search filters a table, the box has an accent border and the status bar reads "N of M". The empty box shows Ctrl+F and names what it searches in each view.
+- Processes: while the pointer holds the order of the list, the sorted heading shows a pause mark instead of the arrow.
+- Processes: double-click the edge of a column heading to fit the column to its content; the heading menu has the same command. Right-click a cell to copy only that cell.
+- Startup apps: an on/off switch in every row, search by name, publisher, command or note, and the number of enabled items.
+- Services and Startup apps: pin a row to the top and give it a short note. Notes are searched too and are kept between runs.
+- Performance: hide devices and change their order by dragging, with Alt+Up and Alt+Down, or from the tile menu. "Restore default visibility and order" brings back the default list.
+- Settings: all settings on one page with search, opened with Ctrl+comma or from the gear menu. A changed setting has a button that returns its default.
+- Status bar: a badge says whether the app runs as a standard user or as administrator; for a standard user it offers a restart as administrator.
+- Paths, command lines and addresses use a monospaced font in the process table, process details and Startup apps.
+
+### Fixed
+
+- Light theme: secondary text is darker, so it stays readable on selected and hovered rows.
+
 ## 0.2.22 (2026-12-09)
 
 ### Fixed

@@ -4,6 +4,27 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## Nevydáno
+
+### Nové
+
+- Procesy: sloupec Proces ukazuje popis programu a za ním jméno souboru, například „Průzkumník Windows  explorer.exe“. Hledání i řazení pracují s obojím. Kdo chce jen jména souborů, vypne „Název jako popis a soubor“ v nabídce Sloupce nebo v Nastavení.
+- Procesy: volitelný postranní panel vybraného procesu s rodičem, časem spuštění, uživatelem, úrovní integrity, příkazovým řádkem, křivkami CPU a paměti a akcemi Ukončit a Podrobnosti. Výchozí je vypnutý, zapíná se v Nastavení nebo v nabídce Sloupce. V okně užším než 900 px se skryje.
+- Tabulky: nuly a hodnoty, které nejdou změřit, jsou v Procesech, Aplikacích a Uživatelích šedé, takže vyniknou řádky, kde se něco děje. Vysoký kontrast nechává systémové barvy.
+- Hledání: když hledání filtruje tabulku, má pole barevný rámeček a stavový řádek ukazuje „N z M“. Prázdné pole ukazuje Ctrl+F a v každém pohledu říká, co prohledává.
+- Procesy: když ukazatel myši drží pořadí seznamu, je u seřazeného záhlaví místo šipky značka pauzy.
+- Procesy: dvojklik na okraj záhlaví sloupce přizpůsobí šířku obsahu, stejný příkaz je v nabídce záhlaví. Pravým tlačítkem na buňku jde zkopírovat jen ta buňka.
+- Po spuštění: přepínač zapnutí přímo v řádku, hledání podle názvu, vydavatele, příkazu nebo poznámky a počet povolených položek.
+- Služby a Po spuštění: řádek jde připnout nahoru a dát mu krátkou poznámku. Poznámky se prohledávají a zůstávají i po zavření.
+- Výkon: zařízení jde skrýt a přeřadit tažením, klávesami Alt+↑ a Alt+↓ nebo z nabídky dlaždice. „Obnovit výchozí zobrazení a pořadí“ vrátí výchozí seznam.
+- Nastavení: všechna nastavení na jedné stránce s hledáním, otevírá se Ctrl+čárkou nebo z nabídky ozubeného kola. Změněná volba má tlačítko, které vrátí výchozí hodnotu.
+- Stavový řádek: odznak ukazuje, jestli aplikace běží jako běžný uživatel, nebo jako správce; běžnému uživateli nabídne spuštění jako správce.
+- Cesty, příkazové řádky a adresy mají neproporcionální písmo v tabulce procesů, v podrobnostech procesu a v Po spuštění.
+
+### Opravy
+
+- Světlý motiv: vedlejší text je tmavší, takže zůstává čitelný i na vybraném řádku a pod ukazatelem myši.
+
 ## 0.2.22 (9. 12. 2026)
 
 ### Opravy
