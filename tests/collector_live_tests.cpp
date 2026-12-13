@@ -21,6 +21,7 @@
 #include <cstring>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -28,6 +29,9 @@
 #include <thread>
 #include <utility>
 #include <vector>
+
+extern "C" __declspec(dllimport) long __stdcall NtQueryInformationProcess(HANDLE process, int informationClass, void* information,
+    unsigned long length, unsigned long* returned);
 
 namespace {
 
@@ -597,15 +601,212 @@ bool knownGpuLoad()
     return true;
 }
 
+/// What a process handle reports for the values the extended process entry carries, read through the same information
+/// classes and at the same offset as the per-process readers of the UI.
+struct HandleReading {
+    std::uint64_t created100ns{}, sequenceNumber{}, networkBytes{};
+    bool sequenceRead{}, networkRead{};
+};
+
+std::optional<HandleReading> readThroughHandle(std::uint32_t pid)
+{
+    constexpr int processEnergyValues = 76, processSequenceNumber = 92;
+    constexpr std::size_t networkTxRxBytes = 88;
+    const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return std::nullopt;
+    HandleReading result;
+    FILETIME created{}, exited{}, kernel{}, user{};
+    if (GetProcessTimes(process, &created, &exited, &kernel, &user) != FALSE)
+        result.created100ns = (static_cast<std::uint64_t>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
+    unsigned long returned = 0;
+    result.sequenceRead = NtQueryInformationProcess(process, processSequenceNumber, &result.sequenceNumber, sizeof(result.sequenceNumber), &returned) >= 0
+        && returned == sizeof(result.sequenceNumber);
+    std::byte energy[512]{};
+    returned = 0;
+    if (NtQueryInformationProcess(process, processEnergyValues, energy, sizeof(energy), &returned) >= 0
+        && returned >= networkTxRxBytes + sizeof(result.networkBytes)) {
+        std::memcpy(&result.networkBytes, energy + networkTxRxBytes, sizeof(result.networkBytes));
+        result.networkRead = true;
+    }
+    CloseHandle(process);
+    return result;
 }
 
-int main()
+// The extended entry repeats values the kernel also reports per process handle; wherever a standard user can open the
+// process both must agree, and the entry covers the processes no handle reaches.
+bool extensionAgainstHandles()
 {
+    ProcessCollector collector(ProcessIdentityPreference::sequenceNumberWhenSupported);
+    const auto snapshot = collector.collect();
+    const auto extended = static_cast<std::size_t>(std::count_if(snapshot.processes.begin(), snapshot.processes.end(),
+        [](const auto& row) { return row.extension.valid(); }));
+    if (!self(snapshot).extension.valid()) {
+        require(extended == 0, "Processes kept an extension block that the own process does not have");
+        std::printf("SKIP process extension against handles: this Windows build has no trusted extended process entry\n");
+        return false;
+    }
+    std::size_t identities = 0, opened = 0, reused = 0, sequences = 0, networks = 0, sameNetwork = 0, networkByHandle = 0;
+    std::uint64_t largest = 0;
+    for (const auto& row : snapshot.processes) {
+        const auto handle = readThroughHandle(row.identity.pid);
+        // A PID that was reused after the snapshot names another process.
+        const bool same = handle && handle->created100ns == row.created100ns;
+        if (handle && !same) ++reused;
+        if (same && handle->networkRead) ++networkByHandle;
+        if (!row.extension.valid()) continue;
+        if (row.identity.generationKind == GenerationKind::sequenceNumber) {
+            require(row.identity.generation == row.extension.sequenceNumber, "The extended entry and the process identity name different sequence numbers");
+            ++identities;
+        }
+        if (!same) continue;
+        ++opened;
+        if (handle->sequenceRead) {
+            require(handle->sequenceNumber == row.extension.sequenceNumber, "The extended entry and the process handle name different sequence numbers");
+            ++sequences;
+        }
+        if (handle->networkRead) {
+            // The handle is read after the snapshot, so a busy process may already have moved on.
+            require(handle->networkBytes >= row.extension.networkBytes, "The network counter of the extended entry is ahead of the process handle");
+            const auto ahead = handle->networkBytes - row.extension.networkBytes;
+            ++networks; sameNetwork += ahead == 0; largest = (std::max)(largest, ahead);
+        }
+    }
+    require(sequences > 0 && networks > 0, "No process could be compared with its handle");
+    std::printf("PASS extended process entry: %zu of %zu processes carry it; sequence number equals the identity of %zu; "
+        "%zu opened by handle (%zu PIDs reused): sequence number equal for %zu, network bytes equal for %zu of %zu, "
+        "largest difference %llu bytes read later; network value for %zu processes from the entry, %zu through handles\n",
+        extended, snapshot.processes.size(), identities, opened, reused, sequences, sameNetwork, networks,
+        static_cast<unsigned long long>(largest), extended, networkByHandle);
+    return true;
+}
+
+constexpr wchar_t writerFileVariable[] = L"NKS_STORAGE_WRITER_FILE";
+constexpr std::int64_t writerSize = 64 * mib;
+
+/// Child side of knownStorageWriteOfChild: writes the known amount between two events; the file goes away with its handle.
+int storageWriter(int argc, char** argv)
+{
+    if (argc != 6) return 2;
+    HANDLE events[4]{};
+    for (int i = 0; i < 4; ++i) events[i] = reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(std::strtoull(argv[2 + i], nullptr, 16)));
+    wchar_t path[MAX_PATH]{};
+    const DWORD length = GetEnvironmentVariableW(writerFileVariable, path, MAX_PATH);
+    if (length == 0 || length >= MAX_PATH) return 3;
+    const HANDLE file = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+        FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return 4;
+    constexpr DWORD chunk = 1 * mib;
+    auto* buffer = static_cast<std::byte*>(VirtualAlloc(nullptr, chunk, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    int result = buffer ? 0 : 5;
+    if (buffer) std::memset(buffer, 0x5a, chunk);
+    if (!result && (!SetEvent(events[0]) || WaitForSingleObject(events[1], 30000) != WAIT_OBJECT_0)) result = 6;
+    for (std::int64_t done = 0; !result && done < writerSize; done += chunk) {
+        DWORD moved = 0;
+        if (!WriteFile(file, buffer, chunk, &moved, nullptr) || moved != chunk) result = 7;
+    }
+    if (!result && (!SetEvent(events[2]) || WaitForSingleObject(events[3], 30000) != WAIT_OBJECT_0)) result = 8;
+    CloseHandle(file);
+    return result;
+}
+
+/// The writer process with its four events (ready, go, written, leave); nothing of it outlives the check.
+struct WriterChild {
+    HANDLE events[4]{};
+    PROCESS_INFORMATION process{};
+    std::wstring path;
+    ~WriterChild()
+    {
+        if (process.hProcess) {
+            if (WaitForSingleObject(process.hProcess, 0) == WAIT_TIMEOUT) { TerminateProcess(process.hProcess, 1); WaitForSingleObject(process.hProcess, 5000); }
+            CloseHandle(process.hProcess); CloseHandle(process.hThread);
+        }
+        for (const HANDLE event : events) if (event) CloseHandle(event);
+        if (!path.empty()) DeleteFileW(path.c_str());
+        SetEnvironmentVariableW(writerFileVariable, nullptr);
+    }
+};
+
+// Another process writes a known amount straight to the disk; the storage counter of its extended entry, which no
+// handle of this process feeds, must grow by that amount and by nothing the process did not write.
+bool knownStorageWriteOfChild()
+{
+    WriterChild child;
+    SECURITY_ATTRIBUTES inherited{sizeof(inherited), nullptr, TRUE};
+    for (auto& event : child.events) require((event = CreateEventW(&inherited, FALSE, FALSE, nullptr)) != nullptr, "Cannot create a writer event");
+    wchar_t directory[MAX_PATH]{}, name[MAX_PATH]{}, executable[MAX_PATH]{};
+    require(GetTempPathW(MAX_PATH, directory) != 0 && GetTempFileNameW(directory, L"nks", 0, name) != 0, "Cannot create a temporary file name");
+    child.path = name;
+    require(SetEnvironmentVariableW(writerFileVariable, name) != FALSE, "Cannot pass the file name to the writer");
+    const DWORD executableLength = GetModuleFileNameW(nullptr, executable, MAX_PATH);
+    require(executableLength != 0 && executableLength < MAX_PATH, "Cannot find the test executable");
+    wchar_t arguments[128]{};
+    swprintf_s(arguments, L" --storage-writer %llx %llx %llx %llx", static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(child.events[0])),
+        static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(child.events[1])),
+        static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(child.events[2])),
+        static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(child.events[3])));
+    std::wstring command = L"\"" + std::wstring(executable) + L"\"" + arguments;
+    STARTUPINFOW startup{sizeof(startup)};
+    require(CreateProcessW(executable, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &child.process) != FALSE,
+        "Cannot start the writer process");
+    const HANDLE ready[2]{child.events[0], child.process.hProcess};
+    require(WaitForMultipleObjects(2, ready, FALSE, 30000) == WAIT_OBJECT_0, "The writer process did not open its file");
+
+    const auto row = [&](const ProcessSnapshot& snapshot) -> const ProcessRecord& {
+        const auto found = std::find_if(snapshot.processes.begin(), snapshot.processes.end(),
+            [&](const auto& item) { return item.identity.pid == child.process.dwProcessId; });
+        require(found != snapshot.processes.end(), "Collector did not report the writer process");
+        return *found;
+    };
+    const auto leave = [&] {
+        require(SetEvent(child.events[3]) != FALSE && WaitForSingleObject(child.process.hProcess, 30000) == WAIT_OBJECT_0, "The writer process did not exit");
+        DWORD code = 1;
+        require(GetExitCodeProcess(child.process.hProcess, &code) != FALSE && code == 0, "The writer process failed");
+        require(GetFileAttributesW(child.path.c_str()) == INVALID_FILE_ATTRIBUTES, "The writer left its file behind");
+    };
+    ProcessCollector collector; ProcessSampler sampler;
+    (void)collector.collect();
+    auto before = collector.collect(); sampler.apply(before);
+    const auto idle = row(before);
+    if (!idle.extension.valid()) {
+        require(!self(before).extension.valid() && idle.diskWriteBytesPerSecond.state == SampleState::unavailable && idle.diskWriteBytesPerSecond.value == 0,
+            "A process without the extended entry reported storage counters");
+        leave();
+        std::printf("SKIP storage write of a child process: this Windows build has no trusted extended process entry\n");
+        return false;
+    }
+    require(SetEvent(child.events[1]) != FALSE, "Cannot start the write");
+    const HANDLE written[2]{child.events[2], child.process.hProcess};
+    require(WaitForMultipleObjects(2, written, FALSE, 60000) == WAIT_OBJECT_0, "The writer process did not finish its write");
+    auto after = collector.collect(); sampler.apply(after);
+    const auto busy = row(after);
+    leave();
+
+    require(busy.extension.valid() && busy.extension.sequenceNumber == idle.extension.sequenceNumber, "The writer process lost its extended entry");
+    const double stored = static_cast<double>(difference(busy.extension.diskWriteBytes, idle.extension.diskWriteBytes));
+    const double storedRead = static_cast<double>(difference(busy.extension.diskReadBytes, idle.extension.diskReadBytes));
+    const double counted = static_cast<double>(difference(busy.counters.writeIoBytes, idle.counters.writeIoBytes));
+    const double rated = busy.diskWriteBytesPerSecond.value * (after.measurements.processCpu.intervalNs / 1e9);
+    const auto matchesSize = [](double value) { return value >= writerSize * .98 && value <= writerSize * 1.05 + 2 * mib; };
+    require(matchesSize(stored), "The storage counter of the writer did not grow by the bytes it wrote");
+    require(busy.diskWriteBytesPerSecond.valid() && busy.diskWriteBytesPerSecond.source == MetricSource::processExtension && matchesSize(rated),
+        "The storage write rate does not match the bytes written");
+    require(storedRead >= 0 && storedRead <= 2 * mib && busy.diskReadBytesPerSecond.valid(), "A write was counted as a storage read");
+    std::printf("PASS 64 MiB write-through by a child process: storage counter +%.2f MiB (rate x interval %.2f MiB), I/O counter +%.2f MiB, "
+        "storage read +%.2f MiB; file deleted\n", stored / mib, rated / mib, counted / mib, storedRead / mib);
+    return true;
+}
+
+}
+
+int main(int argc, char** argv)
+{
+    if (argc > 1 && std::string_view(argv[1]) == "--storage-writer") return storageWriter(argc, argv);
     try {
         processorGroupsAndRealInterval();
         knownPrivateAllocation();
         knownProcessAndDiskIo();
-        const int network = efficiencyMode() + knownNetworkSend() + adapterReconnectTotals() + knownGpuLoad() + clockShiftIdentity();
+        const int network = efficiencyMode() + knownNetworkSend() + adapterReconnectTotals() + knownGpuLoad() + clockShiftIdentity()
+            + extensionAgainstHandles() + knownStorageWriteOfChild();
         std::cout << 3 + network << '/' << 3 + network << " live collector checks passed\n";
         return 0;
     } catch (const std::exception& error) {
