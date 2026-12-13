@@ -659,7 +659,7 @@ public sealed partial class MainWindow
                     case 6: StartupCell(grid, i, row.Measured?.DiskText ?? "—", 0x95a4ad, row.Measured is null ? unmeasured : null); break;
                     case 7: row.RunningLabel = StartupCell(grid, i, row.RunningText, 0x95a4ad, StartupRunningTip(row)); break;
                     case 8: StartupCell(grid, i, row.DisabledTime, 0x95a4ad); break;
-                    default: StartupCell(grid, i, row.Entry.Command, 0x95a4ad); break;
+                    default: StartupCell(grid, i, row.Entry.Command, 0x95a4ad).FontFamily = UiTypography.Mono; break;
                 }
             }
             ToolTipService.SetToolTip(grid, row.Entry.Command);
@@ -695,16 +695,17 @@ public sealed partial class MainWindow
             : Loc.T("Změní jen značku Windows (StartupApproved); položka se nemaže.") + (row.NeedsAdministrator && !RunningElevated ? Loc.T(" Položka pro celý počítač vyžaduje správce, nabídne se výzva UAC.") : ""));
         startupOpen.IsEnabled = LocalFile(row.Entry.Target);
         startupFacts.Children.Clear();
-        void Fact(string label, string value) {
+        void Fact(string label, string value, bool mono = false) {
             if (value.Length == 0) return;
             var block = new StackPanel { Spacing = 2 };
             block.Children.Add(Label(label, 11, 0x95a4ad));
             var text = Label(value, 12, 0xe9eef0); text.TextWrapping = TextWrapping.Wrap; text.IsTextSelectionEnabled = true;
+            if (mono) text.FontFamily = UiTypography.Mono;
             block.Children.Add(text); startupFacts.Children.Add(block);
         }
         Fact(Loc.T("Vydavatel"), StartupPublisher(row));
-        Fact(Loc.T("Soubor"), row.Entry.Target);
-        Fact(Loc.T("Příkaz"), row.Entry.Command);
+        Fact(Loc.T("Soubor"), row.Entry.Target, true);
+        Fact(Loc.T("Příkaz"), row.Entry.Command, true);
         Fact(Loc.T("Umístění"), row.Entry.Source == StartupSource.ScheduledTask ? Loc.F("Plánovač úloh · {0}", row.Entry.Name)
             : row.Entry.Source == StartupSource.PackagedApp ? Loc.F("Balíček {0}", row.Entry.Location) : row.Entry.Location);
         Fact(Loc.T("Dopad na spuštění"), row.ImpactText);
