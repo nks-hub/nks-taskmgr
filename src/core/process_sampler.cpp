@@ -62,7 +62,7 @@ void ProcessSampler::remember(const ProcessSnapshot& snapshot)
         const auto& process = snapshot.processes[i];
         const auto& counters = process.counters;
         value.processes[i] = {process.identity, counters.kernel100ns, counters.user100ns, counters.readIoBytes, counters.writeIoBytes,
-            process.extension};
+            process.extension, networkWindows[i]};
     }
     for (std::size_t i = 0; i < snapshot.processors.size(); ++i) {
         const auto& processor = snapshot.processors[i];
@@ -91,11 +91,15 @@ void ProcessSampler::apply(ProcessSnapshot& snapshot)
         MeasurementBasis::gauge, metadata.systemMemory.observedAtNs, previous ? previous->systemMemoryObservedAtNs : 0);
     snapshot.systemCpuPercent = snapshot.systemKernelPercent = {0, SampleState::first, MetricSource::processorTime};
     for (auto& processor : snapshot.processors) processor.cpuPercent = {0, SampleState::first, MetricSource::processorTime};
-    for (auto& process : snapshot.processes) {
+    networkWindows.resize(snapshot.processes.size());
+    for (std::size_t i = 0; i < snapshot.processes.size(); ++i) {
+        auto& process = snapshot.processes[i];
         process.cpuPercent = {};
         process.readIoBytesPerSecond = {};
         process.writeIoBytesPerSecond = {};
         extensionRates(process, SampleState::first);
+        // Unless an earlier window continues below, the network window of the process starts with this snapshot.
+        networkWindows[i] = {process.extension.networkBytes, snapshot.measuredAt, process.networkBytesPerSecond};
     }
     if (!previous) {
         remember(snapshot);
@@ -119,7 +123,8 @@ void ProcessSampler::apply(ProcessSnapshot& snapshot)
     setMeasurementInterval(metadata.processCpu, intervalNs, true);
     setMeasurementInterval(metadata.processIo, intervalNs, true);
 
-    for (auto& process : snapshot.processes) {
+    for (std::size_t i = 0; i < snapshot.processes.size(); ++i) {
+        auto& process = snapshot.processes[i];
         if (process.identity.generationKind == GenerationKind::missing)
             continue;
         const auto match = processIndex.find(process.identity);
@@ -143,8 +148,14 @@ void ProcessSampler::apply(ProcessSnapshot& snapshot)
         const auto source = MetricSource::processExtension;
         process.diskReadBytesPerSecond = rate(extension.diskReadBytes, before.extension.diskReadBytes, seconds, source);
         process.diskWriteBytesPerSecond = rate(extension.diskWriteBytes, before.extension.diskWriteBytes, seconds, source);
-        process.networkBytesPerSecond = rate(extension.networkBytes, before.extension.networkBytes, seconds, source);
         process.contextSwitchesPerSecond = rate(extension.contextSwitches, before.extension.contextSwitches, seconds, source);
+        const auto window = std::chrono::duration<double>(snapshot.measuredAt - before.network.startedAt).count();
+        if (snapshot.measuredAt - before.network.startedAt < networkWindow) {
+            networkWindows[i] = before.network;
+            process.networkBytesPerSecond = before.network.rate;
+        } else {
+            process.networkBytesPerSecond = networkWindows[i].rate = rate(extension.networkBytes, before.network.bytes, window, source);
+        }
     }
 
     if (snapshot.processorState == SampleState::valid && previous->processorState == SampleState::valid

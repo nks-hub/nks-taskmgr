@@ -420,6 +420,45 @@ std::initializer_list<std::pair<KTHREAD_STATE, KWAIT_REASON>> states, std::uintp
             require(resumed.processes[0].diskReadBytesPerSecond.valid() && resumed.processes[0].diskReadBytesPerSecond.value == 1000,
                 "The sample after a gap did not become the baseline");
         }},
+        {"network rate waits for a window of at least 900 ms and is held in between", [] {
+            const auto at = [](int milliseconds, std::uint64_t network) {
+                auto value = extended(1, 0, static_cast<std::uint64_t>(milliseconds), 0, network);
+                value.measuredAt += std::chrono::milliseconds(milliseconds);
+                return value;
+            };
+            const auto network = [](const nks::ProcessSnapshot& value) { return value.processes[0].networkBytesPerSecond; };
+            nks::ProcessSampler sampler;
+            auto frame = at(0, 1000); sampler.apply(frame);
+            // The counter moves in one step, as Windows updates it; quarter-second frames must not show the step as a burst.
+            for (const auto& [milliseconds, bytes] : {std::pair{250, 1000ull}, std::pair{500, 9000ull}, std::pair{750, 9000ull}}) {
+                frame = at(milliseconds, bytes); sampler.apply(frame);
+                require(network(frame).state == nks::SampleState::first && network(frame).value == 0, "A network rate appeared before its window closed");
+                require(frame.processes[0].diskWriteBytesPerSecond.valid() && frame.processes[0].diskWriteBytesPerSecond.value == 1000,
+                    "The network window delayed a rate of another counter");
+            }
+            frame = at(1000, 9000); sampler.apply(frame);
+            require(network(frame).valid() && network(frame).value == 8000 && network(frame).source == nks::MetricSource::processExtension,
+                "The network rate did not cover its whole window");
+            for (const auto& [milliseconds, bytes] : {std::pair{1250, 9000ull}, std::pair{1500, 13000ull}, std::pair{1750, 13000ull}}) {
+                frame = at(milliseconds, bytes); sampler.apply(frame);
+                require(network(frame).valid() && network(frame).value == 8000, "The network rate was not held until the next window closed");
+            }
+            frame = at(2000, 13000); sampler.apply(frame);
+            require(network(frame).valid() && network(frame).value == 4000, "The second network window reused the first baseline");
+            frame = at(3000, 12000); sampler.apply(frame);
+            require(network(frame).state == nks::SampleState::gap && network(frame).value == 0, "A network counter that went backwards produced a rate");
+            frame = at(3500, 12500); sampler.apply(frame);
+            require(network(frame).state == nks::SampleState::gap, "A gap was not held until the next window closed");
+            frame = at(4000, 13000); sampler.apply(frame);
+            require(network(frame).valid() && network(frame).value == 1000, "The lower network counter did not start the next window");
+
+            nks::ProcessSampler edge;
+            frame = at(0, 0); edge.apply(frame);
+            frame = at(899, 900); edge.apply(frame);
+            require(network(frame).state == nks::SampleState::first, "A window shorter than 900 ms was closed");
+            frame = at(900, 900); edge.apply(frame);
+            require(network(frame).valid() && std::abs(network(frame).value - 1000) < .001, "A window of exactly 900 ms stayed open");
+        }},
         {"query retains successful buffer", [] { queryTest(QueryCase::success, STATUS_SUCCESS, 1); }},
         {"query grows after mismatch", [] { queryTest(QueryCase::grow, STATUS_SUCCESS, 2); }},
         {"query rejects excessive allocation", [] { queryTest(QueryCase::enormous, STATUS_INSUFFICIENT_RESOURCES, 1); }},
