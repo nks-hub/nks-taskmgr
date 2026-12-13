@@ -141,6 +141,8 @@ public sealed class ProcessColumns
     internal const int FirstQueried = 23;
     /// <summary>Columns with free text, aligned to the left and sorted by text.</summary>
     internal static bool IsText(int id) => id is >= FirstQueried and <= 29 or FirstMeasured;
+    /// <summary>The command line and the path are drawn in <see cref="UiTypography.Mono"/>; every other column keeps the interface font.</summary>
+    internal static bool IsMono(int id) => id is 24 or 25;
     /// <summary>The first column filled from the <see cref="ProcessGpu"/> reading and <see cref="ProcessEnergy"/>: GPU engine, GPU memory and the energy levels.</summary>
     internal const int FirstMeasured = 32;
     /// <summary>Columns whose zero or missing value is drawn muted: all but the name, the identifiers (PID, session), the priority class and the text columns.</summary>
@@ -247,6 +249,8 @@ public sealed class ProcessColumns
         Require(layout.WidthOf(0) == 313 && layout.Serialize().Contains("0:313:1", StringComparison.Ordinal) && layout.Serialize().Contains("2:64:1", StringComparison.Ordinal)
             && !layout.Serialize().EndsWith(";fill", StringComparison.Ordinal), "A fitted width is not saved like a width set by dragging.");
         Require(layout.Title(1) == "PID" && layout.Title(2) == "CPU", "A column title is looked up by position instead of by id.");
+        Require(Enumerable.Range(0, layout.Items.Count).Where(IsMono).SequenceEqual([24, 25]) && IsText(24) && IsText(25) && !IsQuantity(24) && !IsQuantity(25),
+            "The monospaced font is not limited to the command line and the path, or reached a numeric column.");
     }
 
     public void SetVisible(int id, bool visible)

@@ -165,7 +165,7 @@ public sealed partial class ProcessTable : Grid
     private static double CellWidth(ProcessRow row, int id)
     {
         string text = row.CellText(id);
-        return text.Length == 0 ? 0 : TextWidth(text, UiTypography.Font, 12) + (id == 0 ? row.Indent.Left + 14 + 6 + 18 + 6 + 12 : 12);
+        return text.Length == 0 ? 0 : TextWidth(text, ProcessColumns.IsMono(id) ? UiTypography.Mono : UiTypography.Font, 12) + (id == 0 ? row.Indent.Left + 14 + 6 + 18 + 6 + 12 : 12);
     }
 
     /// <summary>Width of one line of text, measured on a block that is never shown.</summary>
@@ -428,7 +428,10 @@ public sealed partial class ProcessRowGrid : Grid
             }
             network = Cell(heat: true); threads = Cell(); handles = Cell(); gpu = Cell(heat: true);
             extra = new TextBlock[columns.Items.Count - ProcessColumns.FirstExtra];
-            for (int i = 0; i < extra.Length; ++i) extra[i] = Cell(ProcessColumns.IsText(ProcessColumns.FirstExtra + i), i == 0);
+            for (int i = 0; i < extra.Length; ++i) {
+                extra[i] = Cell(ProcessColumns.IsText(ProcessColumns.FirstExtra + i), i == 0);
+                if (ProcessColumns.IsMono(ProcessColumns.FirstExtra + i)) extra[i].FontFamily = UiTypography.Mono;
+            }
             valueCells = new TextBlock?[columns.Items.Count];
             for (int id = 2; id < valueCells.Length; ++id) {
                 if (!ProcessColumns.IsQuantity(id)) continue;
