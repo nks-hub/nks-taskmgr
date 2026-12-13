@@ -156,6 +156,45 @@ void verify()
         && ownExtra.private_working_set_bytes > 0 && ownExtra.private_working_set_bytes <= own->working_set_bytes
         && ownExtra.peak_working_set_bytes >= own->working_set_bytes && ownExtra.page_faults > 0
         && ownExtra.base_priority == basePriority && ownExtra.paged_pool_bytes > 0, "The own process counters did not survive the collector");
+    for (const uint32_t size : {NKS_PROCESS_EXTRA_DATA_SIZE_V1 - 1, NKS_PROCESS_EXTRA_DATA_SIZE_V1 + 1, static_cast<uint32_t>(sizeof(extra) + 1)})
+        require(nks_frame_get_process_extra_data(processFrame.get(), size, &extra) == NKS_ABI_MISMATCH, "An unknown extra layout was accepted");
+    // A caller built before the extension passes the old size; its structure ends where the new pointer begins.
+    NksProcessExtraData legacy{};
+    const auto* untouched = reinterpret_cast<const NksProcessExtension*>(&legacy);
+    legacy.extensions = untouched;
+    require(nks_frame_get_process_extra_data(processFrame.get(), NKS_PROCESS_EXTRA_DATA_SIZE_V1, &legacy) == NKS_OK
+        && legacy.processes == extra.processes && legacy.process_count == extra.process_count && legacy.extensions == untouched,
+        "The older extra layout was refused or written past its end");
+    require(extra.extensions != nullptr, "Process extensions are not parallel to the processes");
+    uint32_t extended{};
+    for (uint32_t i = 0; i < extra.process_count; ++i) {
+        const auto& extension = extra.extensions[i];
+        const NksMetric* rates[]{&extension.disk_read_bytes_per_second, &extension.disk_write_bytes_per_second,
+            &extension.network_bytes_per_second, &extension.context_switches_per_second};
+        require(extension.state == NKS_SAMPLE_VALID || extension.state == NKS_SAMPLE_UNAVAILABLE, "Extension state is outside its contract");
+        if (extension.state == NKS_SAMPLE_VALID) {
+            ++extended;
+            for (const auto* rate : rates)
+                require(rate->source == NKS_SOURCE_PROCESS_EXTENSION && rate->value >= 0 && (rate->state == NKS_SAMPLE_VALID
+                    || rate->state == NKS_SAMPLE_FIRST || rate->state == NKS_SAMPLE_GAP) && (rate->state == NKS_SAMPLE_VALID || rate->value == 0),
+                    "An extension rate is outside its contract");
+        } else {
+            require(!extension.disk_read_bytes && !extension.disk_write_bytes && !extension.context_switches && !extension.network_bytes
+                && !extension.sequence_number, "A missing extension block carried counters");
+            for (const auto* rate : rates)
+                require(rate->state == NKS_SAMPLE_UNAVAILABLE && rate->value == 0, "A missing extension block became a measured rate");
+        }
+    }
+    // The block is all or nothing: either the system has it and the own entry passed the trust check, or no process has it.
+    const auto& ownExtension = extra.extensions[own - p.processes];
+    require((ownExtension.state == NKS_SAMPLE_VALID) == (extended > 0), "The own process and the other processes disagree about the block");
+    if (ownExtension.state == NKS_SAMPLE_VALID) {
+        require(ownExtension.context_switches > 0 && ownExtension.sequence_number > 0
+            && (own->generation_kind != NKS_GENERATION_SEQUENCE_NUMBER || ownExtension.sequence_number == own->generation),
+            "The own extension block differs from the held process");
+        require(ownExtension.context_switches_per_second.state == NKS_SAMPLE_VALID && ownExtension.disk_write_bytes_per_second.state == NKS_SAMPLE_VALID,
+            "The own extension rates were not measured between two snapshots");
+    }
     const NksSession* ownSession{};
     uint32_t members{};
     for (uint32_t i = 0; i < sessions.session_count; ++i) {

@@ -47,7 +47,8 @@ typedef enum NksResourceKind {
 
 typedef enum NksMetricSource {
     NKS_SOURCE_NATIVE_PROCESS = 0, NKS_SOURCE_PROCESSOR_TIME = 1, NKS_SOURCE_PERFORMANCE_INFO = 2,
-    NKS_SOURCE_PERFORMANCE_COUNTER = 3, NKS_SOURCE_NETWORK_INTERFACE = 4, NKS_SOURCE_DXGI = 5, NKS_SOURCE_GPU_ADAPTER = 6
+    NKS_SOURCE_PERFORMANCE_COUNTER = 3, NKS_SOURCE_NETWORK_INTERFACE = 4, NKS_SOURCE_DXGI = 5, NKS_SOURCE_GPU_ADAPTER = 6,
+    NKS_SOURCE_PROCESS_EXTENSION = 7
 } NksMetricSource;
 
 // Values match WTS_CONNECTSTATE_CLASS. UNKNOWN marks a session known only from its processes.
@@ -208,10 +209,23 @@ typedef struct NksProcessExtra {
     int32_t base_priority, reserved;
 } NksProcessExtra;
 
+// Counters of the block that Windows 11 24H2 and later append to each process entry, parallel to NksProcessData.processes.
+// Unless state is VALID the block was missing or not trusted and no field carries a value: unavailable is not zero.
+// disk_* count storage devices only, without pipes and the network; network_bytes sums received and sent bytes.
+// The rates come from two snapshots: FIRST for a process seen for the first time, GAP after a counter went backwards.
+typedef struct NksProcessExtension {
+    uint64_t disk_read_bytes, disk_write_bytes, context_switches, network_bytes, sequence_number;
+    NksMetric disk_read_bytes_per_second, disk_write_bytes_per_second, network_bytes_per_second, context_switches_per_second;
+    uint32_t state, reserved;
+} NksProcessExtension;
+
+// extensions was appended later. A caller that passes NKS_PROCESS_EXTRA_DATA_SIZE_V1 gets the fields before it and no more.
 typedef struct NksProcessExtraData {
     const NksProcessExtra* processes;
     uint32_t process_count, reserved;
+    const NksProcessExtension* extensions;
 } NksProcessExtraData;
+#define NKS_PROCESS_EXTRA_DATA_SIZE_V1 16u
 
 typedef struct NksProcessIdentityData {
     uint64_t boot_low, boot_high;

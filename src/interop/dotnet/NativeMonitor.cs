@@ -11,7 +11,7 @@ public enum NativeResult { Ok, NoData, InvalidArgument, AbiMismatch, OutOfMemory
 public enum SampleState : uint { Valid, First, Unavailable, AccessDenied, Unsupported, Stale, Error, Gap }
 public enum GenerationKind : uint { Missing, CreationTime, SequenceNumber }
 public enum ResourceKind : uint { Cpu, Memory, Disk, Gpu, Network }
-public enum MetricSource : uint { NativeProcess, ProcessorTime, PerformanceInfo, PerformanceCounter, NetworkInterface, Dxgi, GpuAdapter }
+public enum MetricSource : uint { NativeProcess, ProcessorTime, PerformanceInfo, PerformanceCounter, NetworkInterface, Dxgi, GpuAdapter, ProcessExtension }
 public readonly record struct BootIdentifier(ulong Low, ulong High)
 {
     public bool IsEmpty => Low == 0 && High == 0;
@@ -89,11 +89,25 @@ public struct ProcessExtraInfo
     public int BasePriority, Reserved;
 }
 
+/// <summary>
+/// Counters of the block that Windows 11 24H2 and later append to each process entry, parallel to <see cref="ProcessData.Processes"/>.
+/// Unless <see cref="State"/> is Valid no field carries a value. Disk bytes count storage devices only; network bytes sum both directions.
+/// </summary>
+[StructLayout(LayoutKind.Sequential, Pack = 8)]
+public struct ProcessExtensionInfo
+{
+    public ulong DiskReadBytes, DiskWriteBytes, ContextSwitches, NetworkBytes, SequenceNumber;
+    public Metric DiskReadBytesPerSecond, DiskWriteBytesPerSecond, NetworkBytesPerSecond, ContextSwitchesPerSecond;
+    public SampleState State;
+    public uint Reserved;
+}
+
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
 public unsafe struct ProcessExtraData
 {
     public ProcessExtraInfo* Processes;
     public uint ProcessCount, Reserved;
+    public ProcessExtensionInfo* Extensions;
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 8)]

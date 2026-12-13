@@ -30,7 +30,7 @@ internal static class Program
         Require(sizeof(BootIdentityInfo) == 24, "Managed boot identity layout mismatch.");
         Require(sizeof(NetworkTransferInfo) == 56 && sizeof(NetworkTransferData) == 16, "Managed network transfer layout mismatch.");
         Require(sizeof(SessionSum) == 16 && sizeof(SessionInfo) == 152 && sizeof(SessionData) == 32, "Managed session layout mismatch.");
-        Require(sizeof(ProcessExtraInfo) == 88 && sizeof(ProcessExtraData) == 16, "Managed process counter layout mismatch.");
+        Require(sizeof(ProcessExtraInfo) == 88 && sizeof(ProcessExtraData) == 24 && sizeof(ProcessExtensionInfo) == 112, "Managed process counter layout mismatch.");
         using var monitor = NativeMonitor.Open(250, paused: true);
         Thread.Sleep(300);
         using var pausedFrame = monitor.Read();

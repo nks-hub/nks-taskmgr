@@ -5,6 +5,7 @@
 #include "monitor_handle.hpp"
 #include "collectors/process_identity.hpp"
 #include "collectors/session_query.hpp"
+#include <cstring>
 #include <limits>
 #include <mutex>
 #include <stdexcept>
@@ -17,6 +18,7 @@ struct NksFrame {
     std::vector<NksProcess> processes;
     std::vector<NksProcessCreation> processCreation;
     std::vector<NksProcessExtra> processExtra;
+    std::vector<NksProcessExtension> processExtensions;
     std::vector<NksProcessor> processors;
     std::vector<NksResource> resources;
     std::vector<NksGpu> gpus;
@@ -77,7 +79,8 @@ static_assert(sizeof(NksSessionSum) == 16 && sizeof(NksSession) == 152 && sizeof
 static_assert(static_cast<unsigned>(nks::SessionState::init) == NKS_SESSION_INIT && static_cast<unsigned>(nks::SessionState::unknown) == NKS_SESSION_UNKNOWN);
 static_assert(static_cast<unsigned>(nks::SessionProtocol::rdp) == NKS_SESSION_RDP && static_cast<unsigned>(nks::SessionProtocol::unknown) == NKS_SESSION_PROTOCOL_UNKNOWN);
 static_assert(sizeof(NksProcessCreation) == 32 && sizeof(NksProcessCreationData) == 16 && sizeof(NksProcessIdentityData) == 40);
-static_assert(sizeof(NksProcessExtra) == 88 && sizeof(NksProcessExtraData) == 16);
+static_assert(sizeof(NksProcessExtra) == 88 && sizeof(NksProcessExtraData) == 24 && sizeof(NksProcessExtension) == 112);
+static_assert(offsetof(NksProcessExtraData, extensions) == NKS_PROCESS_EXTRA_DATA_SIZE_V1);
 static_assert(sizeof(NksMeasurementMetadata) == 32 && offsetof(NksMeasurementMetadata, observed_at_ns) == 8);
 static_assert(sizeof(NksProcessChange) == 24 && sizeof(NksProcessChangesData) == 40 && sizeof(NksProcessLossData) == 8);
 static_assert(sizeof(NksProcessMeasurements) == 192 && sizeof(NksResourceMeasurements) == 240 && sizeof(NksMeasurementData) == 216);
@@ -89,6 +92,7 @@ static_assert(static_cast<unsigned>(nks::SampleState::valid) == NKS_SAMPLE_VALID
 static_assert(static_cast<unsigned>(nks::GenerationKind::creationTime) == NKS_GENERATION_CREATION_TIME && static_cast<unsigned>(nks::GenerationKind::sequenceNumber) == NKS_GENERATION_SEQUENCE_NUMBER);
 static_assert(static_cast<unsigned>(nks::ResourceKind::cpu) == NKS_RESOURCE_CPU && static_cast<unsigned>(nks::ResourceKind::network) == NKS_RESOURCE_NETWORK);
 static_assert(static_cast<unsigned>(nks::MetricSource::nativeProcess) == NKS_SOURCE_NATIVE_PROCESS && static_cast<unsigned>(nks::MetricSource::dxgi) == NKS_SOURCE_DXGI);
+static_assert(static_cast<unsigned>(nks::MetricSource::processExtension) == NKS_SOURCE_PROCESS_EXTENSION);
 
 void NksFrame::build()
 {
@@ -113,6 +117,7 @@ void NksFrame::build()
         processes.reserve(source.processes.size());
         processCreation.reserve(source.processes.size());
         processExtra.reserve(source.processes.size());
+        processExtensions.reserve(source.processes.size());
         for (const auto& item : source.processes) {
             const auto& c = item.counters;
             processes.push_back({source.bootTime, item.identity.pid, item.parentPid, item.identity.generation,
@@ -124,6 +129,10 @@ void NksFrame::build()
             processExtra.push_back({item.identity.pid, static_cast<uint32_t>(item.identity.generationKind), item.identity.generation,
                 c.privateWorkingSetBytes, c.peakWorkingSetBytes, c.pagedPoolBytes, c.nonpagedPoolBytes, c.readOperations,
                 c.writeOperations, c.otherOperations, c.pageFaults, item.sessionId, c.basePriority, 0});
+            const auto& e = item.extension;
+            processExtensions.push_back({e.diskReadBytes, e.diskWriteBytes, e.contextSwitches, e.networkBytes, e.sequenceNumber,
+                metric(item.diskReadBytesPerSecond), metric(item.diskWriteBytesPerSecond), metric(item.networkBytesPerSecond),
+                metric(item.contextSwitchesPerSecond), static_cast<uint32_t>(e.state), 0});
         }
         processors.reserve(source.processors.size());
         for (const auto& item : source.processors)
@@ -361,8 +370,10 @@ NksResult __cdecl nks_frame_get_process_creation_data(const NksFrame* frame, uin
 NksResult __cdecl nks_frame_get_process_extra_data(const NksFrame* frame, uint32_t size, NksProcessExtraData* result) noexcept
 {
     if (!frame || !result) return NKS_INVALID_ARGUMENT;
-    if (size != sizeof(NksProcessExtraData)) return NKS_ABI_MISMATCH;
-    *result = {frame->processExtra.data(), count(frame->processExtra.size()), 0};
+    if (size != NKS_PROCESS_EXTRA_DATA_SIZE_V1 && size != sizeof(NksProcessExtraData)) return NKS_ABI_MISMATCH;
+    // An older caller's structure ends before the appended fields, so only the bytes it declared are written.
+    const NksProcessExtraData data{frame->processExtra.data(), count(frame->processExtra.size()), 0, frame->processExtensions.data()};
+    std::memcpy(result, &data, size);
     return frame->processSnapshot ? NKS_OK : NKS_NO_DATA;
 }
 NksResult __cdecl nks_process_query_identity(void* process, uint32_t kind, uint32_t size, NksProcessIdentityData* result) noexcept
