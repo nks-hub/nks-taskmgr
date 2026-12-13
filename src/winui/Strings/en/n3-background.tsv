@@ -8,3 +8,24 @@ Program běží pod jiným účtem než přihlášený uživatel, jeho spouště
 Po přihlášení se spouští jiná kopie programu; vypnutím a zapnutím ji nahradíte touto.	Another copy of the program starts after sign-in; switch off and on to replace it with this one.
 Cesta k programu je pro spuštění po přihlášení příliš dlouhá.	The path of the program is too long for a start after sign-in.
 Spuštění po přihlášení se nepodařilo zapsat do registru.	The start after sign-in could not be written to the registry.
+Globální zkratka	Global shortcut
+Zobrazí okno odkudkoli; je-li v popředí, skryje ho.	Shows the window from anywhere; hides it when it is in the foreground.
+Klikněte a stiskněte kombinaci s Ctrl nebo Alt. Ctrl+Alt+písmeno spustí i pravý Alt (AltGr).	Click and press a combination with Ctrl or Alt. Ctrl+Alt+letter is also triggered by the right Alt (AltGr).
+Vymazat zkratku	Clear the shortcut
+Stiskněte zkratku…	Press the shortcut…
+Žádná	None
+Esc zruší, Backspace zkratku vymaže.	Esc cancels, Backspace clears the shortcut.
+Zkratka musí obsahovat Ctrl nebo Alt.	The shortcut has to include Ctrl or Alt.
+Tuto klávesu nebo kombinaci nelze použít.	This key or combination cannot be used.
+Zkratku {0} už používá jiný program, dál platí {1}.	Another program already uses {0}; {1} stays in effect.
+Zkratku {0} už používá jiný program.	Another program already uses {0}.
+Zkratku {0} se nepodařilo zaregistrovat.	The shortcut {0} could not be registered.
+Ctrl	Ctrl
+Shift	Shift
+Mezerník	Space
+Insert	Insert
+Home	Home
+End	End
+Page Up	Page Up
+Page Down	Page Down
+Pause	Pause

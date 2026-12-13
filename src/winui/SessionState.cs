@@ -234,6 +234,7 @@ public sealed partial class MainWindow
         if (saved.GetValueOrDefault("top") == "1") windowPresenter.IsAlwaysOnTop = true;
         if (saved.GetValueOrDefault("tray") == "1") SetTrayEnabled(true);
         if (saved.GetValueOrDefault("closetray") == "1") SetCloseToTray(true);
+        RestoreHotkey(saved.GetValueOrDefault("hotkey"));
         showKernelTimes = saved.GetValueOrDefault("kernel") == "1";
         // Services load on first visit, so their saved filter and sort wait until then.
         savedServices = saved.GetValueOrDefault("services");
@@ -273,7 +274,7 @@ public sealed partial class MainWindow
         if (model.Mode != ProcessMode.Applications || parked is not null)
             values["sort"] = FormattableString.Invariant($"{parked?.SortColumn ?? model.SortColumn},{((parked?.Descending ?? model.SortDescending) ? 1 : 0)}");
         if (sessionBounds is { } bounds) values["window"] = FormattableString.Invariant($"{bounds.X},{bounds.Y},{bounds.Width},{bounds.Height}");
-        values["closetray"] = closeToTray ? "1" : "0";
+        values["closetray"] = closeToTray ? "1" : "0"; values["hotkey"] = hotkeyChoice.Text;
         SessionState.Save(values);
     }
 }

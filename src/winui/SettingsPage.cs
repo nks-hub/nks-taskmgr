@@ -36,6 +36,9 @@ internal abstract record SettingRow(string Key, SettingSection Section, string T
     internal Func<bool>? Available { get; init; }
     /// <summary>Automation id of the control when it is not "settings-" and the key.</summary>
     internal string? AutomationId { get; init; }
+    /// <summary>Automation id and label of the reset button, for a row where the default has a name of its own.</summary>
+    internal string? ResetId { get; init; }
+    internal string? ResetLabel { get; init; }
     internal string ControlId => AutomationId ?? "settings-" + Key;
     internal virtual bool HasDefault => false;
     internal virtual bool AtDefault => true;
@@ -65,6 +68,18 @@ internal sealed record ChoiceSetting(string Key, SettingSection Section, string 
 /// <summary>A row whose button opens a dialog or runs a command.</summary>
 internal sealed record ButtonSetting(string Key, SettingSection Section, string Title, string Description, string Caption, Action Invoke)
     : SettingRow(Key, Section, Title, Description);
+
+/// <summary>
+/// A row whose owner builds the control, for a value none of the stock controls edits. <paramref name="Refresh"/> shows the
+/// current value in it; with <paramref name="IsDefault"/> and <paramref name="Restore"/> the row has the reset button.
+/// </summary>
+internal sealed record CustomSetting(string Key, SettingSection Section, string Title, string Description, Func<Control> Build, Action Refresh,
+    Func<bool>? IsDefault = null, Action? Restore = null) : SettingRow(Key, Section, Title, Description)
+{
+    internal override bool HasDefault => IsDefault is not null && Restore is not null;
+    internal override bool AtDefault => IsDefault?.Invoke() ?? true;
+    internal override void Reset() => Restore?.Invoke();
+}
 
 /// <summary>The rows of the settings page in registration order; the page builds itself from this list.</summary>
 internal sealed class SettingsRegistry
@@ -287,7 +302,7 @@ public sealed partial class MainWindow
 
     /// <summary>True while a dialog, the gear menu or a drop-down list of the page is open; Esc then belongs to it.</summary>
     private bool SettingsModal() => shortcutsOpen || runTaskOpen || processActionBusy || serviceActionBusy || userActionBusy || replacementBusy
-        || appearanceMenu is { IsOpen: true } || settingChoices.Exists(choice => choice.IsDropDownOpen);
+        || appearanceMenu is { IsOpen: true } || settingChoices.Exists(choice => choice.IsDropDownOpen) || hotkeyCapture;
 
     /// <summary>Keeps the rows in one readable column; the scroll bar has its gutter on the right.</summary>
     private void ResizeSettings(double available)
@@ -358,6 +373,7 @@ public sealed partial class MainWindow
                 control = box; refresh = () => { };
                 break;
             }
+            case CustomSetting custom: control = custom.Build(); refresh = custom.Refresh; break;
             default: throw new ArgumentException("The settings page has no control for " + row.GetType().Name + ".", nameof(row));
         }
         control.HorizontalAlignment = HorizontalAlignment.Right; control.VerticalAlignment = VerticalAlignment.Center;
@@ -374,9 +390,9 @@ public sealed partial class MainWindow
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Foreground = Display.Brush(0x95a4ad),
                 VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed
             };
-            AutomationProperties.SetAutomationId(reset, "settings-reset-" + row.Key);
-            AutomationProperties.SetName(reset, Loc.F("Obnovit výchozí: {0}", row.Title));
-            ToolTipService.SetToolTip(reset, Loc.T("Obnovit výchozí"));
+            AutomationProperties.SetAutomationId(reset, row.ResetId ?? "settings-reset-" + row.Key);
+            AutomationProperties.SetName(reset, row.ResetLabel ?? Loc.F("Obnovit výchozí: {0}", row.Title));
+            ToolTipService.SetToolTip(reset, row.ResetLabel ?? Loc.T("Obnovit výchozí"));
             // The button hides once the value is back at its default, so the focus moves to the control first.
             reset.Click += (_, _) => { control.Focus(FocusState.Programmatic); row.Reset(); RefreshSettings(); };
             Grid.SetColumn(reset, 2); line.Children.Add(reset);
@@ -457,7 +473,7 @@ public sealed partial class MainWindow
     private void HideSettings()
     {
         if (!settingsOpen) return;
-        settingsOpen = false;
+        settingsOpen = false; EndHotkeyCapture();
         settingsPage.Visibility = Visibility.Collapsed; page.Visibility = Visibility.Visible;
         shellHeader.Visibility = compactView ? Visibility.Collapsed : Visibility.Visible;
         MarkSettingsOpen(false); MarkNavigation(NavButton(view), true);
@@ -505,8 +521,10 @@ public sealed partial class MainWindow
         }
         foreach (string key in new[] { "theme", "language", "always-on-top", "minimize-on-use", "start-page", "always-elevated", "replace-task-manager", "shortcuts" })
             Require(settingRows.Exists(row => row.Row.Key == key), "The settings page lacks the row " + key + ".");
-        foreach (var (key, id) in new[] { ("close-to-tray", "setting-close-to-tray"), ("autostart", "setting-autostart") })
+        foreach (var (key, id) in new[] { ("close-to-tray", "setting-close-to-tray"), ("autostart", "setting-autostart"), ("hotkey", "setting-hotkey") })
             Require(settingRows.Find(row => row.Row.Key == key) is { } named && AutomationProperties.GetAutomationId(named.Control) == id, "The settings page lacks the background setting " + key + ".");
+        Require(settingRows.Find(row => row.Row.Key == "hotkey") is { Reset: { } clear } && AutomationProperties.GetAutomationId(clear) == "setting-hotkey-clear"
+            && !hotkeyCapture && !GlobalHotkey.Registered, "The global shortcut row lost its clear button, or the check captured or registered a shortcut.");
         var onTop = settingRows.Find(row => row.Row.Key == "always-on-top")!;
         settingsSearch.Text = SettingsSearch.Fold(onTop.Row.Title).ToUpperInvariant(); FilterSettings();
         Require(onTop.Line.Visibility == Visibility.Visible && settingRows.Exists(row => row.Line.Visibility == Visibility.Collapsed)

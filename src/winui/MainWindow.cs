@@ -28,6 +28,8 @@ public sealed partial class MainWindow : Window
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetForegroundWindow(nint window);
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
     private readonly nint windowHandle;
     /// <summary>
     /// True while the window is minimized or, after a hidden start, has not been shown yet; what only feeds the screen rests then.
@@ -780,7 +782,7 @@ public sealed partial class MainWindow : Window
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
-            Autostart.Check();
+            Autostart.Check(); GlobalHotkey.Check();
             RowNotes.Check();
             DeviceLayout.Check();
             ElevationBadge.Check();

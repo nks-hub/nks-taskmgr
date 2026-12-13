@@ -21,11 +21,15 @@ public sealed partial class MainWindow
     internal bool RestartElevated()
     {
         if (RunningElevated || Environment.ProcessPath is not { } path) return false;
+        // The elevated copy registers the global shortcut while this one is still closing.
+        GlobalHotkey.Suspend();
         try {
             Process.Start(new ProcessStartInfo(path, "--view=" + CurrentViewArgument()) { UseShellExecute = true, Verb = "runas" })?.Dispose();
         } catch (Win32Exception error) when (error.NativeErrorCode == 1223) {
+            GlobalHotkey.Resume();
             return false;
         } catch (Win32Exception error) {
+            GlobalHotkey.Resume();
             _ = ShowElevationFailureAsync(error.Message);
             return false;
         }

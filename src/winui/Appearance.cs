@@ -214,6 +214,8 @@ public sealed partial class MainWindow
         // An item of the menu may have changed a value the open settings page shows; its handler has run by the time this is dequeued.
         menu.Closed += (_, _) => DispatcherQueue.TryEnqueue(() => RefreshSettings());
         appearanceMenu = menu; appearance.Flyout = menu; sidebar.Children.Add(appearance);
+        // Registered before the keys of the settings page, so a combination being captured reaches no other shortcut.
+        ConfigureHotkey();
         ConfigureSettings(); RegisterShellSettings();
     }
 
@@ -267,5 +269,6 @@ public sealed partial class MainWindow
         });
         settings.Add(new ButtonSetting("shortcuts", SettingSection.Keyboard, Loc.T("Klávesové zkratky"), Loc.T("Přehled otevře i klávesa F1."),
             Loc.T("Zobrazit"), () => _ = ShowShortcutsAsync()));
+        RegisterHotkeySetting();
     }
 }

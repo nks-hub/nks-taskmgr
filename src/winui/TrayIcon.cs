@@ -454,6 +454,8 @@ public sealed partial class MainWindow
         hiddenStart = false;
         ShowDeferredMaximize();
         PaceTimer();
+        // Nobody saw the status bar while the shortcut failed to register.
+        if (hotkeyProblem is { } problem) Note(problem);
     }
 
     private void ShowDeferredMaximize()

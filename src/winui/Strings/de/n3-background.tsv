@@ -8,3 +8,24 @@ Program běží pod jiným účtem než přihlášený uživatel, jeho spouště
 Po přihlášení se spouští jiná kopie programu; vypnutím a zapnutím ji nahradíte touto.	Nach der Anmeldung startet eine andere Kopie des Programms; durch Aus- und Einschalten ersetzen Sie sie durch diese.
 Cesta k programu je pro spuštění po přihlášení příliš dlouhá.	Der Pfad des Programms ist für den Start nach der Anmeldung zu lang.
 Spuštění po přihlášení se nepodařilo zapsat do registru.	Der Start nach der Anmeldung konnte nicht in die Registrierung geschrieben werden.
+Globální zkratka	Globale Tastenkombination
+Zobrazí okno odkudkoli; je-li v popředí, skryje ho.	Zeigt das Fenster von überall an; ist es im Vordergrund, wird es ausgeblendet.
+Klikněte a stiskněte kombinaci s Ctrl nebo Alt. Ctrl+Alt+písmeno spustí i pravý Alt (AltGr).	Klicken Sie und drücken Sie eine Kombination mit Strg oder Alt. Strg+Alt+Buchstabe wird auch von der rechten Alt-Taste (AltGr) ausgelöst.
+Vymazat zkratku	Tastenkombination löschen
+Stiskněte zkratku…	Tastenkombination drücken…
+Žádná	Keine
+Esc zruší, Backspace zkratku vymaže.	Esc bricht ab, die Rücktaste löscht die Tastenkombination.
+Zkratka musí obsahovat Ctrl nebo Alt.	Die Tastenkombination muss Strg oder Alt enthalten.
+Tuto klávesu nebo kombinaci nelze použít.	Diese Taste oder Kombination kann nicht verwendet werden.
+Zkratku {0} už používá jiný program, dál platí {1}.	{0} wird bereits von einem anderen Programm verwendet; {1} gilt weiter.
+Zkratku {0} už používá jiný program.	{0} wird bereits von einem anderen Programm verwendet.
+Zkratku {0} se nepodařilo zaregistrovat.	Die Tastenkombination {0} konnte nicht registriert werden.
+Ctrl	Strg
+Shift	Umschalt
+Mezerník	Leertaste
+Insert	Einfg
+Home	Pos1
+End	Ende
+Page Up	Bild auf
+Page Down	Bild ab
+Pause	Pause

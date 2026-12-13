@@ -8,3 +8,24 @@ Program běží pod jiným účtem než přihlášený uživatel, jeho spouště
 Po přihlášení se spouští jiná kopie programu; vypnutím a zapnutím ji nahradíte touto.	Po prihlásení sa spúšťa iná kópia programu; vypnutím a zapnutím ju nahradíte touto.
 Cesta k programu je pro spuštění po přihlášení příliš dlouhá.	Cesta k programu je na spustenie po prihlásení príliš dlhá.
 Spuštění po přihlášení se nepodařilo zapsat do registru.	Spustenie po prihlásení sa nepodarilo zapísať do registra.
+Globální zkratka	Globálna skratka
+Zobrazí okno odkudkoli; je-li v popředí, skryje ho.	Zobrazí okno odkiaľkoľvek; ak je v popredí, skryje ho.
+Klikněte a stiskněte kombinaci s Ctrl nebo Alt. Ctrl+Alt+písmeno spustí i pravý Alt (AltGr).	Kliknite a stlačte kombináciu s Ctrl alebo Alt. Ctrl+Alt+písmeno spustí aj pravý Alt (AltGr).
+Vymazat zkratku	Vymazať skratku
+Stiskněte zkratku…	Stlačte skratku…
+Žádná	Žiadna
+Esc zruší, Backspace zkratku vymaže.	Esc zruší, Backspace skratku vymaže.
+Zkratka musí obsahovat Ctrl nebo Alt.	Skratka musí obsahovať Ctrl alebo Alt.
+Tuto klávesu nebo kombinaci nelze použít.	Tento kláves alebo kombináciu nemožno použiť.
+Zkratku {0} už používá jiný program, dál platí {1}.	Skratku {0} už používa iný program, naďalej platí {1}.
+Zkratku {0} už používá jiný program.	Skratku {0} už používa iný program.
+Zkratku {0} se nepodařilo zaregistrovat.	Skratku {0} sa nepodarilo zaregistrovať.
+Ctrl	Ctrl
+Shift	Shift
+Mezerník	Medzerník
+Insert	Insert
+Home	Home
+End	End
+Page Up	Page Up
+Page Down	Page Down
+Pause	Pause
