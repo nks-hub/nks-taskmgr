@@ -110,7 +110,8 @@ public static partial class WinUiChecks
         Require(distinctBoot != own.Key, "Process identity ignored the upper half of the boot GUID.");
         model.SetHeld(true); model.SetQuery(own.PidText);
         Require(!model.Held && model.VisibleProcesses.Any(row => row.Key == own.Key)
-            && model.VisibleProcesses.All(row => row.PidText.Contains(own.PidText) || row.Name.Contains(own.PidText, StringComparison.OrdinalIgnoreCase)),
+            && model.VisibleProcesses.All(row => row.PidText.Contains(own.PidText) || row.Name.Contains(own.PidText, StringComparison.OrdinalIgnoreCase)
+                || row.Description.Contains(own.PidText, StringComparison.OrdinalIgnoreCase)),
             "Held rows prevented explicit search.");
         model.SetQuery(string.Empty); model.SetMode(ProcessMode.Tree);
         Require(model.VisibleProcesses.Count == model.Processes.Count, "Expanded WinUI tree lost a process.");

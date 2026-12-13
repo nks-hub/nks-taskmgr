@@ -67,6 +67,7 @@ public sealed partial class ProcessTable : Grid
         ScrollViewer.SetHorizontalScrollMode(rows, ScrollMode.Disabled);
         scroll = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
         scroll.SizeChanged += (_, args) => Columns.SetViewport(args.NewSize.Width);
+        Appearance.Changed += () => Columns.RefreshAppearance();
         Columns.Changed += Apply;
         Children.Add(scroll); Apply(); SetSort(0, false);
     }
@@ -101,6 +102,10 @@ public sealed partial class ProcessTable : Grid
         menu.Items.Add(new MenuFlyoutSeparator());
         var reset = new MenuFlyoutItem { Text = Loc.T("Obnovit výchozí sloupce") }; reset.Click += (_, _) => Columns.Reset(); menu.Items.Add(reset);
         menu.Items.Add(new MenuFlyoutSeparator());
+        var names = new ToggleMenuFlyoutItem { Text = Loc.T("Název jako popis a soubor") };
+        AutomationProperties.SetName(names, names.Text); AutomationProperties.SetAutomationId(names, "process-name-description");
+        names.Click += (_, _) => ProcessNames.Mode = names.IsChecked ? ProcessNameMode.Description : ProcessNameMode.File;
+        menu.Opening += (_, _) => names.IsChecked = ProcessNames.Mode == ProcessNameMode.Description; menu.Items.Add(names);
         var heat = new ToggleMenuFlyoutItem { Text = Loc.T("Barevné odstupňování hodnot") };
         AutomationProperties.SetAutomationId(heat, "process-heat-map");
         ToolTipService.SetToolTip(heat, Loc.T("Podbarví buňky CPU, paměti, I/O, sítě a GPU podle velikosti hodnoty. Ve vysokém kontrastu se nepodbarvuje."));
@@ -214,7 +219,7 @@ public sealed partial class ProcessRowGrid : Grid
     private ProcessSlot? slot;
     private ProcessRow? row;
     private ProcessColumns? columns;
-    private bool subscribed, unloadCheckQueued;
+    private bool subscribed, unloadCheckQueued, contrast = Appearance.IsHighContrast;
     internal bool ColumnsSubscribed => subscribed;
     internal int LoadCount { get; private set; }
     internal int UnloadCount { get; private set; }
@@ -319,6 +324,7 @@ public sealed partial class ProcessRowGrid : Grid
     private void Apply()
     {
         if (columns is null || Children.Count == 0) return;
+        if (contrast != Appearance.IsHighContrast) { contrast = Appearance.IsHighContrast; (Children[0] as ProcessNameCell)?.RefreshLabel(); }
         if (network is null && Children.Count == NetworkColumn && columns.Items.Count > ProcessColumns.FirstExtra) {
             TextBlock Cell(bool text = false, bool heat = false) {
                 // A text cell stretches so its right edge still meets the heading's; the text itself starts on the left.
@@ -348,6 +354,9 @@ public sealed partial class ProcessNameCell : Grid
 {
     private readonly TextBlock name = new() { FontFamily = UiTypography.Font, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
         VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+    // The description and the file name are two runs of one line, so trimming drops the file name first and the description after it.
+    private readonly Microsoft.UI.Xaml.Documents.Run described = new(), file = new();
+    private bool fileMuted;
     private readonly ProcessIconView icon = new() { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
     private readonly RotateTransform rotation = new() { CenterX = 6, CenterY = 6 };
     private readonly Button branch = new() { Width = 14, Height = 24, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
@@ -367,9 +376,14 @@ public sealed partial class ProcessNameCell : Grid
     internal Button Branch => branch;
     internal ProcessIconView Icon => icon;
     internal TextBlock NameLabel => name;
+    /// <summary>Whole text of the label: the description, when one is shown, and the file name with its state.</summary>
+    internal string LabelText => described.Text + file.Text;
+    /// <summary>Applies the name mode and the high contrast state again; the row calls it when the appearance changes.</summary>
+    internal void RefreshLabel() { UpdateLabel(); UpdateNote(); }
 
     public ProcessNameCell()
     {
+        name.Inlines.Add(described); name.Inlines.Add(file);
         ColumnSpacing = 6; VerticalAlignment = VerticalAlignment.Center;
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
@@ -424,7 +438,7 @@ public sealed partial class ProcessNameCell : Grid
     {
         switch (args.PropertyName) {
             case nameof(ProcessRow.Indent): UpdateIndent(); break;
-            case nameof(ProcessRow.DisplayName): UpdateLabel(); break;
+            case nameof(ProcessRow.DisplayName): UpdateLabel(); UpdateNote(); break;
             case nameof(ProcessRow.Note): UpdateNote(); break;
             case null or "": Update(); break;
         }
@@ -439,8 +453,17 @@ public sealed partial class ProcessNameCell : Grid
     }
     private void UpdateLabel()
     {
-        string text = row is null ? "" : row.Name + row.StatusSuffix;
-        if (name.Text != text) name.Text = text;
+        string lead = row?.Description ?? "", text = row is null ? "" : lead.Length > 0 ? ProcessNames.Gap + row.Name + row.StatusSuffix : row.Name + row.StatusSuffix;
+        if (described.Text != lead) described.Text = lead;
+        if (file.Text != text) file.Text = text;
+        // High contrast keeps the system text colour, which a selected row replaces with its own.
+        bool muted = lead.Length > 0 && !Appearance.IsHighContrast;
+        if (fileMuted != muted) {
+            fileMuted = muted;
+            if (muted) file.Foreground = Display.Brush(0x95a4ad); else file.ClearValue(Microsoft.UI.Xaml.Documents.TextElement.ForegroundProperty);
+        }
+        // Only rows on screen ask for their description; the read itself runs off the UI thread.
+        if (row is { Queried: null, Ended: false } && ProcessNames.Mode == ProcessNameMode.Description) ProcessQueries.Want(row.Key);
         double opacity = row?.HasChildren == true ? 1 : 0;
         if (branch.Opacity != opacity) branch.Opacity = opacity;
         bool enabled = row is { HasChildren: true, Ended: false };
@@ -455,7 +478,7 @@ public sealed partial class ProcessNameCell : Grid
     }
     private void UpdateNote()
     {
-        string? note = row?.Note;
+        string? note = row?.NameTip;
         if (!Equals(ToolTipService.GetToolTip(this), note)) ToolTipService.SetToolTip(this, note);
     }
 }

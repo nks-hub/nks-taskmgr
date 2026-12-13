@@ -119,7 +119,7 @@ public static partial class WinUiChecks
         var bounds = row.TransformToVisual(list).TransformBounds(new Rect(0, 0, row.ActualWidth, row.ActualHeight));
         TraceProcessBindingProbe(original, FormattableString.Invariant($"table-binding-probe stage={stage};originalIndex={target.Index};index={index};key={current.Key};created100ns={current.Created100ns};slotId={ProcessBindingRef(target.Slot)};rowId={ProcessBindingRef(current)};containerId={ProcessBindingRef(item)};originalContainerRef={ReferenceEquals(item, target.Container)};rowRef={ReferenceEquals(current, target.Row)};canonicalRef={canonicalRef};contentNull={item.Content is null};contentRef={ReferenceEquals(item.Content, target.Slot)};itemContextRef={ReferenceEquals(item.DataContext, target.Slot)};rowContextRef={ReferenceEquals(row.DataContext, target.Slot)};nameContextRef={ReferenceEquals(name.DataContext, target.Slot)};itemContextNull={item.DataContext is null};rowContextNull={row.DataContext is null};nameContextNull={name.DataContext is null};nameSlotRef={ReferenceEquals(name.Slot, target.Slot)};nameRowRef={ReferenceEquals(name.Row, current)};loaded={item.IsLoaded};visible={ProcessRowVisible(list, row)};bounds={bounds.X},{bounds.Y},{bounds.Width},{bounds.Height};viewport={list.ActualWidth},{list.ActualHeight};columnsRef={ReferenceEquals(row.Columns, table.Columns)};slotColumnsRef={ReferenceEquals(target.Slot.Columns, table.Columns)};revision={table.Columns.Revision};appliedRevision={row.LastAppliedRevision};subscribed={row.ColumnsSubscribed}"));
 
-        string[] expected = [current.Name + current.StatusSuffix,
+        string[] expected = [current.LabelText,
             current.PidText, current.CpuText, current.WorkingText, current.PrivateText, current.ReadText, current.WriteText, current.NetworkText,
             current.ThreadsText, current.HandlesText, current.GpuText,
             .. Enumerable.Range(ProcessColumns.FirstExtra, table.Columns.Items.Count - ProcessColumns.FirstExtra).Select(current.ExtraText)];
@@ -127,7 +127,7 @@ public static partial class WinUiChecks
             && ReferenceEquals(row.Columns, table.Columns) && ReferenceEquals(target.Slot.Columns, table.Columns);
         foreach (var column in table.Columns.Items) {
             var cell = (FrameworkElement)row.Children[column.Id]; var heading = (FrameworkElement)table.Header.Children[column.Id];
-            string? actual = column.Id == 0 ? name.NameLabel.Text : ProcessRowGrid.CellText(cell);
+            string? actual = column.Id == 0 ? name.LabelText : ProcessRowGrid.CellText(cell);
             bool textMatches = actual == expected[column.Id]; payload &= textMatches;
             int position = Grid.GetColumn(cell), headingPosition = Grid.GetColumn(heading);
             double valueRight = cell.TransformToVisual(table).TransformPoint(new Point(cell.ActualWidth + cell.Margin.Right, 0)).X;

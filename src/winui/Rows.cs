@@ -13,7 +13,19 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     public string Name { get; private set; } = string.Empty;
     public string DisplayName => (HasChildren ? Collapsed ? "› " : "⌄ " : "") + Name + StatusSuffix;
     /// <summary>Name, state and PID for screen readers; it changes together with <see cref="DisplayName"/>.</summary>
-    public string AccessibleName => Name + StatusSuffix + ", PID " + PidText;
+    public string AccessibleName => ProcessNames.Accessible(Description, Name + StatusSuffix, PidText);
+    /// <summary>File description the Name cell shows before the file name; empty in file mode, until it is read and when the file has none.</summary>
+    internal string Description => ProcessNames.Description(ProcessNames.Mode, Name, Queried?.Description);
+    /// <summary>Whole text of the Name cell: the description, when one is shown, then the file name and the state.</summary>
+    internal string LabelText => ProcessNames.Label(Description, Name + StatusSuffix);
+    /// <summary>Tooltip of the Name cell; with a description it starts with the untrimmed name.</summary>
+    internal string NameTip => ProcessNames.Tip(Description, Name + StatusSuffix, Note);
+    /// <summary>Tells the bound cells that the name texts changed: the name mode was switched or the description arrived.</summary>
+    internal void NotifyNameTexts()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayName)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AccessibleName)));
+    }
     /// <summary>The state appended to the name: ended, stale, suspended by Windows or a tool, or in efficiency mode.</summary>
     public string StatusSuffix => Ended ? Loc.T(" · ukončeno") : Stale ? Loc.T(" · zastaralé") : Suspended ? Loc.T(" · pozastaveno")
         : Efficiency ? Loc.T(" · režim efektivity") : "";
@@ -135,8 +147,10 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     internal bool SetQueried(ProcessFacts.Facts? facts, ProcessQueries.GuiObjects? gui, bool notify)
     {
         if (ReferenceEquals(Queried, facts) && GuiObjects == gui) return false;
+        string described = Description;
         Queried = facts; GuiObjects = gui;
         if (notify) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(ExtraColumnsProperty));
+        if (notify && described != Description) NotifyNameTexts();
         return true;
     }
 

@@ -121,11 +121,41 @@ public sealed partial class MonitorModel
     private bool ApplyProcessQueries()
     {
         // Queries follow the visible process table; a hidden one keeps its rows until it is shown again.
-        if (!ProcessQueries.Enabled || !ProcessVisualUpdates) return false;
-        ProcessQueries.Request(processes.Keys);
-        bool changed = false;
-        foreach (var row in processes.Values) changed |= row.SetQueried(ProcessQueries.FactsOf(row.Key), ProcessQueries.GuiOf(row.Key), true);
-        return changed && sortColumn >= ProcessColumns.FirstQueried && Mode != ProcessMode.Applications;
+        if (!ProcessQueries.Enabled && !describeNames || !ProcessVisualUpdates) return false;
+        bool ordered = NamesOrder;
+        ProcessQueries.Request(processes.Keys, describeNames, ordered);
+        bool changed = false, named = false;
+        foreach (var row in processes.Values) {
+            var facts = ProcessQueries.FactsOf(row.Key);
+            named |= !ReferenceEquals(row.Queried, facts);
+            changed |= row.SetQueried(facts, ProcessQueries.GuiOf(row.Key), true);
+        }
+        return (changed && sortColumn >= ProcessColumns.FirstQueried || named && ordered) && Mode != ProcessMode.Applications;
+    }
+
+    private bool describeNames;
+    /// <summary>True when the Name cells lead with the file description, so the search and the name sort read it too; Aplikace keeps file names.</summary>
+    private bool NamesDescribed => describeNames && Mode != ProcessMode.Applications;
+    /// <summary>True while the row order or the filter depends on descriptions, so they are read for every process and not only for rows on screen.</summary>
+    private bool NamesOrder => NamesDescribed && (sortColumn == 0 || query.Length > 0);
+
+    /// <summary>Follows <see cref="ProcessNames.Mode"/>; only the model behind the main process table is told, fixtures keep file names.</summary>
+    internal void SetNameDescriptions(bool value)
+    {
+        if (describeNames == value) return;
+        describeNames = value; held = false;
+        // A hidden table refreshes every row when it is shown again.
+        if (ProcessVisualUpdates) foreach (var row in processes.Values) row.NotifyNameTexts();
+        Rebuild(true);
+    }
+
+    /// <summary>Between process frames: shows the names read for rows that came into view; true when that reordered or refiltered the rows.</summary>
+    internal bool RefreshProcessNames()
+    {
+        if (!describeNames || !ProcessQueries.NamesDue || !ProcessVisualUpdates) return false;
+        if (!ApplyProcessQueries() || held) return false;
+        Rebuild();
+        return true;
     }
 
     /// <summary>ETW samples carry the creation time even where rows are keyed by sequence number.</summary>

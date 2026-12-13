@@ -107,6 +107,9 @@ public sealed class ProcessColumns
 
     private void NotifyChanged() { ++Revision; Changed?.Invoke(); }
 
+    /// <summary>Makes the header and every realized row apply themselves again after the theme or high contrast changed.</summary>
+    internal void RefreshAppearance() => NotifyChanged();
+
     public double WidthOf(int id)
     {
         var column = columns.Single(column => column.Id == id);

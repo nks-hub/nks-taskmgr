@@ -389,6 +389,7 @@ internal static partial class ProcessFacts
 /// <summary>
 /// Values of the columns from Uživatel to Objekty USER. They need a process handle, so one background pass at a time reads them
 /// while their columns are visible: the facts once per process lifetime, which they cannot change, and the GDI and USER counts again every five seconds.
+/// The Name cell shows the description from the same facts; for it only the rows on screen are read, or every process while the names decide the order.
 /// </summary>
 internal static class ProcessQueries
 {
@@ -397,26 +398,49 @@ internal static class ProcessQueries
     private const long GuiRefreshMs = 5000;
     private static readonly ConcurrentDictionary<ProcessKey, ProcessFacts.Facts> facts = new();
     private static readonly ConcurrentDictionary<ProcessKey, GuiObjects> gui = new();
-    private static bool factsWanted, guiWanted;
+    private static bool factsWanted, guiWanted, namesWanted, namesAsked;
+    // Rows on screen whose Name cell still waits for its description; used on the UI thread only.
+    private static readonly HashSet<ProcessKey> named = [];
+    private static volatile bool namesRead;
     private static int running;
     private static long guiReadAt;
     internal static bool Enabled => factsWanted || guiWanted;
+    /// <summary>True when a row asked for its name or a pass finished reading, so the model applies names before the next process frame.</summary>
+    internal static bool NamesDue => namesWanted && (namesAsked || namesRead);
 
-    /// <summary>Called every tick with the visible columns; hiding a group drops its cache.</summary>
-    internal static void Configure(bool wantFacts, bool wantGui)
+    /// <summary>Called every tick with the visible columns and whether names show the description; a group nobody needs drops its cache.</summary>
+    internal static void Configure(bool wantFacts, bool wantGui, bool wantNames = false)
     {
-        if (!wantFacts && factsWanted) facts.Clear();
+        if (!wantFacts && !wantNames && (factsWanted || namesWanted)) facts.Clear();
+        if (!wantNames && namesWanted) { named.Clear(); namesAsked = false; }
         if (!wantGui && guiWanted) { gui.Clear(); guiReadAt = 0; }
-        factsWanted = wantFacts; guiWanted = wantGui;
+        factsWanted = wantFacts; guiWanted = wantGui; namesWanted = wantNames;
     }
 
-    /// <summary>Starts a pass over the processes still missing values unless one runs, and forgets processes that are gone.</summary>
-    internal static void Request(ICollection<ProcessKey> keys)
+    /// <summary>Asks for the description of a row that came into view; the next <see cref="Request"/> with names reads it.</summary>
+    internal static void Want(ProcessKey key)
     {
-        if (!Enabled || Interlocked.CompareExchange(ref running, 1, 0) != 0) return;
-        foreach (var key in facts.Keys) if (!keys.Contains(key)) facts.TryRemove(key, out _);
-        foreach (var key in gui.Keys) if (!keys.Contains(key)) gui.TryRemove(key, out _);
-        var missing = factsWanted ? keys.Where(key => !facts.ContainsKey(key)).ToArray() : [];
+        if (facts.ContainsKey(key)) namesRead = true;
+        else if (named.Add(key)) namesAsked = true;
+    }
+
+    /// <summary>Makes the next tick request names without waiting for a process frame, after the sort or the search began to depend on them.</summary>
+    internal static void Hurry() => namesAsked = true;
+
+    /// <summary>
+    /// Starts a pass over the processes still missing values unless one runs, and forgets processes that are gone.
+    /// <paramref name="names"/> adds the rows that asked through <see cref="Want"/>, <paramref name="everyName"/> every process.
+    /// </summary>
+    internal static void Request(ICollection<ProcessKey> keys, bool names = false, bool everyName = false)
+    {
+        names &= namesWanted;
+        // Cleared before the caller copies the facts to its rows, so a pass that ends meanwhile is applied on the next tick.
+        if (names) namesRead = false;
+        if (!Enabled && !names || Interlocked.CompareExchange(ref running, 1, 0) != 0) return;
+        foreach (var pair in facts) if (!keys.Contains(pair.Key)) facts.TryRemove(pair.Key, out _);
+        foreach (var pair in gui) if (!keys.Contains(pair.Key)) gui.TryRemove(pair.Key, out _);
+        var missing = factsWanted || names && everyName ? Missing(keys, keys) : names && named.Count > 0 ? Missing(named, keys) : [];
+        if (names) { named.Clear(); namesAsked = false; }
         long now = Environment.TickCount64;
         var counted = guiWanted && now - guiReadAt >= GuiRefreshMs ? keys.ToArray() : [];
         if (missing.Length == 0 && counted.Length == 0) { Volatile.Write(ref running, 0); return; }
@@ -425,15 +449,24 @@ internal static class ProcessQueries
             try {
                 foreach (var key in missing) facts[key] = Read(key);
                 foreach (var key in counted) gui[key] = ProcessFacts.ReadGuiObjects(key) ?? new(0, 0, false);
-            } finally { Volatile.Write(ref running, 0); }
+            } finally { if (missing.Length > 0) namesRead = true; Volatile.Write(ref running, 0); }
         });
+    }
+
+    /// <summary>The wanted processes that still run and have no facts yet.</summary>
+    private static ProcessKey[] Missing(IEnumerable<ProcessKey> wanted, ICollection<ProcessKey> current)
+    {
+        List<ProcessKey>? missing = null;
+        foreach (var key in wanted) if (!facts.ContainsKey(key) && current.Contains(key)) (missing ??= []).Add(key);
+        return missing?.ToArray() ?? [];
     }
 
     private static ProcessFacts.Facts Read(ProcessKey key)
     {
         // A failed read is kept as unavailable, so the next pass does not retry it every second.
-        // The command line is the process's own text; tabs and line ends in it would forge cells in a copied row.
-        try { var read = ProcessFacts.Read(key); return read with { CommandLine = GlobalObjectSearchText.Flat(read.CommandLine, 2048) }; }
+        // The command line and the description are the process's own texts; tabs and line ends in them would forge cells in a copied row
+        // and break the one-line name cell.
+        try { var read = ProcessFacts.Read(key); return read with { CommandLine = GlobalObjectSearchText.Flat(read.CommandLine, 2048), Description = GlobalObjectSearchText.Flat(read.Description, 256) }; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or Win32Exception) { return new(null, "", "", "", "", ""); }
     }
 

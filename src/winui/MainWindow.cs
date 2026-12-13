@@ -394,6 +394,7 @@ public sealed partial class MainWindow : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         processTable = new ProcessTable(processList, SortProcesses);
         processTable.Columns.Changed += () => model.SetValuePercent(processTable.Columns.Percent);
+        ProcessNames.Changed += ApplyProcessNameMode; ApplyProcessNameMode();
         var columns = processColumnsButton; columns.Height = 28; columns.HorizontalAlignment = HorizontalAlignment.Right; columns.VerticalAlignment = VerticalAlignment.Center;
         columns.Flyout = processTable.VisibilityMenu(); AutomationProperties.SetName(columns, Loc.T("Zobrazit nebo skrýt sloupce procesů"));
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
@@ -602,7 +603,7 @@ public sealed partial class MainWindow : Window
             model.SetMeasuredColumns(gpuDetails, energy);
             ProcessGpu.Run(!minimized && !model.Paused && (view == DesktopView.Applications || processes && (gpuDetails || energy || Shown(10, 10))),
                 Math.Max(1000u, model.Interval), processes && Shown(33, 34));
-            ProcessQueries.Configure(Shown(ProcessColumns.FirstQueried, 29), Shown(30, 31));
+            ProcessQueries.Configure(Shown(ProcessColumns.FirstQueried, 29), Shown(30, 31), ProcessNames.Mode == ProcessNameMode.Description);
             // Once-a-second texts (footer, service ages) follow wall time, not a tick count, because the tick period varies.
             long nowMs = Environment.TickCount64; secondTick = nowMs >= nextSecondTick;
             if (secondTick) nextSecondTick = nowMs + 1000;
@@ -610,6 +611,7 @@ public sealed partial class MainWindow : Window
             MarkLiveCpuModel(cpuTick, true);
             bool changed = model.Tick(!minimized && view != DesktopView.Services);
             MarkLiveCpuModel(cpuTick, false);
+            if (model.RefreshProcessNames() && view == DesktopView.Processes) RefreshProcesses();
             processTimeline.Observe(model);
             if (!minimized) {
                 bool canExport = !exporting && model.ProcessTime > 0;
@@ -708,6 +710,13 @@ public sealed partial class MainWindow : Window
         RefreshSelection();
     }
 
+    /// <summary>Makes the model search and sort by what the Name cells show after <see cref="ProcessNames.Mode"/> changed.</summary>
+    private void ApplyProcessNameMode()
+    {
+        model.SetNameDescriptions(ProcessNames.Mode == ProcessNameMode.Description);
+        if (view == DesktopView.Processes && processPage.Visibility == Visibility.Visible) RefreshProcesses();
+    }
+
     private void RefreshSelection()
     {
         if (updatingProcessSlots) return;
@@ -768,6 +777,7 @@ public sealed partial class MainWindow : Window
             ElevationBadge.Check();
             SettingsRegistry.Check(); CheckSettingsPage();
             MonoText.Check(); MonoTextView.Check();
+            ProcessNames.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

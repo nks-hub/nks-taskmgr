@@ -350,12 +350,13 @@ public sealed partial class MonitorModel : IDisposable
 
     private List<ProcessRow> Ordered()
     {
+        bool described = NamesDescribed;
         IEnumerable<ProcessRow> result = processes.Values.Where(row =>
             (Mode != ProcessMode.Active || (row.Cpu.State == SampleState.Valid && row.Cpu.Value > 0)
                 || (row.ReadIo.State == SampleState.Valid && row.ReadIo.Value > 0) || (row.WriteIo.State == SampleState.Valid && row.WriteIo.Value > 0))
             && (Mode != ProcessMode.Applications || Applications.Contains(row))
             && (query.Length == 0 || Mode == ProcessMode.Applications && Applications.Selected?.CaptionMatches(query) == true
-                || row.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || row.PidText.Contains(query, StringComparison.Ordinal)));
+                || ProcessNames.Matches(described ? row.Description : "", row.Name, row.PidText, query)));
         int column = sortColumn;
         Comparison<ProcessRow> comparison = column switch {
             1 => (a, b) => a.Key.Pid.CompareTo(b.Key.Pid),
@@ -368,6 +369,7 @@ public sealed partial class MonitorModel : IDisposable
             10 => (a, b) => (a.Gpu.State == SampleState.Valid ? a.Gpu.Value : -1).CompareTo(b.Gpu.State == SampleState.Valid ? b.Gpu.Value : -1),
             >= ProcessColumns.FirstExtra when ProcessColumns.IsText(column) => (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.ExtraText(column), b.ExtraText(column)),
             >= ProcessColumns.FirstExtra => (a, b) => a.ExtraSortValue(column).CompareTo(b.ExtraSortValue(column)),
+            _ when described => (a, b) => ProcessNames.Compare(a.Description, a.Name, b.Description, b.Name),
             _ => (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name)
         };
         var rows = result.ToList();
@@ -382,6 +384,7 @@ public sealed partial class MonitorModel : IDisposable
     {
         if (!explicitChange && !ProcessVisualUpdates) return;
         RefreshProcessBranchValues(explicitChange);
+        if (explicitChange && NamesOrder) ProcessQueries.Hurry();
         if (held) return;
         if (Mode == ProcessMode.Applications) Applications.Refresh(processes.Values, query);
         var rows = Ordered();
