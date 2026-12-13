@@ -421,7 +421,7 @@ public sealed partial class MainWindow : Window
         toolbar.Children.Add(actions);
         Grid.SetColumn(actions, 1);
         processPage.Children.Add(toolbar);
-        var workspace = BuildApplicationWorkspace(processTable); filters.Children.Insert(0, applicationInfo);
+        var workspace = BuildProcessPanelHost(BuildApplicationWorkspace(processTable)); filters.Children.Insert(0, applicationInfo);
         Grid.SetRow(workspace, 1); processPage.Children.Add(workspace);
         processEmpty.HorizontalAlignment = HorizontalAlignment.Center; processEmpty.VerticalAlignment = VerticalAlignment.Center; processEmpty.IsHitTestVisible = false;
         processEmpty.TextWrapping = TextWrapping.Wrap; processEmpty.Margin = new Thickness(24, 30, 24, 0); processEmpty.Visibility = Visibility.Collapsed;
@@ -544,7 +544,7 @@ public sealed partial class MainWindow : Window
         ShowAppHistoryPage(appHistory);
         servicesModel?.SetActivity(services && !IsIconic(windowHandle), model.Paused);
         if (services && serviceList.ItemsSource is null) serviceList.ItemsSource = servicesModel!.Visible;
-        Resize();
+        Resize(); LayoutProcessPanel();
         if (hardware) RefreshHardware(); else if (services) RefreshServices(); else if (performance) RefreshPerformance(); else if (!startup && !appHistory) RefreshProcesses();
         processTable.SetSort(model.SortColumn, model.SortDescending);
         ResumeProcessNavigation();
@@ -724,6 +724,7 @@ public sealed partial class MainWindow : Window
         UpdateProcessDetailsCommand();
         RefreshProcessActions();
         RefreshProcessDump();
+        RefreshProcessPanel();
     }
 
     private void RunSmoke()
@@ -782,6 +783,7 @@ public sealed partial class MainWindow : Window
             QuietValue.Check();
             TableState.Check();
             ProcessColumns.Check();
+            ProcessPanel.Check();
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

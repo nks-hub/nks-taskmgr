@@ -433,7 +433,7 @@ public sealed partial class MainWindow
         if (!settingsOpen) {
             if (compactView) SetCompactView(false);
             if (settingsBuilt != settings.Rows.Count) BuildSettingRows();
-            settingsOpen = true; model.SetHeld(false);
+            settingsOpen = true; model.SetHeld(false); LayoutProcessPanel();
             ResizeSettings(page.ActualWidth);
             page.Visibility = shellHeader.Visibility = Visibility.Collapsed; settingsPage.Visibility = Visibility.Visible;
             MarkNavigation(NavButton(view), false); MarkSettingsOpen(true);

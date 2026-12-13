@@ -189,7 +189,8 @@ internal sealed partial class ProcessDetailsView
         } else ((TextBlock)signatureBlock.Children[1]).Text = Loc.T("Soubor není dostupný");
     }
 
-    private static string StartedText(DateTime started)
+    /// <summary>Start time and how long the process has run, as the overview and the side panel of the process table show it.</summary>
+    internal static string StartedText(DateTime started)
     {
         var running = DateTime.Now - started;
         string duration = running.TotalDays >= 1 ? $"{(int)running.TotalDays} d {running.Hours} h" : running.TotalHours >= 1 ? $"{(int)running.TotalHours} h {running.Minutes} min" : $"{running.Minutes} min {running.Seconds} s";

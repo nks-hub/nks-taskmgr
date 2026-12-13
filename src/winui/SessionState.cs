@@ -223,6 +223,7 @@ public sealed partial class MainWindow
         if (saved.TryGetValue("columns", out var layout)) processTable.Columns.Restore(layout);
         processTable.Columns.RestoreDisplay(saved.GetValueOrDefault("heat"), saved.GetValueOrDefault("values"));
         ProcessNames.Mode = ProcessNames.Parse(saved.GetValueOrDefault("name"));
+        ProcessPanel.Enabled = ProcessPanel.Parse(saved.GetValueOrDefault(ProcessPanel.SessionKey));
         var mode = saved.GetValueOrDefault("mode") switch { "active" => ProcessMode.Active, "tree" => ProcessMode.Tree, _ => ProcessMode.All };
         if (SessionState.Numbers(saved.GetValueOrDefault("sort")) is [int column, int reverse and (0 or 1)] && column >= 0 && column < processTable.Columns.Items.Count)
             model.RestoreProcessNavigation(mode, "", column, reverse == 1, null);
@@ -261,6 +262,7 @@ public sealed partial class MainWindow
             ["startup"] = StartupColumnsText(startupColumns)
         };
         values["name"] = ProcessNames.Text(ProcessNames.Mode);
+        values[ProcessPanel.SessionKey] = ProcessPanel.Text(ProcessPanel.Enabled);
         if (servicesModel is { } services)
             values["services"] = FormattableString.Invariant($"{(int)services.Filter},{services.SortColumn},{(services.SortDescending ? 1 : 0)}");
         else if (savedServices is { Length: <= 32 } previous && !previous.AsSpan().ContainsAny('\r', '\n')) values["services"] = previous;

@@ -124,6 +124,11 @@ public sealed partial class ProcessTable : Grid
         ToolTipService.SetToolTip(heat, Loc.T("Podbarví buňky CPU, paměti, I/O, sítě a GPU podle velikosti hodnoty. Ve vysokém kontrastu se nepodbarvuje."));
         heat.Click += (_, _) => Columns.SetDisplay(heat.IsChecked, Columns.Percent);
         menu.Opening += (_, _) => heat.IsChecked = Columns.HeatMap; menu.Items.Add(heat);
+        var panel = new ToggleMenuFlyoutItem { Text = ProcessPanel.Title };
+        AutomationProperties.SetName(panel, panel.Text); AutomationProperties.SetAutomationId(panel, "process-panel-toggle");
+        ToolTipService.SetToolTip(panel, ProcessPanel.Description);
+        panel.Click += (_, _) => ProcessPanel.Enabled = panel.IsChecked;
+        menu.Opening += (_, _) => panel.IsChecked = ProcessPanel.Enabled; menu.Items.Add(panel);
         var values = new MenuFlyoutSubItem { Text = Loc.T("Hodnoty prostředků") };
         AutomationProperties.SetAutomationId(values, "process-resource-values");
         void Choice(string name, string id, string help, Func<ProcessValuePercent, bool> get, Func<ProcessValuePercent, bool, ProcessValuePercent> set) {

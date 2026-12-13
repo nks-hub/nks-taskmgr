@@ -1,0 +1,12 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Postranní panel procesu	Bočný panel procesu
+Vedle tabulky ukazuje údaje o vybraném procesu. V úzkém okně se skryje.	Vedľa tabuľky ukazuje údaje o vybranom procese. V úzkom okne sa skryje.
+Vyberte jeden proces.	Vyberte jeden proces.
+Vybraný proces	Vybraný proces
+postranní panel	bočný panel
+Úroveň integrity	Úroveň integrity
+Nedůvěryhodná	Nedôveryhodná
+Střední plus	Stredná plus
+Systémová	Systémová
+Chráněná	Chránená
+{0}, poslední hodnota {1}	{0}, posledná hodnota {1}
