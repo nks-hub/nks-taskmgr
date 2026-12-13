@@ -4,7 +4,7 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
-## Unreleased
+## 0.2.23 (2026-12-13)
 
 ### New
 
