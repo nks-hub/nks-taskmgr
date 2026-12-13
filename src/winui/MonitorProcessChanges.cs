@@ -10,6 +10,16 @@ public sealed partial class MonitorModel
     private readonly HashSet<uint> changeIndices = [];
     /// <summary>The frame's Details-tab counters, valid only while <see cref="ApplyFrame"/> applies that frame.</summary>
     private ProcessExtraData processExtra;
+    /// <summary>True while the applied frame carries the snapshot entry of at least one process.</summary>
+    private bool processExtensions;
+
+    private static unsafe bool HasExtensions(ProcessExtraData data)
+    {
+        if (data.Extensions == null) return false;
+        // Windows lists the entry for every process or for none, so the first one usually decides.
+        for (uint i = 0; i < data.ProcessCount; ++i) if (data.Extensions[i].State == SampleState.Valid) return true;
+        return false;
+    }
 
     private void ApplyFrame(NativeFrame frame, FrameView view)
     {
@@ -17,8 +27,8 @@ public sealed partial class MonitorModel
             bool applied = false;
             if ((view.Flags & FrameFlags.ProcessData) != 0)
                 frame.ReadProcessCreationTimes(creation => frame.ReadProcessExtra(extra => {
-                    processExtra = extra;
-                    try { Apply(view, creation, false, changes); } finally { processExtra = default; }
+                    processExtra = extra; processExtensions = HasExtensions(extra);
+                    try { Apply(view, creation, false, changes); } finally { processExtra = default; processExtensions = false; }
                     applied = true;
                 }));
             if (!applied) Apply(view, default, false, changes);
@@ -71,22 +81,26 @@ public sealed partial class MonitorModel
             created = item.Pid == key.Pid && item.Kind == key.Kind && item.Generation == key.Generation && item.State == SampleState.Valid ? item.Created100ns : 0;
         }
         var current = row!;
+        bool known = index < processExtra.ProcessCount && processExtra.Processes != null;
+        var extra = known ? processExtra.Processes[index] : default;
+        known &= extra.Pid == key.Pid && extra.Kind == key.Kind && extra.Generation == key.Generation;
+        // The snapshot entries are parallel to the Details counters, which name the process they belong to.
+        var extension = known && processExtra.Extensions != null ? processExtra.Extensions[index] : ProcessExtensionInfo.Missing;
+        var shown = source;
+        (shown.ReadIoBytesPerSecond, shown.WriteIoBytesPerSecond) = ProcessNetwork.ShownIo(source, extension);
         bool active = Active(current);
         bool order = added || current.ParentPid != source.ParentPid || current.Created100ns != created
             // The sort column belongs to a table that Applications mode does not show, so live values must not rebuild it.
             || Mode != ProcessMode.Applications && (sortColumn switch {
             1 => false, 2 => !current.Cpu.Value.Equals(source.CpuPercent.Value), 3 => current.WorkingBytes != source.WorkingSetBytes,
-            4 => current.PrivateBytes != source.PrivateBytes, 5 => !current.ReadIo.Value.Equals(source.ReadIoBytesPerSecond.Value),
-            6 => !current.WriteIo.Value.Equals(source.WriteIoBytesPerSecond.Value),
+            4 => current.PrivateBytes != source.PrivateBytes, 5 => !current.ReadIo.Value.Equals(shown.ReadIoBytesPerSecond.Value),
+            6 => !current.WriteIo.Value.Equals(shown.WriteIoBytesPerSecond.Value),
             8 => current.Threads != source.Threads, 9 => current.Handles != source.Handles, _ => false
         });
         string oldName = current.Name;
         bool extraSort = Mode != ProcessMode.Applications && sortColumn is >= ProcessColumns.FirstExtra and < ProcessColumns.FirstQueried;
         double sortBefore = extraSort ? current.ExtraSortValue(sortColumn) : 0;
-        current.Update(source, ProcessVisualUpdates); current.SetCreatedTime(created);
-        bool known = index < processExtra.ProcessCount && processExtra.Processes != null;
-        var extra = known ? processExtra.Processes[index] : default;
-        known &= extra.Pid == key.Pid && extra.Kind == key.Kind && extra.Generation == key.Generation;
+        current.Update(shown, ProcessVisualUpdates); current.SetCreatedTime(created); current.SetExtension(extension);
         if (current.SetExtra(extra, known, source.Kernel100ns + source.User100ns, ProcessVisualUpdates) && extraSort)
             order |= current.ExtraSortValue(sortColumn) != sortBefore;
         return order || !StringComparer.OrdinalIgnoreCase.Equals(oldName, current.Name) || Mode == ProcessMode.Active && active != Active(current);

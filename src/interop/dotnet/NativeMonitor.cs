@@ -100,6 +100,18 @@ public struct ProcessExtensionInfo
     public Metric DiskReadBytesPerSecond, DiskWriteBytesPerSecond, NetworkBytesPerSecond, ContextSwitchesPerSecond;
     public SampleState State;
     public uint Reserved;
+
+    /// <summary>The block of a process that has none. A zeroed value would read as a valid block of zeros, because Valid is zero.</summary>
+    public static readonly ProcessExtensionInfo Missing = Unavailable();
+
+    private static ProcessExtensionInfo Unavailable()
+    {
+        var rate = new Metric { State = SampleState.Unavailable, Source = MetricSource.ProcessExtension };
+        return new() {
+            State = SampleState.Unavailable, DiskReadBytesPerSecond = rate, DiskWriteBytesPerSecond = rate,
+            NetworkBytesPerSecond = rate, ContextSwitchesPerSecond = rate
+        };
+    }
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 8)]

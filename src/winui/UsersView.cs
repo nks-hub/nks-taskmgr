@@ -73,14 +73,16 @@ public sealed partial class MainWindow
         Grid.SetColumn(actions, 1); toolbar.Children.Add(actions);
         usersPage.Children.Add(toolbar);
 
+        string ioLead = Loc.T("Součet čtení a zápisu procesů.");
         string[] tips = [
             Loc.T("Přihlášený uživatel a počet jeho procesů. Šipka nebo dvojklik rozbalí procesy."), Loc.T("Stav relace Windows."),
             Loc.T("Součet CPU procesů. ≥ označuje známou část, když některý proces nemá aktuální vzorek."),
             Loc.T("Součet pracovních sad procesů. Přesné hodnoty v MB jsou v popisku buňky."),
-            Loc.T("Součet čtení a zápisu procesů.") + " " + ProcessNetwork.IoHelp, ProcessNetwork.Help, ""];
+            ioLead + " " + ProcessNetwork.IoHelp, ProcessNetwork.Help, ""];
         usersHeader = GroupHeader(Loc.T("Uživatel"), tips, userHeaders, column => {
             userSortDescending = userSortColumn == column ? !userSortDescending : column >= 2; userSortColumn = column; RefreshUsers();
         });
+        FollowSources(userHeaders, ioLead);
         // Like Task Manager's Users tab, this table has no GPU column.
         usersHeader.ColumnDefinitions[6].Width = new GridLength(0); userHeaders[6].Button.Visibility = Visibility.Collapsed;
         usersList.ContainerContentChanging += (_, args) => {
@@ -192,16 +194,25 @@ public sealed partial class MainWindow
         UpdateGroupHeader(userHeaders, Loc.T("Uživatel"), userSortColumn, userSortDescending);
         var members = new Dictionary<uint, List<ProcessRow>>();
         var sessionNetwork = new Dictionary<uint, (ProcessBranchMetric Sum, int Count)>();
+        // The native session total adds up the I/O counters. Rows that show storage bytes instead are added up here, so a session agrees with its processes.
+        var sessionIo = model.DiskSource == ProcessDiskSource.Snapshot ? new Dictionary<uint, (ProcessBranchMetric Sum, int Count)>() : null;
         foreach (var row in model.Processes) {
             if (row.Key.Pid == 0 || !model.ProcessSessions.TryGetValue(row.Key, out uint id)) continue;
             var (sum, count) = sessionNetwork.GetValueOrDefault(id);
             sessionNetwork[id] = (sum.Add(row.Ended || row.Stale ? default : row.Network), count + 1);
+            if (sessionIo is not null) {
+                var (io, ioCount) = sessionIo.GetValueOrDefault(id);
+                // Like the native total, a process counts when both of its rates are measured.
+                bool measured = !row.Ended && !row.Stale && row.ReadIo.State == SampleState.Valid && row.WriteIo.State == SampleState.Valid;
+                sessionIo[id] = (io.Add(measured ? new ProcessBranchMetric(row.ReadIo.Value + row.WriteIo.Value, 1, false) : default), ioCount + 1);
+            }
             if (!expandedSessions.Contains(id)) continue;
             if (!members.TryGetValue(id, out var list)) members.Add(id, list = []);
             list.Add(row);
         }
         var groups = new List<GroupLine>();
-        foreach (var session in sessions) groups.Add(SessionLine(session, sessionNetwork.GetValueOrDefault(session.Id)));
+        foreach (var session in sessions)
+            groups.Add(SessionLine(session, sessionNetwork.GetValueOrDefault(session.Id), sessionIo?.GetValueOrDefault(session.Id) ?? (session.Io, session.Members)));
         groups.Sort((a, b) => GroupLine.Compare(a, b, userSortColumn, userSortDescending));
         var wanted = new List<GroupLine>();
         var liveProcesses = new HashSet<ProcessKey>();
@@ -243,7 +254,7 @@ public sealed partial class MainWindow
         RefreshUsers();
     }
 
-    private GroupLine SessionLine(UserSession session, (ProcessBranchMetric Sum, int Count) network)
+    private GroupLine SessionLine(UserSession session, (ProcessBranchMetric Sum, int Count) network, (ProcessBranchMetric Sum, int Count) io)
     {
         if (!sessionItems.TryGetValue(session.Id, out var line)) {
             sessionItems.Add(session.Id, line = new GroupLine(session.Id, null, null) { Toggle = ToggleUserGroup });
@@ -263,15 +274,15 @@ public sealed partial class MainWindow
         string tip = Loc.F("{0} · relace {1} · {2}", account, session.Id, protocol) + (session.Station.Length > 0 ? Loc.F(" · stanice {0}", session.Station) : "")
             + (session.Client.Length > 0 ? Loc.F(" · klient {0}", session.Client) : "")
             + (session.InfoState == SampleState.AccessDenied ? Loc.T("\nÚdaje o uživateli této relace vyžadují oprávnění správce.") : "")
-            + Loc.F("\nZnámé aktuální vzorky: CPU {0}/{3}, paměť {1}/{3}, I/O {2}/{3}.", session.Cpu.Known, session.Working.Known, session.Io.Known, session.Members)
+            + Loc.F("\nZnámé aktuální vzorky: CPU {0}/{3}, paměť {1}/{3}, I/O {2}/{3}.", session.Cpu.Known, session.Working.Known, io.Sum.Known, session.Members)
             + Loc.T("\n≥ označuje známou část neúplného součtu. Sdílené stránky RAM mohou být započteny opakovaně.");
         line.Set(expanded ? "⌄" : "›", UserSessionText.Title(name, session.Members), state,
             session.Cpu.Text(session.Members, false, " %"),
             session.Working.Known == 0 ? Loc.T("Měření nedostupné") : (session.Working.Known != session.Members ? "≥ " : "") + Display.Bytes(session.Working.Value),
             MemoryTip(Loc.T("Pracovní sada"), session.Working.Value, session.Private.Value),
-            session.Io.Text(session.Members, false, " MiB/s", 1048576), traffic.NetworkText(trafficMembers, trafficMembers != session.Members), tip,
+            io.Sum.Text(session.Members, io.Count != session.Members, " MiB/s", 1048576), traffic.NetworkText(trafficMembers, trafficMembers != session.Members), tip,
             Loc.F("{0}, {1}, relace {2}, {3}, {4}", name, state, session.Id, Plural(session.Members, "proces", "procesy", "procesů"), expanded ? Loc.T("rozbaleno") : Loc.T("sbaleno")));
-        line.SetSort(name, session.Cpu.SortValue, session.Working.SortValue, session.Io.SortValue, traffic.SortValue);
+        line.SetSort(name, session.Cpu.SortValue, session.Working.SortValue, io.Sum.SortValue, traffic.SortValue);
         line.SetPicture(AccountPicture(session));
         return line;
     }

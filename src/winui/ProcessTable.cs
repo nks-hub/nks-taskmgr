@@ -79,6 +79,8 @@ public sealed partial class ProcessTable : Grid
         scroll = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
         scroll.SizeChanged += (_, args) => Columns.SetViewport(args.NewSize.Width);
         Appearance.Changed += () => Columns.RefreshAppearance();
+        // The help of the read, write and network headings names the source of their values.
+        ProcessNetwork.SourcesChanged += UpdateHeadings;
         Columns.Changed += Apply;
         Children.Add(scroll); Apply(); SetSort(0, false);
     }

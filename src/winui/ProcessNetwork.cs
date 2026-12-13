@@ -21,10 +21,17 @@ internal readonly record struct ProcessNetworkRate(double SentPerSecond, double 
     internal string TotalText => (Split ? Loc.T("Síť od spuštění záznamu:") : Loc.T("Síť od spuštění procesu:")) + " ";
 }
 
+/// <summary>Where the per-process network rates on screen come from, in the order they are preferred.</summary>
+internal enum ProcessNetworkSource { Capture, Snapshot, Handles }
+
+/// <summary>Where the per-process read and write rates on screen come from, in the order they are preferred.</summary>
+internal enum ProcessDiskSource { Snapshot, IoCounters }
+
 /// <summary>
 /// Network bytes per process from the kernel's energy accounting (NtQueryInformationProcess ProcessEnergyValues,
 /// NetworkTxRxBytes), readable with PROCESS_QUERY_LIMITED_INFORMATION by a standard user. The native Task Manager shows
 /// the same counter through SRUM; received and sent bytes are one sum. Handles stay open between snapshots.
+/// Used only where the system snapshot does not list the counter for every process (before Windows 11 24H2).
 /// </summary>
 internal static partial class ProcessEnergyNetwork
 {
@@ -99,10 +106,114 @@ internal static partial class ProcessEnergyNetwork
 /// Samples upsert by epoch and sample id, so a revoked sample leaves the sums.</remarks>
 internal static class ProcessNetwork
 {
-    /// <summary>Column and caption help shared by every place that shows per-process network traffic.</summary>
-    internal static string Help => Loc.T("Síťový provoz podle procesu. Bez práv správce ukazuje příjem a odeslání dohromady, stejně jako Správce úloh Windows; u systémových procesů, které Windows běžnému uživateli neotevře, je „—“. Se správcem měří zvlášť příjem a odeslání TCP/UDP, hodnota je pak za uzavřenou sekundu asi před 5 s a ≥ znamená, že část provozu nešlo přiřadit.");
-    /// <summary>What the process I/O counters mean, so they are not read as disk activity.</summary>
-    internal static string IoHelp => Loc.T("Čtení a zápis souborů, rour a zařízení dohromady, včetně souborů z mezipaměti; není to jen disk. Síť ukazuje zvlášť sloupec Síť.");
+    /// <summary>The sources the rows of the main window show now; <see cref="Help"/> and <see cref="IoHelp"/> name them.</summary>
+    internal static ProcessNetworkSource Source { get; private set; } = ProcessNetworkSource.Handles;
+    internal static ProcessDiskSource DiskSource { get; private set; } = ProcessDiskSource.IoCounters;
+    /// <summary>Raised on the UI thread when a source changed, for tooltips that were written ahead.</summary>
+    internal static event Action? SourcesChanged;
+
+    internal static void SetSources(ProcessNetworkSource network, ProcessDiskSource disk)
+    {
+        if (Source == network && DiskSource == disk) return;
+        Source = network; DiskSource = disk; SourcesChanged?.Invoke();
+    }
+
+    /// <summary>The ETW capture once it has a complete window, else the system snapshot where it lists the counters, else one handle per process.</summary>
+    internal static ProcessNetworkSource Choose(bool capture, bool snapshot) =>
+        capture ? ProcessNetworkSource.Capture : snapshot ? ProcessNetworkSource.Snapshot : ProcessNetworkSource.Handles;
+
+    /// <summary>
+    /// Network rate of a process from its entry in the system snapshot: both directions in one sum and the bytes since the process started.
+    /// Null without the entry, before its first rate window closed and after a counter that went backwards.
+    /// </summary>
+    internal static ProcessNetworkRate? SnapshotRate(in ProcessExtensionInfo entry) =>
+        entry.State == SampleState.Valid && entry.NetworkBytesPerSecond.State == SampleState.Valid
+            ? new(entry.NetworkBytesPerSecond.Value, 0, entry.NetworkBytes, Split: false) : null;
+
+    /// <summary>
+    /// The read and write rates a process row shows: the storage bytes of its snapshot entry when it has one, else its I/O counters,
+    /// which also count pipes and files served from the cache.
+    /// </summary>
+    internal static (Metric Read, Metric Write) ShownIo(in ProcessInfo process, in ProcessExtensionInfo entry) => entry.State == SampleState.Valid
+        ? (entry.DiskReadBytesPerSecond, entry.DiskWriteBytesPerSecond) : (process.ReadIoBytesPerSecond, process.WriteIoBytesPerSecond);
+
+    /// <summary>Column and caption help shared by every place that shows per-process network traffic; it names the source in use.</summary>
+    internal static string Help => HelpOf(Source);
+    /// <summary>What the read and write values of a process count, so I/O counters are not read as disk activity; it names the source in use.</summary>
+    internal static string IoHelp => IoHelpOf(DiskSource);
+
+    internal static string HelpOf(ProcessNetworkSource source)
+    {
+        string split = Loc.T("Příjem a odeslání zvlášť měří Windows jen pro aplikaci spuštěnou jako správce.");
+        return Loc.T("Síťový provoz podle procesu.") + " " + source switch {
+            ProcessNetworkSource.Capture => Loc.T("Zdroj: záznam síťových událostí Windows (ETW), příjem a odeslání TCP/UDP zvlášť. Hodnota je za uzavřenou sekundu asi před 5 s a ≥ znamená, že část provozu nešlo přiřadit."),
+            ProcessNetworkSource.Snapshot => Loc.T("Zdroj: seznam procesů Windows, příjem a odeslání dohromady, i u systémových procesů.") + " " + split,
+            _ => Loc.T("Zdroj: čítače čtené z každého procesu zvlášť, příjem a odeslání dohromady. U procesů, které Windows běžnému uživateli neotevře, je „—“.") + " " + split
+        };
+    }
+
+    internal static string IoHelpOf(ProcessDiskSource source) => source == ProcessDiskSource.Snapshot
+        ? Loc.T("Zdroj: seznam procesů Windows, jen čtení z disků a zápis do souborů na discích. Roury, sokety a čtení z mezipaměti se nepočítají.")
+        : Loc.T("Zdroj: čítače I/O procesu.") + " " + Loc.T("Čtení a zápis souborů, rour a zařízení dohromady, včetně souborů z mezipaměti; není to jen disk. Síť ukazuje zvlášť sloupec Síť.");
+
+    /// <summary>Help of the per-disk process list, which only the ETW capture can fill.</summary>
+    internal static string DiskCaptureHelp => Loc.T("Zdroj: záznam diskových událostí Windows (ETW).") + " "
+        + Loc.T("Bajty, které proces četl a zapisoval na tento fyzický disk, za uzavřenou sekundu asi před 5 s. Zápisy z mezipaměti provádí Windows později a často pod procesem System.");
+
+    /// <summary>Checks the source order on invented values, then that the rows of the running window show what the tooltips name.</summary>
+    internal static void Check(MonitorModel model)
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        Require(Choose(true, true) == ProcessNetworkSource.Capture && Choose(true, false) == ProcessNetworkSource.Capture
+            && Choose(false, true) == ProcessNetworkSource.Snapshot && Choose(false, false) == ProcessNetworkSource.Handles,
+            "The network sources are not tried in the order capture, snapshot, handles.");
+        var missing = ProcessExtensionInfo.Missing;
+        Require(missing.State == SampleState.Unavailable && missing.DiskReadBytesPerSecond.State == SampleState.Unavailable
+            && missing.DiskWriteBytesPerSecond.State == SampleState.Unavailable && missing.NetworkBytesPerSecond.State == SampleState.Unavailable
+            && missing.ContextSwitchesPerSecond.State == SampleState.Unavailable, "A process without a snapshot entry reads as measured.");
+        static Metric Rate(double value, SampleState state = SampleState.Valid) => new() { Value = value, State = state, Source = MetricSource.ProcessExtension };
+        var entry = new ProcessExtensionInfo {
+            State = SampleState.Valid, NetworkBytes = 5000, NetworkBytesPerSecond = Rate(1250), DiskReadBytesPerSecond = Rate(2048), DiskWriteBytesPerSecond = Rate(4096)
+        };
+        Require(SnapshotRate(missing) is null && SnapshotRate(entry) is { Split: false, PerSecond: 1250, ReceivedPerSecond: 0, TotalBytes: 5000 },
+            "The snapshot network rate of a process was not taken from its entry.");
+        foreach (var state in new[] { SampleState.First, SampleState.Gap, SampleState.Unavailable }) {
+            var waiting = entry; waiting.NetworkBytesPerSecond = Rate(1250, state);
+            Require(SnapshotRate(waiting) is null, "A snapshot network rate without a closed window was shown: " + state);
+        }
+        var idle = entry; idle.NetworkBytesPerSecond = Rate(0);
+        Require(SnapshotRate(idle) is { PerSecond: 0, TotalBytes: 5000 }, "An idle process lost its measured network rate of zero.");
+        var process = new ProcessInfo { ReadIoBytesPerSecond = new Metric { Value = 7, State = SampleState.Valid }, WriteIoBytesPerSecond = new Metric { Value = 9, State = SampleState.Valid } };
+        var storage = ShownIo(process, entry); var counters = ShownIo(process, missing);
+        Require(storage.Read.Value == 2048 && storage.Write.Value == 4096 && storage.Read.Source == MetricSource.ProcessExtension && storage.Write.Source == MetricSource.ProcessExtension
+            && counters.Read.Value == 7 && counters.Write.Value == 9 && counters.Read.Source == MetricSource.NativeProcess,
+            "The read and write rates did not prefer the storage bytes of the snapshot entry over the I/O counters.");
+        var first = entry; first.DiskReadBytesPerSecond = Rate(0, SampleState.First); first.DiskWriteBytesPerSecond = Rate(0, SampleState.Gap);
+        var pending = ShownIo(process, first);
+        Require(pending.Read.State == SampleState.First && pending.Write.State == SampleState.Gap, "A storage rate that is not measured yet fell back to another counter.");
+        var row = new ProcessRow(new ProcessKey(new(1, 2), 42, GenerationKind.SequenceNumber, 7));
+        Require(row.Extension.State == SampleState.Unavailable && row.NetworkRate is null, "A new process row reads as measured by the snapshot.");
+        var helps = new[] { ProcessNetworkSource.Capture, ProcessNetworkSource.Snapshot, ProcessNetworkSource.Handles }.Select(HelpOf).ToArray();
+        Require(helps.Distinct().Count() == 3 && helps.All(text => text.StartsWith(Loc.T("Síťový provoz podle procesu."), StringComparison.Ordinal))
+            && IoHelpOf(ProcessDiskSource.Snapshot) != IoHelpOf(ProcessDiskSource.IoCounters) && Help == HelpOf(Source) && IoHelp == IoHelpOf(DiskSource)
+            && MeasurementText.Source(MetricSource.ProcessExtension) != MeasurementText.Source((MetricSource)uint.MaxValue),
+            "The help of a network or disk value does not name its source.");
+        // The sources are restored, so the tooltips of the running window stay true.
+        var (network, disk) = (Source, DiskSource);
+        int raised = 0; void Count() => ++raised;
+        SourcesChanged += Count;
+        try {
+            var other = network == ProcessNetworkSource.Snapshot ? ProcessNetworkSource.Handles : ProcessNetworkSource.Snapshot;
+            SetSources(other, disk); SetSources(other, disk);
+            Require(raised == 1 && Source == other && Help == HelpOf(other), "A changed network source was not announced exactly once.");
+        } finally { SourcesChanged -= Count; SetSources(network, disk); }
+        var own = model.Processes.Single(row => row.Key.Pid == Environment.ProcessId);
+        bool listed = own.Extension.State == SampleState.Valid;
+        Require(Source == model.NetworkSource && DiskSource == model.DiskSource, "The tooltips name other sources than the rows show.");
+        Require(listed == (model.DiskSource == ProcessDiskSource.Snapshot) && listed == (own.ReadIo.Source == MetricSource.ProcessExtension)
+            && listed == (own.WriteIo.Source == MetricSource.ProcessExtension), "The read and write rates of the own process do not come from the source in use.");
+        Require(!listed || model.NetworkSource != ProcessNetworkSource.Handles, "Process handles were read for the network although the system snapshot lists it.");
+    }
     internal const int MaximumSamples = 8192;
     // Native drains 2 s after delivery and ETW flushes every 1 s; older windows no longer receive bytes.
     private const long CompleteAfterWindows = 5;

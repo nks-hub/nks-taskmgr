@@ -1,0 +1,11 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Síťový provoz podle procesu.	Network traffic per process.
+Zdroj: záznam síťových událostí Windows (ETW), příjem a odeslání TCP/UDP zvlášť. Hodnota je za uzavřenou sekundu asi před 5 s a ≥ znamená, že část provozu nešlo přiřadit.	Source: Windows network event trace (ETW), received and sent TCP/UDP separately. The value covers the closed second about 5 s ago, and ≥ means part of the traffic could not be attributed.
+Zdroj: seznam procesů Windows, příjem a odeslání dohromady, i u systémových procesů.	Source: the Windows process list, received and sent together, for system processes too.
+Zdroj: čítače čtené z každého procesu zvlášť, příjem a odeslání dohromady. U procesů, které Windows běžnému uživateli neotevře, je „—“.	Source: counters read from each process separately, received and sent together. Processes that Windows does not let a standard user open show “—”.
+Příjem a odeslání zvlášť měří Windows jen pro aplikaci spuštěnou jako správce.	Windows measures received and sent separately only for an app running as administrator.
+Zdroj: seznam procesů Windows, jen čtení z disků a zápis do souborů na discích. Roury, sokety a čtení z mezipaměti se nepočítají.	Source: the Windows process list, only reads from disks and writes to files on disks. Pipes, sockets and reads served from cache are not counted.
+Zdroj: čítače I/O procesu.	Source: the I/O counters of the process.
+Zdroj: záznam diskových událostí Windows (ETW).	Source: Windows disk event trace (ETW).
+seznam procesů Windows	Windows process list
+\nČtení a zápis procesu jsou bajty na discích a k jednotlivému disku se nepřiřazují. Síť je zvlášť: bez práv správce příjem a odeslání dohromady, se správcem zvlášť a zpožděná asi o 5 s. Úplnost původního sběru nelze potvrdit.	\nProcess reads and writes are bytes on disks and are not split by disk. Network is separate: without administrator rights received and sent together, as administrator separately and delayed by about 5 s. The completeness of the original collection cannot be confirmed.

@@ -1,0 +1,11 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Síťový provoz podle procesu.	Netzwerkverkehr pro Prozess.
+Zdroj: záznam síťových událostí Windows (ETW), příjem a odeslání TCP/UDP zvlášť. Hodnota je za uzavřenou sekundu asi před 5 s a ≥ znamená, že část provozu nešlo přiřadit.	Quelle: Windows-Aufzeichnung der Netzwerkereignisse (ETW), Empfang und Senden von TCP/UDP getrennt. Der Wert gilt für die abgeschlossene Sekunde vor etwa 5 s, und ≥ bedeutet, dass ein Teil des Verkehrs nicht zugeordnet werden konnte.
+Zdroj: seznam procesů Windows, příjem a odeslání dohromady, i u systémových procesů.	Quelle: Prozessliste von Windows, Empfang und Senden zusammen, auch bei Systemprozessen.
+Zdroj: čítače čtené z každého procesu zvlášť, příjem a odeslání dohromady. U procesů, které Windows běžnému uživateli neotevře, je „—“.	Quelle: Zähler, die aus jedem Prozess einzeln gelesen werden, Empfang und Senden zusammen. Prozesse, die Windows einem Standardbenutzer nicht öffnet, zeigen „—“.
+Příjem a odeslání zvlášť měří Windows jen pro aplikaci spuštěnou jako správce.	Empfang und Senden getrennt misst Windows nur für eine App, die als Administrator ausgeführt wird.
+Zdroj: seznam procesů Windows, jen čtení z disků a zápis do souborů na discích. Roury, sokety a čtení z mezipaměti se nepočítají.	Quelle: Prozessliste von Windows, nur Lesen von Datenträgern und Schreiben in Dateien auf Datenträgern. Pipes, Sockets und Lesezugriffe aus dem Cache werden nicht gezählt.
+Zdroj: čítače I/O procesu.	Quelle: E/A-Zähler des Prozesses.
+Zdroj: záznam diskových událostí Windows (ETW).	Quelle: Windows-Aufzeichnung der Datenträgerereignisse (ETW).
+seznam procesů Windows	Prozessliste von Windows
+\nČtení a zápis procesu jsou bajty na discích a k jednotlivému disku se nepřiřazují. Síť je zvlášť: bez práv správce příjem a odeslání dohromady, se správcem zvlášť a zpožděná asi o 5 s. Úplnost původního sběru nelze potvrdit.	\nLese- und Schreibwerte des Prozesses sind Bytes auf Datenträgern und werden nicht nach Datenträger aufgeteilt. Netzwerk ist getrennt: ohne Administratorrechte Empfang und Senden zusammen, als Administrator getrennt und um etwa 5 s verzögert. Die Vollständigkeit der ursprünglichen Erfassung lässt sich nicht bestätigen.

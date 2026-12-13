@@ -75,7 +75,7 @@ public sealed partial class MainWindow
         SetConsumerText(consumerCaption, network ? (owners is null ? Loc.T("Procesy podle sítě") : Loc.T("Procesy podle sítě na tomto rozhraní")) + (model.NetworkAvailable ? "" : " · " + Loc.T("čekám na první data"))
             : disk ? perDisk is null ? Loc.T("Procesy podle I/O · všechny disky dohromady") : Loc.T("Procesy podle čtení a zápisu na tomto disku") : memory ? Loc.T("Procesy podle paměti") : Loc.T("Procesy podle CPU"));
         string captionHelp = network ? ProcessNetwork.Help + (owners is null ? "" : "\n" + Loc.T("K rozhraní patří proces, který má spojení TCP nebo UDP z jeho adresy. Proces, který má jen sokety na všech adresách, se řadí k rozhraní s výchozí trasou. Rychlost je za celý proces; ≤ znamená, že proces má spojení i přes jiné rozhraní.")) : disk ? perDisk is null ? ProcessNetwork.IoHelp + " " + Loc.T("Rozdělení po discích měří Windows jen pro aplikaci spuštěnou jako správce.")
-                : Loc.T("Bajty, které proces četl a zapisoval na tento fyzický disk, za uzavřenou sekundu asi před 5 s. Zápisy z mezipaměti provádí Windows později a často pod procesem System.")
+                : ProcessNetwork.DiskCaptureHelp
             : memory ? Loc.T("Pracovní sada včetně sdílených stránek") : "";
         if (ToolTipService.GetToolTip(consumerCaption) as string != captionHelp) ToolTipService.SetToolTip(consumerCaption, captionHelp.Length == 0 ? null : captionHelp);
         var rows = (network ? model.TopNetworkConsumers(owners) : perDisk is not null ? perDisk.Select(item => item.Row) : disk ? model.TopDiskConsumers() : model.TopConsumers(memory)).ToArray();

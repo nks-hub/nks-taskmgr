@@ -28,25 +28,40 @@ public sealed partial class MonitorModel
         sessionViewVisible = value;
     }
 
-    /// <summary>True while per-process network rates exist, from the ETW capture or else from the energy counters.</summary>
+    /// <summary>True while per-process network rates exist, from the ETW capture, the system snapshot or else from the energy counters.</summary>
     internal bool NetworkAvailable { get; private set; }
+    /// <summary>Where the network and the read and write values of the rows came from in the last process frame.</summary>
+    internal ProcessNetworkSource NetworkSource { get; private set; } = ProcessNetworkSource.Handles;
+    internal ProcessDiskSource DiskSource { get; private set; } = ProcessDiskSource.IoCounters;
+    /// <summary>Raised after a process frame that changed <see cref="NetworkSource"/> or <see cref="DiskSource"/>.</summary>
+    internal event Action? SourcesChanged;
 
     /// <summary>Copies per-generation network rates to the rows; true when the network sort order may have changed.</summary>
     private bool ApplyProcessNetwork()
     {
         var rates = ProcessNetwork.Rates(out bool partial, out bool totalPartial);
-        bool energy = rates is null;
+        var source = ProcessNetwork.Choose(rates is not null, processExtensions);
+        bool energy = source == ProcessNetworkSource.Handles;
+        // Only the last source in the order opens a handle per process.
         if (energy) rates = ProcessEnergyNetwork.Rates(processes.Values.Where(row => !row.Ended && !row.Stale).Select(row => row.Key));
         else ProcessEnergyNetwork.Clear();
+        // The lower-bound marks belong to the capture; the counters Windows lists itself are complete.
+        if (source == ProcessNetworkSource.Snapshot) partial = totalPartial = false;
         NetworkAvailable = true;
         bool changed = false;
         foreach (var row in processes.Values) {
-            var key = energy ? row.Key : CaptureKey(row);
-            // ETW lists only processes with traffic; an energy counter that could not be read stays unknown.
-            ProcessNetworkRate? rate = key.Kind != GenerationKind.CreationTime && (!energy || key.Kind != GenerationKind.SequenceNumber) ? null
-                : rates!.TryGetValue(key, out var known) ? known : energy ? null : default(ProcessNetworkRate);
+            ProcessNetworkRate? rate;
+            if (source == ProcessNetworkSource.Snapshot) rate = row.Ended || row.Stale ? null : ProcessNetwork.SnapshotRate(row.Extension);
+            else {
+                var key = energy ? row.Key : CaptureKey(row);
+                // ETW lists only processes with traffic; an energy counter that could not be read stays unknown.
+                rate = key.Kind != GenerationKind.CreationTime && (!energy || key.Kind != GenerationKind.SequenceNumber) ? null
+                    : rates!.TryGetValue(key, out var known) ? known : energy ? null : default(ProcessNetworkRate);
+            }
             changed |= row.SetNetwork(rate, partial, totalPartial, ProcessVisualUpdates);
         }
+        var disk = processExtensions ? ProcessDiskSource.Snapshot : ProcessDiskSource.IoCounters;
+        if (NetworkSource != source || DiskSource != disk) { NetworkSource = source; DiskSource = disk; SourcesChanged?.Invoke(); }
         return changed && sortColumn == 7 && Mode != ProcessMode.Applications;
     }
 

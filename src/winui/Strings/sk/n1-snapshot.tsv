@@ -1,0 +1,11 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Síťový provoz podle procesu.	Sieťová prevádzka podľa procesu.
+Zdroj: záznam síťových událostí Windows (ETW), příjem a odeslání TCP/UDP zvlášť. Hodnota je za uzavřenou sekundu asi před 5 s a ≥ znamená, že část provozu nešlo přiřadit.	Zdroj: záznam sieťových udalostí Windows (ETW), príjem a odoslanie TCP/UDP zvlášť. Hodnota platí za uzavretú sekundu asi pred 5 s a ≥ znamená, že časť prevádzky nebolo možné priradiť.
+Zdroj: seznam procesů Windows, příjem a odeslání dohromady, i u systémových procesů.	Zdroj: zoznam procesov Windows, príjem a odoslanie spolu, aj pri systémových procesoch.
+Zdroj: čítače čtené z každého procesu zvlášť, příjem a odeslání dohromady. U procesů, které Windows běžnému uživateli neotevře, je „—“.	Zdroj: počítadlá čítané z každého procesu zvlášť, príjem a odoslanie spolu. Pri procesoch, ktoré Windows bežnému používateľovi neotvorí, je „—“.
+Příjem a odeslání zvlášť měří Windows jen pro aplikaci spuštěnou jako správce.	Príjem a odoslanie zvlášť meria Windows len pre aplikáciu spustenú ako správca.
+Zdroj: seznam procesů Windows, jen čtení z disků a zápis do souborů na discích. Roury, sokety a čtení z mezipaměti se nepočítají.	Zdroj: zoznam procesov Windows, len čítanie z diskov a zápis do súborov na diskoch. Rúry, sokety a čítanie z vyrovnávacej pamäte sa nepočítajú.
+Zdroj: čítače I/O procesu.	Zdroj: počítadlá I/O procesu.
+Zdroj: záznam diskových událostí Windows (ETW).	Zdroj: záznam diskových udalostí Windows (ETW).
+seznam procesů Windows	zoznam procesov Windows
+\nČtení a zápis procesu jsou bajty na discích a k jednotlivému disku se nepřiřazují. Síť je zvlášť: bez práv správce příjem a odeslání dohromady, se správcem zvlášť a zpožděná asi o 5 s. Úplnost původního sběru nelze potvrdit.	\nČítanie a zápis procesu sú bajty na diskoch a k jednotlivému disku sa nepriraďujú. Sieť je zvlášť: bez práv správcu príjem a odoslanie spolu, so správcom zvlášť a oneskorená asi o 5 s. Úplnosť pôvodného zberu nemožno potvrdiť.

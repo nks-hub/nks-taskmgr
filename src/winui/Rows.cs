@@ -144,6 +144,11 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         return true;
     }
 
+    /// <summary>Counters of this generation from its entry in the system snapshot; <see cref="ProcessExtensionInfo.Missing"/> where Windows lists none.</summary>
+    internal ProcessExtensionInfo Extension { get; private set; } = ProcessExtensionInfo.Missing;
+
+    internal void SetExtension(in ProcessExtensionInfo value) => Extension = value;
+
     internal bool SetQueried(ProcessFacts.Facts? facts, ProcessQueries.GuiObjects? gui, bool notify)
     {
         if (ReferenceEquals(Queried, facts) && GuiObjects == gui) return false;

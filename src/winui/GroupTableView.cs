@@ -33,6 +33,12 @@ public sealed partial class MainWindow
         return header;
     }
 
+    /// <summary>Writes the I/O and network heading tooltips of a grouped table again whenever the source of those values changes.</summary>
+    private static void FollowSources(List<(Button Button, TextBlock Text)> headers, string ioLead) => ProcessNetwork.SourcesChanged += () => {
+        ToolTipService.SetToolTip(headers[4].Button, ioLead + " " + ProcessNetwork.IoHelp);
+        ToolTipService.SetToolTip(headers[5].Button, ProcessNetwork.Help);
+    };
+
     private static void UpdateGroupHeader(List<(Button Button, TextBlock Text)> headers, string firstName, int sortColumn, bool descending)
     {
         for (int i = 0; i < headers.Count; ++i) {

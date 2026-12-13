@@ -402,6 +402,7 @@ public sealed partial class MainWindow : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         processTable = new ProcessTable(processList, SortProcesses);
         processTable.Columns.Changed += () => model.SetValuePercent(processTable.Columns.Percent);
+        model.SourcesChanged += () => ProcessNetwork.SetSources(model.NetworkSource, model.DiskSource);
         ProcessNames.Changed += ApplyProcessNameMode; ApplyProcessNameMode();
         var columns = processColumnsButton; columns.Height = 28; columns.HorizontalAlignment = HorizontalAlignment.Right; columns.VerticalAlignment = VerticalAlignment.Center;
         columns.Flyout = processTable.VisibilityMenu(); AutomationProperties.SetName(columns, Loc.T("Zobrazit nebo skrýt sloupce procesů"));
@@ -786,6 +787,7 @@ public sealed partial class MainWindow : Window
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
             Autostart.Check(); GlobalHotkey.Check(); IdleMemory.Check();
+            ProcessNetwork.Check(model);
             RowNotes.Check();
             DeviceLayout.Check();
             ElevationBadge.Check();

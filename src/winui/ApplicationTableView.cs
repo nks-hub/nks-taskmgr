@@ -26,15 +26,17 @@ public sealed partial class MainWindow
     private void BuildApplicationTable()
     {
         appsPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); appsPane.RowDefinitions.Add(new RowDefinition());
+        string ioLead = Loc.T("Součet čtení a zápisu všech procesů aplikace.");
         string[] tips = [
             Loc.T("Aplikace podle ověřených oken a počet jejích procesů. Šipka nebo dvojklik rozbalí procesy."), "",
             Loc.T("Součet CPU všech procesů aplikace. ≥ označuje známou část, když některý proces nemá aktuální vzorek."),
             Loc.T("Součet pracovních sad všech procesů aplikace. Přesné hodnoty v MB jsou v popisku buňky."),
-            Loc.T("Součet čtení a zápisu všech procesů aplikace.") + " " + ProcessNetwork.IoHelp, ProcessNetwork.Help,
+            ioLead + " " + ProcessNetwork.IoHelp, ProcessNetwork.Help,
             Loc.T("Nejvytíženější engine GPU, když se sečte využití všech procesů aplikace na každém enginu.")];
         appsHeader = GroupHeader(Loc.T("Aplikace"), tips, appHeaders, column => {
             appSortDescending = appSortColumn == column ? !appSortDescending : column >= 2; appSortColumn = column; RefreshAppTable();
         });
+        FollowSources(appHeaders, ioLead);
         // The hidden Stav column keeps no header button that Tab or a screen reader could reach.
         appsHeader.ColumnDefinitions[1].Width = new GridLength(0); appHeaders[1].Button.Visibility = Visibility.Collapsed;
         appsPane.Children.Add(appsHeader);

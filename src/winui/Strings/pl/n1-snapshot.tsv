@@ -1,0 +1,11 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Síťový provoz podle procesu.	Ruch sieciowy według procesu.
+Zdroj: záznam síťových událostí Windows (ETW), příjem a odeslání TCP/UDP zvlášť. Hodnota je za uzavřenou sekundu asi před 5 s a ≥ znamená, že část provozu nešlo přiřadit.	Źródło: zapis zdarzeń sieciowych Windows (ETW), odebrane i wysłane TCP/UDP osobno. Wartość dotyczy zamkniętej sekundy sprzed około 5 s, a ≥ oznacza, że części ruchu nie udało się przypisać.
+Zdroj: seznam procesů Windows, příjem a odeslání dohromady, i u systémových procesů.	Źródło: lista procesów Windows, odebrane i wysłane razem, także dla procesów systemowych.
+Zdroj: čítače čtené z každého procesu zvlášť, příjem a odeslání dohromady. U procesů, které Windows běžnému uživateli neotevře, je „—“.	Źródło: liczniki odczytywane z każdego procesu osobno, odebrane i wysłane razem. Procesy, których Windows nie otworzy zwykłemu użytkownikowi, pokazują „—”.
+Příjem a odeslání zvlášť měří Windows jen pro aplikaci spuštěnou jako správce.	Odebrane i wysłane osobno Windows mierzy tylko dla aplikacji uruchomionej jako administrator.
+Zdroj: seznam procesů Windows, jen čtení z disků a zápis do souborů na discích. Roury, sokety a čtení z mezipaměti se nepočítají.	Źródło: lista procesów Windows, tylko odczyt z dysków i zapis do plików na dyskach. Potoki, gniazda i odczyty z pamięci podręcznej nie są liczone.
+Zdroj: čítače I/O procesu.	Źródło: liczniki we/wy procesu.
+Zdroj: záznam diskových událostí Windows (ETW).	Źródło: zapis zdarzeń dyskowych Windows (ETW).
+seznam procesů Windows	lista procesów Windows
+\nČtení a zápis procesu jsou bajty na discích a k jednotlivému disku se nepřiřazují. Síť je zvlášť: bez práv správce příjem a odeslání dohromady, se správcem zvlášť a zpožděná asi o 5 s. Úplnost původního sběru nelze potvrdit.	\nOdczyt i zapis procesu to bajty na dyskach, bez podziału na poszczególne dyski. Sieć jest osobno: bez uprawnień administratora odebrane i wysłane razem, jako administrator osobno i z opóźnieniem około 5 s. Nie można potwierdzić kompletności pierwotnego zbierania.

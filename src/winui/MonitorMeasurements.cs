@@ -83,7 +83,8 @@ internal static class MeasurementText
     internal static string Source(MetricSource value) => value switch {
         MetricSource.NativeProcess => Loc.T("nativní statistiky procesů"), MetricSource.ProcessorTime => Loc.T("časové čítače procesorů"),
         MetricSource.PerformanceInfo => Loc.T("systémové paměťové statistiky"), MetricSource.PerformanceCounter => Loc.T("čítač výkonu Windows (PDH)"),
-        MetricSource.NetworkInterface => Loc.T("čítače síťového adaptéru"), MetricSource.Dxgi => "DXGI", MetricSource.GpuAdapter => Loc.T("ovladač grafického adaptéru"), _ => Loc.T("neznámý")
+        MetricSource.NetworkInterface => Loc.T("čítače síťového adaptéru"), MetricSource.Dxgi => "DXGI", MetricSource.GpuAdapter => Loc.T("ovladač grafického adaptéru"),
+        MetricSource.ProcessExtension => Loc.T("seznam procesů Windows"), _ => Loc.T("neznámý")
     };
     private static string Unit(MeasurementUnit value) => value switch {
         MeasurementUnit.Percent => "%", MeasurementUnit.Bytes => "B", MeasurementUnit.BytesPerSecond => "B/s", MeasurementUnit.BitsPerSecond => "bit/s",
