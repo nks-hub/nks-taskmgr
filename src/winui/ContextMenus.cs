@@ -383,7 +383,7 @@ public sealed partial class MainWindow
             || ShortcutModifier(Windows.System.VirtualKey.Control) || ShortcutModifier(Windows.System.VirtualKey.Menu)) return;
         typeAheadText = now - typeAheadAt > 1000 ? args.Character.ToString() : typeAheadText + args.Character; typeAheadAt = now;
         static string Name(object? item) => item switch {
-            ProcessSlot slot => slot.Row.Name, GroupLine line => line.Title, ServiceRow service => service.Title,
+            ProcessSlot slot => ProcessNames.Leading(slot.Row.Description, slot.Row.Name), GroupLine line => line.Title, ServiceRow service => service.Title,
             ResourceRow resource => resource.Title, ListViewItem { Tag: StartupRow startup } => startup.Title, _ => ""
         };
         // One letter pressed again steps through the rows that start with it; longer text stays on the current row while it still matches.

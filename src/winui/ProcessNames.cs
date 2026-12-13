@@ -46,10 +46,13 @@ internal static class ProcessNames
     internal static bool Matches(string description, string file, string pid, string query) => file.Contains(query, StringComparison.OrdinalIgnoreCase)
         || description.Contains(query, StringComparison.OrdinalIgnoreCase) || pid.Contains(query, StringComparison.Ordinal);
 
+    /// <summary>The text the Name cell starts with: the description where one is shown, else the file name. Sorting and typing to jump follow it.</summary>
+    internal static string Leading(string description, string file) => description.Length > 0 ? description : file;
+
     /// <summary>Order of the Name column: by the description where one is shown, else by the file name; equal texts fall back to the file name.</summary>
     internal static int Compare(string descriptionA, string fileA, string descriptionB, string fileB)
     {
-        int order = StringComparer.OrdinalIgnoreCase.Compare(descriptionA.Length > 0 ? descriptionA : fileA, descriptionB.Length > 0 ? descriptionB : fileB);
+        int order = StringComparer.OrdinalIgnoreCase.Compare(Leading(descriptionA, fileA), Leading(descriptionB, fileB));
         return order != 0 ? order : StringComparer.OrdinalIgnoreCase.Compare(fileA, fileB);
     }
 
@@ -75,6 +78,7 @@ internal static class ProcessNames
             && !Matches("", "editor.exe", "4242", "text") && Matches("", "editor.exe", "4242", ""), "Search did not match the description, the file name or the PID.");
         Require(Compare("Alpha", "zeta.exe", "", "beta.exe") < 0 && Compare("", "beta.exe", "Alpha", "zeta.exe") > 0 && Compare("Same", "a.exe", "same", "b.exe") < 0
             && Compare("", "a.exe", "", "A.EXE") == 0 && Compare("", "tool.exe", "Tool.exe helper", "x.exe") < 0, "Names were not ordered by description with the file name as fallback.");
+        Require(Leading("Text Editor", "editor.exe") == "Text Editor" && Leading("", "editor.exe") == "editor.exe", "The name cell did not start with the description it shows.");
 
         // Rows read the mode themselves, so both modes are tried without telling the window.
         var saved = mode;
