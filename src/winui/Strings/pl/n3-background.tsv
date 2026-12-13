@@ -2,3 +2,9 @@
 Zavřít do oznamovací oblasti	Zamykaj do obszaru powiadomień
 Zavírací tlačítko okno jen skryje, program běží dál s ikonou u hodin.	Przycisk zamykania tylko ukrywa okno, program działa dalej z ikoną przy zegarze.
 Program ukončíte z nabídky ikony. Když ikonu nejde zobrazit, zavírací tlačítko ho ukončí.	Program zakończysz z menu ikony. Gdy ikony nie da się wyświetlić, przycisk zamykania kończy program.
+Spustit po přihlášení	Uruchom po zalogowaniu
+Po přihlášení k Windows se spustí skrytě, jen s ikonou u hodin.	Po zalogowaniu do systemu Windows uruchamia się w ukryciu, tylko z ikoną przy zegarze.
+Program běží pod jiným účtem než přihlášený uživatel, jeho spouštění tak nastavit nelze.	Program działa na innym koncie niż zalogowany użytkownik, więc jego uruchamiania nie można tu ustawić.
+Po přihlášení se spouští jiná kopie programu; vypnutím a zapnutím ji nahradíte touto.	Po zalogowaniu uruchamia się inna kopia programu; wyłącz i włącz, aby zastąpić ją tą.
+Cesta k programu je pro spuštění po přihlášení příliš dlouhá.	Ścieżka programu jest zbyt długa, aby uruchamiać go po zalogowaniu.
+Spuštění po přihlášení se nepodařilo zapsat do registru.	Nie udało się zapisać uruchamiania po zalogowaniu w rejestrze.

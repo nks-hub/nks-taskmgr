@@ -32,6 +32,8 @@ internal abstract record SettingRow(string Key, SettingSection Section, string T
     internal string? Tip { get; init; }
     /// <summary>Runs each time the page opens, for a row that shows a state it has to read first.</summary>
     internal Action? Opened { get; init; }
+    /// <summary>False while the value cannot be changed here; the control is then disabled and the sentence of the row says why.</summary>
+    internal Func<bool>? Available { get; init; }
     /// <summary>Automation id of the control when it is not "settings-" and the key.</summary>
     internal string? AutomationId { get; init; }
     internal string ControlId => AutomationId ?? "settings-" + Key;
@@ -393,6 +395,8 @@ public sealed partial class MainWindow
         try {
             foreach (var view in settingRows) {
                 view.Refresh();
+                bool available = view.Row.Available?.Invoke() ?? true;
+                if (view.Control.IsEnabled != available) view.Control.IsEnabled = available;
                 if (view.Reset is { } reset) SetVisible(reset, view.Row.CanReset);
             }
         } finally { settingsUpdating = false; }
@@ -501,7 +505,7 @@ public sealed partial class MainWindow
         }
         foreach (string key in new[] { "theme", "language", "always-on-top", "minimize-on-use", "start-page", "always-elevated", "replace-task-manager", "shortcuts" })
             Require(settingRows.Exists(row => row.Row.Key == key), "The settings page lacks the row " + key + ".");
-        foreach (var (key, id) in new[] { ("close-to-tray", "setting-close-to-tray") })
+        foreach (var (key, id) in new[] { ("close-to-tray", "setting-close-to-tray"), ("autostart", "setting-autostart") })
             Require(settingRows.Find(row => row.Row.Key == key) is { } named && AutomationProperties.GetAutomationId(named.Control) == id, "The settings page lacks the background setting " + key + ".");
         var onTop = settingRows.Find(row => row.Row.Key == "always-on-top")!;
         settingsSearch.Text = SettingsSearch.Fold(onTop.Row.Title).ToUpperInvariant(); FilterSettings();

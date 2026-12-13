@@ -249,6 +249,7 @@ public sealed partial class MainWindow
             Loc.T("Zavírací tlačítko okno jen skryje, program běží dál s ikonou u hodin."), () => closeToTray, on => { SetCloseToTray(on); SaveSession(); }) {
             AutomationId = "setting-close-to-tray", Tip = Loc.T("Program ukončíte z nabídky ikony. Když ikonu nejde zobrazit, zavírací tlačítko ho ukončí.")
         });
+        RegisterAutostartSetting();
         settings.Add(new ChoiceSetting("start-page", SettingSection.Window, Loc.T("Výchozí stránka"), Loc.T("Pohled, který se otevře po spuštění."),
             [new("last", Loc.T("Naposledy otevřená")), .. NavigationOrder.Select(page => new SettingOption(LaunchArguments.ViewName(page), AutomationProperties.GetName(NavButton(page))))],
             () => startPage is { } page ? LaunchArguments.ViewName(page) : "last", id => startPage = LaunchArguments.ViewFromName(id), "last"));

@@ -2,3 +2,9 @@
 Zavřít do oznamovací oblasti	Close to the notification area
 Zavírací tlačítko okno jen skryje, program běží dál s ikonou u hodin.	The close button only hides the window; the program keeps running with its icon by the clock.
 Program ukončíte z nabídky ikony. Když ikonu nejde zobrazit, zavírací tlačítko ho ukončí.	Exit the program from the menu of the icon. When the icon cannot be shown, the close button exits it.
+Spustit po přihlášení	Start after sign-in
+Po přihlášení k Windows se spustí skrytě, jen s ikonou u hodin.	After you sign in to Windows it starts hidden, with only its icon by the clock.
+Program běží pod jiným účtem než přihlášený uživatel, jeho spouštění tak nastavit nelze.	The program runs under a different account than the signed-in user, so its start cannot be set here.
+Po přihlášení se spouští jiná kopie programu; vypnutím a zapnutím ji nahradíte touto.	Another copy of the program starts after sign-in; switch off and on to replace it with this one.
+Cesta k programu je pro spuštění po přihlášení příliš dlouhá.	The path of the program is too long for a start after sign-in.
+Spuštění po přihlášení se nepodařilo zapsat do registru.	The start after sign-in could not be written to the registry.

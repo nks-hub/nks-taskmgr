@@ -2,3 +2,9 @@
 Zavřít do oznamovací oblasti	In den Infobereich schließen
 Zavírací tlačítko okno jen skryje, program běží dál s ikonou u hodin.	Die Schließen-Schaltfläche blendet das Fenster nur aus, das Programm läuft mit dem Symbol neben der Uhr weiter.
 Program ukončíte z nabídky ikony. Když ikonu nejde zobrazit, zavírací tlačítko ho ukončí.	Beenden Sie das Programm über das Menü des Symbols. Kann das Symbol nicht angezeigt werden, beendet die Schließen-Schaltfläche das Programm.
+Spustit po přihlášení	Nach der Anmeldung starten
+Po přihlášení k Windows se spustí skrytě, jen s ikonou u hodin.	Nach der Anmeldung bei Windows startet es ausgeblendet, nur mit dem Symbol neben der Uhr.
+Program běží pod jiným účtem než přihlášený uživatel, jeho spouštění tak nastavit nelze.	Das Programm läuft unter einem anderen Konto als der angemeldete Benutzer, sein Start lässt sich so nicht einstellen.
+Po přihlášení se spouští jiná kopie programu; vypnutím a zapnutím ji nahradíte touto.	Nach der Anmeldung startet eine andere Kopie des Programms; durch Aus- und Einschalten ersetzen Sie sie durch diese.
+Cesta k programu je pro spuštění po přihlášení příliš dlouhá.	Der Pfad des Programms ist für den Start nach der Anmeldung zu lang.
+Spuštění po přihlášení se nepodařilo zapsat do registru.	Der Start nach der Anmeldung konnte nicht in die Registrierung geschrieben werden.

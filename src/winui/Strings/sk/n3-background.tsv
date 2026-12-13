@@ -2,3 +2,9 @@
 Zavřít do oznamovací oblasti	Zavrieť do oznamovacej oblasti
 Zavírací tlačítko okno jen skryje, program běží dál s ikonou u hodin.	Tlačidlo zavretia okno iba skryje, program beží ďalej s ikonou pri hodinách.
 Program ukončíte z nabídky ikony. Když ikonu nejde zobrazit, zavírací tlačítko ho ukončí.	Program ukončíte z ponuky ikony. Keď sa ikona nedá zobraziť, tlačidlo zavretia ho ukončí.
+Spustit po přihlášení	Spustiť po prihlásení
+Po přihlášení k Windows se spustí skrytě, jen s ikonou u hodin.	Po prihlásení do Windowsu sa spustí skryto, iba s ikonou pri hodinách.
+Program běží pod jiným účtem než přihlášený uživatel, jeho spouštění tak nastavit nelze.	Program beží pod iným účtom než prihlásený používateľ, jeho spúšťanie sa tak nedá nastaviť.
+Po přihlášení se spouští jiná kopie programu; vypnutím a zapnutím ji nahradíte touto.	Po prihlásení sa spúšťa iná kópia programu; vypnutím a zapnutím ju nahradíte touto.
+Cesta k programu je pro spuštění po přihlášení příliš dlouhá.	Cesta k programu je na spustenie po prihlásení príliš dlhá.
+Spuštění po přihlášení se nepodařilo zapsat do registru.	Spustenie po prihlásení sa nepodarilo zapísať do registra.
