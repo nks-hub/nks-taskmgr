@@ -248,6 +248,9 @@ public sealed partial class MainWindow
         settings.Add(new ChoiceSetting("start-page", SettingSection.Window, Loc.T("Výchozí stránka"), Loc.T("Pohled, který se otevře po spuštění."),
             [new("last", Loc.T("Naposledy otevřená")), .. NavigationOrder.Select(page => new SettingOption(LaunchArguments.ViewName(page), AutomationProperties.GetName(NavButton(page))))],
             () => startPage is { } page ? LaunchArguments.ViewName(page) : "last", id => startPage = LaunchArguments.ViewFromName(id), "last"));
+        settings.Add(new ToggleSetting("process-name", SettingSection.Processes, Loc.T("Název jako popis a soubor"),
+            Loc.T("V seznamu procesů je popis programu a za ním název souboru."), () => ProcessNames.Mode == ProcessNameMode.Description,
+            on => ProcessNames.Mode = on ? ProcessNameMode.Description : ProcessNameMode.File, true));
         settings.Add(new ToggleSetting("always-elevated", SettingSection.Rights, Loc.T("Spouštět vždy jako správce"),
             Loc.T("Windows se při každém spuštění zeptá na práva správce."), () => ElevationPreference.Always, on => SetAlwaysElevated(on)) { Tip = AlwaysElevatedHint });
         settings.Add(new ButtonSetting("replace-task-manager", SettingSection.Rights, Loc.T("Nahradit Správce úloh Windows"),
