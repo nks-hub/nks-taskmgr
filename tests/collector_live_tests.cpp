@@ -680,6 +680,44 @@ bool extensionAgainstHandles()
     return true;
 }
 
+// The I/O counters of a process also count pipes; the storage counters of its extended entry must leave them out,
+// which is what lets the interface show them as disk activity.
+bool pipeTransferIsNotStorage()
+{
+    constexpr std::int64_t size = 16 * mib;
+    constexpr DWORD chunk = 64 * 1024;
+    HANDLE read = nullptr, write = nullptr;
+    require(CreatePipe(&read, &write, nullptr, 4 * chunk) != FALSE, "Cannot create a pipe");
+    std::vector<std::byte> buffer(chunk, std::byte{0x2e});
+    ProcessCollector collector;
+    (void)collector.collect();
+    const auto before = collector.collect();
+    bool moved = true;
+    for (std::int64_t done = 0; moved && done < size; done += chunk) {
+        DWORD count = 0;
+        moved = WriteFile(write, buffer.data(), chunk, &count, nullptr) != FALSE && count == chunk
+            && ReadFile(read, buffer.data(), chunk, &count, nullptr) != FALSE && count == chunk;
+    }
+    const auto after = collector.collect();
+    CloseHandle(read); CloseHandle(write);
+    require(moved, "The pipe transfer failed");
+    const auto& idle = self(before); const auto& busy = self(after);
+    if (!busy.extension.valid()) {
+        std::printf("SKIP pipe transfer against storage counters: this Windows build has no trusted extended process entry\n");
+        return false;
+    }
+    require(idle.extension.valid(), "The own process gained its extended entry between two snapshots");
+    const auto pipedRead = difference(busy.counters.readIoBytes, idle.counters.readIoBytes);
+    const auto pipedWrite = difference(busy.counters.writeIoBytes, idle.counters.writeIoBytes);
+    const auto storedRead = difference(busy.extension.diskReadBytes, idle.extension.diskReadBytes);
+    const auto storedWrite = difference(busy.extension.diskWriteBytes, idle.extension.diskWriteBytes);
+    require(pipedRead >= size && pipedWrite >= size, "The I/O counters did not count the pipe transfer");
+    require(storedRead >= 0 && storedRead <= mib && storedWrite >= 0 && storedWrite <= mib, "The storage counters counted a pipe transfer");
+    std::printf("PASS 16 MiB through a pipe: I/O counters read +%.2f MiB, write +%.2f MiB; storage counters read +%.2f MiB, write +%.2f MiB\n",
+        pipedRead / double(mib), pipedWrite / double(mib), storedRead / double(mib), storedWrite / double(mib));
+    return true;
+}
+
 constexpr wchar_t writerFileVariable[] = L"NKS_STORAGE_WRITER_FILE";
 constexpr std::int64_t writerSize = 64 * mib;
 
@@ -806,7 +844,7 @@ int main(int argc, char** argv)
         knownPrivateAllocation();
         knownProcessAndDiskIo();
         const int network = efficiencyMode() + knownNetworkSend() + adapterReconnectTotals() + knownGpuLoad() + clockShiftIdentity()
-            + extensionAgainstHandles() + knownStorageWriteOfChild();
+            + extensionAgainstHandles() + knownStorageWriteOfChild() + pipeTransferIsNotStorage();
         std::cout << 3 + network << '/' << 3 + network << " live collector checks passed\n";
         return 0;
     } catch (const std::exception& error) {
