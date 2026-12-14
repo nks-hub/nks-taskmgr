@@ -1,5 +1,12 @@
 namespace NksTaskMgr.WinUI;
 
+/// <summary>What Delete ends on a row of Aplikace.</summary>
+internal static class GroupEnd
+{
+    /// <summary>A group row with more than one live process ends its whole tree; a group of one process and a process row end that process.</summary>
+    internal static bool UsesTree(bool groupRow, int liveProcesses) => groupRow && liveProcesses > 1;
+}
+
 /// <summary>The last snapshots saved in this run, which the comparison offers as its two files.</summary>
 internal static class SnapshotPair
 {

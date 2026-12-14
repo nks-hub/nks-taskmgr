@@ -402,7 +402,10 @@ public sealed partial class MainWindow
         if (ReferenceEquals(sender, appsList) && appsList.SelectedItem is GroupLine { Window: { } line } && WindowLineKey(line, args.Key, control)) { args.Handled = true; return; }
         if (args.Key == Windows.System.VirtualKey.Delete && !control) {
             RefreshProcessActions();
-            if (processActionsButton.IsEnabled) _ = StartProcessActionAsync(ProcessActionCommand.Terminate);
+            bool wholeGroup = ReferenceEquals(sender, appsList) && appsList.SelectedItem is GroupLine { IsGroup: true, Group: ProcessKey groupKey }
+                && model.Applications.Visible.FirstOrDefault(group => group.Key == groupKey) is { } application
+                && GroupEnd.UsesTree(true, application.Members.Count(member => !member.Ended));
+            if (processActionsButton.IsEnabled) _ = StartProcessActionAsync(wholeGroup ? ProcessActionCommand.TerminateTree : ProcessActionCommand.Terminate);
         } else if (args.Key == Windows.System.VirtualKey.Enter && !control) InvokeContextButton(processDetailsButton);
         else if (args.Key == Windows.System.VirtualKey.C && control && ReferenceEquals(sender, appsList) && appsList.SelectedItem is GroupLine { IsGroup: true } group)
             CopyText(string.Join('	', group.Title, group.Cpu, group.Memory, group.Disk, group.Network, group.Gpu));

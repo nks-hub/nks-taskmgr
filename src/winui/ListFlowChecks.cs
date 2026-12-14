@@ -10,6 +10,8 @@ internal static class ListFlowChecks
         ProcessReveal.Check();
         SearchTexts();
         ServiceJumps();
+        Require(GroupEnd.UsesTree(true, 23) && GroupEnd.UsesTree(true, 2) && !GroupEnd.UsesTree(true, 1) && !GroupEnd.UsesTree(true, 0) && !GroupEnd.UsesTree(false, 23),
+            "Delete on an application group did not end the whole tree, or ended it for one process or a process row.");
         Comparisons();
         RuleEdits();
         Require(StartupJump.Query(@"Q:\Fixture\Tool\viewer.exe") == "viewer.exe" && StartupJump.Query("viewer.exe") == "viewer.exe" && StartupJump.Query(@"Q:\Fixture\") == "Fixture",
