@@ -11,3 +11,15 @@ Priorita paměti procesu: stránky procesu s nízkou prioritou Windows odebírá
 {0}: současná priorita paměti {1}	{0}: súčasná priorita pamäte {1}
 Nová priorita vstupu a výstupu	Nová priorita vstupu a výstupu
 Nová priorita paměti	Nová priorita pamäte
+Ladit…	Ladiť…
+Ladit proces	Ladiť proces
+Pro tento druh procesu není registrovaný žádný ladicí program.	Pre tento druh procesu nie je zaregistrovaný žiadny ladiaci program.
+Zvýšená kopie nespustí ladicí program pro proces jiného uživatele.	Zvýšená kópia nespustí ladiaci program pre proces iného používateľa.
+Registrace ladicího programu nemá místo pro číslo procesu.	Registrácia ladiaceho programu nemá miesto pre číslo procesu.
+Ladicí program se připojí k procesu {0}. Proces se může zastavit, dokud ladění neskončí.	Ladiaci program sa pripojí k procesu {0}. Proces sa môže zastaviť, kým ladenie neskončí.
+Ladicí program: {0}	Ladiaci program: {0}
+Ladit	Ladiť
+Proces už neběží, ladění nebylo spuštěno.	Proces už nebeží, ladenie sa nespustilo.
+Ladicí program byl spuštěn pro {0}.	Ladiaci program bol spustený pre {0}.
+Ladicí program se nepodařilo spustit: {0}	Ladiaci program sa nepodarilo spustiť: {0}
+Ladění nelze zobrazit, je otevřený jiný dialog. Nic nebylo spuštěno.	Ladenie sa nedá zobraziť, je otvorený iný dialóg. Nič sa nespustilo.

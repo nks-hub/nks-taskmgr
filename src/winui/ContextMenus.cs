@@ -239,6 +239,10 @@ public sealed partial class MainWindow
             new MenuFlyoutSeparator(),
             ContextItem(Loc.T("Vlastnosti souboru"), "context-process-properties", path is not null, () => SHObjectProperties(windowHandle, 2, path!, null))
         };
+        if (JitDebugger.Available)
+            explore.Insert(2, ContextItem(Loc.T("Ladit…"), "context-process-debug", snapshot.Count == 1 && single is { Ended: false }, async () => {
+                if (Current() && snapshot.Single is { Ended: false } row) await DebugProcessAsync(row);
+            }));
         // An elevated instance would start the browser elevated as well.
         if (!RunningElevated)
             explore.Add(ContextItem(Loc.T("Hledat online"), "context-process-online", single is not null,

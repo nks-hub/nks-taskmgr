@@ -11,3 +11,15 @@ Priorita paměti procesu: stránky procesu s nízkou prioritou Windows odebírá
 {0}: současná priorita paměti {1}	{0}: bieżący priorytet pamięci {1}
 Nová priorita vstupu a výstupu	Nowy priorytet wejścia/wyjścia
 Nová priorita paměti	Nowy priorytet pamięci
+Ladit…	Debuguj…
+Ladit proces	Debuguj proces
+Pro tento druh procesu není registrovaný žádný ladicí program.	Dla tego rodzaju procesu nie jest zarejestrowany żaden debuger.
+Zvýšená kopie nespustí ladicí program pro proces jiného uživatele.	Podniesiona kopia nie uruchomi debugera dla procesu innego użytkownika.
+Registrace ladicího programu nemá místo pro číslo procesu.	Rejestracja debugera nie ma miejsca na numer procesu.
+Ladicí program se připojí k procesu {0}. Proces se může zastavit, dokud ladění neskončí.	Debuger zostanie dołączony do procesu {0}. Proces może zostać zatrzymany, dopóki debugowanie się nie zakończy.
+Ladicí program: {0}	Debuger: {0}
+Ladit	Debuguj
+Proces už neběží, ladění nebylo spuštěno.	Proces już nie działa, debugowanie nie zostało uruchomione.
+Ladicí program byl spuštěn pro {0}.	Debuger został uruchomiony dla {0}.
+Ladicí program se nepodařilo spustit: {0}	Nie udało się uruchomić debugera: {0}
+Ladění nelze zobrazit, je otevřený jiný dialog. Nic nebylo spuštěno.	Debugowania nie można wyświetlić, bo otwarty jest inny dialog. Nic nie zostało uruchomione.
