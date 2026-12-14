@@ -13,7 +13,7 @@ internal static class HistoryChoices
     private static int Order(ResourceKind kind) => kind switch { ResourceKind.Cpu => 0, ResourceKind.Memory => 1, ResourceKind.Disk => 2, ResourceKind.Network => 3, ResourceKind.Gpu => 4, _ => 5 };
 
     /// <summary>
-    /// One choice for the main series of every resource, and a second one for the upload of a network adapter. The kind of a
+    /// One choice for the main series of every resource, and a second one for the upload of a network adapter or the power of a device. The kind of a
     /// resource is told by the series recorded under it; a device that is not listed now is named by its kind and its place.
     /// </summary>
     internal static HistoryChoice[] Build(IReadOnlyList<NksTaskMgr.Native.HistorySeries> stored, Func<string, (string Title, ResourceKind Kind, double Capacity)?> live)
@@ -30,7 +30,8 @@ internal static class HistoryChoices
             var known = live(id);
             ResourceKind? kind = id == "cpu" ? ResourceKind.Cpu : id == "memory" ? ResourceKind.Memory
                 : set.Contains(HistoryChannel.Upload) ? ResourceKind.Network : set.Overlaps([HistoryChannel.DiskRead, HistoryChannel.DiskWrite]) ? ResourceKind.Disk
-                : set.Overlaps([HistoryChannel.Dedicated, HistoryChannel.Shared, HistoryChannel.Engine]) ? ResourceKind.Gpu : known?.Kind;
+                : set.Overlaps([HistoryChannel.Dedicated, HistoryChannel.Shared, HistoryChannel.Engine]) ? ResourceKind.Gpu
+                : id.StartsWith("battery:", StringComparison.Ordinal) ? ResourceKind.Battery : known?.Kind;
             if (kind is { } resolved) found.Add((id, resolved, known?.Title ?? ""));
         }
         found.Sort((a, b) => Order(a.Kind) != Order(b.Kind) ? Order(a.Kind).CompareTo(Order(b.Kind)) : string.CompareOrdinal(a.Id, b.Id));
@@ -46,6 +47,9 @@ internal static class HistoryChoices
                 result.Add(new(new(HistoryChannel.Primary, 0, 0, id, ""), Loc.F("{0} – příjem", name), unit, color, capacity));
                 if (channels[id].Contains(HistoryChannel.Upload)) result.Add(new(new(HistoryChannel.Upload, 0, 0, id, ""), Loc.F("{0} – odesílání", name), unit, color, capacity));
             } else result.Add(new(new(HistoryChannel.Primary, 0, 0, id, ""), name, unit, color, unit == ChartUnit.Percent ? 100 : capacity));
+            // A graphics driver reports its power in percent of the limit of the card, which a short peak can exceed.
+            if (channels[id].Contains(HistoryChannel.Power))
+                result.Add(new(new(HistoryChannel.Power, 0, 0, id, ""), Loc.F("{0} – příkon", name), kind == ResourceKind.Gpu ? ChartUnit.Percent : ChartUnit.Watts, color, 0));
         }
         return [.. result];
     }

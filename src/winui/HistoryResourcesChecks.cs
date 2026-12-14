@@ -27,6 +27,11 @@ internal static class HistoryResourcesChecks
             && choices[1].Unit == ChartUnit.Bytes && choices[1].Capacity == 8e9 && choices[4].Unit == ChartUnit.BitsPerSecond && choices[5].Key.Channel == HistoryChannel.Upload && choices[5].Key.ResourceId == "net-x"
             && choices.Select(choice => choice.Key).Distinct().Count() == choices.Length && choices.All(choice => choice.Color != 0) && choices[2].Color == Display.ResourceColor(ResourceKind.Disk),
             "A quantity lost its key, its unit, its scale or its colour.");
+        var powers = HistoryChoices.Build([Series(HistoryChannel.Primary, "cpu"), Series(HistoryChannel.Power, "cpu"), Series(HistoryChannel.Primary, "gpu-x"), Series(HistoryChannel.Engine, "gpu-x", "engine"),
+            Series(HistoryChannel.Power, "gpu-x"), Series(HistoryChannel.Primary, "battery:1"), Series(HistoryChannel.Power, "battery:1")], _ => null);
+        Require(powers.Select(choice => choice.Title).SequenceEqual(["CPU", Loc.F("{0} – příkon", "CPU"), "GPU", Loc.F("{0} – příkon", "GPU"), Loc.T("Baterie"), Loc.F("{0} – příkon", Loc.T("Baterie"))])
+            && powers[1].Unit == ChartUnit.Watts && powers[3] is { Unit: ChartUnit.Percent, Capacity: 0 } && powers[4] is { Unit: ChartUnit.Percent, Capacity: 100 } && powers[5].Unit == ChartUnit.Watts,
+            "The power of a device was not offered, or not in its unit.");
         Require(HistoryChoices.Build([], Live).Length == 0 && HistoryChoices.Build([Series(HistoryChannel.Kernel, "cpu")], Live).Length == 0, "An empty store offered a quantity.");
 
         // The points of a window: a bucket stands for its time, a gap is neither a zero nor crossed by a line, and says why.

@@ -419,7 +419,7 @@ public sealed partial class MainWindow
         if (choice is null) return 100;
         double observed = picture?.Points.Maximum() ?? 0;
         // A processor at five percent all day would be a flat line on a scale of a hundred; the axis names the scale in use.
-        if (choice.Unit == ChartUnit.Percent) return ChartView.ScaleMaximum(Math.Max(observed * 1.05, 10), 100);
+        if (choice.Unit == ChartUnit.Percent) return ChartView.ScaleMaximum(Math.Max(observed * 1.05, 10), choice.Capacity > 0 ? choice.Capacity : double.MaxValue);
         return choice.Capacity > 0 && choice.Unit == ChartUnit.Bytes ? choice.Capacity : ChartView.ScaleMaximum(Math.Max(observed, 1), double.MaxValue);
     }
 
