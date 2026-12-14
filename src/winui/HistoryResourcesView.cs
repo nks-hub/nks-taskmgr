@@ -196,13 +196,10 @@ public sealed partial class MainWindow
         historyPageList.DoubleTapped += (_, _) => GoToHistoryProcess();
         historyPageList.KeyDown += (_, args) => { if (args.Key == VirtualKey.Enter) { GoToHistoryProcess(); args.Handled = true; } };
         // Ctrl+C copies the row of a list of Historie as tab-separated cells, as the lists of the other pages do.
-        void CopyKey(ListView list, Func<object?, string?> text) => list.KeyDown += (_, args) => {
-            if (args.Key != VirtualKey.C || !ShortcutModifier(VirtualKey.Control) || ShortcutModifier(VirtualKey.Menu) || text(list.SelectedItem) is not { } row) return;
+        foreach (var list in new ListView[] { historyPageList, historyPageEventList, appHistoryList }) list.KeyDown += (_, args) => {
+            if (args.Key != VirtualKey.C || !ShortcutModifier(VirtualKey.Control) || ShortcutModifier(VirtualKey.Menu) || HistoryRowText(list.SelectedItem) is not { } row) return;
             CopyText(row); args.Handled = true;
         };
-        CopyKey(historyPageList, item => item is HistoryProcessLine line ? string.Join('\t', line.NameText, line.PidText, line.CpuText, line.MemoryText, line.DiskText, line.NetworkText) : null);
-        CopyKey(historyPageEventList, item => item is ProcessEventRow row ? row.Line : null);
-        CopyKey(appHistoryList, item => item is AppHistoryRow row ? string.Join('\t', row.Name, row.Detail, row.CpuText, row.NetworkText, row.MeteredText) : null);
 
         var graph = historyPageGraph;
         graph.Hovered += time => { historyPageHover = time; UpdateHistoryReadout(); };
@@ -513,6 +510,14 @@ public sealed partial class MainWindow
         historyPageMemory = (scope, now, selection);
         return selection;
     }
+
+    /// <summary>A row of any list of Historie as tab-separated cells, for the clipboard.</summary>
+    private static string? HistoryRowText(object? item) => item switch {
+        HistoryProcessLine line => string.Join('\t', line.NameText, line.PidText, line.CpuText, line.MemoryText, line.DiskText, line.NetworkText),
+        ProcessEventRow row => row.Line,
+        AppHistoryRow row => string.Join('\t', row.Name, row.Detail, row.CpuText, row.NetworkText, row.MeteredText),
+        _ => null
+    };
 
     private void RefreshHistoryProcesses(HistoryDisk? disk, HistoryWindow window, long now, long offsetNs, bool diskUsable)
     {

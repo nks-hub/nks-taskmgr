@@ -45,11 +45,14 @@ public sealed partial class MainWindow
         menu.Items.Add(CsvMenuItem());
     }
 
-    /// <summary>The pages of Historie have no row menu of their own, so a click with the right button offers only the export.</summary>
+    /// <summary>The menu of the lists of Historie: the row under the pointer to the clipboard and the export of the list.</summary>
     private void HistoryContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
         if (args.Handled || view != DesktopView.AppHistory || sender is not ListView list) return;
-        var menu = new MenuFlyout(); menu.Items.Add(CsvMenuItem());
+        if ((args.OriginalSource as FrameworkElement)?.DataContext is { } under && list.Items.Contains(under)) list.SelectedItem = under;
+        var menu = new MenuFlyout();
+        if (HistoryRowText(list.SelectedItem) is { } row) menu.Items.Add(ContextItem(Loc.T("Kopírovat řádek"), "context-history-copy", true, () => CopyText(row)));
+        menu.Items.Add(CsvMenuItem());
         ShowContextMenu(menu, list, args);
     }
 
