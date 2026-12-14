@@ -606,8 +606,8 @@ public sealed partial class MainWindow
         var missing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in entries) {
             string target = entry.Target;
-            if (target.Length == 0 || missing.Contains(target) || !Path.IsPathRooted(target) || !LocalFile(target)) continue;
-            if (!File.Exists(target)) missing.Add(target);
+            if (target.Length == 0 || missing.Contains(target) || ProbeLocal(target) != LocalPath.Missing) continue;
+            missing.Add(target);
         }
         return missing;
     }
@@ -802,28 +802,31 @@ public sealed partial class MainWindow
     /// True for a full path on a local fixed disk. Startup entries can come from other accounts' tasks, and touching a network path
     /// would send this user's credentials to its server or stall the UI.
     /// </summary>
-    internal static bool LocalFile(string path) => LocalFile(path, 0);
+    internal static bool LocalFile(string path) => ProbeLocal(path, 0) == LocalPath.Exists;
 
-    private static bool LocalFile(string path, int links)
+    /// <summary>What a path on a fixed disk of this computer leads to; Unknown for every path that is not one, which is then never touched.</summary>
+    internal enum LocalPath { Unknown, Exists, Missing }
+
+    internal static LocalPath ProbeLocal(string path, int links = 0)
     {
         // Windows accepts '/' and drops trailing dots and spaces, so such a path could open another file than the one checked.
         if (links > 8 || path.Length < 4 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\' || path.Contains('/')
-            || path.Split('\\').Any(name => name.EndsWith(' ') || name.EndsWith('.'))) return false;
+            || path.Split('\\').Any(name => name.EndsWith(' ') || name.EndsWith('.'))) return LocalPath.Unknown;
         try {
-            if (new DriveInfo(path[..3]).DriveType != DriveType.Fixed) return false;
+            if (new DriveInfo(path[..3]).DriveType != DriveType.Fixed) return LocalPath.Unknown;
             // Each part is checked before Windows resolves a later one through it; at a link the check goes on from its target.
             for (int end = path.IndexOf('\\', 3); ; end = path.IndexOf('\\', end + 1)) {
                 var part = new FileInfo(end < 0 ? path : path[..end]);
-                if (!part.Exists && !Directory.Exists(part.FullName)) return false;
+                if (!part.Exists && !Directory.Exists(part.FullName)) return LocalPath.Missing;
                 if (part.Attributes.HasFlag(FileAttributes.ReparsePoint) && part.LinkTarget is { } target) {
                     string plain = target.StartsWith(@"\??\", StringComparison.Ordinal) ? target[4..] : target;
-                    if (plain.StartsWith('\\') || plain.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase)) return false;
+                    if (plain.StartsWith('\\') || plain.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase)) return LocalPath.Unknown;
                     string resolved = Path.GetFullPath(plain, Path.GetDirectoryName(part.FullName)!);
-                    return LocalFile(end < 0 ? resolved : resolved + path[end..], links + 1);
+                    return ProbeLocal(end < 0 ? resolved : resolved + path[end..], links + 1);
                 }
-                if (end < 0) return true;
+                if (end < 0) return LocalPath.Exists;
             }
-        } catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException) { return false; }
+        } catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException) { return LocalPath.Unknown; }
     }
 
     /// <summary>Opens the folder and selects the file through the shell, without building an Explorer command line from the path.</summary>

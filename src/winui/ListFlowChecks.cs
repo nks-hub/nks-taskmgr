@@ -9,6 +9,13 @@ internal static class ListFlowChecks
     {
         ProcessReveal.Check();
         SearchTexts();
+        // A program that is gone is told from one that is there and from a path that is not looked at.
+        string here = AppContext.BaseDirectory.TrimEnd('\\'), program = Environment.ProcessPath!;
+        bool local = MainWindow.ProbeLocal(here) == MainWindow.LocalPath.Exists;
+        Require((!local || MainWindow.ProbeLocal(program) == MainWindow.LocalPath.Exists && MainWindow.ProbeLocal(here + @"\no-such-folder\gone.exe") == MainWindow.LocalPath.Missing
+            && MainWindow.ProbeLocal(program + ".gone") == MainWindow.LocalPath.Missing)
+            && MainWindow.ProbeLocal(@"\\invented\share\gone.exe") == MainWindow.LocalPath.Unknown && MainWindow.ProbeLocal("gone.exe") == MainWindow.LocalPath.Unknown
+            && MainWindow.ProbeLocal(here + @"\gone.exe ") == MainWindow.LocalPath.Unknown, "A missing program was not told from one that exists or from a path that is not checked.");
         ServiceJumps();
         Require(ElevationOffer.Needed(false, false) && !ElevationOffer.Needed(true, false) && !ElevationOffer.Needed(false, true), "The restart as an administrator was offered for a view that reads its values.");
         Require(WindowKeys.IsCloseKey(Windows.System.VirtualKey.Escape, new object()) && !WindowKeys.IsCloseKey(Windows.System.VirtualKey.Escape, new Microsoft.UI.Xaml.Controls.TextBox())
