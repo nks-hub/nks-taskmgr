@@ -228,7 +228,7 @@ internal static partial class SingleInstance
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    private const int RequestSize = 16, QuitOffset = 1, CopyOffset = 8;
+    private const int RequestSize = 16, QuitOffset = 1, CopyOffset = 8, UndeliveredWaitMs = 3000;
     // Helpers that live exactly as long as the window that started them.
     private static readonly string[] OwnedHelpers = ["nks-collector-worker", "nks-icon-worker", "nks-details-worker", "nks-actions-worker", "nks-service-actions-worker",
         "nks-dump-worker", "nks-dump-worker-x86"];
@@ -245,7 +245,13 @@ internal static partial class SingleInstance
     /// The request of a later launch to close, consumed once: true to close, false when it names a copy in another folder
     /// and the signal is not for this instance, null when there is none.
     /// </summary>
-    internal static bool? TakeQuitRequest() => viewRequest is { } request && Environment.ProcessPath is { } own ? ReadQuit(request, CopyId(own)) : null;
+    internal static bool? TakeQuitRequest() => viewRequest is { } request && OwnPath() is { } own ? ReadQuit(request, CopyId(own)) : null;
+
+    /// <summary>
+    /// The path of this executable as Windows resolved it. Windows reports the path of another process the same way, so a
+    /// copy started through a link or a substituted drive still compares equal.
+    /// </summary>
+    private static string? OwnPath() => ImagePath((uint)Environment.ProcessId) ?? Environment.ProcessPath;
 
     private static bool? ReadQuit(MemoryMappedFile request, ulong own)
     {
@@ -266,22 +272,25 @@ internal static partial class SingleInstance
 
     /// <summary>
     /// Asks the running instance of this executable to close and waits for it and the helpers it owns. Returns true when
-    /// none of them is left, also when nothing was running. A copy in another folder is left alone. Returns false at once
-    /// when a copy runs that the request cannot reach: one with higher rights than this process, or one of another account.
+    /// none of them is left, also when nothing was running. A copy in another folder is left alone. A copy the request
+    /// cannot reach, one with higher rights than this process or one of another account, makes it return false after a
+    /// short wait.
     /// </summary>
     internal static bool RequestQuit(int waitMs = 15000)
     {
-        if (Environment.ProcessPath is not { } own) return false;
+        if (OwnPath() is not { } own) return false;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var running = Copies(own, [Path.GetFileNameWithoutExtension(own)], out bool unknown);
         try {
+            int wait = waitMs;
             if (running.Count > 0) {
                 bool delivered = false;
                 // An elevated uninstaller also reaches the copy the same user runs without elevation.
                 foreach (bool admin in LaunchArguments.IsElevated() ? new[] { true, false } : new[] { false }) delivered |= Signal(InstanceName(admin), CopyId(own));
-                if (!delivered) return false;
+                // Without a delivered request only a copy that is already closing, and has released its name, will end.
+                if (!delivered) wait = Math.Min(waitMs, UndeliveredWaitMs);
             }
-            if (!Ended(running, waitMs)) return false;
+            if (!Ended(running, wait)) return false;
         } finally { foreach (var process in running) process.Dispose(); }
         var helpers = Copies(own, OwnedHelpers, out _);
         try { return Ended(helpers, Math.Max(2000, waitMs - (int)clock.ElapsedMilliseconds)) && !unknown; }
