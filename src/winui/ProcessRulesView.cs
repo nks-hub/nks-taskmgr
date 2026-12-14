@@ -107,13 +107,14 @@ public sealed partial class MainWindow
     /// rules were read. Once a second the file is asked whether it still is the one the rules were read from, which costs
     /// one query of its attributes; that is how a change saved by the other running copy of the application gets here, to
     /// the engine and to the list on the settings page. A file that another program held is read again twice a minute.
+    /// The file is asked before the frame is looked at, and a frame waits while the file is read, so the processes of that
+    /// frame meet the rules of the file as it is now.
     /// </summary>
     private void FollowProcessRules()
     {
         if (ruleStore is not { } store || ruleEngine is not { } engine) return;
-        if (store.Loaded) engine.Observe(model);
-        if (!secondTick || ruleReading || ruleFileRead is null) return;
-        if (store.Unreadable ? Environment.TickCount64 >= ruleRetryAt : store.Outdated()) ReadRuleFile();
+        if (secondTick && !ruleReading && ruleFileRead is not null && (store.Unreadable ? Environment.TickCount64 >= ruleRetryAt : store.Outdated())) ReadRuleFile();
+        if (store.Loaded && !ruleReading) engine.Observe(model);
     }
 
     /// <summary>Hands the engine the time up to which the last run of the application looked at the processes.</summary>
