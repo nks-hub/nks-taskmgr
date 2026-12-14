@@ -4,6 +4,25 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## 0.2.28 (2026-12-14)
+
+### New
+
+- The search in Processes and Apps also finds a program by its path, by the services it runs and by the titles of its windows; the tooltip of the name says by what it was found. Digits stay a search for the PID.
+- Processes: "Without system ones" leaves out the processes of Windows itself. The status bar says how many are hidden, the sums in the headers stay those of the whole computer.
+- "Find process by window" in the menu of the object search: click a window and its process is selected.
+- Apps: an application with several windows can be unfolded to them, and each window can be switched to, minimized, maximized or asked to close.
+- "Export shown as CSV…" (Ctrl+Shift+E) saves the table on screen in Processes, Services, Connections, Startup and both pages of History, with the separator and number format of your Windows region.
+- Settings: sizes in binary (MiB, GiB) or decimal (MB, GB) units, network speed in bits or bytes.
+- A downloaded setup of a release that was withdrawn is deleted, and the Updates window says so.
+
+### Fixed
+
+- History: while the window was minimized, the processes of a peak were stored with the next five seconds, so the table under the graph did not explain the peak. They now belong to the time they were measured in. What was recorded before this version stays shifted.
+- In the smallest window the overview of keyboard shortcuts can be scrolled to its end, and the source line of History is visible.
+- Closing the application while the dialog for choosing a file was open ended with an error.
+- History: the list of quantities takes over the names of network adapters and disks as soon as they are known, and the selection disappears after zooming to it.
+
 ## 0.2.27 (2026-12-14)
 
 ### New

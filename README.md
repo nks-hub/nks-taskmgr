@@ -25,7 +25,7 @@ A Windows process and system monitor with a C#/WinUI 3 Native AOT interface and 
 - 🔍 **Diagnosis** - Drop a file or folder on the window to see which processes hold it (Restart Manager, then open handles); marks on processes whose handles, memory, threads or child processes keep growing; rules that set priority, efficiency mode, affinity or CPU Sets for every new process of a program.
 - ⏱️ **History** - Shared graph cursor, time ranges from 60 seconds to 7 days and the processes recorded at a chosen moment, kept on disk for 30 days by default; refresh every 250 ms to 5 s, summary view and a notification area icon that shows CPU use.
 - 🌙 **Background** - Start after sign-in without a window, a global shortcut that shows and hides the window, and a close button that hides it to the notification area; all three are off by default.
-- 📄 **Snapshots** - JSON export without names by default, and comparison of two snapshots.
+- 📄 **Export** - The table on screen as CSV in the format of your region, a JSON snapshot without names by default, and comparison of two snapshots.
 - 🕒 **Process starts and ends** - Timeline with parent, command line, run time and repeated starts; exit codes, very short processes and disk attribution when run as administrator.
 - 🔁 **Task Manager replacement** - Optional IFEO registration for a machine-wide install, with restore of the previous value; an opt-in setting starts every launch elevated through UAC.
 - 🌐 **Languages** - Czech, English, German, Slovak and Polish, chosen from the Windows display language or set manually.

@@ -4,6 +4,25 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## 0.2.28 (14. 12. 2026)
+
+### Nové
+
+- Hledání v Procesech a Aplikacích najde program i podle cesty, podle služeb, které v něm běží, a podle názvů jeho oken; bublina u názvu řekne, podle čeho se našel. Číslo dál hledá PID.
+- Procesy: „Bez systémových“ vynechá procesy samotných Windows. Stavový řádek říká, kolik jich je skrytých, součty v záhlaví zůstávají za celý počítač.
+- „Najít proces podle okna“ v nabídce hledání objektů: kliknete na okno a vybere se jeho proces.
+- Aplikace: aplikaci s více okny jde rozbalit na jednotlivá okna a na každé se přepnout, minimalizovat ho, maximalizovat nebo požádat o zavření.
+- „Exportovat zobrazené jako CSV…“ (Ctrl+Shift+E) uloží zobrazenou tabulku v Procesech, Službách, Spojeních, Po spuštění a na obou stránkách Historie, s oddělovačem a formátem čísel podle nastavení Windows.
+- Nastavení: velikosti ve dvojkových (MiB, GiB) nebo desítkových (MB, GB) jednotkách, rychlost sítě v bitech nebo bajtech.
+- Stažený instalátor vydání, které bylo staženo zpět, se smaže a okno aktualizací to oznámí.
+
+### Opraveno
+
+- Historie: při minimalizovaném okně se procesy zapsaly až do dalších pěti sekund, takže tabulka pod grafem špičku nevysvětlila. Teď patří do doby, ve které se naměřily. Co se zaznamenalo před touto verzí, zůstane posunuté.
+- V nejmenším okně jde přehled klávesových zkratek dorolovat až na konec a v Historii je vidět řádek se zdrojem.
+- Zavření aplikace s otevřeným dialogem pro výběr souboru končilo chybou.
+- Historie: seznam veličin převezme názvy síťových karet a disků, jakmile jsou známé, a po přiblížení na výběr výběr zmizí.
+
 ## 0.2.27 (14. 12. 2026)
 
 ### Nové
