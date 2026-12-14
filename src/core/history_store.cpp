@@ -8,6 +8,8 @@ namespace {
 constexpr std::uint64_t flushIntervalMs = 60'000, lockRetryMs = 30'000, firstBackoffMs = 30'000, maximumBackoffMs = 900'000;
 constexpr std::uint64_t maintenanceIntervalMs = 3'600'000, clockSettleMs = 3'600'000;
 constexpr std::size_t mergeStepRecords = 512, pooledFrames = 8;
+// A read error may pass (a lock, a moment without resources); after this many on one day the day is left as it is.
+constexpr unsigned mergeReadAttempts = 3;
 
 template<class T> bool contains(const std::vector<T>& values, const T& value)
 {
@@ -494,6 +496,8 @@ void HistoryStore::Implementation::openDay(std::uint32_t day)
     } else {
         const auto scanned = files::scan(handle, next.tables, format::headerSize, std::min(size, format::maximumFileSize),
             [](std::uint64_t, const format::FrameView&) { return true; });
+        // A block that never reads again keeps this day closed for writing until the next day: cutting the file there
+        // would also cut it on an error that passes, and from here the two cannot be told apart.
         if (scanned.readError) throw files::ReadError(scanned.readError);
         if (scanned.validEnd < size) files::truncate(handle, scanned.validEnd);
         next.size = scanned.validEnd;
@@ -693,7 +697,8 @@ bool HistoryStore::Implementation::maintainStep(const Clocks& now)
                 std::lock_guard guard(statusMutex);
                 ++progress.daysMerged;
             } catch (const files::ReadError&) {
-                // The day was not read to its end, so nothing replaces it; the next pass starts it again.
+                // The day was not read to its end, so nothing replaces it; a later pass starts it again, a few times.
+                if (++pass.unread[day] >= mergeReadAttempts) pass.settled.insert(day);
             } catch (const StoreError& error) {
                 // A day that a reader holds open is tried again at the next pass; other failures are not repeated.
                 if (error.kind != ErrorKind::busy) pass.settled.insert(day);
@@ -715,7 +720,8 @@ bool HistoryStore::Implementation::maintainStep(const Clocks& now)
                 if (job->skipped()) pass.settled.insert(day);
                 else pass.job = std::move(job);
             } catch (const files::ReadError&) {
-                // A header that could not be read says nothing about the day: it is looked at again at the next pass.
+                // A header that could not be read says nothing about the day: it is looked at again, a few times.
+                if (++pass.unread[day] >= mergeReadAttempts) pass.settled.insert(day);
             } catch (const StoreError& error) {
                 if (error.kind != ErrorKind::busy) pass.settled.insert(day);
             } catch (const std::exception&) { pass.settled.insert(day); }

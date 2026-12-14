@@ -255,6 +255,8 @@ struct HistoryStore::Implementation {
         std::size_t at{};
         std::unique_ptr<MergeJob> job;
         std::unordered_set<std::uint32_t> settled;
+        // Read failures of each day while merging; a block that stays unreadable must not be read again every pass.
+        std::unordered_map<std::uint32_t, unsigned> unread;
     };
 
     const bool manual;
