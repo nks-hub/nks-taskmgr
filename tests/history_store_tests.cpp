@@ -1349,7 +1349,43 @@ void merging(const TempRoot& root)
         CloseHandle(blocker);
         require(inspect(directory, day).frames.size() == 167, "The day was not replaced by its merged form");
     }
-    std::cout << "PASS history store: merging old days, interrupted at every stage, stale temporary file, blocked replace\n";
+    {
+        // The date jumps three weeks ahead: no day may be merged on the word of a clock that was just set.
+        const auto directory = root.make(L"merge-jump");
+        FakeClock clock(start);
+        const auto store = openStore(directory, clock, true);
+        for (int index = 0; index < 3; ++index) {
+            for (int count = 0; count < 24; ++count) frame(*store, clock, index);
+            clock.run(dayMs - 24 * frameMilliseconds);
+        }
+        require(store->flush(0ms) && store->maintain() && store->status().daysMerged == 0 && store->info().days == 3, "Three days at full resolution were expected");
+        const std::vector<std::byte> recorded[]{readBytes(dayPath(directory, day)), readBytes(dayPath(directory, day + 1)), readBytes(dayPath(directory, day + 2))};
+        const auto untouched = [&] {
+            for (std::uint32_t index = 0; index < 3; ++index) if (readBytes(dayPath(directory, day + index)) != recorded[index]) return false;
+            return true;
+        };
+        clock.now->wallMs += 21 * dayMs;
+        // Asked before the writer has run again: the pass has to notice the jump by itself.
+        require(store->maintain() && store->status().daysMerged == 0 && untouched(), "A clock set ahead merged history at once");
+        frame(*store, clock, 9);
+        require(store->flush(0ms) && store->maintain() && store->status().daysMerged == 0 && store->status().daysDeleted == 0 && untouched(),
+            "A clock set ahead merged history after the next frame");
+        // Two hours of sleep are not the hour the date has to last: that one is counted while the machine is awake.
+        clock.sleep(2 * 3'600'000);
+        store->pump();
+        require(store->maintain() && store->status().daysMerged == 0 && untouched(), "Sleep was counted as time in which a changed date had lasted");
+        clock.now->wallMs -= 21 * dayMs;
+        clock.run(300'000);
+        store->pump();
+        require(store->maintain() && store->status().daysMerged == 0 && untouched(), "History was merged although the clock was put right");
+        clock.now->wallMs += 21 * dayMs;
+        store->pump();
+        clock.run(3'700'000);
+        store->pump();
+        require(store->maintain() && store->status().daysMerged == 3 && store->status().daysDeleted == 0 && store->info().mergedDays == 3,
+            "A date that stayed changed for an hour was not applied to merging");
+    }
+    std::cout << "PASS history store: merging old days, interrupted at every stage, stale temporary file, blocked replace, set clock\n";
 }
 
 double expectedAt(std::int64_t slot) { return static_cast<double>(slot % 100) + 0.25; }

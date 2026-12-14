@@ -336,6 +336,11 @@ void HistoryStore::Implementation::observe(const Clocks& now)
     hasLastClocks = true;
 }
 
+bool HistoryStore::Implementation::clockSettled(const Clocks& now) const noexcept
+{
+    return !clockJumped || now.awakeMs - clockJumpAwakeMs >= clockSettleMs;
+}
+
 void HistoryStore::Implementation::run(std::stop_token stop)
 {
     SetThreadDescription(GetCurrentThread(), L"NKS history writer");
@@ -632,6 +637,9 @@ bool HistoryStore::Implementation::maintainStep(const Clocks& now)
     auto& pass = maintenance;
     const auto today = format::dayOf(now.wallMs);
     if (!lock || !today) return false;
+    // The date below is the one of this reading of the clocks, so a jump is looked for in the same reading: the writer's
+    // round took its own earlier, before its work on the disk.
+    observe(now);
     switch (pass.phase) {
     case Phase::idle: {
         if (!pass.requested && now.awakeMs < pass.dueAwakeMs && pass.passDay == *today) return false;
@@ -647,7 +655,7 @@ bool HistoryStore::Implementation::maintainStep(const Clocks& now)
         std::erase_if(pass.entries, [](const files::DayEntry& entry) { return entry.temporary; });
         const auto cutoff = format::dayAdd(*today, -static_cast<std::int64_t>(settings.retentionDays));
         // After the wall clock was set, a wrong date must not be allowed to age the whole store at once.
-        const bool settled = !clockJumped || now.awakeMs - clockJumpAwakeMs >= clockSettleMs;
+        const bool settled = clockSettled(now);
         std::uint64_t total = 0;
         for (auto& entry : pass.entries) {
             // The directory lists a stale size for the file this writer holds open.
@@ -694,7 +702,10 @@ bool HistoryStore::Implementation::maintainStep(const Clocks& now)
             forget(day);
             return true;
         }
-        const auto limit = settings.mergeAfterDays ? format::dayAdd(pass.today, -static_cast<std::int64_t>(settings.mergeAfterDays)) : std::nullopt;
+        // A merged day cannot be brought back, so a date that was just set starts no merge either. A merge that is on
+        // its way was started under a date that had settled and is finished above.
+        const auto limit = settings.mergeAfterDays && clockSettled(now)
+            ? format::dayAdd(pass.today, -static_cast<std::int64_t>(settings.mergeAfterDays)) : std::nullopt;
         while (limit && pass.at < pass.entries.size()) {
             const auto day = pass.entries[pass.at++].day;
             if (day >= *limit) { pass.at = pass.entries.size(); break; }

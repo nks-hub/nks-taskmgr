@@ -216,6 +216,11 @@ struct HistoryStore::Implementation {
     void iterate(bool final, bool force);
     void acquire(const Clocks& now);
     void observe(const Clocks& now);
+    /// False for an hour after the wall clock was set: until then neither deleting by age nor merging trusts the date.
+    /// The hour is counted on the awake clock, so sleep does not use it up, and a clock that is set again, also back to
+    /// where it was, starts it anew. A process that was suspended meanwhile compares the clocks when it runs again. The
+    /// state lives in memory only: a process started under a wrong date has nothing to compare the date with.
+    bool clockSettled(const Clocks& now) const noexcept;
     void write(PendingFrame& frame, const Clocks& now);
     void openDay(std::uint32_t day);
     void build(PendingFrame& frame, const Clocks& now);
