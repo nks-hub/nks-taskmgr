@@ -303,5 +303,11 @@ internal static class FileUsersChecks
         Require(row.HandleText == "0x40" && row.ObjectText == Loc.T("Restart Manager i handle") + " · " + Loc.T("pracovní složka") + @" · X:\data" && row.Owner == user.Key
             && FileUsersText.Detail(user, row.OwnerText).Contains(@"X:\data", StringComparison.Ordinal),
             "A row of the result does not show its sources, its handle and what the process holds.");
+        const string shared = @"\Device\Mup\server\share\dir\a.txt";
+        Require(FileUsersText.NetworkName(@"\Device\Mup\;LanmanRedirector\;Z:0000000000012345\server\share\dir\a.txt") == shared
+            && FileUsersText.NetworkName(@"\device\mup\;OtherRedirector\server\share\dir\a.txt") == shared && FileUsersText.NetworkName(shared) == shared
+            && FileUsersText.NetworkName(@"\Device\Mup\;LanmanRedirector") == @"\Device\Mup"
+            && FileUsersText.NetworkName(@"\Device\Volume1\;data\a.txt") == @"\Device\Volume1\;data\a.txt" && FileUsersText.NetworkName("") == "",
+            "A file opened through a mapped network drive is shown with the redirector and the connection in its name, or another name was changed.");
     }
 }

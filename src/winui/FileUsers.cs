@@ -291,6 +291,23 @@ internal sealed record FileUsersOutcome
 
 internal static class FileUsersText
 {
+    /// <summary>
+    /// The name of a file on a network share without the redirector and the connection it was opened through, the form
+    /// the worker compares names in: "\Device\Mup\;LanmanRedirector\;Z:0000000000012345\server\share\x" becomes
+    /// "\Device\Mup\server\share\x". Only what is shown uses it; a finding keeps the name Windows reports for the handle.
+    /// </summary>
+    internal static string NetworkName(string path)
+    {
+        const string provider = @"\Device\Mup";
+        if (!path.StartsWith(provider + @"\;", StringComparison.OrdinalIgnoreCase)) return path;
+        int at = provider.Length;
+        while (at + 1 < path.Length && path[at] == '\\' && path[at + 1] == ';') {
+            int next = path.IndexOf('\\', at + 1);
+            at = next < 0 ? path.Length : next;
+        }
+        return provider + path[at..];
+    }
+
     internal static string Sources(FileUserSource sources) => sources switch {
         FileUserSource.RestartManager => Loc.T("Restart Manager"), FileUserSource.Handle => Loc.T("handle"),
         _ => Loc.T("Restart Manager i handle")

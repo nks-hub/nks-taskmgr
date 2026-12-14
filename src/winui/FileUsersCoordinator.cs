@@ -110,7 +110,7 @@ internal sealed class FileUsersCoordinator(ProcessDetailsClient client)
                         if (frame.State != ProcessDetailsState.Ok)
                             throw new IOException(Loc.F("pracovník ohlásil stav {0} (Windows {1})", frame.State, frame.Error));
                         watch = watch.Observe(frame.Position, frame.HelperMs);
-                        foreach (var row in frame.Rows) search.Changed(search.Merge.Add(row with { Display = paths.DisplayName(row.Path) }));
+                        foreach (var row in frame.Rows) search.Changed(search.Merge.Add(row with { Display = paths.DisplayName(FileUsersText.NetworkName(row.Path)) }));
                         search.Outcome = search.Outcome with {
                             ProcessesTotal = frame.ProcessesTotal, ProcessesDone = frame.ProcessesDone, ProcessesDenied = denied + frame.ProcessesDenied,
                             HandlesExamined = examined + frame.HandlesExamined, HandlesUnread = unread + frame.HandlesUnread,

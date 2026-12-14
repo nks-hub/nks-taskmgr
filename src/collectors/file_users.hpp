@@ -1,7 +1,9 @@
 #pragma once
 
 #include "process_details.hpp"
+#include <functional>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace nks {
@@ -47,6 +49,23 @@ std::uint32_t matchFileUserName(std::wstring_view name, std::wstring_view target
 
 /// The device part of a device path ("\Device\HarddiskVolume3"), empty when the path has none.
 std::wstring_view fileUserVolume(std::wstring_view name) noexcept;
+
+/// The form in which the name of a handle and a target are compared. A file on a network share is named after the
+/// way it was opened: through a drive letter the name carries the redirector and the connection
+/// ("\Device\Mup\;LanmanRedirector\;Z:0000000000012345\server\share\x"), the mapping of that drive names the
+/// redirector's own device ("\Device\LanmanRedirector\;Z:0000000000012345\server\share"), and by its UNC path the
+/// same file is "\Device\Mup\server\share\x". Every one of them becomes the last form; any other name is
+/// returned as it is. The result is name itself or lies in storage, which the caller keeps between calls and
+/// which must not hold name.
+std::wstring_view comparableFileUserName(std::wstring_view name, std::wstring& storage);
+
+/// The device path of a drive or UNC path in its comparable form, without opening anything. mapping gives the
+/// current mapping of a drive letter as QueryDosDevice names it, empty for a letter without one. A drive made by
+/// subst maps to another path, which is followed; a chain of such drives that does not end is refused.
+bool fileUserDevicePath(std::wstring_view path, const std::function<std::wstring(wchar_t)>& mapping, std::wstring& native);
+
+/// The same with the drive mappings of this session.
+bool fileUserDevicePath(std::wstring_view path, std::wstring& native);
 
 /// The handle a process keeps on its current directory, 0 when it cannot be read. The value comes from the process
 /// parameters, which are not a documented interface: it is read only on a known system and inside the size the block

@@ -183,20 +183,10 @@ bool uncPath(std::wstring_view path)
     return path.size() > 2 && path[0] == L'\\' && path[1] == L'\\' && path[2] != L'?' && path[2] != L'.' && path[2] != L'\\';
 }
 
-/// The device path of a path that cannot be opened: only the drive letter or the UNC prefix is translated, links stay unresolved.
-bool unopenedDevicePath(const std::wstring& path, std::wstring& native)
+bool startsWith(std::wstring_view text, std::wstring_view prefix)
 {
-    if (uncPath(path)) { native = L"\\Device\\Mup" + path.substr(1); return true; }
-    if (!drivePath(path)) return false;
-    const wchar_t drive[3]{path[0], L':', L'\0'};
-    std::vector<wchar_t> device(1024);
-    const auto length = QueryDosDeviceW(drive, device.data(), static_cast<DWORD>(device.size()));
-    if (!length || length > device.size()) return false;
-    // Only the first string is the current mapping.
-    native.assign(device.data(), std::find(device.data(), device.data() + length, L'\0'));
-    if (native.empty()) return false;
-    native += path.substr(2);
-    return true;
+    return text.size() >= prefix.size()
+        && CompareStringOrdinal(text.data(), static_cast<int>(prefix.size()), prefix.data(), static_cast<int>(prefix.size()), TRUE) == CSTR_EQUAL;
 }
 
 void trimSeparators(std::wstring& native)
@@ -214,7 +204,8 @@ TargetState resolveTarget(const std::wstring& path, std::vector<std::byte>& buff
     DetailHandle file(CreateFileW(extended.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
     if (file.get() == INVALID_HANDLE_VALUE) {
-        if (missingError(GetLastError()) || !unopenedDevicePath(path, target.native)) return TargetState::missing;
+        // Only the drive letter or the UNC prefix is translated for a path that cannot be opened; links stay unresolved.
+        if (missingError(GetLastError()) || !fileUserDevicePath(path, target.native)) return TargetState::missing;
         // Whether it is a directory is unknown, so everything below the path counts as well.
         target.directory = true; trimSeparators(target.native);
         return TargetState::unopened;
@@ -222,11 +213,13 @@ TargetState resolveTarget(const std::wstring& path, std::vector<std::byte>& buff
     std::wstring_view name;
     // The caller's path can hold short components; handles of other processes are compared in the long form as well.
     if (!normalizedName(file.get(), wide, name) && (!NT_SUCCESS(objectName(file.get(), buffer, name)) || name.empty())) {
-        if (!unopenedDevicePath(path, target.native)) return TargetState::missing;
+        if (!fileUserDevicePath(path, target.native)) return TargetState::missing;
         target.directory = true; trimSeparators(target.native);
         return TargetState::unopened;
     }
-    target.native.assign(name); trimSeparators(target.native);
+    // The system names the target the way it names the handles of other processes; both go through the same form.
+    std::wstring storage;
+    target.native.assign(comparableFileUserName(name, storage)); trimSeparators(target.native);
     FILE_BASIC_INFO basic{};
     // Without the attributes the target is taken for a directory, which only widens the comparison.
     target.directory = !GetFileInformationByHandleEx(file.get(), FileBasicInfo, &basic, sizeof(basic))
@@ -345,6 +338,60 @@ std::wstring_view fileUserVolume(std::wstring_view name) noexcept
     if (name.size() <= device.size() || name.substr(0, device.size()) != device) return {};
     const auto end = name.find(L'\\', device.size());
     return end == device.size() ? std::wstring_view{} : name.substr(0, end);
+}
+
+std::wstring_view comparableFileUserName(std::wstring_view name, std::wstring& storage)
+{
+    constexpr std::wstring_view device = L"\\Device\\", provider = L"\\Device\\Mup";
+    if (!startsWith(name, device)) return name;
+    const auto end = name.find(L'\\', device.size());
+    if (end == std::wstring_view::npos || end == device.size()) return name;
+    const bool network = end == provider.size() && startsWith(name, provider);
+    auto rest = name.substr(end);
+    bool dropped = false;
+    while (rest.size() > 1 && rest[1] == L';') {
+        const auto next = rest.find(L'\\', 1);
+        // Below the network provider every part that starts with a semicolon names how the file was reached. Below any
+        // other device only the connection of a drive (";Z:…") in front of more parts is one: no file name holds a colon
+        // there, while ";Z:notes" at the end is a stream of a file.
+        if (!network && (dropped || next == std::wstring_view::npos || rest.size() < 4 || rest[3] != L':'
+            || !((rest[2] >= L'A' && rest[2] <= L'Z') || (rest[2] >= L'a' && rest[2] <= L'z')))) break;
+        rest = next == std::wstring_view::npos ? std::wstring_view{} : rest.substr(next);
+        dropped = true;
+    }
+    if (!dropped) return name;
+    storage.assign(provider).append(rest);
+    return storage;
+}
+
+bool fileUserDevicePath(std::wstring_view path, const std::function<std::wstring(wchar_t)>& mapping, std::wstring& native)
+{
+    constexpr std::wstring_view dos = L"\\??\\", dosNetwork = L"\\??\\UNC\\";
+    std::wstring current(path), storage;
+    // A drive made by subst can point at another one; eight steps are more than any real chain and end a loop.
+    for (unsigned step = 0; step < 8; ++step) {
+        if (uncPath(current)) { native.assign(comparableFileUserName(L"\\Device\\Mup" + current.substr(1), storage)); return true; }
+        if (!drivePath(current)) return false;
+        auto target = mapping(current[0]);
+        while (target.size() > 1 && target.back() == L'\\') target.pop_back();
+        if (target.empty()) return false;
+        const auto rest = current.substr(2);
+        if (startsWith(target, dosNetwork)) current = L"\\\\" + target.substr(dosNetwork.size()) + rest;
+        else if (startsWith(target, dos)) current = target.substr(dos.size()) + rest;
+        else { native.assign(comparableFileUserName(target + rest, storage)); return true; }
+    }
+    return false;
+}
+
+bool fileUserDevicePath(std::wstring_view path, std::wstring& native)
+{
+    return fileUserDevicePath(path, [](wchar_t letter) {
+        const wchar_t drive[3]{letter, L':', L'\0'};
+        std::vector<wchar_t> device(details::maximumStringChars + 1);
+        const auto length = QueryDosDeviceW(drive, device.data(), static_cast<DWORD>(device.size()));
+        // Only the first string is the current mapping.
+        return length && length <= device.size() ? std::wstring(device.data(), std::find(device.data(), device.data() + length, L'\0')) : std::wstring();
+    }, native);
 }
 
 std::uint64_t readCurrentDirectoryHandle(HANDLE process) noexcept
@@ -484,7 +531,7 @@ details::ResultState scanFileUsers(const ProcessDetailsRequest& request, FileUse
 
     const auto self = GetCurrentProcessId();
     bool limited = false;
-    std::wstring type;
+    std::wstring type, comparable;
     ProcessDetailsResult table;
     for (std::size_t at = 0; at < census.owners.size() && !targets.empty() && !limited; ++at) {
         const auto& owner = census.owners[at];
@@ -552,11 +599,11 @@ details::ResultState scanFileUsers(const ProcessDetailsRequest& request, FileUse
                 }
             };
             if (named) {
-                compare(name);
+                compare(comparableFileUserName(name, comparable));
                 // Only a name with a tilde can hold a short component; its long form costs one more query.
                 std::wstring_view full;
                 if (!match && name.find(L'~') != std::wstring_view::npos && normalizedName(copy.get(), wide, full)) {
-                    compare(full);
+                    compare(comparableFileUserName(full, comparable));
                     if (match) name = full;
                 }
             }

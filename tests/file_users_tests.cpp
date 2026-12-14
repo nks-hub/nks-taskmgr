@@ -461,6 +461,55 @@ void names()
         && nks::fileUserVolume(L"\\Device\\Mup\\server\\share\\x") == L"\\Device\\Mup", "The device of a path is cut at the wrong place");
     require(nks::fileUserVolume(L"X:\\data").empty() && nks::fileUserVolume(L"\\Device\\").empty() && nks::fileUserVolume(L"\\Device\\\\x").empty(),
         "A path without a device has one");
+
+    // A file on a share is named after the way it was opened; every such name meets the others in one form.
+    std::wstring storage;
+    const auto comparable = [&](std::wstring_view name) { return std::wstring(nks::comparableFileUserName(name, storage)); };
+    const std::wstring shared = L"\\Device\\Mup\\server\\share\\dir\\a.txt";
+    require(comparable(L"\\Device\\Mup\\;LanmanRedirector\\;Z:0000000000012345\\server\\share\\dir\\a.txt") == shared
+        && comparable(L"\\Device\\Mup\\;OtherRedirector\\;Y:00000000000abcde\\server\\share\\dir\\a.txt") == shared
+        && comparable(L"\\Device\\Mup\\;LanmanRedirector\\server\\share\\dir\\a.txt") == shared
+        && comparable(L"\\device\\mup\\;lanmanredirector\\;z:01\\server\\share\\dir\\a.txt") == shared,
+        "The redirector and the connection stayed in the name of a file opened through a mapped drive");
+    require(comparable(L"\\Device\\LanmanRedirector\\;Z:0000000000012345\\server\\share\\dir\\a.txt") == shared
+        && comparable(L"\\Device\\OtherRedirector\\;y:1\\server\\share\\dir\\a.txt") == shared,
+        "The mapping of a network drive was not brought to the form of its files");
+    require(comparable(shared) == shared && comparable(L"\\Device\\Mup") == L"\\Device\\Mup" && comparable(L"\\Device\\Mup\\;LanmanRedirector") == L"\\Device\\Mup"
+        && comparable(L"X:\\data").size() == 7 && comparable(L"").empty(), "A name without a redirector part was changed");
+    // On a disk a name may start with a semicolon, and a colon in the last part names a stream.
+    for (const std::wstring_view local : {L"\\Device\\HarddiskVolume9\\;data\\a.txt", L"\\Device\\HarddiskVolume9\\;Z:notes",
+        L"\\Device\\HarddiskVolume9\\data\\;Z:01\\a.txt", L"\\Device\\HarddiskVolume9\\;Z\\a.txt", L"\\Device\\HarddiskVolume9\\;9:01\\a.txt"})
+        require(comparable(local) == local, "A local name that only looks like a network connection was changed");
+    require(nks::matchFileUserName(comparable(L"\\Device\\Mup\\;LanmanRedirector\\;Z:0000000000012345\\server\\share\\dir\\a.txt"), shared, false) == fileUserMatchPath
+        && nks::matchFileUserName(comparable(L"\\Device\\Mup\\;LanmanRedirector\\;Z:0000000000012345\\server\\share\\dir\\a.txt"),
+            comparable(L"\\Device\\LanmanRedirector\\;Z:0000000000012345\\server\\share\\dir"), true) == fileUserMatchUnder
+        && nks::matchFileUserName(comparable(L"\\Device\\Mup\\;LanmanRedirector\\;Z:0000000000012345\\server\\other\\dir\\a.txt"), shared, false) == 0,
+        "A file opened through a mapped drive does not match its target, or matches another share");
+
+    // The path of a target that cannot be opened is translated by the mapping of its drive.
+    const auto mapping = [](wchar_t letter) -> std::wstring {
+        switch (towupper(letter)) {
+        case L'C': return L"\\Device\\HarddiskVolume9";
+        case L'R': return L"\\??\\C:\\";
+        case L'S': return L"\\??\\C:\\data\\sub";
+        case L'T': return L"\\??\\S:\\deeper";
+        case L'U': return L"\\??\\UNC\\server\\share\\dir";
+        case L'Z': return L"\\Device\\LanmanRedirector\\;Z:0000000000012345\\server\\share";
+        case L'L': return L"\\??\\M:\\one";
+        case L'M': return L"\\??\\L:\\two";
+        default: return {};
+        }
+    };
+    const auto device = [&](std::wstring_view path) { std::wstring native; return nks::fileUserDevicePath(path, mapping, native) ? native : std::wstring(L"?"); };
+    require(device(L"C:\\data\\a.txt") == L"\\Device\\HarddiskVolume9\\data\\a.txt" && device(L"c:\\") == L"\\Device\\HarddiskVolume9\\",
+        "A path on a plain drive was not translated by the mapping of the drive");
+    require(device(L"S:\\a.txt") == L"\\Device\\HarddiskVolume9\\data\\sub\\a.txt" && device(L"T:\\a.txt") == L"\\Device\\HarddiskVolume9\\data\\sub\\deeper\\a.txt"
+        && device(L"R:\\a.txt") == L"\\Device\\HarddiskVolume9\\a.txt" && device(L"U:\\a.txt") == shared,
+        "A drive made by subst was not followed to the device of its folder");
+    require(device(L"Z:\\dir\\a.txt") == shared && device(L"\\\\server\\share\\dir\\a.txt") == shared,
+        "A path on a network drive and its UNC path do not name the same device path");
+    require(device(L"L:\\a.txt") == L"?" && device(L"Q:\\a.txt") == L"?" && device(L"relative\\a.txt") == L"?" && device(L"C:") == L"?",
+        "A drive without a mapping, a loop of drives or a relative path was translated");
 }
 
 void rejectedRequests(const Identity& identity, const std::wstring& file)
@@ -629,6 +678,85 @@ void waitingFindings(const Identity& identity, const std::filesystem::path& root
     require(std::filesystem::remove_all(folder, ignored) != static_cast<std::uintmax_t>(-1), "The flood folder stayed in use after the child ended");
 }
 
+/// A drive letter of this session that stands for a folder, as subst makes one. It goes away with this object.
+struct SubstDrive {
+    std::wstring name, folder;
+    explicit SubstDrive(const std::filesystem::path& target)
+    {
+        const auto taken = GetLogicalDrives();
+        for (wchar_t letter = L'Z'; letter >= L'D'; --letter) {
+            if (taken & (1u << (letter - L'A'))) continue;
+            const wchar_t drive[3]{letter, L':', L'\0'};
+            wchar_t mapped[4]{};
+            // A letter without a drive can still be defined, for example by a network drive that is not connected.
+            if (QueryDosDeviceW(drive, mapped, 4) || GetLastError() != ERROR_FILE_NOT_FOUND) continue;
+            // Nothing is broadcast, so no other program is told about a drive that lasts a second.
+            if (!DefineDosDeviceW(DDD_NO_BROADCAST_SYSTEM, drive, target.c_str())) continue;
+            name = drive; folder = target.wstring();
+            return;
+        }
+    }
+    SubstDrive(const SubstDrive&) = delete;
+    SubstDrive& operator=(const SubstDrive&) = delete;
+    ~SubstDrive()
+    {
+        if (!name.empty()) DefineDosDeviceW(DDD_REMOVE_DEFINITION | DDD_EXACT_MATCH_ON_REMOVE | DDD_NO_BROADCAST_SYSTEM, name.c_str(), folder.c_str());
+    }
+    explicit operator bool() const { return !name.empty(); }
+};
+
+std::wstring finalName(HANDLE handle)
+{
+    std::array<wchar_t, 32768> name{};
+    const auto length = GetFinalPathNameByHandleW(handle, name.data(), static_cast<DWORD>(name.size()), FILE_NAME_NORMALIZED | VOLUME_NAME_NT);
+    return std::wstring(name.data(), length < name.size() ? length : 0);
+}
+
+/// A folder reached through a drive made by subst: the target and the handle may name it either way. The last part
+/// is a target that cannot be opened, whose path is translated without the help of the system.
+void substDrive(const Identity& identity, const std::filesystem::path& root, HANDLE held)
+{
+    const auto own = GetCurrentProcessId();
+    const SubstDrive drive(root);
+    if (!drive) { std::cout << "subst drive: no free drive letter, or the system refused to define one; check skipped\n"; return; }
+    const auto through = drive.name + L"\\held.txt";
+    auto found = scan(identity, {through}, own, 8000);
+    auto row = rowOf(found, own, handleValue(held));
+    require(found.finished && found.last.targetsMissing == 0 && row && row->row.match == fileUserMatchPath,
+        "A file searched through a subst drive was not found by the handle that was opened by its real path");
+    {
+        const auto second = openShared(through, OPEN_EXISTING);
+        require(static_cast<bool>(second), "The held file could not be opened through the subst drive");
+        found = scan(identity, {(root / L"held.txt").wstring()}, own, 8000);
+        row = rowOf(found, own, handleValue(second.value));
+        require(found.finished && row && row->row.match == fileUserMatchPath, "A handle opened through a subst drive was not found for the real path");
+    }
+    std::wstring translated;
+    if (!nks::fileUserDevicePath(through, translated) || translated != finalName(held))
+        fail("A path on a subst drive was translated to \"" + plain(translated) + "\", the system names the file \"" + plain(finalName(held)) + "\"");
+
+    // A file whose deletion waits for its last handle exists but cannot be opened again, not even for its attributes.
+    const auto pending = root / L"pending.txt";
+    Handle last(CreateFileW(pending.c_str(), GENERIC_READ | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_NEW,
+        FILE_ATTRIBUTE_NORMAL, nullptr));
+    require(static_cast<bool>(last), "The pending file was not created");
+    FILE_DISPOSITION_INFO disposition{TRUE};
+    require(SetFileInformationByHandle(last.value, FileDispositionInfo, &disposition, sizeof(disposition)) != FALSE, "The pending file was not marked for deletion");
+    const Handle again(CreateFileW(pending.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr));
+    const auto refused = again ? ERROR_SUCCESS : GetLastError();
+    if (refused != ERROR_ACCESS_DENIED) {
+        // A file system that removes the name at once, or still opens the file, has no target here that cannot be opened.
+        std::cout << "subst drive: found both ways; a file with a pending deletion answers " << refused << " here, the unopened target was not exercised\n";
+        return;
+    }
+    found = scan(identity, {drive.name + L"\\pending.txt"}, own, 8000);
+    row = rowOf(found, own, handleValue(last.value));
+    if (!found.finished || found.last.targetsUnopened != 1 || !row || !(row->row.match & fileUserMatchPath))
+        fail("A target on a subst drive that cannot be opened was not found by its handle: finished " + std::to_string(found.finished) + ", unopened targets "
+            + std::to_string(found.last.targetsUnopened) + ", missing targets " + std::to_string(found.last.targetsMissing) + ", rows " + std::to_string(found.rows.size()));
+    std::cout << "subst drive " << plain(drive.name) << " found both ways and for a target that cannot be opened\n";
+}
+
 DWORD WINAPI waitForRange(void* file)
 {
     OVERLAPPED range{};
@@ -689,6 +817,8 @@ void run()
         }
         require(DeleteFileW(link.c_str()) != FALSE, "The hard link was not removed");
     } else std::cout << "hard link: this volume has no hard links (" << GetLastError() << "), check skipped\n";
+
+    substDrive(identity, folder.root, file.value);
 
     // A path that does not exist is answered at once, without looking at any process.
     found = scan(identity, {absent.wstring()}, 0, 8000);
@@ -783,11 +913,6 @@ void run()
     require(directory && GetFileType(directory) == FILE_TYPE_DISK, "The own current directory handle was not read");
     Handle current(CreateFileW(L".", FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
     require(static_cast<bool>(current), "The current directory could not be opened");
-    const auto finalName = [](HANDLE handle) {
-        std::array<wchar_t, 32768> name{};
-        const auto length = GetFinalPathNameByHandleW(handle, name.data(), static_cast<DWORD>(name.size()), FILE_NAME_NORMALIZED | VOLUME_NAME_NT);
-        return std::wstring(name.data(), length < name.size() ? length : 0);
-    };
     const auto expected = finalName(current.value);
     require(!expected.empty() && endsWith(finalName(directory), expected) && finalName(directory).size() == expected.size(),
         "The own current directory handle refers to another directory");
