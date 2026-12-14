@@ -1,25 +1,13 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
-Spustit jako správce	Uruchom jako administrator
 Druh události	Typ zdarzenia
 Záznam nelze spustit: {0}	Nie można rozpocząć przechwytywania: {0}
 Čtení událostí selhalo: {0}	Odczyt zdarzeń nie powiódł się: {0}
-přístup odepřen	odmowa dostępu
-chyba	błąd
-nedostupný	niedostępny
 Úklid záznamu nebyl potvrzený: {0}	Uprzątnięcie przechwytywania nie zostało potwierdzone: {0}
-Zastavení a dočtení záznamu nebylo potvrzené	Nie potwierdzono zatrzymania i doczytania przechwytywania
-Zavřít i tak	Zamknij mimo to
-Záznam běží	Przechwytywanie trwa
-Záznam zastavený	Przechwytywanie zatrzymane
 Podrobnosti vybraného procesu	Szczegóły wybranego procesu
 Vlákna, moduly, paměť a popisovače procesu	Wątki, moduły, pamięć i dojścia procesu
 Podrobnosti procesů jiných uživatelů a systému vyžadují práva správce.	Szczegóły procesów innych użytkowników i systemu wymagają uprawnień administratora.
 Podrobnosti nelze otevřít	Nie można otworzyć szczegółów
-Zavřít	Zamknij
-Vlákna	Wątki
 Moduly	Moduły
-Obnovit	Odśwież
-Zrušit	Anuluj
 Ověřit podpis souboru	Zweryfikuj podpis pliku
 Podrobnosti se načítají na vyžádání.	Szczegóły są wczytywane na żądanie.
 Vyberte řádek ze seznamu.	Wybierz wiersz z listy.
@@ -30,8 +18,6 @@ Vlákna nebo moduly vybraného procesu	Wątki lub moduły wybranego procesu
 Stav načítání podrobností	Stan wczytywania szczegółów
 Obnovit podrobnosti stejného procesu	Odśwież szczegóły tego samego procesu
 Zrušit dotaz a ukončit jeho pracovníka	Anuluj zapytanie i zakończ jego proces pomocniczy
-Vlákna procesu	Wątki procesu
-Moduly procesu	Moduły procesu
 Ověřit podpis souboru vybraného modulu na disku	Zweryfikuj podpis pliku wybranego modułu na dysku
 Proces skončil nebo jeho identita už neodpovídá. Zobrazené údaje jsou poslední načtený snímek.	Proces zakończył się lub jego tożsamość już się nie zgadza. Wyświetlane dane to ostatnia wczytana migawka.
 Ověřuji soubor vybraného modulu na disku…	Weryfikowanie pliku wybranego modułu na dysku…
@@ -56,7 +42,6 @@ Cesta: {0}	Ścieżka: {0}
 Nedostupná	Niedostępna
 Podpis souboru na disku: {0}	Podpis pliku na dysku: {0}
 Platný podle místního ověření Windows	Prawidłowy według lokalnej weryfikacji Windows
-Bez podpisu	Bez podpisu
 Nedůvěryhodný nebo neplatný	Niezaufany lub nieprawidłowy
 Nedostupný	Niedostępny
 Zdroj: {0}	Źródło: {0}
@@ -68,13 +53,7 @@ Výsledek Windows: 0x{0}	Wynik Windows: 0x{0}
 Načteno: {0}	Wczytano: {0}
 Podpis souboru zatím není ověřený.	Podpis pliku nie został jeszcze zweryfikowany.
 {0} × 100 ns od 1601-01-01	{0} × 100 ns od 1601-01-01
-První vzorek	Pierwsza próbka
-Chybí oprávnění	Brak uprawnień
-Nepodporováno	Nieobsługiwane
-Zastaralé	Nieaktualne
-Mezera	Przerwa
 Chyba dotazu	Błąd zapytania
-Nedostupné	Niedostępne
 32bitový proces (WOW64)	Proces 32-bitowy (WOW64)
 64bitový proces	Proces 64-bitowy
 Bitovost nezjištěna	Nie ustalono bitowości
@@ -86,7 +65,6 @@ Dotaz překročil datový limit; neúplná data se nezobrazují.	Zapytanie przek
 Pracovník ohlásil chybu dotazu.	Proces pomocniczy zgłosił błąd zapytania.
 Konec oblasti: 0x{0}	Koniec regionu: 0x{0}
 Velikost: {0} B	Rozmiar: {0} B
-Stav: {0}	Stan: {0}
 Typ: {0}	Typ: {0}
 Ochrana: {0}	Ochrona: {0}
 Pro tento stav není určena	Nieokreślona dla tego stanu
@@ -106,10 +84,7 @@ Dotaz zachytí objekt aktuálně duplikovaný pod touto hodnotou. Po uzavření 
 Nepojmenovaný objekt	Obiekt bez nazwy
 Prázdný typ	Pusty typ
 Bez přístupu	Brak dostępu
-Čtení	Odczyt
-Čtení / zápis	Odczyt / zapis
 Kopie při zápisu	Kopiowanie przy zapisie
-Spuštění	Uruchamianie
 Spuštění / čtení	Wykonanie / odczyt
 Spuštění / čtení / zápis	Wykonanie / odczyt / zapis
 Spuštění / kopie při zápisu	Wykonanie / kopiowanie przy zapisie
@@ -125,7 +100,6 @@ Proces už není aktuální. Handle nebyl zavřen.	Proces nie jest już aktualny
 Zavírám handle a čekám na výsledek pracovníka…	Zamykanie dojścia i oczekiwanie na wynik procesu pomocniczego…
 Výsledek není známý. Handle mohl být zavřen.	Wynik jest nieznany. Dojście mogło zostać zamknięte.
 Pracovník požadavek nepřijal. Handle nebyl zavřen.	Proces pomocniczy nie przyjął żądania. Dojście nie zostało zamknięte.
-Čekání bylo zrušeno.	Oczekiwanie anulowano.
 Výsledek zavření handle	Wynik zamknięcia dojścia
 Rozumím, že proces může spadnout nebo přijít o data.	Rozumiem, że proces może ulec awarii lub utracić dane.
 Zavřít handle v cizím procesu	Zamknij dojście w innym procesie
@@ -144,7 +118,6 @@ nepojmenovaný	bez nazwy
 Otisk: {0}	Odcisk: {0}
 Vyberte službu	Wybierz usługę
 Hostitelský proces	Proces hosta
-Přehled	Przegląd
 Závislosti	Zależności
 Stav služby	Stan usługi
 Hostitel podle správce služeb	Host według Menedżera sterowania usługami
@@ -152,7 +125,6 @@ Spouštění	Typ uruchomienia
 Účet	Konto
 Další služby se stejným hlášeným PID	Inne usługi z tym samym zgłoszonym PID
 Skupina	Grupa
-Příkaz	Polecenie
 Výběr v seznamu otevře konfiguraci a závislosti služby.	Wybór na liście otwiera konfigurację i zależności usługi.
 Detail se načte po obnovení sběru.	Wznów zbieranie, aby wczytać szczegóły.
 Načítám detail…	Wczytywanie szczegółów…
@@ -189,13 +161,10 @@ Neplatný nebo duplicitní handle.	Nieprawidłowe lub zduplikowane dojście.
 Pozorování patří jinému handle.	Obserwacja dotyczy innego dojścia.
 Neplatný stav názvu, typu nebo otisku objektu.	Nieprawidłowy stan nazwy, typu lub odcisku obiektu.
 Neplatná nebo duplicitní identita vlastníka.	Nieprawidłowa lub zduplikowana tożsamość właściciela.
-Výsledek obsahuje data mimo rámec.	Wynik zawiera dane spoza ramki.
-(název nedostupný)	(nazwa niedostępna)
 ochrana 0x{0}	ochrona 0x{0}
 Vlákno	Wątek
 Priorita	Priorytet
 Čas CPU	Czas CPU
-Spuštěno	Uruchomiono
 Modul	Moduł
 Velikost	Rozmiar
 Adresa	Adres
@@ -226,9 +195,6 @@ Jde o načtené výchozí přiřazení. Výslovné volby vláken a pevné spřa�
 okno	okno
 okna	okna
 oken	okien
-proces	proces
-procesy	procesy
-procesů	procesów
 CPU je součet z {0} / {1} procesů.	CPU to suma z {0} / {1} procesów.
 Aktuální CPU této skupiny není dostupné.	Bieżące CPU tej grupy jest niedostępne.
 Paměť je součet pracovních sad.	Pamięć to suma zestawów roboczych.
@@ -238,10 +204,6 @@ Vyžaduje oprávnění správce	Wymagane uprawnienia administratora
 NKS Task Manager se zavře a spustí znovu jako správce ve stejném pohledu. Windows zobrazí výzvu UAC.	NKS Task Manager zamknie się i uruchomi ponownie jako administrator w tym samym widoku. System Windows wyświetli monit UAC.
 Spuštění jako správce selhalo	Uruchomienie jako administrator nie powiodło się
 Spustit znovu jako správce	Uruchom ponownie jako administrator
-Stav	Stan
-Paměť	Pamięć
-Disk	Dysk
-Síť	Sieć
 Řadit podle: {0}	Sortuj według: {0}
 Verze podepsaného pracovníka neodpovídá běžícímu klientovi. Dostupný je pouze přehled a výslovná obnova původní verze.	Wersja podpisanego procesu pomocniczego nie odpowiada działającemu klientowi. Dostępny jest tylko przegląd i jawne przywrócenie pierwotnej wersji.
 Připravený pracovník neodpovídá schválenému plánu.	Przygotowany proces pomocniczy nie odpowiada zatwierdzonemu planowi.

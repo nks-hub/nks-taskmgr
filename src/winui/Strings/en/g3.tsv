@@ -1,18 +1,12 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
 Kopírovat	Copy
 Zkopírovat celou sestavu jako text do schránky	Copy the whole system summary to the clipboard as text
-Procesor	Processor
-Paměť	Memory
 Základní deska a BIOS	Motherboard and BIOS
 Záložní zdroj UPS	UPS backup power
 Oprávnění a dostupnost měření	Permissions and measurement availability
 Zkopírováno	Copied
-Instalováno	Installed
 Model	Model
-Logické procesory	Logical processors
-Dostupnost	Availability
 Windows nehlásí	Not reported by Windows
-Načítání…	Loading…
 Údaje zatím nejsou dostupné	Data is not available yet
 Údaje RAM	RAM data
 Firmware nedostupný	Firmware unavailable
@@ -35,10 +29,7 @@ Datum BIOS	BIOS date
 Výrobce systému	System manufacturer
 Model systému	System model
 Režim firmwaru	Firmware mode
-Neznámý	Unknown
 Nehlášeno	Not reported
-Nepodporováno	Not supported
-Povoleno	Enabled
 Povoleno (Hyper-V)	Enabled (Hyper-V)
 Zakázáno ve firmwaru	Disabled in firmware
 Virtuální počítač	Virtual machine
@@ -51,16 +42,12 @@ Výrobce	Manufacturer
 Napájení	Power source
 Elektrická síť	AC power
 Baterie	Battery
-Neznámé	Unknown
 Stav baterie	Battery status
-Kritická	Critical
 Nabíjí se	Charging
 Bez nabíjení	Not charging
 Nabití	Charge
 Napětí baterie	Battery voltage
 Tok energie baterie	Battery power flow
-Stav	Status
-Měření nedostupné	Measurement unavailable
 Odhad výdrže	Estimated runtime
 Zařízení nelze přečíst	The device cannot be read
 Windows nehlásí podporovanou UPS	Windows reports no supported UPS
@@ -74,7 +61,6 @@ Rozhraní	Interface
 Kapacita disku	Disk capacity
 Bez kritického upozornění	No critical warning
 Chyby média	Media errors
-Chybí oprávnění	Access denied
 Disk předpovídá selhání	The disk predicts a failure
 Nepodporováno ovladačem	Not supported by the driver
 Nekorektní vypnutí	Unsafe shutdowns
@@ -91,32 +77,21 @@ Počet zapnutí	Power cycles
 Zapsáno celkem	Total written
 Zdroj stavu	Status source
 Přehled	Overview
-Otevřít umístění	Open file location
 Spustit jako správce	Run as administrator
 Tento proces patří jinému uživateli nebo systému. Bez práv správce ho Windows nedovolí číst.	This process belongs to another user or the system. Windows does not allow reading it without administrator rights.
 Spustit NKS znovu jako správce	Restart NKS as administrator
 NKS se spustí znovu jako správce po potvrzení výzvy UAC.	NKS restarts as administrator after you confirm the UAC prompt.
 Přehled procesu	Process overview
-Pracovní sada	Working set
-Disk	Disk
-Vlákna	Threads
-Popisovače	Handles
 verze {0}	version {0}
 Popis souboru není dostupný.	File description is not available.
 Nedostupné	Unavailable
-Soubor	File
-Nedostupné bez práv správce	Unavailable without administrator rights
 Příkazový řádek	Command line
-Uživatel	User
 Nadřazený proces	Parent process
 Spuštěno	Started
 Podpis	Signature
 Ověřuji…	Verifying…
 Platný · {0}	Valid · {0}
 vydavatel neuveden	publisher not specified
-Bez podpisu	Unsigned
-Neplatný podpis	Invalid signature
-Nezjištěno	Not determined
 Soubor není dostupný	File is not available
 {0} · běží {1}	{0} · running for {1}
 typ {0}	type {0}
@@ -126,22 +101,17 @@ Akce služeb nebo ukončování jejího pracovníka ještě probíhá.	A service
 Vyberte živou službu s dostupnou konfigurací. Windows ověří oprávnění bez automatického zvýšení práv.	Select a live service with an available configuration. Windows checks permissions without elevating automatically.
 Výběr, stav nebo konfigurace služby se před schválením změnily. Vyberte znovu aktuální službu.	The service selection, state or configuration changed before approval. Select the current service again.
 Načítám plán správce služeb Windows…	Loading the Windows Service Control Manager plan…
-Zrušit	Cancel
 Plán už neodpovídá výběru, stavu nebo konfiguraci služby. Po obnovení seznamu jej vytvořte znovu.	The plan no longer matches the service selection, state or configuration. Create it again after the list refreshes.
 Provádím schválený plán. Zrušení čekání nevrátí již přijaté požadavky správce služeb Windows.	Running the approved plan. Canceling the wait does not undo requests the Windows Service Control Manager has already accepted.
 Čeká na výsledek…	Waiting for the result…
-Zrušit čekání	Stop waiting
 Výsledek není potvrzený. Správce služeb mohl část požadavků přijmout.	The result is not confirmed. The Service Control Manager may have accepted some of the requests.
 Změna nebyla odeslána.	The change was not sent.
-Zavřít	Close
 Plán zahrnuje {0}. Zkontrolujte všechny položky. Potvrzení má limit 60 sekund.	The plan includes {0}. Check all items. Confirmation is limited to 60 seconds.
 Správce služeb Windows může při spuštění nebo restartu automaticky spustit služby, na kterých tato služba závisí.	When starting or restarting, the Windows Service Control Manager may automatically start dependencies listed in the service configuration.
 Stav: {0} → {1}	State: {0} → {1}
  · zastavení #{0}	 · stop #{0}
  · spuštění #{0}	 · start #{0}
-Účet: {0}	Account: {0}
 neuveden	not specified
-Příkaz: {0}	Command: {0}
 Služby potřebné ke spuštění: {0}	Configured dependencies: {0}
 žádné	none
 Současně se zastaví tyto závislé služby: {0}	These dependent services will also stop: {0}
@@ -160,7 +130,6 @@ Služba už měla požadovaný stav.	The service was already in the requested st
 Požadovaný stav byl potvrzen.	The requested state was confirmed.
 Konfigurace nebo stav se změnily.	The configuration or state changed.
 Vypršel čas čekání; výsledek není potvrzený.	The wait timed out; the result is not confirmed.
-Operace byla zrušena.	The operation was canceled.
 Operace skončila chybou.	The operation failed.
 Poslední pozorovaný stav: {0} · checkpoint {1} · doporučené čekání {2} ms.	Last observed state: {0} · checkpoint {1} · suggested wait {2} ms.
 Stav není dostupný.	State is not available.
@@ -168,7 +137,6 @@ Zastavení bylo potvrzeno při pozorování.	The stop was confirmed by observati
 Spuštění bylo potvrzeno při pozorování.	The start was confirmed by observation.
 Pozorování	Observation
 Zastavení	Stop
-Spuštění	Startup
 Ukončení služby	Service exit
 Vlastní návratový kód služby {0} (0x{1}).	Service-specific exit code {0} (0x{1}).
 Správce služeb mohl část požadavků přijmout.	The Service Control Manager may have accepted some of the requests.
@@ -190,7 +158,6 @@ Odstranit uvedené soubory	Remove listed files
 Odstraňuji potvrzené položky…	Removing confirmed items…
 Přehled balíčků se po úklidu změnil.	The package overview changed after the cleanup.
 Před další operací načtěte aktuální přehled.	Load the current overview before the next operation.
-Úklid nemá potvrzený výsledek.	The cleanup has no confirmed result.
 Úklid nebyl dokončený.	Cleanup did not finish.
 Úklid dokončen.	Cleanup finished.
 Úklid skončil s omezením.	Cleanup finished with limitations.
@@ -278,10 +245,8 @@ Přehled se nepodařilo znovu načíst: {0}	The overview could not be reloaded: 
 Čekání bylo zrušeno. Výsledek není potvrzený; obnovte přehled.	Waiting was canceled. The result is not confirmed; refresh the overview.
 GPU engine {0}	GPU engine {0}
 Engine není dostupný	Engine is not available
-Zastaralé	Stale
 Engine	Engine
 Využití GPU {0}: {1}	GPU utilization {0}: {1}
-nedostupné	unavailable
 Vyhrazená paměť GPU	Dedicated GPU memory
 Sdílená paměť GPU	Shared GPU memory
 Šířka sloupce {0}	Column width {0}
@@ -303,15 +268,11 @@ Sdílené stránky RAM se mohou započítat opakovaně.	Shared RAM pages may be 
 Odeslané a přijaté bajty TCP/UDP jen během vlastního záznamu ETW v okně Události procesů, který vyžaduje práva správce; jinak nedostupné. Hodnota je za uzavřenou sekundu asi před 5 s; ≥ znamená, že část provozu nešlo přiřadit.	Sent and received TCP/UDP bytes, only during the app's own ETW capture in the Process events window, which requires an administrator; otherwise unavailable. The value covers a closed second about 5 s ago; ≥ means some traffic could not be attributed.
 Řazeno podle skrytého sloupce {0} sestupně	Sorted by hidden column {0}, descending
 Řazeno podle skrytého sloupce {0} vzestupně	Sorted by hidden column {0}, ascending
- · ukončeno	 · ended
- · zastaralé	 · stale
 Rozbalit {0}	Expand {0}
 Sbalit {0}	Collapse {0}
 Auto přenos	Auto transfer
 Čtení a zápis	Read and write
 Automatické měřítko podle čtení i zápisu. Vypnutí podrží aktuální rozsah osy.	Automatic scale based on reads and writes. Turning it off keeps the current axis range.
-Čtení	Read
-Zápis	Write
 Další údaje a SMART	More data and SMART
 Pracovní sada včetně sdílených stránek	Working set including shared pages
 Procesy podle CPU	Processes by CPU
@@ -345,7 +306,6 @@ neplatný požadavek	invalid request
 překročený limit	limit exceeded
 zrušeno	canceled
 částečný výsledek	partial result
-chyba	error
 Vyberte jednu službu.	Select one service.
 Neplatný název služby.	Invalid service name.
 Schválený seznam závislých služeb neodpovídá plánu.	The approved list of dependent services does not match the plan.

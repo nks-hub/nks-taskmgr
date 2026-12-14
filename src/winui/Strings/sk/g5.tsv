@@ -3,24 +3,15 @@ Výkon	Výkon
 Načítám živá data…	Načítavam živé dáta…
 Hledat název nebo PID	Hľadať názov alebo PID
 Pozastavit	Pozastaviť
-Procesy	Procesy
 Služby	Služby
 Sestava	Zostava
-Aplikace	Aplikácie
 PROCESOR	PROCESOR
-Procesor	Procesor
-Načítám…	Načítavam…
-Automatické měřítko	Automatická mierka
-Pokračovat	Pokračovať
 Hledat (Ctrl+F)	Hľadať (Ctrl+F)
 Jednotlivé prostředky systému	Jednotlivé prostriedky systému
 Živé procesy	Živé procesy
 Hledat název procesu nebo PID	Hľadať názov procesu alebo PID
 Po spuštění	Spúšťanie
-Uživatelé	Používatelia
-Spuštění	Spustenie
 Všechny procesy	Všetky procesy
-Aktivní	Aktívne
 Strom	Strom
 Vlastní hodnoty	Vlastné hodnoty
 Proces s potomky	Proces s potomkami
@@ -34,7 +25,6 @@ Podrobnosti	Podrobnosti
 Hledat objekty	Hľadať objekty
 Události	Udalosti
 {0} · {1} procesů · stáří {2}	{0} · {1} procesov · vek {2}
-Pozastaveno	Pozastavené
 Živá data	Živé dáta
 {0} proces	{0} proces
 {0} procesy	{0} procesy
@@ -46,7 +36,6 @@ Zrušit načítání	Zrušiť načítavanie
 Soubor není vybraný	Súbor nie je vybraný
 Vyberte původní a následující snímek.	Vyberte pôvodnú a nasledujúcu snímku.
 Vyberte proces ze seznamu.	Vyberte proces zo zoznamu.
-Vše	Všetko
 Detail vybraného procesu · pouze pro čtení	Detail vybraného procesu · iba na čítanie
 Porovnání historických snímků	Porovnanie historických snímok
 Vybrat původní snímek JSON	Vybrať pôvodnú snímku JSON
@@ -88,25 +77,12 @@ Snímky pocházejí z různých spuštění systému.	Snímky pochádzajú z rô
 Životnost procesu není spolehlivě ověřená.	Životnosť procesu nie je spoľahlivo overená.
 Druh identity procesu se mezi snímky liší.	Druh identity procesu sa medzi snímkami líši.
 Snímek procesů není úplný nebo aktuální.	Snímka procesov nie je úplná alebo aktuálna.
-Pracovní sada	Pracovná množina
-Soukromá paměť	Súkromná pamäť
-Čtení I/O	Čítanie I/O
-Zápis I/O	Zápis I/O
-Vlákna	Vlákna
-Popisovače	Popisovače
 % počítače	% počítača
 Platné	Platné
-První vzorek	Prvá vzorka
-Nedostupné	Nedostupné
-Chybí oprávnění	Chýba oprávnenie
-Nepodporováno	Nepodporované
-Zastaralé	Zastarané
-Chyba	Chyba
 Mezera v měření	Medzera v meraní
 Pole není ve snímku.	Pole nie je v snímke.
 p. b.	p. b.
 Nelze určit.	Nedá sa určiť.
-Akce	Akcie
 Akce s vybranými živými procesy	Akcie s vybranými živými procesmi
 Se zvýšenými právy správce	So zvýšenými právami správcu
 {0} jako správce…	{0} ako správca…
@@ -138,13 +114,10 @@ Toto nastavení vyžaduje jedinou ověřenou skupinu procesorů a dostupné mask
 Skupina {0} · současná maska 0x{1} · dostupná 0x{2}	Skupina {0} · súčasná maska 0x{1} · dostupná 0x{2}
 Vyberte alespoň jeden procesor. CPU sets se tímto ovládáním nenastavují.	Vyberte aspoň jeden procesor. CPU sets sa týmto ovládaním nenastavujú.
 Provést	Vykonať
-Zrušit	Zrušiť
 Čekám na výsledek pracovníka. Zrušení čekání nevrátí již provedenou akci.	Čakám na výsledok pracovníka. Zrušenie čakania nevráti už vykonanú akciu.
 Výslovně žádáte zvýšení práv. Následuje UAC (nejvýše 90 s) a vlastní potvrzení správce (60 s); samotná akce má limit 5 s. Nepotvrzený požadavek se automaticky neopakuje.	Výslovne žiadate zvýšenie práv. Nasleduje UAC (najviac 90 s) a vlastné potvrdenie správcu (60 s); samotná akcia má limit 5 s. Nepotvrdená požiadavka sa automaticky neopakuje.
-Zrušit čekání	Zrušiť čakanie
 Čekání bylo zrušeno nebo se změnil vybraný proces.	Čakanie bolo zrušené alebo sa zmenil vybraný proces.
 Výsledek není známý. Akce se mohla provést. {0}	Výsledok nie je známy. Akcia sa mohla vykonať. {0}
-Zavřít	Zavrieť
 Výsledky procesové akce jsou v dialogu.	Výsledky akcie procesu sú v dialógu.
 nízká	nízka
 podprůměrná	nižšia ako normálna
@@ -158,7 +131,6 @@ Pozastavit proces	Pozastaviť proces
 Obnovit běh procesu	Obnoviť beh procesu
 Změnit prioritu	Zmeniť prioritu
 Spřažení procesorů	Afinita procesorov
-Výchozí CPU sets	Predvolené CPU sets
 Zavřít handle v procesu	Zavrieť popisovač v procese
 Správce úloh Windows	Správca úloh Windows
 Nastavení procesu	Nastavenie procesu
@@ -171,7 +143,6 @@ Nastaví prioritu plánování času CPU u vybraných procesů. Priorita V reál
 Omezí proces na vybrané logické procesory v jediné skupině.	Obmedzí proces na vybrané logické procesory v jedinej skupine.
 Nastaví výchozí výběr logických procesorů i napříč skupinami. Výslovné volby jednotlivých vláken a pevné spřažení mají přednost. Potvrzení nastavení neříká, na kterém procesoru vlákno skutečně běží.	Nastaví predvolený výber logických procesorov aj naprieč skupinami. Výslovné voľby jednotlivých vlákien a pevná afinita majú prednosť. Potvrdenie nastavenia nie je dôkaz, na ktorom procesore sa vlákno skutočne spustilo.
 Odpověď {0} · {1}	Odpoveď {0} · {1}
-Výsledek není známý. Akce se mohla provést.	Výsledok nie je známy. Akcia sa mohla vykonať.
 Pracovník požadavek nepřijal; akce nebyla provedena.	Pracovník požiadavku neprijal; akcia nebola vykonaná.
 Aktuální stav: {0}	Aktuálny stav: {0}
 Nastavení bylo načteno.	Nastavenie bolo načítané.
@@ -246,7 +217,6 @@ Identitu spuštění Windows zatím nelze ověřit. Počkejte na sběr dat a zku
 Načítám vlastníky otevřených objektů…	Načítavam vlastníkov otvorených objektov…
 Limity: 2 minuty, 25 000 dotazů, 4 096 objektů na vlastníka, 5 000 výsledků a 8 MiB textu. Nedostupné položky se přeskočí.	Limity: 2 minúty, 25 000 dopytov, 4 096 objektov na vlastníka, 5 000 výsledkov a 8 MiB textu. Nedostupné položky sa preskočia.
 Hledání bylo zrušené; výsledky jsou neúplná historická pozorování.	Hľadanie bolo zrušené; výsledky sú neúplné historické pozorovania.
-Hledání nelze dokončit: {0}	Hľadanie nemožno dokončiť: {0}
 Vlastníci: {0}/{1} · prohledaní {2} · s nedostupnými údaji {3} · změnění/ukončení {4} · omezení {5} · zbývá {6}	Vlastníci: {0}/{1} · prehľadaní {2} · s nedostupnými údajmi {3} · zmenení/ukončení {4} · obmedzení {5} · zostáva {6}
 Dotazy na objekty: {0} · přeskočené položky: {1} · shody: {2}	Dopyty na objekty: {0} · preskočené položky: {1} · zhody: {2}
 Částečné výsledky: další objekty či vlastníci mohou chybět.	Čiastočné výsledky: ďalšie objekty či vlastníci môžu chýbať.
@@ -266,14 +236,9 @@ Zobrazení DOS/UNC: {0}	Zobrazenie DOS/UNC: {0}
 Přístup ze seznamu: 0x{0} · atributy 0x{1}	Prístup zo zoznamu: 0x{0} · atribúty 0x{1}
 Přijato: {0}	Prijaté: {0}
 Boot: {0}	Spustenie systému: {0}
-Generace: {0} · {1}	Generácia: {0} · {1}
 Název a typ patří pozorovanému duplikátu. Číselná hodnota handle mohla být od výpisu znovu použita. Objekty nelze zavírat ani měnit.	Názov a typ patria pozorovanému duplikátu. Číselná hodnota popisovača mohla byť od výpisu znova použitá. Objekty nemožno zatvárať ani meniť.
 kontext měření nedostupný	kontext merania nedostupný
-měřicí okno {0}	okno merania {0}
-okamžitý odečet	okamžitá hodnota
 měřicí okno zatím nedostupné	okno merania zatiaľ nedostupné
-měřicí okno zdroj neuvádí	okno merania zdroj neuvádza
-Zastaralá data	Zastarané údaje
 Platný vzorek	Platná vzorka
 Stav: {0}\nZdroj: {1}	Stav: {0}\nZdroj: {1}
 Kontext měření není dostupný.	Kontext merania nie je dostupný.
@@ -305,11 +270,9 @@ poměr rozdílů čítačů	pomer rozdielov počítadiel
 určuje poskytovatel	určuje poskytovateľ
 Uložit snímek	Uložiť snímku
 Náhled exportu JSON	Náhľad exportu JSON
-{0} zařízení	{0} zariadení
 zařízení nedostupná	zariadenia nedostupné
 zařízení čekají na vzorek	zariadenia čakajú na vzorku
 {0} procesů · {1} · {2:g}	{0} procesov · {1} · {2:g}
-Paměť	Pamäť
 Procesové I/O	Procesové I/O
 Zařízení	Zariadenia
 Zahrnout názvy procesů a zařízení	Zahrnúť názvy procesov a zariadení
@@ -330,14 +293,10 @@ Ostatní	Ostatné
 Pouze služby se společným hlášeným PID	Iba služby so spoločným hláseným PID
 Služby se stejným nenulovým PID hlášeným správcem služeb. Kombinuje se s filtrem stavu a hledáním.	Služby s rovnakým nenulovým PID hláseným správcom služieb. Kombinuje sa s filtrom stavu a hľadaním.
 Služba	Služba
-Stav	Stav
-Spouštění	Typ spustenia
-Účet	Konto
 Systémové služby	Systémové služby
 Společný PID ({0})	Spoločný PID ({0})
 Žádná služba neodpovídá filtru.	Žiadna služba nezodpovedá filtru.
 {0} · {1} služeb · stáří {2}	{0} · {1} služieb · vek {2}
-Klient aktualizací nemá ověřenou životnost.	Klient aktualizácií nemá overenú životnosť.
 Podepsaný pracovník tento ruční úklid neposkytuje. Úklid nebyl potvrzen.	Podpísaný pracovník toto ručné upratovanie neposkytuje. Upratovanie nebolo potvrdené.
 Součty úklidu překračují číselný rozsah.	Súčty upratovania prekračujú číselný rozsah.
 Výsledek mazání nebyl doručen; neopakujte požadavek naslepo.	Výsledok mazania nebol doručený; neopakujte požiadavku naslepo.
@@ -366,8 +325,6 @@ Instalátor ohlásil chybu	Inštalátor ohlásil chybu
 Ověření instalace selhalo	Overenie inštalácie zlyhalo
 Probíhá jiná aktualizace	Prebieha iná aktualizácia
 Výsledek není známý	Výsledok nie je známy
-Využití	Využitie
-Odesílání	Odosielanie
 {0}. Šipky procházejí historii, Enter připne čas. Shift a kliknutí nebo Shift a Enter vyberou dva konce úseku. Escape výběr zruší.	{0}. Šípky prechádzajú históriu, Enter pripne čas. Shift a kliknutie alebo Shift a Enter vyberú dva konce intervalu. Escape výber zruší.
 nyní	teraz
 Soukromé úložiště obnovy nemá ověřeného vlastníka nebo ochranu přístupu.	Súkromné úložisko obnovy nemá overeného vlastníka alebo ochranu prístupu.
@@ -395,13 +352,10 @@ Vlastník záznamu se změnil. Záznam zůstane zachovaný.	Vlastník záznamu s
 Záznam obnovy je poškozený. Zůstane zachovaný.	Záznam obnovy je poškodený. Zostane zachovaný.
 Záznam je neúplný.	Záznam je neúplný.
 Záznam obnovy se změnil. Zůstane zachovaný.	Záznam obnovy sa zmenil. Zostane zachovaný.
-Proces	Proces
 (prázdný typ)	(prázdny typ)
-Typ: {0}	Typ: {0}
 Název: {0}	Názov: {0}
 Bez názvu	Bez názvu
 Dostupné	Dostupné
-Mezera	Medzera
 Podepsaný prostředek verze PE je poškozený.	Podpísaný prostriedok verzie PE je poškodený.
 Jazykové varianty podepsané role si odporují.	Jazykové varianty podpísanej roly si odporujú.
 Podepsaná role nebo verze souboru neodpovídá aplikaci.	Podpísaná rola alebo verzia súboru nezodpovedá aplikácii.
@@ -410,13 +364,10 @@ Podepsaný soubor nemá jednoznačné platné prostředky verze PE.	Podpísaný 
 Předchozí dump nebo jeho úklid ještě probíhá.	Predchádzajúci výpis alebo jeho upratovanie ešte prebieha.
 Dump uložen	Výpis uložený
 Dump neuložen: {0}	Výpis neuložený: {0}
-přístup odepřen	prístup odmietnutý
-nepodporováno	nepodporované
 proces skončil nebo se změnil	proces skončil alebo sa zmenil
 cíl nedostupný	cieľ nedostupný
 překročen limit velikosti	prekročený limit veľkosti
 zrušeno nebo překročen čas	zrušené alebo prekročený čas
-neplatný požadavek	neplatná požiadavka
 výsledek nepotvrzen	výsledok nepotvrdený
 Dump překročil limit 60 sekund. Výsledek není potvrzený; pracovník se ukončuje a vlastní dočasný soubor se uklízí.	Výpis prekročil limit 60 sekúnd. Výsledok nie je potvrdený; pracovník sa ukončuje a vlastný dočasný súbor sa upratuje.
 Nadřazený adresář nelze ověřit. Soubor i záznam zůstanou zachované.	Nadradený priečinok nemožno overiť. Súbor aj záznam zostanú zachované.

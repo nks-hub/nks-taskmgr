@@ -1,18 +1,12 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
 Kopírovat	Kopírovať
 Zkopírovat celou sestavu jako text do schránky	Skopírovať celú zostavu ako text do schránky
-Procesor	Procesor
-Paměť	Pamäť
 Základní deska a BIOS	Základná doska a BIOS
 Záložní zdroj UPS	Záložný zdroj UPS
 Oprávnění a dostupnost měření	Oprávnenia a dostupnosť meraní
 Zkopírováno	Skopírované
-Instalováno	Nainštalované
 Model	Model
-Logické procesory	Logické procesory
-Dostupnost	Dostupnosť
 Windows nehlásí	Windows nehlási
-Načítání…	Načítava sa…
 Údaje zatím nejsou dostupné	Údaje zatiaľ nie sú dostupné
 Údaje RAM	Údaje RAM
 Firmware nedostupný	Firmvér nedostupný
@@ -35,10 +29,7 @@ Datum BIOS	Dátum BIOS
 Výrobce systému	Výrobca systému
 Model systému	Model systému
 Režim firmwaru	Režim firmvéru
-Neznámý	Neznámy
 Nehlášeno	Nehlásené
-Nepodporováno	Nepodporované
-Povoleno	Povolené
 Povoleno (Hyper-V)	Povolené (Hyper-V)
 Zakázáno ve firmwaru	Zakázané vo firmvéri
 Virtuální počítač	Virtuálny počítač
@@ -51,16 +42,12 @@ Výrobce	Výrobca
 Napájení	Napájanie
 Elektrická síť	Elektrická sieť
 Baterie	Batéria
-Neznámé	Neznáme
 Stav baterie	Stav batérie
-Kritická	Kritická
 Nabíjí se	Nabíja sa
 Bez nabíjení	Nenabíja sa
 Nabití	Nabitie
 Napětí baterie	Napätie batérie
 Tok energie baterie	Tok energie batérie
-Stav	Stav
-Měření nedostupné	Meranie nedostupné
 Odhad výdrže	Odhad výdrže
 Zařízení nelze přečíst	Zariadenie nemožno prečítať
 Windows nehlásí podporovanou UPS	Windows nehlási podporovanú UPS
@@ -74,7 +61,6 @@ Rozhraní	Rozhranie
 Kapacita disku	Kapacita disku
 Bez kritického upozornění	Bez kritického upozornenia
 Chyby média	Chyby média
-Chybí oprávnění	Chýba oprávnenie
 Disk předpovídá selhání	Disk predpovedá zlyhanie
 Nepodporováno ovladačem	Nepodporované ovládačom
 Nekorektní vypnutí	Nečisté vypnutia
@@ -91,32 +77,21 @@ Počet zapnutí	Zapnutia
 Zapsáno celkem	Zapísané spolu
 Zdroj stavu	Zdroj stavu
 Přehled	Prehľad
-Otevřít umístění	Otvoriť umiestnenie
 Spustit jako správce	Spustiť ako správca
 Tento proces patří jinému uživateli nebo systému. Bez práv správce ho Windows nedovolí číst.	Tento proces patrí inému používateľovi alebo systému. Bez práv správcu ho Windows nedovolí čítať.
 Spustit NKS znovu jako správce	Spustiť NKS znova ako správca
 NKS se spustí znovu jako správce po potvrzení výzvy UAC.	NKS sa po potvrdení výzvy UAC spustí znova ako správca.
 Přehled procesu	Prehľad procesu
-Pracovní sada	Pracovná množina
-Disk	Disk
-Vlákna	Vlákna
-Popisovače	Popisovače
 verze {0}	verzia {0}
 Popis souboru není dostupný.	Popis súboru nie je dostupný.
 Nedostupné	Nedostupné
-Soubor	Súbor
-Nedostupné bez práv správce	Nedostupné bez práv správcu
 Příkazový řádek	Príkazový riadok
-Uživatel	Používateľ
 Nadřazený proces	Nadradený proces
 Spuštěno	Spustené
 Podpis	Podpis
 Ověřuji…	Overujem…
 Platný · {0}	Platný · {0}
 vydavatel neuveden	vydavateľ neuvedený
-Bez podpisu	Bez podpisu
-Neplatný podpis	Neplatný podpis
-Nezjištěno	Nezistené
 Soubor není dostupný	Súbor nie je dostupný
 {0} · běží {1}	{0} · beží {1}
 typ {0}	typ {0}
@@ -126,22 +101,17 @@ Akce služeb nebo ukončování jejího pracovníka ještě probíhá.	Akcia slu
 Vyberte živou službu s dostupnou konfigurací. Windows ověří oprávnění bez automatického zvýšení práv.	Vyberte živú službu s dostupnou konfiguráciou. Windows overí oprávnenia bez automatického zvýšenia práv.
 Výběr, stav nebo konfigurace služby se před schválením změnily. Vyberte znovu aktuální službu.	Výber, stav alebo konfigurácia služby sa pred schválením zmenili. Vyberte znova aktuálnu službu.
 Načítám plán správce služeb Windows…	Načítavam plán správcu služieb Windows…
-Zrušit	Zrušiť
 Plán už neodpovídá výběru, stavu nebo konfiguraci služby. Po obnovení seznamu jej vytvořte znovu.	Plán už nezodpovedá výberu, stavu alebo konfigurácii služby. Po obnovení zoznamu ho vytvorte znova.
 Provádím schválený plán. Zrušení čekání nevrátí již přijaté požadavky správce služeb Windows.	Vykonávam schválený plán. Zrušenie čakania nevráti požiadavky, ktoré správca služieb Windows už prijal.
 Čeká na výsledek…	Čaká na výsledok…
-Zrušit čekání	Zrušiť čakanie
 Výsledek není potvrzený. Správce služeb mohl část požadavků přijmout.	Výsledok nie je potvrdený. Správca služieb mohol časť požiadaviek prijať.
 Změna nebyla odeslána.	Zmena nebola odoslaná.
-Zavřít	Zavrieť
 Plán zahrnuje {0}. Zkontrolujte všechny položky. Potvrzení má limit 60 sekund.	Plán zahŕňa {0}. Skontrolujte všetky položky. Potvrdenie má limit 60 sekúnd.
 Správce služeb Windows může při spuštění nebo restartu automaticky spustit služby, na kterých tato služba závisí.	Správca služieb Windows môže pri spustení alebo reštarte automaticky spustiť predpoklady uvedené v konfigurácii služby.
 Stav: {0} → {1}	Stav: {0} → {1}
  · zastavení #{0}	 · zastavenie #{0}
  · spuštění #{0}	 · spustenie #{0}
-Účet: {0}	Konto: {0}
 neuveden	neuvedený
-Příkaz: {0}	Príkaz: {0}
 Služby potřebné ke spuštění: {0}	Konfigurované predpoklady: {0}
 žádné	žiadne
 Současně se zastaví tyto závislé služby: {0}	Súčasne sa zastavia tieto závislé služby: {0}
@@ -160,7 +130,6 @@ Služba už měla požadovaný stav.	Služba už mala požadovaný stav.
 Požadovaný stav byl potvrzen.	Požadovaný stav bol potvrdený.
 Konfigurace nebo stav se změnily.	Konfigurácia alebo stav sa zmenili.
 Vypršel čas čekání; výsledek není potvrzený.	Vypršal čas čakania; výsledok nie je potvrdený.
-Operace byla zrušena.	Operácia bola zrušená.
 Operace skončila chybou.	Operácia skončila chybou.
 Poslední pozorovaný stav: {0} · checkpoint {1} · doporučené čekání {2} ms.	Posledný pozorovaný stav: {0} · checkpoint {1} · odporúčané čakanie {2} ms.
 Stav není dostupný.	Stav nie je dostupný.
@@ -168,7 +137,6 @@ Zastavení bylo potvrzeno při pozorování.	Zastavenie bolo potvrdené pri pozo
 Spuštění bylo potvrzeno při pozorování.	Spustenie bolo potvrdené pri pozorovaní.
 Pozorování	Pozorovanie
 Zastavení	Zastavenie
-Spuštění	Spustenie
 Ukončení služby	Ukončenie služby
 Vlastní návratový kód služby {0} (0x{1}).	Vlastný návratový kód služby {0} (0x{1}).
 Správce služeb mohl část požadavků přijmout.	Správca služieb mohol časť požiadaviek prijať.
@@ -190,7 +158,6 @@ Odstranit uvedené soubory	Odstrániť uvedené súbory
 Odstraňuji potvrzené položky…	Odstraňujem potvrdené položky…
 Přehled balíčků se po úklidu změnil.	Prehľad balíkov sa po upratovaní zmenil.
 Před další operací načtěte aktuální přehled.	Pred ďalšou operáciou načítajte aktuálny prehľad.
-Úklid nemá potvrzený výsledek.	Upratovanie nemá potvrdený výsledok.
 Úklid nebyl dokončený.	Upratovanie nebolo dokončené.
 Úklid dokončen.	Upratovanie dokončené.
 Úklid skončil s omezením.	Upratovanie skončilo s obmedzením.
@@ -278,10 +245,8 @@ Přehled se nepodařilo znovu načíst: {0}	Prehľad sa nepodarilo znova načít
 Čekání bylo zrušeno. Výsledek není potvrzený; obnovte přehled.	Čakanie bolo zrušené. Výsledok nie je potvrdený; obnovte prehľad.
 GPU engine {0}	GPU engine {0}
 Engine není dostupný	Engine nie je dostupný
-Zastaralé	Zastarané
 Engine	Engine
 Využití GPU {0}: {1}	Využitie GPU {0}: {1}
-nedostupné	nedostupné
 Vyhrazená paměť GPU	Vyhradená pamäť GPU
 Sdílená paměť GPU	Zdieľaná pamäť GPU
 Šířka sloupce {0}	Šírka stĺpca {0}
@@ -303,15 +268,11 @@ Sdílené stránky RAM se mohou započítat opakovaně.	Zdieľané stránky RAM 
 Odeslané a přijaté bajty TCP/UDP jen během vlastního záznamu ETW v okně Události procesů, který vyžaduje práva správce; jinak nedostupné. Hodnota je za uzavřenou sekundu asi před 5 s; ≥ znamená, že část provozu nešlo přiřadit.	Odoslané a prijaté bajty TCP/UDP len počas vlastného záznamu ETW v okne Udalosti procesov, ktorý vyžaduje správcu; inak nedostupné. Hodnota je za uzavretú sekundu asi 5 s späť; ≥ znamená, že časť prevádzky nebolo možné priradiť.
 Řazeno podle skrytého sloupce {0} sestupně	Zoradené podľa skrytého stĺpca {0} zostupne
 Řazeno podle skrytého sloupce {0} vzestupně	Zoradené podľa skrytého stĺpca {0} vzostupne
- · ukončeno	 · ukončené
- · zastaralé	 · zastarané
 Rozbalit {0}	Rozbaliť {0}
 Sbalit {0}	Zbaliť {0}
 Auto přenos	Auto prenos
 Čtení a zápis	Čítanie a zápis
 Automatické měřítko podle čtení i zápisu. Vypnutí podrží aktuální rozsah osy.	Automatická mierka podľa čítania aj zápisu. Vypnutie podrží aktuálny rozsah osi.
-Čtení	Čítanie
-Zápis	Zápis
 Další údaje a SMART	Ďalšie údaje a SMART
 Pracovní sada včetně sdílených stránek	Pracovná množina vrátane zdieľaných stránok
 Procesy podle CPU	Procesy podľa CPU
@@ -345,7 +306,6 @@ neplatný požadavek	neplatná požiadavka
 překročený limit	prekročený limit
 zrušeno	zrušené
 částečný výsledek	čiastočný výsledok
-chyba	chyba
 Vyberte jednu službu.	Vyberte jednu službu.
 Neplatný název služby.	Neplatný názov služby.
 Schválený seznam závislých služeb neodpovídá plánu.	Schválený zoznam závislých služieb nezodpovedá plánu.

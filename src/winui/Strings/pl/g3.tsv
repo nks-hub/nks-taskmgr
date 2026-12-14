@@ -1,18 +1,12 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
 Kopírovat	Kopiuj
 Zkopírovat celou sestavu jako text do schránky	Skopiuj całe podsumowanie systemu jako tekst do schowka
-Procesor	Procesor
-Paměť	Pamięć
 Základní deska a BIOS	Płyta główna i BIOS
 Záložní zdroj UPS	Zasilacz awaryjny UPS
 Oprávnění a dostupnost měření	Uprawnienia i dostępność pomiarów
 Zkopírováno	Skopiowano
-Instalováno	Zainstalowano
 Model	Model
-Logické procesory	Procesory logiczne
-Dostupnost	Dostępność
 Windows nehlásí	Windows nie zgłasza
-Načítání…	Wczytywanie…
 Údaje zatím nejsou dostupné	Dane nie są jeszcze dostępne
 Údaje RAM	Dane RAM
 Firmware nedostupný	Oprogramowanie układowe niedostępne
@@ -35,10 +29,7 @@ Datum BIOS	Data BIOS
 Výrobce systému	Producent systemu
 Model systému	Model systemu
 Režim firmwaru	Tryb oprogramowania układowego
-Neznámý	Nieznany
 Nehlášeno	Nie zgłoszono
-Nepodporováno	Nieobsługiwane
-Povoleno	Włączone
 Povoleno (Hyper-V)	Włączone (Hyper-V)
 Zakázáno ve firmwaru	Wyłączone w oprogramowaniu układowym
 Virtuální počítač	Maszyna wirtualna
@@ -51,16 +42,12 @@ Výrobce	Producent
 Napájení	Zasilanie
 Elektrická síť	Sieć elektryczna
 Baterie	Bateria
-Neznámé	Nieznane
 Stav baterie	Stan baterii
-Kritická	Krytyczny
 Nabíjí se	Ładowanie
 Bez nabíjení	Nie ładuje się
 Nabití	Naładowanie
 Napětí baterie	Napięcie baterii
 Tok energie baterie	Przepływ energii baterii
-Stav	Stan
-Měření nedostupné	Pomiar niedostępny
 Odhad výdrže	Szacowany czas pracy
 Zařízení nelze přečíst	Nie można odczytać urządzenia
 Windows nehlásí podporovanou UPS	Windows nie zgłasza obsługiwanego UPS
@@ -74,7 +61,6 @@ Rozhraní	Interfejs
 Kapacita disku	Pojemność dysku
 Bez kritického upozornění	Brak krytycznego ostrzeżenia
 Chyby média	Błędy nośnika
-Chybí oprávnění	Brak uprawnień
 Disk předpovídá selhání	Dysk przewiduje awarię
 Nepodporováno ovladačem	Nieobsługiwane przez sterownik
 Nekorektní vypnutí	Niebezpieczne wyłączenia
@@ -91,32 +77,21 @@ Počet zapnutí	Włączenia
 Zapsáno celkem	Łącznie zapisano
 Zdroj stavu	Źródło stanu
 Přehled	Przegląd
-Otevřít umístění	Otwórz lokalizację pliku
 Spustit jako správce	Uruchom jako administrator
 Tento proces patří jinému uživateli nebo systému. Bez práv správce ho Windows nedovolí číst.	Ten proces należy do innego użytkownika lub systemu. Bez uprawnień administratora system Windows nie pozwala go odczytać.
 Spustit NKS znovu jako správce	Uruchom ponownie NKS jako administrator
 NKS se spustí znovu jako správce po potvrzení výzvy UAC.	NKS uruchomi się ponownie jako administrator po potwierdzeniu monitu UAC.
 Přehled procesu	Przegląd procesu
-Pracovní sada	Zestaw roboczy
-Disk	Dysk
-Vlákna	Wątki
-Popisovače	Dojścia
 verze {0}	wersja {0}
 Popis souboru není dostupný.	Opis pliku jest niedostępny.
 Nedostupné	Niedostępne
-Soubor	Plik
-Nedostupné bez práv správce	Niedostępne bez uprawnień administratora
 Příkazový řádek	Wiersz polecenia
-Uživatel	Użytkownik
 Nadřazený proces	Proces nadrzędny
 Spuštěno	Uruchomiono
 Podpis	Podpis
 Ověřuji…	Weryfikowanie…
 Platný · {0}	Prawidłowy · {0}
 vydavatel neuveden	nie podano wydawcy
-Bez podpisu	Bez podpisu
-Neplatný podpis	Nieprawidłowy podpis
-Nezjištěno	Nie ustalono
 Soubor není dostupný	Plik jest niedostępny
 {0} · běží {1}	{0} · działa od {1}
 typ {0}	typ {0}
@@ -126,22 +101,17 @@ Akce služeb nebo ukončování jejího pracovníka ještě probíhá.	Akcja us�
 Vyberte živou službu s dostupnou konfigurací. Windows ověří oprávnění bez automatického zvýšení práv.	Wybierz aktywną usługę z dostępną konfiguracją. System Windows sprawdzi uprawnienia bez automatycznego podniesienia uprawnień.
 Výběr, stav nebo konfigurace služby se před schválením změnily. Vyberte znovu aktuální službu.	Wybór, stan lub konfiguracja usługi zmieniły się przed zatwierdzeniem. Wybierz ponownie bieżącą usługę.
 Načítám plán správce služeb Windows…	Wczytywanie planu Menedżera sterowania usługami Windows…
-Zrušit	Anuluj
 Plán už neodpovídá výběru, stavu nebo konfiguraci služby. Po obnovení seznamu jej vytvořte znovu.	Plan nie odpowiada już wyborowi, stanowi ani konfiguracji usługi. Utwórz go ponownie po odświeżeniu listy.
 Provádím schválený plán. Zrušení čekání nevrátí již přijaté požadavky správce služeb Windows.	Wykonywanie zatwierdzonego planu. Anulowanie oczekiwania nie cofnie żądań już przyjętych przez Menedżera sterowania usługami Windows.
 Čeká na výsledek…	Oczekiwanie na wynik…
-Zrušit čekání	Anuluj oczekiwanie
 Výsledek není potvrzený. Správce služeb mohl část požadavků přijmout.	Wynik nie jest potwierdzony. Menedżer sterowania usługami mógł przyjąć część żądań.
 Změna nebyla odeslána.	Zmiana nie została wysłana.
-Zavřít	Zamknij
 Plán zahrnuje {0}. Zkontrolujte všechny položky. Potvrzení má limit 60 sekund.	Plan obejmuje {0}. Sprawdź wszystkie pozycje. Na potwierdzenie jest 60 sekund.
 Správce služeb Windows může při spuštění nebo restartu automaticky spustit služby, na kterých tato služba závisí.	Podczas uruchamiania lub ponownego uruchamiania Menedżer sterowania usługami Windows może automatycznie uruchomić zależności podane w konfiguracji usługi.
 Stav: {0} → {1}	Stan: {0} → {1}
  · zastavení #{0}	 · zatrzymanie #{0}
  · spuštění #{0}	 · uruchomienie #{0}
-Účet: {0}	Konto: {0}
 neuveden	nie podano
-Příkaz: {0}	Polecenie: {0}
 Služby potřebné ke spuštění: {0}	Skonfigurowane zależności: {0}
 žádné	brak
 Současně se zastaví tyto závislé služby: {0}	Jednocześnie zostaną zatrzymane te usługi zależne: {0}
@@ -160,7 +130,6 @@ Služba už měla požadovaný stav.	Usługa była już w żądanym stanie.
 Požadovaný stav byl potvrzen.	Żądany stan został potwierdzony.
 Konfigurace nebo stav se změnily.	Konfiguracja lub stan uległy zmianie.
 Vypršel čas čekání; výsledek není potvrzený.	Upłynął limit czasu oczekiwania; wynik nie jest potwierdzony.
-Operace byla zrušena.	Operacja została anulowana.
 Operace skončila chybou.	Operacja zakończyła się błędem.
 Poslední pozorovaný stav: {0} · checkpoint {1} · doporučené čekání {2} ms.	Ostatnio zaobserwowany stan: {0} · punkt kontrolny {1} · zalecane oczekiwanie {2} ms.
 Stav není dostupný.	Stan jest niedostępny.
@@ -168,7 +137,6 @@ Zastavení bylo potvrzeno při pozorování.	Zatrzymanie zostało potwierdzone o
 Spuštění bylo potvrzeno při pozorování.	Uruchomienie zostało potwierdzone obserwacją.
 Pozorování	Obserwacja
 Zastavení	Zatrzymanie
-Spuštění	Uruchamianie
 Ukončení služby	Zakończenie usługi
 Vlastní návratový kód služby {0} (0x{1}).	Własny kod zakończenia usługi {0} (0x{1}).
 Správce služeb mohl část požadavků přijmout.	Menedżer sterowania usługami mógł przyjąć część żądań.
@@ -190,7 +158,6 @@ Odstranit uvedené soubory	Usuń wymienione pliki
 Odstraňuji potvrzené položky…	Usuwanie potwierdzonych pozycji…
 Přehled balíčků se po úklidu změnil.	Przegląd pakietów zmienił się po czyszczeniu.
 Před další operací načtěte aktuální přehled.	Przed kolejną operacją wczytaj aktualny przegląd.
-Úklid nemá potvrzený výsledek.	Czyszczenie nie ma potwierdzonego wyniku.
 Úklid nebyl dokončený.	Czyszczenie nie zostało ukończone.
 Úklid dokončen.	Czyszczenie ukończone.
 Úklid skončil s omezením.	Czyszczenie zakończone z ograniczeniami.
@@ -278,10 +245,8 @@ Přehled se nepodařilo znovu načíst: {0}	Nie udało się ponownie wczytać pr
 Čekání bylo zrušeno. Výsledek není potvrzený; obnovte přehled.	Oczekiwanie zostało anulowane. Wynik nie jest potwierdzony; odśwież przegląd.
 GPU engine {0}	Silnik GPU {0}
 Engine není dostupný	Silnik jest niedostępny
-Zastaralé	Nieaktualne
 Engine	Silnik
 Využití GPU {0}: {1}	Użycie GPU {0}: {1}
-nedostupné	niedostępne
 Vyhrazená paměť GPU	Dedykowana pamięć GPU
 Sdílená paměť GPU	Udostępniona pamięć GPU
 Šířka sloupce {0}	Szerokość kolumny {0}
@@ -303,15 +268,11 @@ Sdílené stránky RAM se mohou započítat opakovaně.	Współdzielone strony R
 Odeslané a přijaté bajty TCP/UDP jen během vlastního záznamu ETW v okně Události procesů, který vyžaduje práva správce; jinak nedostupné. Hodnota je za uzavřenou sekundu asi před 5 s; ≥ znamená, že část provozu nešlo přiřadit.	Wysłane i odebrane bajty TCP/UDP tylko podczas własnego przechwytywania ETW w oknie Zdarzenia procesów, które wymaga administratora; w przeciwnym razie niedostępne. Wartość dotyczy zamkniętej sekundy sprzed około 5 s; ≥ oznacza, że części ruchu nie udało się przypisać.
 Řazeno podle skrytého sloupce {0} sestupně	Posortowano według ukrytej kolumny {0} malejąco
 Řazeno podle skrytého sloupce {0} vzestupně	Posortowano według ukrytej kolumny {0} rosnąco
- · ukončeno	 · zakończony
- · zastaralé	 · nieaktualne
 Rozbalit {0}	Rozwiń {0}
 Sbalit {0}	Zwiń {0}
 Auto přenos	Auto transfer
 Čtení a zápis	Odczyt i zapis
 Automatické měřítko podle čtení i zápisu. Vypnutí podrží aktuální rozsah osy.	Automatyczna skala według odczytu i zapisu. Wyłączenie zachowa bieżący zakres osi.
-Čtení	Odczyt
-Zápis	Zapis
 Další údaje a SMART	Więcej danych i SMART
 Pracovní sada včetně sdílených stránek	Zestaw roboczy wraz ze stronami współdzielonymi
 Procesy podle CPU	Procesy według CPU
@@ -345,7 +306,6 @@ neplatný požadavek	nieprawidłowe żądanie
 překročený limit	przekroczono limit
 zrušeno	anulowano
 částečný výsledek	wynik częściowy
-chyba	błąd
 Vyberte jednu službu.	Wybierz jedną usługę.
 Neplatný název služby.	Nieprawidłowa nazwa usługi.
 Schválený seznam závislých služeb neodpovídá plánu.	Zatwierdzona lista usług zależnych nie odpowiada planowi.

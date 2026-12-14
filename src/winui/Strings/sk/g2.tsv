@@ -56,7 +56,6 @@ Používá se místní ověření podpisu a katalogů.	Používa sa miestne over
 Procesy pro hledání objektů	Procesy na hľadanie objektov
 Výpis vlastníků s ověřitelnou životností.	Výpis vlastníkov s overiteľnou životnosťou.
 Nedostupní vlastníci se hlásí jako omezení výpisu.	Nedostupní vlastníci sa hlásia ako obmedzenie výpisu.
-Události procesů ETW	Udalosti procesov ETW
 Spuštění vlastní relace se vyžádá až v okně událostí; Windows může přístup odmítnout.	Spustenie vlastnej relácie sa vyžiada až v okne udalostí; Windows môže prístup odmietnuť.
 Dostupnost určuje oprávnění k systémové relaci. Aplikace práva automaticky nezvyšuje.	Dostupnosť určuje oprávnenie k systémovej relácii. Aplikácia práva automaticky nezvyšuje.
 Používá se systémový zdroj událostí; žádný další ovladač se neinstaluje.	Používa sa systémový zdroj udalostí; žiadny ďalší ovládač sa neinštaluje.
@@ -95,15 +94,11 @@ Zatím bez adaptéru či vzorku	Zatiaľ bez adaptéra či vzorky
 platný údaj	platný údaj
 první vzorek	prvá vzorka
 přístup odepřen	prístup odmietnutý
-nepodporováno	nepodporované
 zastaralé	zastarané
 chyba	chyba
-mezera	medzera
-nedostupné	nedostupné
 Režim oprávnění procesu se nepodařilo zjistit.	Režim oprávnení procesu sa nepodarilo zistiť.
 Tento proces běží se zvýšenými právy. Dostupnost jednotlivých funkcí vychází z uvedených skutečných výsledků.	Tento proces beží so zvýšenými právami. Dostupnosť jednotlivých funkcií vychádza z uvedených skutočných výsledkov.
 Tento proces běží bez zvýšených práv. Ke spuštění nepoužívá další ovladač.	Tento proces beží bez zvýšených práv. Na spustenie nepoužíva ďalší ovládač.
-{0} zařízení	{0} zariadení
 {0} logických procesorů	{0} logických procesorov
 {0} GiB celkem	{0} GiB spolu
 virtuální síťové rozhraní	virtuálne sieťové rozhranie
@@ -119,11 +114,9 @@ Zastaralé údaje	Zastarané údaje
 Použitý stránkovací soubor	Použitý swap
 Historie {0} · {1} vzorků · zobrazeno {2} s	História {0} · {1} vzoriek · zobrazené {2} s
 Logické procesory	Logické procesory
-Procesy	Procesy
 Doba sběru	Čas zberu
 Vlákna	Vlákna
 Instalováno	Nainštalované
-Fyzická paměť	Fyzická pamäť
 Dostupná paměť	Dostupná pamäť
 Potvrzeno / limit	Potvrdené / limit
 Stránkovaný fond	Stránkovaný fond
@@ -131,8 +124,6 @@ Nestránkovaný fond	Nestránkovaný fond
 V mezipaměti	Vo vyrovnávacej pamäti
 Maximum stránkovacího souboru	Maximum swapu
 Dostupnost	Dostupnosť
-Stav	Stav
-Zastaralé	Zastarané
 Odesílání	Odosielanie
 Přijato od spuštění	Prijaté od spustenia
 Odesláno od spuštění	Odoslané od spustenia
@@ -161,9 +152,7 @@ Nainstalovat vybraný…	Nainštalovať vybraný…
 Vrátit předchozí verzi…	Vrátiť predchádzajúcu verziu…
 Obnovit nedokončenou instalaci…	Obnoviť nedokončenú inštaláciu…
 Zrušit dotaz	Zrušiť dopyt
-Zavřít	Zavrieť
 Aktualizace · NKS Task Manager	Aktualizácie · NKS Task Manager
-Aktualizace a návrat k předchozí verzi	Aktualizácie a návrat k predchádzajúcej verzii
 Aktuální sestavení: {0}	Aktuálna zostava: {0}
 Vyberte podepsaný instalátor. Ověřená instalace i přenosná kopie zachovají svůj režim. Nastavení mimo soubory aplikace se nepřepisuje.	Vyberte podpísaný inštalátor. Overená inštalácia aj prenosná kópia si zachovajú svoj režim. Nastavenia mimo súborov aplikácie sa neprepisujú.
 Balíčky se bez něj neověřují ani nespouštějí.	Balíky sa bez neho neoverujú ani nespúšťajú.
@@ -217,7 +206,6 @@ Obnovit nedokončenou instalaci	Obnoviť nedokončenú inštaláciu
 Vrátit předchozí verzi	Vrátiť predchádzajúcu verziu
 Nainstalovat aktualizaci	Nainštalovať aktualizáciu
 Zavřít program a pokračovat	Zavrieť program a pokračovať
-Zrušit	Zrušiť
 Instalace nebyla předaná.	Inštalácia nebola odovzdaná.
 Instalátor čeká na uzavření aplikace…	Inštalátor čaká na zatvorenie aplikácie…
 Předání je potvrzené. Případné odmítnutí zavření ponechá aplikaci otevřenou; pomocník potom ukončí čekání bez spuštění instalace.	Odovzdanie je potvrdené. Prípadné odmietnutie zatvorenia ponechá aplikáciu otvorenú; pomocník potom ukončí čakanie bez spustenia inštalácie.
@@ -281,7 +269,6 @@ Zprávu uživateli (SessionId={0}) nelze odeslat.	Správu používateľovi (Sess
 Přístup byl odepřen. K dokončení této úlohy potřebujete oprávnění správce. Zavřete NKS Task Manager, pak ho spusťte znovu jako správce a zkuste to znovu.	Prístup bol odmietnutý. Na dokončenie tejto úlohy potrebujete oprávnenia správcu. Zatvorte NKS Task Manager, potom ho spustite znova ako správca a skúste to znova.
 Část údajů chybí	Časť údajov chýba
 Dotaz dokončen	Dopyt dokončený
-Přístup odepřen	Prístup odmietnutý
 Nepodporováno	Nepodporované
 Cíl už neodpovídá původnímu procesu	Cieľ už nezodpovedá pôvodnému procesu
 Dosažen limit čtení	Dosiahnutý limit čítania
@@ -289,9 +276,7 @@ Požadavek nebylo možné přijmout	Požiadavku nebolo možné prijať
 Údaj není dostupný	Údaj nie je dostupný
 Dotaz skončil chybou	Dopyt skončil chybou
 Zatím nespuštěno	Zatiaľ nespustené
-Spouští se	Spúšťa sa
 Záznam běží	Záznam beží
-Zastavuje se	Zastavuje sa
 Záznam zastavený	Záznam zastavený
 Předchozí relace není uklizená	Predchádzajúca relácia nie je uprataná
 Zastavení překročilo limit	Zastavenie prekročilo limit
@@ -309,7 +294,6 @@ již skončeno	už skončené
 neověřeno	neoverené
 nedostupný	nedostupný
 platný	platný
-přístup odepřen	prístup odmietnutý
 nepodporované	nepodporované
 měřicí okno není uložené	okno merania nie je uložené
 měřicí okno {0}	okno merania {0}
@@ -380,14 +364,11 @@ Aplikace podle ověřených oken a počet jejích procesů. Šipka nebo dvojklik
 Součet CPU všech procesů aplikace. ≥ označuje známou část, když některý proces nemá aktuální vzorek.	Súčet CPU všetkých procesov aplikácie. ≥ označuje známu časť, keď niektorý proces nemá aktuálnu vzorku.
 Součet pracovních sad všech procesů aplikace. Přesné hodnoty v MB jsou v popisku buňky.	Súčet pracovných množín všetkých procesov aplikácie. Presné hodnoty v MB sú v popise bunky.
 Součet čtení a zápisu všech procesů aplikace.	Súčet čítania a zápisu všetkých procesov aplikácie.
-Odeslané a přijaté bajty TCP/UDP. Měří se jen během vlastního záznamu ETW s právy správce.	Odoslané a prijaté bajty TCP/UDP. Meria sa len počas vlastného záznamu ETW so správcom.
 Aplikace	Aplikácie
 Aplikace a jejich procesy	Aplikácie a ich procesy
 Pracovní sada všech procesů	Pracovná množina všetkých procesov
 Okna:	Okná:
-Pracovní sada	Pracovná množina
 Přetečení součtu	Pretečenie súčtu
-Měření nedostupné	Meranie nedostupné
 Proces a ověření potomci: {0} procesů.	Proces a overení potomkovia: {0} procesov.
 Neúplné členství: některé vztahy nebo identity nelze ověřit.	Neúplné členstvo: niektoré vzťahy alebo identity nemožno overiť.
 Známé aktuální vzorky: CPU {1}/{0}, RAM {2}/{0}, soukromá paměť {3}/{0}, čtení {4}/{0}, zápis {5}/{0}, síť {6}/{0}.	Známe aktuálne vzorky: CPU {1}/{0}, RAM {2}/{0}, súkromná pamäť {3}/{0}, čítanie {4}/{0}, zápis {5}/{0}, sieť {6}/{0}.
@@ -396,7 +377,6 @@ Přetečený součet je nedostupný.	Pretečený súčet je nedostupný.
 Proces byl ukončen; hodnoty již nejsou aktuální.	Proces bol ukončený; hodnoty už nie sú aktuálne.
 Procesový inventář je zastaralý.	Procesový inventár je zastaraný.
 Vlastní hodnoty PID {0}, bez potomků.	Vlastné hodnoty PID {0}, bez potomkov.
-Ukončeno	Ukončené
 Síť od začátku záznamu ETW:	Sieť od začiatku záznamu ETW:
 Čas není vybraný. Shift+klik nebo Shift+Enter vybere dva konce úseku.	Čas nie je vybraný. Shift+klik alebo Shift+Enter vyberie dva konce intervalu.
 Vybraný čas {0} je mimo zobrazenou historii tohoto grafu.	Vybraný čas {0} je mimo zobrazenej histórie tohto grafu.
@@ -421,18 +401,12 @@ Vlastní dočasný soubor se nepodařilo odstranit: {0} (Windows {1}).	Vlastný 
 První vzorek	Prvá vzorka
 Chybí oprávnění	Chýba oprávnenie
 Mezera	Medzera
-Sbalit	Zbaliť
-Rozbalit	Rozbaliť
 Zobrazit odpojené adaptéry	Zobraziť odpojené adaptéry
 Zobrazit pomocná/virtuální rozhraní	Zobraziť pomocné/virtuálne rozhrania
 Pohled sítě je změněný, ale volbu se nepodařilo uložit pro příští spuštění.	Zobrazenie siete je zmenené, ale voľbu sa nepodarilo uložiť na ďalšie spustenie.
-Proces	Proces
 Soukromá paměť	Súkromná pamäť
 Čtení I/O	Čítanie I/O
 Zápis I/O	Zápis I/O
-Síť	Sieť
-Procesor	Procesor
-Paměť	Pamäť
 Disk	Disk
 Grafická karta	Grafická karta
 Jiná akce služeb nebo její ukončování ještě probíhá.	Iná akcia služieb alebo jej ukončovanie ešte prebieha.
@@ -481,11 +455,8 @@ Pracovník dokončil odpověď; výsledek jednotlivých položek je uveden níž
 proces	proces
 procesy	procesy
 procesů	procesov
-rozbaleno	rozbalené
-sbaleno	zbalené
 Nainstalujte aplikaci pro všechny uživatele; instalátor tuto volbu nabídne hned na začátku.	Nainštalujte aplikáciu pre všetkých používateľov; inštalátor túto voľbu ponúkne hneď na začiatku.
 Změna byla zrušena v okně UAC.	Zmena bola zrušená v okne UAC.
-Stránkovací soubor	Stránkovací súbor
 Kliknutím do grafu připnete čas, Shift+kliknutím vyberete úsek.	Kliknutím do grafu pripnete čas, Shift+kliknutím vyberiete úsek.
 Čtení / zápis	Čítanie / zápis
 Mezipaměť L1 / L2 / L3	Vyrovnávacia pamäť L1 / L2 / L3

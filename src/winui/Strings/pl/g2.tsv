@@ -56,7 +56,6 @@ Používá se místní ověření podpisu a katalogů.	Używana jest lokalna wer
 Procesy pro hledání objektů	Procesy do wyszukiwania obiektów
 Výpis vlastníků s ověřitelnou životností.	Lista właścicieli z weryfikowalnym czasem życia.
 Nedostupní vlastníci se hlásí jako omezení výpisu.	Niedostępni właściciele są zgłaszani jako ograniczenie listy.
-Události procesů ETW	Zdarzenia procesów ETW
 Spuštění vlastní relace se vyžádá až v okně událostí; Windows může přístup odmítnout.	Uruchomienie własnej sesji jest żądane dopiero w oknie zdarzeń; Windows może odmówić dostępu.
 Dostupnost určuje oprávnění k systémové relaci. Aplikace práva automaticky nezvyšuje.	Dostępność zależy od uprawnień do sesji systemowej. Aplikacja nie podnosi uprawnień automatycznie.
 Používá se systémový zdroj událostí; žádný další ovladač se neinstaluje.	Używane jest systemowe źródło zdarzeń; żaden dodatkowy sterownik nie jest instalowany.
@@ -95,15 +94,11 @@ Zatím bez adaptéru či vzorku	Brak karty lub próbki
 platný údaj	prawidłowa wartość
 první vzorek	pierwsza próbka
 přístup odepřen	odmowa dostępu
-nepodporováno	nieobsługiwane
 zastaralé	nieaktualne
 chyba	błąd
-mezera	przerwa
-nedostupné	niedostępne
 Režim oprávnění procesu se nepodařilo zjistit.	Nie udało się ustalić trybu uprawnień procesu.
 Tento proces běží se zvýšenými právy. Dostupnost jednotlivých funkcí vychází z uvedených skutečných výsledků.	Ten proces działa z podniesionymi uprawnieniami. Dostępność poszczególnych funkcji wynika z pokazanych rzeczywistych wyników.
 Tento proces běží bez zvýšených práv. Ke spuštění nepoužívá další ovladač.	Ten proces działa bez podniesionych uprawnień. Do uruchomienia nie używa dodatkowego sterownika.
-{0} zařízení	Urządzenia: {0}
 {0} logických procesorů	Procesory logiczne: {0}
 {0} GiB celkem	{0} GiB łącznie
 virtuální síťové rozhraní	wirtualny interfejs sieciowy
@@ -119,11 +114,9 @@ Zastaralé údaje	Nieaktualne dane
 Použitý stránkovací soubor	Używany swap
 Historie {0} · {1} vzorků · zobrazeno {2} s	Historia {0} · próbki: {1} · widoczne {2} s
 Logické procesory	Procesory logiczne
-Procesy	Procesy
 Doba sběru	Czas zbierania
 Vlákna	Wątki
 Instalováno	Zainstalowano
-Fyzická paměť	Pamięć fizyczna
 Dostupná paměť	Dostępna pamięć
 Potvrzeno / limit	Zadeklarowane / limit
 Stránkovaný fond	Pula stronicowana
@@ -131,8 +124,6 @@ Nestránkovaný fond	Pula niestronicowana
 V mezipaměti	Buforowane
 Maximum stránkovacího souboru	Szczyt swapu
 Dostupnost	Dostępność
-Stav	Stan
-Zastaralé	Nieaktualne
 Odesílání	Wysyłanie
 Přijato od spuštění	Odebrano od uruchomienia
 Odesláno od spuštění	Wysłano od uruchomienia
@@ -161,9 +152,7 @@ Nainstalovat vybraný…	Zainstaluj wybrany…
 Vrátit předchozí verzi…	Przywróć poprzednią wersję…
 Obnovit nedokončenou instalaci…	Napraw niedokończoną instalację…
 Zrušit dotaz	Anuluj żądanie
-Zavřít	Zamknij
 Aktualizace · NKS Task Manager	Aktualizacje · NKS Task Manager
-Aktualizace a návrat k předchozí verzi	Aktualizacje i powrót do poprzedniej wersji
 Aktuální sestavení: {0}	Bieżąca kompilacja: {0}
 Vyberte podepsaný instalátor. Ověřená instalace i přenosná kopie zachovají svůj režim. Nastavení mimo soubory aplikace se nepřepisuje.	Wybierz podpisany instalator. Zweryfikowana instalacja i kopia przenośna zachowają swój tryb. Ustawienia poza plikami aplikacji nie są nadpisywane.
 Balíčky se bez něj neověřují ani nespouštějí.	Bez niego pakiety nie są weryfikowane ani uruchamiane.
@@ -217,7 +206,6 @@ Obnovit nedokončenou instalaci	Napraw niedokończoną instalację
 Vrátit předchozí verzi	Przywróć poprzednią wersję
 Nainstalovat aktualizaci	Zainstaluj aktualizację
 Zavřít program a pokračovat	Zamknij program i kontynuuj
-Zrušit	Anuluj
 Instalace nebyla předaná.	Instalacja nie została przekazana.
 Instalátor čeká na uzavření aplikace…	Instalator czeka na zamknięcie aplikacji…
 Předání je potvrzené. Případné odmítnutí zavření ponechá aplikaci otevřenou; pomocník potom ukončí čekání bez spuštění instalace.	Przekazanie zostało potwierdzone. Jeśli zamknięcie zostanie odrzucone, aplikacja pozostanie otwarta; proces pomocniczy zakończy wtedy oczekiwanie bez uruchamiania instalacji.
@@ -281,7 +269,6 @@ Zprávu uživateli (SessionId={0}) nelze odeslat.	Nie można wysłać wiadomośc
 Přístup byl odepřen. K dokončení této úlohy potřebujete oprávnění správce. Zavřete NKS Task Manager, pak ho spusťte znovu jako správce a zkuste to znovu.	Odmowa dostępu. Do wykonania tego zadania potrzebne są uprawnienia administratora. Zamknij NKS Task Manager, uruchom go ponownie jako administrator i spróbuj jeszcze raz.
 Část údajů chybí	Brakuje części danych
 Dotaz dokončen	Zapytanie ukończone
-Přístup odepřen	Odmowa dostępu
 Nepodporováno	Nieobsługiwane
 Cíl už neodpovídá původnímu procesu	Cel nie odpowiada już pierwotnemu procesowi
 Dosažen limit čtení	Osiągnięto limit odczytu
@@ -289,9 +276,7 @@ Požadavek nebylo možné přijmout	Nie można było przyjąć żądania
 Údaj není dostupný	Wartość niedostępna
 Dotaz skončil chybou	Zapytanie zakończone błędem
 Zatím nespuštěno	Jeszcze nie uruchomiono
-Spouští se	Uruchamianie
 Záznam běží	Przechwytywanie trwa
-Zastavuje se	Zatrzymywanie
 Záznam zastavený	Przechwytywanie zatrzymane
 Předchozí relace není uklizená	Poprzednia sesja nie została uprzątnięta
 Zastavení překročilo limit	Zatrzymywanie przekroczyło limit
@@ -309,7 +294,6 @@ již skončeno	już zakończony
 neověřeno	niezweryfikowane
 nedostupný	niedostępny
 platný	prawidłowy
-přístup odepřen	odmowa dostępu
 nepodporované	nieobsługiwane
 měřicí okno není uložené	okno pomiaru nie jest zapisane
 měřicí okno {0}	okno pomiaru {0}
@@ -380,14 +364,11 @@ Aplikace podle ověřených oken a počet jejích procesů. Šipka nebo dvojklik
 Součet CPU všech procesů aplikace. ≥ označuje známou část, když některý proces nemá aktuální vzorek.	Suma CPU wszystkich procesów aplikacji. ≥ oznacza znaną część, gdy któryś proces nie ma bieżącej próbki.
 Součet pracovních sad všech procesů aplikace. Přesné hodnoty v MB jsou v popisku buňky.	Suma zestawów roboczych wszystkich procesów aplikacji. Dokładne wartości w MB są w podpowiedzi komórki.
 Součet čtení a zápisu všech procesů aplikace.	Suma odczytów i zapisów wszystkich procesów aplikacji.
-Odeslané a přijaté bajty TCP/UDP. Měří se jen během vlastního záznamu ETW s právy správce.	Bajty TCP/UDP wysłane i odebrane. Mierzone tylko podczas własnego przechwytywania ETW jako administrator.
 Aplikace	Aplikacje
 Aplikace a jejich procesy	Aplikacje i ich procesy
 Pracovní sada všech procesů	Zestaw roboczy wszystkich procesów
 Okna:	Okna:
-Pracovní sada	Zestaw roboczy
 Přetečení součtu	Przepełnienie sumy
-Měření nedostupné	Pomiar niedostępny
 Proces a ověření potomci: {0} procesů.	Proces i zweryfikowani potomkowie, liczba procesów: {0}.
 Neúplné členství: některé vztahy nebo identity nelze ověřit.	Niepełne członkostwo: niektórych relacji lub tożsamości nie można zweryfikować.
 Známé aktuální vzorky: CPU {1}/{0}, RAM {2}/{0}, soukromá paměť {3}/{0}, čtení {4}/{0}, zápis {5}/{0}, síť {6}/{0}.	Znane bieżące próbki: CPU {1}/{0}, RAM {2}/{0}, pamięć prywatna {3}/{0}, odczyt {4}/{0}, zapis {5}/{0}, sieć {6}/{0}.
@@ -396,7 +377,6 @@ Přetečený součet je nedostupný.	Przepełniona suma jest niedostępna.
 Proces byl ukončen; hodnoty již nejsou aktuální.	Proces został zakończony; wartości nie są już aktualne.
 Procesový inventář je zastaralý.	Spis procesów jest nieaktualny.
 Vlastní hodnoty PID {0}, bez potomků.	Własne wartości PID {0}, bez potomków.
-Ukončeno	Zakończono
 Síť od začátku záznamu ETW:	Sieć od początku przechwytywania ETW:
 Čas není vybraný. Shift+klik nebo Shift+Enter vybere dva konce úseku.	Nie wybrano czasu. Shift+kliknięcie lub Shift+Enter wybiera dwa końce przedziału.
 Vybraný čas {0} je mimo zobrazenou historii tohoto grafu.	Wybrany czas {0} jest poza historią widoczną na tym wykresie.
@@ -421,18 +401,12 @@ Vlastní dočasný soubor se nepodařilo odstranit: {0} (Windows {1}).	Nie udał
 První vzorek	Pierwsza próbka
 Chybí oprávnění	Brak uprawnień
 Mezera	Przerwa
-Sbalit	Zwiń
-Rozbalit	Rozwiń
 Zobrazit odpojené adaptéry	Pokaż odłączone karty
 Zobrazit pomocná/virtuální rozhraní	Pokaż interfejsy pomocnicze/wirtualne
 Pohled sítě je změněný, ale volbu se nepodařilo uložit pro příští spuštění.	Widok sieci został zmieniony, ale nie udało się zapisać wyboru na następne uruchomienie.
-Proces	Proces
 Soukromá paměť	Pamięć prywatna
 Čtení I/O	Odczyt we/wy
 Zápis I/O	Zapis we/wy
-Síť	Sieć
-Procesor	Procesor
-Paměť	Pamięć
 Disk	Dysk
 Grafická karta	Karta graficzna
 Jiná akce služeb nebo její ukončování ještě probíhá.	Inna akcja usług lub jej kończenie jest nadal w toku.
@@ -481,11 +455,8 @@ Pracovník dokončil odpověď; výsledek jednotlivých položek je uveden níž
 proces	proces
 procesy	procesy
 procesů	procesów
-rozbaleno	rozwinięte
-sbaleno	zwinięte
 Nainstalujte aplikaci pro všechny uživatele; instalátor tuto volbu nabídne hned na začátku.	Zainstaluj aplikację dla wszystkich użytkowników; instalator oferuje tę opcję na samym początku.
 Změna byla zrušena v okně UAC.	Zmiana została anulowana w oknie UAC.
-Stránkovací soubor	Plik stronicowania
 Kliknutím do grafu připnete čas, Shift+kliknutím vyberete úsek.	Kliknij wykres, aby przypiąć czas; Shift+kliknięcie wybiera zakres.
 Čtení / zápis	Odczyt / zapis
 Mezipaměť L1 / L2 / L3	Pamięć podręczna L1 / L2 / L3

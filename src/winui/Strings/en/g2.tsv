@@ -56,7 +56,6 @@ Používá se místní ověření podpisu a katalogů.	Local signature and catal
 Procesy pro hledání objektů	Processes for object search
 Výpis vlastníků s ověřitelnou životností.	Lists owners whose lifetime can be verified.
 Nedostupní vlastníci se hlásí jako omezení výpisu.	Unavailable owners are reported as a listing limitation.
-Události procesů ETW	ETW process events
 Spuštění vlastní relace se vyžádá až v okně událostí; Windows může přístup odmítnout.	Starting the app's own session is requested only in the events window; Windows may deny access.
 Dostupnost určuje oprávnění k systémové relaci. Aplikace práva automaticky nezvyšuje.	Availability depends on permission for the system session. The app does not elevate automatically.
 Používá se systémový zdroj událostí; žádný další ovladač se neinstaluje.	The system event source is used; no additional driver is installed.
@@ -95,15 +94,11 @@ Zatím bez adaptéru či vzorku	No adapter or sample yet
 platný údaj	valid value
 první vzorek	first sample
 přístup odepřen	access denied
-nepodporováno	not supported
 zastaralé	stale
 chyba	error
-mezera	gap
-nedostupné	unavailable
 Režim oprávnění procesu se nepodařilo zjistit.	The process permission mode could not be determined.
 Tento proces běží se zvýšenými právy. Dostupnost jednotlivých funkcí vychází z uvedených skutečných výsledků.	This process runs elevated. The availability of each feature is based on the actual results shown.
 Tento proces běží bez zvýšených práv. Ke spuštění nepoužívá další ovladač.	This process runs without elevation. It uses no additional driver to run.
-{0} zařízení	{0} devices
 {0} logických procesorů	{0} logical processors
 {0} GiB celkem	{0} GiB total
 virtuální síťové rozhraní	virtual network interface
@@ -119,11 +114,9 @@ Zastaralé údaje	Stale data
 Použitý stránkovací soubor	Swap in use
 Historie {0} · {1} vzorků · zobrazeno {2} s	History {0} · {1} samples · showing {2} s
 Logické procesory	Logical processors
-Procesy	Processes
 Doba sběru	Collection time
 Vlákna	Threads
 Instalováno	Installed
-Fyzická paměť	Physical memory
 Dostupná paměť	Available memory
 Potvrzeno / limit	Committed / limit
 Stránkovaný fond	Paged pool
@@ -131,8 +124,6 @@ Nestránkovaný fond	Non-paged pool
 V mezipaměti	Cached
 Maximum stránkovacího souboru	Swap peak
 Dostupnost	Availability
-Stav	Status
-Zastaralé	Stale
 Odesílání	Send
 Přijato od spuštění	Received since start
 Odesláno od spuštění	Sent since start
@@ -161,9 +152,7 @@ Nainstalovat vybraný…	Install selected…
 Vrátit předchozí verzi…	Roll back to previous version…
 Obnovit nedokončenou instalaci…	Recover unfinished installation…
 Zrušit dotaz	Cancel request
-Zavřít	Close
 Aktualizace · NKS Task Manager	Updates · NKS Task Manager
-Aktualizace a návrat k předchozí verzi	Updates and rollback to the previous version
 Aktuální sestavení: {0}	Current build: {0}
 Vyberte podepsaný instalátor. Ověřená instalace i přenosná kopie zachovají svůj režim. Nastavení mimo soubory aplikace se nepřepisuje.	Choose a signed installer. A verified installation and a portable copy both keep their mode. Settings outside the app files are not overwritten.
 Balíčky se bez něj neověřují ani nespouštějí.	Without it, packages are neither verified nor run.
@@ -217,7 +206,6 @@ Obnovit nedokončenou instalaci	Recover unfinished installation
 Vrátit předchozí verzi	Roll back to previous version
 Nainstalovat aktualizaci	Install update
 Zavřít program a pokračovat	Close program and continue
-Zrušit	Cancel
 Instalace nebyla předaná.	The installation was not handed off.
 Instalátor čeká na uzavření aplikace…	The installer is waiting for the app to close…
 Předání je potvrzené. Případné odmítnutí zavření ponechá aplikaci otevřenou; pomocník potom ukončí čekání bez spuštění instalace.	The handoff is confirmed. If closing is refused, the app stays open; the helper then stops waiting without starting the installation.
@@ -281,7 +269,6 @@ Zprávu uživateli (SessionId={0}) nelze odeslat.	Unable to send the message to 
 Přístup byl odepřen. K dokončení této úlohy potřebujete oprávnění správce. Zavřete NKS Task Manager, pak ho spusťte znovu jako správce a zkuste to znovu.	Access is denied. You need administrator permission to complete this task. Close NKS Task Manager, run it again as administrator and try again.
 Část údajů chybí	Some data is missing
 Dotaz dokončen	Query completed
-Přístup odepřen	Access denied
 Nepodporováno	Not supported
 Cíl už neodpovídá původnímu procesu	The target no longer matches the original process
 Dosažen limit čtení	Read limit reached
@@ -289,9 +276,7 @@ Požadavek nebylo možné přijmout	The request could not be accepted
 Údaj není dostupný	Value unavailable
 Dotaz skončil chybou	Query failed
 Zatím nespuštěno	Not started yet
-Spouští se	Starting
 Záznam běží	Capture running
-Zastavuje se	Stopping
 Záznam zastavený	Capture stopped
 Předchozí relace není uklizená	The previous session is not cleaned up
 Zastavení překročilo limit	Stopping exceeded the limit
@@ -309,7 +294,6 @@ již skončeno	already exited
 neověřeno	unverified
 nedostupný	unavailable
 platný	valid
-přístup odepřen	access denied
 nepodporované	unsupported
 měřicí okno není uložené	measurement window not stored
 měřicí okno {0}	measurement window {0}
@@ -380,14 +364,11 @@ Aplikace podle ověřených oken a počet jejích procesů. Šipka nebo dvojklik
 Součet CPU všech procesů aplikace. ≥ označuje známou část, když některý proces nemá aktuální vzorek.	Total CPU of all the app's processes. ≥ marks the known part when a process has no current sample.
 Součet pracovních sad všech procesů aplikace. Přesné hodnoty v MB jsou v popisku buňky.	Total working set of all the app's processes. Exact values in MB are in the cell tooltip.
 Součet čtení a zápisu všech procesů aplikace.	Total reads and writes of all the app's processes.
-Odeslané a přijaté bajty TCP/UDP. Měří se jen během vlastního záznamu ETW s právy správce.	TCP/UDP bytes sent and received. Measured only during this app's own ETW capture as administrator.
 Aplikace	Apps
 Aplikace a jejich procesy	Apps and their processes
 Pracovní sada všech procesů	Working set of all processes
 Okna:	Windows:
-Pracovní sada	Working set
 Přetečení součtu	Sum overflow
-Měření nedostupné	Measurement unavailable
 Proces a ověření potomci: {0} procesů.	Process and verified descendants: {0} processes.
 Neúplné členství: některé vztahy nebo identity nelze ověřit.	Incomplete membership: some relationships or identities cannot be verified.
 Známé aktuální vzorky: CPU {1}/{0}, RAM {2}/{0}, soukromá paměť {3}/{0}, čtení {4}/{0}, zápis {5}/{0}, síť {6}/{0}.	Known current samples: CPU {1}/{0}, RAM {2}/{0}, private memory {3}/{0}, read {4}/{0}, write {5}/{0}, network {6}/{0}.
@@ -396,7 +377,6 @@ Přetečený součet je nedostupný.	An overflowed total is unavailable.
 Proces byl ukončen; hodnoty již nejsou aktuální.	The process has ended; the values are no longer current.
 Procesový inventář je zastaralý.	The process inventory is stale.
 Vlastní hodnoty PID {0}, bez potomků.	Own values of PID {0}, without descendants.
-Ukončeno	Ended
 Síť od začátku záznamu ETW:	Network since the ETW capture started:
 Čas není vybraný. Shift+klik nebo Shift+Enter vybere dva konce úseku.	No time selected. Shift+click or Shift+Enter selects the two ends of an interval.
 Vybraný čas {0} je mimo zobrazenou historii tohoto grafu.	The selected time {0} is outside the history shown in this graph.
@@ -421,18 +401,12 @@ Vlastní dočasný soubor se nepodařilo odstranit: {0} (Windows {1}).	The app's
 První vzorek	First sample
 Chybí oprávnění	Access denied
 Mezera	Gap
-Sbalit	Collapse
-Rozbalit	Expand
 Zobrazit odpojené adaptéry	Show disconnected adapters
 Zobrazit pomocná/virtuální rozhraní	Show auxiliary/virtual interfaces
 Pohled sítě je změněný, ale volbu se nepodařilo uložit pro příští spuštění.	The network view changed, but the choice could not be saved for the next start.
-Proces	Process
 Soukromá paměť	Private memory
 Čtení I/O	I/O read
 Zápis I/O	I/O write
-Síť	Network
-Procesor	Processor
-Paměť	Memory
 Disk	Disk
 Grafická karta	Graphics card
 Jiná akce služeb nebo její ukončování ještě probíhá.	Another service action or its shutdown is still in progress.
@@ -481,11 +455,8 @@ Pracovník dokončil odpověď; výsledek jednotlivých položek je uveden níž
 proces	process
 procesy	processes
 procesů	processes
-rozbaleno	expanded
-sbaleno	collapsed
 Nainstalujte aplikaci pro všechny uživatele; instalátor tuto volbu nabídne hned na začátku.	Install the app for all users; the installer offers this choice right at the start.
 Změna byla zrušena v okně UAC.	The change was canceled in the UAC prompt.
-Stránkovací soubor	Page file
 Kliknutím do grafu připnete čas, Shift+kliknutím vyberete úsek.	Click the graph to pin a time, Shift+click to select a range.
 Čtení / zápis	Read / write
 Mezipaměť L1 / L2 / L3	L1 / L2 / L3 cache

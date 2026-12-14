@@ -1,25 +1,13 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
-Spustit jako správce	Spustiť ako správca
 Druh události	Druh udalosti
 Záznam nelze spustit: {0}	Záznam nemožno spustiť: {0}
 Čtení událostí selhalo: {0}	Čítanie udalostí zlyhalo: {0}
-přístup odepřen	prístup odmietnutý
-chyba	chyba
-nedostupný	nedostupný
 Úklid záznamu nebyl potvrzený: {0}	Upratanie záznamu nebolo potvrdené: {0}
-Zastavení a dočtení záznamu nebylo potvrzené	Zastavenie a dočítanie záznamu nebolo potvrdené
-Zavřít i tak	Zavrieť aj tak
-Záznam běží	Záznam beží
-Záznam zastavený	Záznam zastavený
 Podrobnosti vybraného procesu	Podrobnosti vybraného procesu
 Vlákna, moduly, paměť a popisovače procesu	Vlákna, moduly, pamäť a popisovače procesu
 Podrobnosti procesů jiných uživatelů a systému vyžadují práva správce.	Podrobnosti procesov iných používateľov a systému vyžadujú práva správcu.
 Podrobnosti nelze otevřít	Podrobnosti nemožno otvoriť
-Zavřít	Zavrieť
-Vlákna	Vlákna
 Moduly	Moduly
-Obnovit	Obnoviť
-Zrušit	Zrušiť
 Ověřit podpis souboru	Overiť podpis súboru
 Podrobnosti se načítají na vyžádání.	Podrobnosti sa načítavajú na požiadanie.
 Vyberte řádek ze seznamu.	Vyberte riadok zo zoznamu.
@@ -30,8 +18,6 @@ Vlákna nebo moduly vybraného procesu	Vlákna alebo moduly vybraného procesu
 Stav načítání podrobností	Stav načítania podrobností
 Obnovit podrobnosti stejného procesu	Obnoviť podrobnosti toho istého procesu
 Zrušit dotaz a ukončit jeho pracovníka	Zrušiť dopyt a ukončiť jeho pracovníka
-Vlákna procesu	Vlákna procesu
-Moduly procesu	Moduly procesu
 Ověřit podpis souboru vybraného modulu na disku	Overiť podpis súboru vybraného modulu na disku
 Proces skončil nebo jeho identita už neodpovídá. Zobrazené údaje jsou poslední načtený snímek.	Proces skončil alebo jeho identita už nezodpovedá. Zobrazené údaje sú posledná načítaná snímka.
 Ověřuji soubor vybraného modulu na disku…	Overujem súbor vybraného modulu na disku…
@@ -56,7 +42,6 @@ Cesta: {0}	Cesta: {0}
 Nedostupná	Nedostupná
 Podpis souboru na disku: {0}	Podpis súboru na disku: {0}
 Platný podle místního ověření Windows	Platný podľa miestneho overenia Windows
-Bez podpisu	Bez podpisu
 Nedůvěryhodný nebo neplatný	Nedôveryhodný alebo neplatný
 Nedostupný	Nedostupný
 Zdroj: {0}	Zdroj: {0}
@@ -68,13 +53,7 @@ Výsledek Windows: 0x{0}	Výsledok Windows: 0x{0}
 Načteno: {0}	Načítané: {0}
 Podpis souboru zatím není ověřený.	Podpis súboru zatiaľ nie je overený.
 {0} × 100 ns od 1601-01-01	{0} × 100 ns od 1601-01-01
-První vzorek	Prvá vzorka
-Chybí oprávnění	Chýba oprávnenie
-Nepodporováno	Nepodporované
-Zastaralé	Zastarané
-Mezera	Medzera
 Chyba dotazu	Chyba dopytu
-Nedostupné	Nedostupné
 32bitový proces (WOW64)	32-bitový proces (WOW64)
 64bitový proces	64-bitový proces
 Bitovost nezjištěna	Bitovosť nezistená
@@ -86,7 +65,6 @@ Dotaz překročil datový limit; neúplná data se nezobrazují.	Dopyt prekroči
 Pracovník ohlásil chybu dotazu.	Pracovník ohlásil chybu dopytu.
 Konec oblasti: 0x{0}	Koniec oblasti: 0x{0}
 Velikost: {0} B	Veľkosť: {0} B
-Stav: {0}	Stav: {0}
 Typ: {0}	Typ: {0}
 Ochrana: {0}	Ochrana: {0}
 Pro tento stav není určena	Pre tento stav nie je určená
@@ -106,10 +84,7 @@ Dotaz zachytí objekt aktuálně duplikovaný pod touto hodnotou. Po uzavření 
 Nepojmenovaný objekt	Nepomenovaný objekt
 Prázdný typ	Prázdny typ
 Bez přístupu	Bez prístupu
-Čtení	Čítanie
-Čtení / zápis	Čítanie / zápis
 Kopie při zápisu	Kópia pri zápise
-Spuštění	Spustenie
 Spuštění / čtení	Spustenie / čítanie
 Spuštění / čtení / zápis	Spustenie / čítanie / zápis
 Spuštění / kopie při zápisu	Spustenie / kópia pri zápise
@@ -125,7 +100,6 @@ Proces už není aktuální. Handle nebyl zavřen.	Proces už nie je aktuálny. 
 Zavírám handle a čekám na výsledek pracovníka…	Zatváram popisovač a čakám na výsledok pracovníka…
 Výsledek není známý. Handle mohl být zavřen.	Výsledok nie je známy. Popisovač mohol byť zavretý.
 Pracovník požadavek nepřijal. Handle nebyl zavřen.	Pracovník požiadavku neprijal. Popisovač nebol zavretý.
-Čekání bylo zrušeno.	Čakanie bolo zrušené.
 Výsledek zavření handle	Výsledok zatvorenia popisovača
 Rozumím, že proces může spadnout nebo přijít o data.	Rozumiem, že proces môže spadnúť alebo prísť o dáta.
 Zavřít handle v cizím procesu	Zavrieť popisovač v cudzom procese
@@ -144,7 +118,6 @@ nepojmenovaný	nepomenovaný
 Otisk: {0}	Odtlačok: {0}
 Vyberte službu	Vyberte službu
 Hostitelský proces	Hostiteľský proces
-Přehled	Prehľad
 Závislosti	Závislosti
 Stav služby	Stav služby
 Hostitel podle správce služeb	Hostiteľ podľa správcu služieb
@@ -152,7 +125,6 @@ Spouštění	Typ spustenia
 Účet	Konto
 Další služby se stejným hlášeným PID	Ďalšie služby s rovnakým hláseným PID
 Skupina	Skupina
-Příkaz	Príkaz
 Výběr v seznamu otevře konfiguraci a závislosti služby.	Výber v zozname otvorí konfiguráciu a závislosti služby.
 Detail se načte po obnovení sběru.	Obnovte zber na načítanie detailu.
 Načítám detail…	Načítavam detail…
@@ -189,13 +161,10 @@ Neplatný nebo duplicitní handle.	Neplatný alebo duplicitný popisovač.
 Pozorování patří jinému handle.	Pozorovanie patrí inému popisovaču.
 Neplatný stav názvu, typu nebo otisku objektu.	Neplatný stav názvu, typu alebo odtlačku objektu.
 Neplatná nebo duplicitní identita vlastníka.	Neplatná alebo duplicitná identita vlastníka.
-Výsledek obsahuje data mimo rámec.	Výsledok obsahuje údaje mimo rámca.
-(název nedostupný)	(názov nedostupný)
 ochrana 0x{0}	ochrana 0x{0}
 Vlákno	Vlákno
 Priorita	Priorita
 Čas CPU	Čas CPU
-Spuštěno	Spustené
 Modul	Modul
 Velikost	Veľkosť
 Adresa	Adresa
@@ -226,9 +195,6 @@ Jde o načtené výchozí přiřazení. Výslovné volby vláken a pevné spřa�
 okno	okno
 okna	okná
 oken	okien
-proces	proces
-procesy	procesy
-procesů	procesov
 CPU je součet z {0} / {1} procesů.	CPU je súčet z {0} / {1} procesov.
 Aktuální CPU této skupiny není dostupné.	Aktuálne CPU tejto skupiny nie je dostupné.
 Paměť je součet pracovních sad.	Pamäť je súčet pracovných množín.
@@ -238,10 +204,6 @@ Vyžaduje oprávnění správce	Vyžaduje oprávnenie správcu
 NKS Task Manager se zavře a spustí znovu jako správce ve stejném pohledu. Windows zobrazí výzvu UAC.	NKS Task Manager sa zatvorí a znova spustí ako správca v rovnakom zobrazení. Windows zobrazí výzvu UAC.
 Spuštění jako správce selhalo	Spustenie ako správca zlyhalo
 Spustit znovu jako správce	Spustiť znova ako správca
-Stav	Stav
-Paměť	Pamäť
-Disk	Disk
-Síť	Sieť
 Řadit podle: {0}	Zoradiť podľa: {0}
 Verze podepsaného pracovníka neodpovídá běžícímu klientovi. Dostupný je pouze přehled a výslovná obnova původní verze.	Verzia podpísaného pracovníka nezodpovedá bežiacemu klientovi. Dostupný je iba prehľad a výslovná obnova pôvodnej verzie.
 Připravený pracovník neodpovídá schválenému plánu.	Pripravený pracovník nezodpovedá schválenému plánu.

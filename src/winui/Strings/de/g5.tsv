@@ -3,24 +3,15 @@ Výkon	Leistung
 Načítám živá data…	Live-Daten werden geladen…
 Hledat název nebo PID	Name oder PID suchen
 Pozastavit	Anhalten
-Procesy	Prozesse
 Služby	Dienste
 Sestava	System
-Aplikace	Apps
 PROCESOR	PROZESSOR
-Procesor	Prozessor
-Načítám…	Wird geladen…
-Automatické měřítko	Automatische Skalierung
-Pokračovat	Fortsetzen
 Hledat (Ctrl+F)	Suchen (Strg+F)
 Jednotlivé prostředky systému	Einzelne Systemressourcen
 Živé procesy	Laufende Prozesse
 Hledat název procesu nebo PID	Prozessname oder PID suchen
 Po spuštění	Autostart
-Uživatelé	Benutzer
-Spuštění	Start
 Všechny procesy	Alle Prozesse
-Aktivní	Aktiv
 Strom	Struktur
 Vlastní hodnoty	Eigene Werte
 Proces s potomky	Prozess mit Nachkommen
@@ -34,7 +25,6 @@ Podrobnosti	Details
 Hledat objekty	Objekte suchen
 Události	Ereignisse
 {0} · {1} procesů · stáří {2}	{0} · {1} Prozesse · Alter {2}
-Pozastaveno	Angehalten
 Živá data	Live-Daten
 {0} proces	{0} Prozess
 {0} procesy	{0} Prozesse
@@ -46,7 +36,6 @@ Zrušit načítání	Laden abbrechen
 Soubor není vybraný	Keine Datei ausgewählt
 Vyberte původní a následující snímek.	Wählen Sie die frühere und die spätere Momentaufnahme.
 Vyberte proces ze seznamu.	Wählen Sie einen Prozess aus der Liste.
-Vše	Alle
 Detail vybraného procesu · pouze pro čtení	Details des ausgewählten Prozesses · schreibgeschützt
 Porovnání historických snímků	Vergleich historischer Momentaufnahmen
 Vybrat původní snímek JSON	Frühere JSON-Momentaufnahme auswählen
@@ -88,25 +77,12 @@ Snímky pocházejí z různých spuštění systému.	Die Momentaufnahmen stamme
 Životnost procesu není spolehlivě ověřená.	Die Lebensdauer des Prozesses ist nicht zuverlässig überprüft.
 Druh identity procesu se mezi snímky liší.	Die Art der Prozessidentität unterscheidet sich zwischen den Momentaufnahmen.
 Snímek procesů není úplný nebo aktuální.	Die Prozessmomentaufnahme ist unvollständig oder nicht aktuell.
-Pracovní sada	Arbeitssatz
-Soukromá paměť	Privater Speicher
-Čtení I/O	E/A-Lesen
-Zápis I/O	E/A-Schreiben
-Vlákna	Threads
-Popisovače	Handles
 % počítače	% des Computers
 Platné	Gültig
-První vzorek	Erster Messwert
-Nedostupné	Nicht verfügbar
-Chybí oprávnění	Berechtigung fehlt
-Nepodporováno	Nicht unterstützt
-Zastaralé	Veraltet
-Chyba	Fehler
 Mezera v měření	Messlücke
 Pole není ve snímku.	Das Feld ist nicht in der Momentaufnahme.
 p. b.	Pp.
 Nelze určit.	Nicht bestimmbar.
-Akce	Aktionen
 Akce s vybranými živými procesy	Aktionen für die ausgewählten laufenden Prozesse
 Se zvýšenými právy správce	Mit Administratorrechten
 {0} jako správce…	{0} als Administrator…
@@ -138,13 +114,10 @@ Toto nastavení vyžaduje jedinou ověřenou skupinu procesorů a dostupné mask
 Skupina {0} · současná maska 0x{1} · dostupná 0x{2}	Gruppe {0} · aktuelle Maske 0x{1} · verfügbar 0x{2}
 Vyberte alespoň jeden procesor. CPU sets se tímto ovládáním nenastavují.	Wählen Sie mindestens einen Prozessor. CPU-Sets werden mit diesem Steuerelement nicht festgelegt.
 Provést	Ausführen
-Zrušit	Abbrechen
 Čekám na výsledek pracovníka. Zrušení čekání nevrátí již provedenou akci.	Warten auf das Ergebnis des Hilfsprozesses. Das Abbrechen des Wartens macht eine bereits ausgeführte Aktion nicht rückgängig.
 Výslovně žádáte zvýšení práv. Následuje UAC (nejvýše 90 s) a vlastní potvrzení správce (60 s); samotná akce má limit 5 s. Nepotvrzený požadavek se automaticky neopakuje.	Sie fordern ausdrücklich erhöhte Rechte an. Es folgen die UAC (höchstens 90 s) und die eigene Administratorbestätigung (60 s); die Aktion selbst ist auf 5 s begrenzt. Eine unbestätigte Anforderung wird nicht automatisch wiederholt.
-Zrušit čekání	Warten abbrechen
 Čekání bylo zrušeno nebo se změnil vybraný proces.	Das Warten wurde abgebrochen oder der ausgewählte Prozess hat sich geändert.
 Výsledek není známý. Akce se mohla provést. {0}	Das Ergebnis ist unbekannt. Die Aktion wurde möglicherweise ausgeführt. {0}
-Zavřít	Schließen
 Výsledky procesové akce jsou v dialogu.	Die Ergebnisse der Prozessaktion stehen im Dialog.
 nízká	niedrig
 podprůměrná	niedriger als normal
@@ -158,7 +131,6 @@ Pozastavit proces	Prozess anhalten
 Obnovit běh procesu	Prozess fortsetzen
 Změnit prioritu	Priorität festlegen
 Spřažení procesorů	Prozessoraffinität
-Výchozí CPU sets	Standard-CPU-Sets
 Zavřít handle v procesu	Handle im Prozess schließen
 Správce úloh Windows	Windows-Task-Manager
 Nastavení procesu	Prozesseinstellungen
@@ -171,7 +143,6 @@ Nastaví prioritu plánování času CPU u vybraných procesů. Priorita V reál
 Omezí proces na vybrané logické procesory v jediné skupině.	Beschränkt den Prozess auf die ausgewählten logischen Prozessoren in einer einzigen Gruppe.
 Nastaví výchozí výběr logických procesorů i napříč skupinami. Výslovné volby jednotlivých vláken a pevné spřažení mají přednost. Potvrzení nastavení neříká, na kterém procesoru vlákno skutečně běží.	Legt die Standardauswahl logischer Prozessoren fest, auch über Gruppen hinweg. Ausdrückliche Vorgaben einzelner Threads und feste Affinität haben Vorrang. Die Bestätigung der Einstellung beweist nicht, auf welchem Prozessor ein Thread tatsächlich lief.
 Odpověď {0} · {1}	Antwort {0} · {1}
-Výsledek není známý. Akce se mohla provést.	Das Ergebnis ist unbekannt. Die Aktion wurde möglicherweise ausgeführt.
 Pracovník požadavek nepřijal; akce nebyla provedena.	Der Hilfsprozess hat die Anforderung nicht angenommen; die Aktion wurde nicht ausgeführt.
 Aktuální stav: {0}	Aktueller Status: {0}
 Nastavení bylo načteno.	Die Einstellungen wurden gelesen.
@@ -246,7 +217,6 @@ Identitu spuštění Windows zatím nelze ověřit. Počkejte na sběr dat a zku
 Načítám vlastníky otevřených objektů…	Besitzer geöffneter Objekte werden geladen…
 Limity: 2 minuty, 25 000 dotazů, 4 096 objektů na vlastníka, 5 000 výsledků a 8 MiB textu. Nedostupné položky se přeskočí.	Grenzen: 2 Minuten, 25.000 Abfragen, 4.096 Objekte pro Besitzer, 5.000 Ergebnisse und 8 MiB Text. Nicht verfügbare Elemente werden übersprungen.
 Hledání bylo zrušené; výsledky jsou neúplná historická pozorování.	Die Suche wurde abgebrochen; die Ergebnisse sind unvollständige historische Beobachtungen.
-Hledání nelze dokončit: {0}	Die Suche kann nicht abgeschlossen werden: {0}
 Vlastníci: {0}/{1} · prohledaní {2} · s nedostupnými údaji {3} · změnění/ukončení {4} · omezení {5} · zbývá {6}	Besitzer: {0}/{1} · durchsucht {2} · mit nicht verfügbaren Angaben {3} · geändert/beendet {4} · begrenzt {5} · verbleibend {6}
 Dotazy na objekty: {0} · přeskočené položky: {1} · shody: {2}	Objektabfragen: {0} · übersprungene Elemente: {1} · Treffer: {2}
 Částečné výsledky: další objekty či vlastníci mohou chybět.	Teilergebnisse: Weitere Objekte oder Besitzer können fehlen.
@@ -266,14 +236,9 @@ Zobrazení DOS/UNC: {0}	DOS/UNC-Darstellung: {0}
 Přístup ze seznamu: 0x{0} · atributy 0x{1}	Zugriff laut Liste: 0x{0} · Attribute 0x{1}
 Přijato: {0}	Empfangen: {0}
 Boot: {0}	Systemstart: {0}
-Generace: {0} · {1}	Generation: {0} · {1}
 Název a typ patří pozorovanému duplikátu. Číselná hodnota handle mohla být od výpisu znovu použita. Objekty nelze zavírat ani měnit.	Name und Typ gehören zum beobachteten Duplikat. Der numerische Handle-Wert wurde seit der Auflistung möglicherweise wiederverwendet. Objekte können weder geschlossen noch geändert werden.
 kontext měření nedostupný	Messkontext nicht verfügbar
-měřicí okno {0}	Messfenster {0}
-okamžitý odečet	Momentanwert
 měřicí okno zatím nedostupné	Messfenster noch nicht verfügbar
-měřicí okno zdroj neuvádí	die Quelle gibt kein Messfenster an
-Zastaralá data	Veraltete Daten
 Platný vzorek	Gültiger Messwert
 Stav: {0}\nZdroj: {1}	Status: {0}\nQuelle: {1}
 Kontext měření není dostupný.	Messkontext ist nicht verfügbar.
@@ -305,11 +270,9 @@ poměr rozdílů čítačů	Verhältnis der Zählerdifferenzen
 určuje poskytovatel	vom Anbieter festgelegt
 Uložit snímek	Momentaufnahme speichern
 Náhled exportu JSON	Vorschau des JSON-Exports
-{0} zařízení	{0} Geräte
 zařízení nedostupná	Geräte nicht verfügbar
 zařízení čekají na vzorek	Geräte warten auf einen Messwert
 {0} procesů · {1} · {2:g}	{0} Prozesse · {1} · {2:g}
-Paměť	Arbeitsspeicher
 Procesové I/O	Prozess-E/A
 Zařízení	Geräte
 Zahrnout názvy procesů a zařízení	Prozess- und Gerätenamen einschließen
@@ -330,14 +293,10 @@ Ostatní	Sonstige
 Pouze služby se společným hlášeným PID	Nur Dienste mit gemeinsamer gemeldeter PID
 Služby se stejným nenulovým PID hlášeným správcem služeb. Kombinuje se s filtrem stavu a hledáním.	Dienste mit derselben PID ungleich null, die der Dienststeuerungs-Manager meldet. Wird mit dem Statusfilter und der Suche kombiniert.
 Služba	Dienst
-Stav	Status
-Spouštění	Starttyp
-Účet	Konto
 Systémové služby	Systemdienste
 Společný PID ({0})	Gemeinsame PID ({0})
 Žádná služba neodpovídá filtru.	Kein Dienst entspricht dem Filter.
 {0} · {1} služeb · stáří {2}	{0} · {1} Dienste · Alter {2}
-Klient aktualizací nemá ověřenou životnost.	Der Updateclient hat keine überprüfte Lebensdauer.
 Podepsaný pracovník tento ruční úklid neposkytuje. Úklid nebyl potvrzen.	Der signierte Hilfsprozess bietet diese manuelle Bereinigung nicht an. Die Bereinigung wurde nicht bestätigt.
 Součty úklidu překračují číselný rozsah.	Die Bereinigungssummen überschreiten den Zahlenbereich.
 Výsledek mazání nebyl doručen; neopakujte požadavek naslepo.	Das Löschergebnis wurde nicht zugestellt; wiederholen Sie die Anforderung nicht blind.
@@ -366,8 +325,6 @@ Instalátor ohlásil chybu	Das Installationsprogramm hat einen Fehler gemeldet
 Ověření instalace selhalo	Überprüfung der Installation fehlgeschlagen
 Probíhá jiná aktualizace	Ein anderes Update läuft
 Výsledek není známý	Das Ergebnis ist unbekannt
-Využití	Auslastung
-Odesílání	Senden
 {0}. Šipky procházejí historii, Enter připne čas. Shift a kliknutí nebo Shift a Enter vyberou dva konce úseku. Escape výběr zruší.	{0}. Pfeiltasten durchlaufen den Verlauf, Eingabe heftet einen Zeitpunkt an. Umschalt und Klick oder Umschalt und Eingabe wählen die zwei Enden eines Intervalls. Esc hebt die Auswahl auf.
 nyní	jetzt
 Soukromé úložiště obnovy nemá ověřeného vlastníka nebo ochranu přístupu.	Der private Wiederherstellungsspeicher hat keinen überprüften Besitzer oder Zugriffsschutz.
@@ -395,13 +352,10 @@ Vlastník záznamu se změnil. Záznam zůstane zachovaný.	Der Besitzer des Ein
 Záznam obnovy je poškozený. Zůstane zachovaný.	Der Wiederherstellungseintrag ist beschädigt. Er bleibt erhalten.
 Záznam je neúplný.	Der Eintrag ist unvollständig.
 Záznam obnovy se změnil. Zůstane zachovaný.	Der Wiederherstellungseintrag hat sich geändert. Er bleibt erhalten.
-Proces	Prozess
 (prázdný typ)	(leerer Typ)
-Typ: {0}	Typ: {0}
 Název: {0}	Name: {0}
 Bez názvu	Ohne Namen
 Dostupné	Verfügbar
-Mezera	Lücke
 Podepsaný prostředek verze PE je poškozený.	Die signierte PE-Versionsressource ist beschädigt.
 Jazykové varianty podepsané role si odporují.	Die Sprachvarianten der signierten Rolle widersprechen sich.
 Podepsaná role nebo verze souboru neodpovídá aplikaci.	Die signierte Rolle oder Dateiversion passt nicht zur App.
@@ -410,13 +364,10 @@ Podepsaný soubor nemá jednoznačné platné prostředky verze PE.	Die signiert
 Předchozí dump nebo jeho úklid ještě probíhá.	Ein vorheriges Abbild oder dessen Bereinigung läuft noch.
 Dump uložen	Abbild gespeichert
 Dump neuložen: {0}	Abbild nicht gespeichert: {0}
-přístup odepřen	Zugriff verweigert
-nepodporováno	nicht unterstützt
 proces skončil nebo se změnil	Prozess beendet oder geändert
 cíl nedostupný	Ziel nicht verfügbar
 překročen limit velikosti	Größengrenze überschritten
 zrušeno nebo překročen čas	abgebrochen oder Zeit überschritten
-neplatný požadavek	ungültige Anforderung
 výsledek nepotvrzen	Ergebnis nicht bestätigt
 Dump překročil limit 60 sekund. Výsledek není potvrzený; pracovník se ukončuje a vlastní dočasný soubor se uklízí.	Das Abbild hat die Grenze von 60 Sekunden überschritten. Das Ergebnis ist nicht bestätigt; der Hilfsprozess wird beendet und die eigene temporäre Datei wird bereinigt.
 Nadřazený adresář nelze ověřit. Soubor i záznam zůstanou zachované.	Der übergeordnete Ordner kann nicht überprüft werden. Datei und Eintrag bleiben erhalten.

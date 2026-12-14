@@ -1,25 +1,13 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
-Spustit jako správce	Run as administrator
 Druh události	Event type
 Záznam nelze spustit: {0}	Capture cannot start: {0}
 Čtení událostí selhalo: {0}	Reading events failed: {0}
-přístup odepřen	access denied
-chyba	error
-nedostupný	unavailable
 Úklid záznamu nebyl potvrzený: {0}	Capture cleanup was not confirmed: {0}
-Zastavení a dočtení záznamu nebylo potvrzené	Stopping and reading the rest of the capture was not confirmed
-Zavřít i tak	Close anyway
-Záznam běží	Capture running
-Záznam zastavený	Capture stopped
 Podrobnosti vybraného procesu	Details of the selected process
 Vlákna, moduly, paměť a popisovače procesu	Process threads, modules, memory and handles
 Podrobnosti procesů jiných uživatelů a systému vyžadují práva správce.	Details of processes of other users and the system require administrator rights.
 Podrobnosti nelze otevřít	Details cannot be opened
-Zavřít	Close
-Vlákna	Threads
 Moduly	Modules
-Obnovit	Refresh
-Zrušit	Cancel
 Ověřit podpis souboru	Verify file signature
 Podrobnosti se načítají na vyžádání.	Details are loaded on demand.
 Vyberte řádek ze seznamu.	Select a row in the list.
@@ -30,8 +18,6 @@ Vlákna nebo moduly vybraného procesu	Threads or modules of the selected proces
 Stav načítání podrobností	Details loading status
 Obnovit podrobnosti stejného procesu	Refresh details of the same process
 Zrušit dotaz a ukončit jeho pracovníka	Cancel the query and end its worker
-Vlákna procesu	Process threads
-Moduly procesu	Process modules
 Ověřit podpis souboru vybraného modulu na disku	Verify the on-disk file signature of the selected module
 Proces skončil nebo jeho identita už neodpovídá. Zobrazené údaje jsou poslední načtený snímek.	The process has ended or its identity no longer matches. The shown data is the last loaded snapshot.
 Ověřuji soubor vybraného modulu na disku…	Verifying the selected module's file on disk…
@@ -56,7 +42,6 @@ Cesta: {0}	Path: {0}
 Nedostupná	Unavailable
 Podpis souboru na disku: {0}	File signature on disk: {0}
 Platný podle místního ověření Windows	Valid according to local Windows verification
-Bez podpisu	Unsigned
 Nedůvěryhodný nebo neplatný	Untrusted or invalid
 Nedostupný	Unavailable
 Zdroj: {0}	Source: {0}
@@ -68,13 +53,7 @@ Výsledek Windows: 0x{0}	Windows result: 0x{0}
 Načteno: {0}	Loaded: {0}
 Podpis souboru zatím není ověřený.	The file signature has not been verified yet.
 {0} × 100 ns od 1601-01-01	{0} × 100 ns since 1601-01-01
-První vzorek	First sample
-Chybí oprávnění	Access denied
-Nepodporováno	Not supported
-Zastaralé	Stale
-Mezera	Gap
 Chyba dotazu	Query error
-Nedostupné	Unavailable
 32bitový proces (WOW64)	32-bit process (WOW64)
 64bitový proces	64-bit process
 Bitovost nezjištěna	Bitness not determined
@@ -86,7 +65,6 @@ Dotaz překročil datový limit; neúplná data se nezobrazují.	The query excee
 Pracovník ohlásil chybu dotazu.	The worker reported a query error.
 Konec oblasti: 0x{0}	Region end: 0x{0}
 Velikost: {0} B	Size: {0} B
-Stav: {0}	Status: {0}
 Typ: {0}	Type: {0}
 Ochrana: {0}	Protection: {0}
 Pro tento stav není určena	Not defined for this state
@@ -106,10 +84,7 @@ Dotaz zachytí objekt aktuálně duplikovaný pod touto hodnotou. Po uzavření 
 Nepojmenovaný objekt	Unnamed object
 Prázdný typ	Empty type
 Bez přístupu	No access
-Čtení	Read
-Čtení / zápis	Read / write
 Kopie při zápisu	Copy on write
-Spuštění	Startup
 Spuštění / čtení	Execute / read
 Spuštění / čtení / zápis	Execute / read / write
 Spuštění / kopie při zápisu	Execute / copy on write
@@ -125,7 +100,6 @@ Proces už není aktuální. Handle nebyl zavřen.	The process is no longer curr
 Zavírám handle a čekám na výsledek pracovníka…	Closing the handle and waiting for the worker's result…
 Výsledek není známý. Handle mohl být zavřen.	The result is unknown. The handle may have been closed.
 Pracovník požadavek nepřijal. Handle nebyl zavřen.	The worker did not accept the request. The handle was not closed.
-Čekání bylo zrušeno.	Waiting was canceled.
 Výsledek zavření handle	Handle close result
 Rozumím, že proces může spadnout nebo přijít o data.	I understand the process may crash or lose data.
 Zavřít handle v cizím procesu	Close a handle in another process
@@ -144,7 +118,6 @@ nepojmenovaný	unnamed
 Otisk: {0}	Fingerprint: {0}
 Vyberte službu	Select a service
 Hostitelský proces	Host process
-Přehled	Overview
 Závislosti	Dependencies
 Stav služby	Service status
 Hostitel podle správce služeb	Host according to the Service Control Manager
@@ -152,7 +125,6 @@ Spouštění	Startup type
 Účet	Account
 Další služby se stejným hlášeným PID	Other services with the same reported PID
 Skupina	Group
-Příkaz	Command
 Výběr v seznamu otevře konfiguraci a závislosti služby.	Selecting an item in the list opens the service configuration and dependencies.
 Detail se načte po obnovení sběru.	Resume collection to load details.
 Načítám detail…	Loading details…
@@ -189,13 +161,10 @@ Neplatný nebo duplicitní handle.	Invalid or duplicate handle.
 Pozorování patří jinému handle.	The observation belongs to a different handle.
 Neplatný stav názvu, typu nebo otisku objektu.	Invalid object name, type or fingerprint state.
 Neplatná nebo duplicitní identita vlastníka.	Invalid or duplicate owner identity.
-Výsledek obsahuje data mimo rámec.	The result contains data outside the frame.
-(název nedostupný)	(name unavailable)
 ochrana 0x{0}	protection 0x{0}
 Vlákno	Thread
 Priorita	Priority
 Čas CPU	CPU time
-Spuštěno	Started
 Modul	Module
 Velikost	Size
 Adresa	Address
@@ -226,9 +195,6 @@ Jde o načtené výchozí přiřazení. Výslovné volby vláken a pevné spřa�
 okno	window
 okna	windows
 oken	windows
-proces	process
-procesy	processes
-procesů	processes
 CPU je součet z {0} / {1} procesů.	CPU is the sum of {0} / {1} processes.
 Aktuální CPU této skupiny není dostupné.	Current CPU of this group is unavailable.
 Paměť je součet pracovních sad.	Memory is the sum of working sets.
@@ -238,10 +204,6 @@ Vyžaduje oprávnění správce	Administrator rights required
 NKS Task Manager se zavře a spustí znovu jako správce ve stejném pohledu. Windows zobrazí výzvu UAC.	NKS Task Manager closes and restarts as administrator in the same view. Windows shows a UAC prompt.
 Spuštění jako správce selhalo	Running as administrator failed
 Spustit znovu jako správce	Restart as administrator
-Stav	Status
-Paměť	Memory
-Disk	Disk
-Síť	Network
 Řadit podle: {0}	Sort by: {0}
 Verze podepsaného pracovníka neodpovídá běžícímu klientovi. Dostupný je pouze přehled a výslovná obnova původní verze.	The signed worker's version does not match the running client. Only the overview and an explicit restore of the original version are available.
 Připravený pracovník neodpovídá schválenému plánu.	The prepared worker does not match the approved plan.
