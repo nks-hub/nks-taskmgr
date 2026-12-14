@@ -164,7 +164,7 @@ public sealed partial class MainWindow
             Fact(Loc.T("Rezervováno hardwarem"), Display.Number((model.Memory.InstalledBytes - model.Memory.PhysicalBytes) / 1048576d, " MiB"));
         ArrangePerformanceFacts();
         RefreshConsumers(cpu, memory, color, resource.Kind == ResourceKind.Disk, resource.Kind == ResourceKind.Network, resource);
-        if (longRange) historyRanges.End();
+        if (longRange) { historyRanges.End(); NoteHistoryNotice(); }
     }
 
     /// <summary>The highest value of a series over the shown window, also where the window reaches back into the history on disk.</summary>

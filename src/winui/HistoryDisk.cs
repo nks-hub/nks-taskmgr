@@ -194,7 +194,9 @@ internal static class HistoryProcesses
         }
         if (first is null) return null;
         var used = metrics.ToArray();
-        double Score(HistoryProcessRecord record) => used.Sum(metric => Value(record, first.Metrics, metric) ?? 0) * record.PresenceMs;
+        // A process that lacks one of the metrics has no sum of them; it goes last instead of ranking by a part.
+        double Score(HistoryProcessRecord record) => used.All(metric => Value(record, first.Metrics, metric) is not null)
+            ? used.Sum(metric => Value(record, first.Metrics, metric) ?? 0) * record.PresenceMs : double.NegativeInfinity;
         return first with { Truncated = truncated, Processes = [.. merged.Values.OrderByDescending(Score).ThenBy(record => record.Identity.Pid).Take((int)Limit)] };
     }
 }
@@ -236,8 +238,8 @@ internal sealed class HistoryDisk
 
     internal void Apply(HistorySettings next) => Post(() => Configure(next), () => { });
 
-    /// <summary>Asks the worker to read the state of the store again.</summary>
-    internal void Refresh() => Post(Publish, () => { });
+    /// <summary>Asks the worker to read the state of the store again; a store that could not be opened is tried once more.</summary>
+    internal void Refresh() => Post(() => { if (store is null) Configure(settings); else Publish(); }, () => { });
 
     /// <summary>Adds the processes of one refresh to the frame in progress; an empty list still counts as a refresh.</summary>
     internal void Submit(ReadOnlySpan<HistoryProcessSample> samples)
@@ -411,6 +413,20 @@ internal sealed class HistoryDisk
                 "Closing did not cancel the queued work or did not wait for the running one.");
             cancelled.Submit(samples); cancelled.Apply(HistorySettings.Default); cancelled.Refresh();
             Require(cancelled.Close(0), "A closed store did not stay closed.");
+
+            // A folder that cannot be opened is tried again when the state is asked for, and recording starts once it can.
+            string blocked = Path.Combine(root, "blocked");
+            File.WriteAllText(blocked, "");
+            var late = new HistoryDisk(blocked, HistorySettings.Default);
+            var refusedOpen = Settled(late);
+            Require(refusedOpen is { Stage: HistoryDiskStage.Failed, Readable: false, Enabled: true } && late.Opened is null && refusedOpen.Text().Length > 0
+                && !refusedOpen.Text().Contains(Loc.T("Nic není uloženo."), StringComparison.Ordinal),
+                "A file in place of the history folder was not reported as a failure: " + refusedOpen);
+            File.Delete(blocked);
+            late.Refresh();
+            Require(SpinWait.SpinUntil(() => late.State.Stage == HistoryDiskStage.Open, 10_000) && late.State is { Readable: true, Writer: HistoryWriterState.Running } && late.Opened is not null,
+                "A store that could not be opened at first was not opened on a later attempt: " + late.State);
+            Require(late.Close(10_000), "The store opened late did not close.");
 
             reader = new HistoryDisk(folder, HistorySettings.Default with { Enabled = false });
             var reopened = Settled(reader);

@@ -217,7 +217,7 @@ internal sealed class HistoricalProcessesWindow : Window
         else {
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var used = StoredMetrics(metric);
-            double Score(HistoryProcessRecord record) => used.Any(index => HistoryProcesses.Value(record, result.Metrics, index) is not null)
+            double Score(HistoryProcessRecord record) => used.All(index => HistoryProcesses.Value(record, result.Metrics, index) is not null)
                 ? used.Sum(index => HistoryProcesses.Value(record, result.Metrics, index) ?? 0) : double.NegativeInfinity;
             // A stretch comes ranked by the store; the processes of one frame are ordered here by the chosen metric.
             var ordered = point ? result.Processes.Where(record => double.IsFinite(Score(record))).OrderByDescending(Score) : result.Processes.AsEnumerable();

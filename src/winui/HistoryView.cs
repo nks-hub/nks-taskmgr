@@ -14,8 +14,9 @@ public sealed partial class MainWindow
     private HistoryDisk? historyDisk;
     private NativeHistoryStore? historyAttached;
     private HistoryDiskState? historyStateShown;
+    private string? historyNoticeNoted;
     private long historyStateAt;
-    private bool historyClosed;
+    private bool historyClosed, historyDeleting;
 
     /// <summary>
     /// Adds the Historie section and opens the store beside the session file. A QA or diagnostic launch never opens it, as
@@ -81,8 +82,10 @@ public sealed partial class MainWindow
             SetSettingNote(HistoryStateRow, state.Text());
             RefreshSettings();
         }
-        // The line counts down to the next attempt to write and grows with what is stored, so it is read again while it is on screen.
-        if (settingsOpen && secondTick && Environment.TickCount64 - historyStateAt >= 5000) RefreshHistoryState();
+        // The line counts down to the next attempt to write and grows with what is stored, so it is read again while it is
+        // on screen. A folder that could not be opened is tried again twice a minute, as the store does with a failed write.
+        long since = Environment.TickCount64 - historyStateAt;
+        if (secondTick && (settingsOpen ? since >= 5000 : state.Stage == HistoryDiskStage.Failed && since >= 30_000)) RefreshHistoryState();
         if (historyRanges.Poll() && performance && !WindowResting) RefreshPerformance();
     }
 
@@ -102,26 +105,47 @@ public sealed partial class MainWindow
         disk.Close(2500);
     }
 
-    /// <summary>Deletes the stored days after a confirmation. Only one ContentDialog can be open, so it holds the flag of the shortcut overview.</summary>
+    /// <summary>
+    /// Deletes the stored days after a confirmation. Only one ContentDialog can be open, so the question holds the flag of
+    /// the shortcut overview; the deleting itself, which may wait behind a long read, holds only its own.
+    /// </summary>
     private async void DeleteHistory()
     {
-        if (historyDisk is not { } disk || shortcutsOpen || runTaskOpen || processActionBusy || serviceActionBusy || userActionBusy || replacementBusy) return;
+        if (historyDisk is not { } disk || historyDeleting || shortcutsOpen || runTaskOpen || processActionBusy || serviceActionBusy || userActionBusy || replacementBusy) return;
+        bool confirmed = false;
         shortcutsOpen = true;
         try {
-            var dialog = Appearance.Dialog(new ContentDialog {
+            confirmed = await Appearance.Dialog(new ContentDialog {
                 Title = Loc.T("Smazat zaznamenanou historii?"), XamlRoot = root.XamlRoot,
                 Content = ServiceActionText(Loc.T("Smažou se všechny uložené dny. Nastavení záznamu zůstane, jak je."), 0xe9eef0),
                 PrimaryButtonText = Loc.T("Smazat"), CloseButtonText = Loc.T("Zrušit"), DefaultButton = ContentDialogButton.Close
-            });
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            }).ShowAsync() == ContentDialogResult.Primary;
+        } catch (Exception) {
+            // Another dialog was already open, or the window is closing: nothing was asked, so nothing is deleted.
+        } finally { shortcutsOpen = false; }
+        if (!confirmed || historyClosed) return;
+        historyDeleting = true;
+        try {
             var result = await disk.DeleteAll();
             if (historyClosed) return;
             historyRanges.Reset();
             Note(result.FailedFiles == 0 ? Loc.T("Zaznamenaná historie je smazaná.") : Loc.F("Část historie se smazat nepodařila: souborů, které drží jiný program, je {0}.", result.FailedFiles));
         } catch (Exception) {
-            // Another dialog was already open, the window is closing, or the store refused; the state line tells what is left.
+            // The store closed or refused; the state line tells what is left.
             if (!historyClosed) Note(Loc.T("Historii se nepodařilo smazat."));
-        } finally { shortcutsOpen = false; }
+        } finally { historyDeleting = false; }
+    }
+
+    /// <summary>
+    /// Says in the status bar, once, why a long window shows less than it should when no graph of the page could say so
+    /// in the place of its legend: the tiles of the logical processors have none.
+    /// </summary>
+    private void NoteHistoryNotice()
+    {
+        if (!historyRanges.HasNotice) { historyNoticeNoted = null; return; }
+        if (historyRanges.Notice(historyRanges) is not { } text || text == historyNoticeNoted) return;
+        historyNoticeNoted = text;
+        Note(text);
     }
 
     /// <summary>

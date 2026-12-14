@@ -147,7 +147,7 @@ public sealed partial class MainWindow
         chartControls.Margin = inHeading ? new Thickness(0, 4, 0, 6) : new Thickness(0);
         chartControls.Orientation = cpuModes.Orientation = performanceDetailWidth < 240 ? Orientation.Vertical : Orientation.Horizontal;
         // The summary window can get narrower than all the choices; the long windows then stay in the menu of the graph.
-        var longChoices = performanceDetailWidth < 380 ? Visibility.Collapsed : Visibility.Visible;
+        var longChoices = performanceDetailWidth < 400 ? Visibility.Collapsed : Visibility.Visible;
         for (int i = 0; i < rangeButtons.Count; ++i)
             if (HistoryRange.IsLong(HistoryRange.Seconds[i]) && rangeButtons[i].Visibility != longChoices) rangeButtons[i].Visibility = longChoices;
         Grid.SetRow(historicalProcessesButton, stackedHeading ? 1 : 0); Grid.SetColumn(historicalProcessesButton, stackedHeading ? 0 : 1);

@@ -33,8 +33,8 @@ internal sealed class HistoryRanges
     private HistoryGap[] gaps = [];
     private Task<Loaded>? pending;
     private object? noticeOwner;
-    private long offsetNs, nowMs, loadedTo, loadedAtMs, failedAtMs = long.MinValue;
-    private int pass, gapsStamp;
+    private long offsetNs, nowMs, loadedTo, loadedAtMs, failedAtMs;
+    private int pass, gapsStamp, resets, pendingResets;
     private bool offsetKnown, failed;
 
     /// <summary>The store to read from; null in a launch that never opens it.</summary>
@@ -88,7 +88,8 @@ internal sealed class HistoryRanges
     {
         if (lines.Count > 0 && pass % ForgetAfterPasses == 0)
             foreach (var old in lines.Values.Where(line => pass - line.Pass >= ForgetAfterPasses).ToArray()) { lines.Remove(old.Live); joined.Remove(old.Joined); }
-        if (Disk is not { } disk || !Readable || pending is not null || failed && nowMs - failedAtMs < RetryMs) return;
+        // The times are compared both ways round, so that a clock set back does not hold the next read off.
+        if (Disk is not { } disk || !Readable || pending is not null || failed && Math.Abs(nowMs - failedAtMs) < RetryMs) return;
         long from = long.MaxValue, liveFirst = long.MaxValue, storedTo = long.MaxValue;
         wanted.Clear();
         foreach (var line in lines.Values) {
@@ -100,7 +101,7 @@ internal sealed class HistoryRanges
         if (wanted.Count == 0) return;
         if (from == long.MaxValue) {
             // Once per refresh interval, and at once for a series that fell behind while another device was shown.
-            if (nowMs - loadedAtMs < RefreshMs(grid.StepMs) && storedTo >= loadedTo) return;
+            if (Math.Abs(nowMs - loadedAtMs) < RefreshMs(grid.StepMs) && storedTo >= loadedTo) return;
             // Everything memory covers is read again, so that the store also fills what memory missed.
             long covered = liveFirst == long.MaxValue ? long.MaxValue : HistoryRange.FloorDivide(liveFirst + offsetNs, StepNs) - 1;
             from = Math.Max(grid.First, Math.Min(storedTo - 2, covered));
@@ -109,6 +110,7 @@ internal sealed class HistoryRanges
         int count = (int)(grid.First + grid.Count - from);
         if (count <= 0) return;
         var keys = wanted.ToArray();
+        pendingResets = resets;
         pending = disk.Run(store => {
             var buckets = new HistoryBucket[keys.Length * count];
             // One pass over the files reads every series of the page; only a page with hundreds of them needs more.
@@ -135,8 +137,9 @@ internal sealed class HistoryRanges
         }
         var loaded = task.Result;
         failed = false;
-        // A read for buckets of another step (another window or width was chosen meanwhile) is of no use any more.
-        if (loaded.StepMs != grid.StepMs) return true;
+        // A read for buckets of another step (another window or width was chosen meanwhile) is of no use any more, and
+        // one asked for before the history was deleted would bring the deleted values back.
+        if (loaded.StepMs != grid.StepMs || pendingResets != resets) return true;
         loadedTo = loaded.From + loaded.Count; loadedAtMs = nowMs;
         gaps = loaded.Gaps; ++gapsStamp;
         foreach (var line in lines.Values) {
@@ -150,7 +153,7 @@ internal sealed class HistoryRanges
     internal void Reset()
     {
         foreach (var line in lines.Values) line.Stored = null;
-        gaps = []; ++gapsStamp; loadedAtMs = 0; failed = false;
+        gaps = []; ++gapsStamp; ++resets; loadedAtMs = 0; failed = false;
     }
 
     /// <summary>The highest value of a series over the window as the chart draws it, for the scale of an axis.</summary>
@@ -194,6 +197,9 @@ internal sealed class HistoryRanges
         noticeOwner = owner;
         return text;
     }
+
+    /// <summary>True while a long window shows less than it should, whichever chart says so.</summary>
+    internal bool HasNotice => Disk is null || failed || Disk.State is { Stage: not HistoryDiskStage.Opening, Readable: false };
 
     private bool Readable => Disk?.State.Readable == true;
 
@@ -279,11 +285,14 @@ internal sealed class HistoryRanges
                 && stored.Maximum(memory, now - 10_800_000_000_000, 1) is > 77 and < 90 && stored.Notice(first) is null, "The stored part of a window was not drawn, or the time before it is not a gap.");
             memory.Append(NativeMonitor.MonotonicNowNs, Sample(11));
             Require(Read(out var both) && ReferenceEquals(both, read) && both!.Count is 1 or 2 && both.LastValue.Value is 11 or 77 && !stored.Poll(), "Memory and disk were not joined into one line.");
+            // A read that is on its way while the history is deleted must not bring the deleted values back.
+            stored.Reset();
+            Require(!Read(out _), "A window was drawn from history that was dropped.");
             var removed = disk.DeleteAll();
             Require(removed.Wait(10_000), "The store of the check did not answer.");
             stored.Reset();
-            Require(!Read(out _) && SpinWait.SpinUntil(stored.Poll, 10_000) && Read(out var left) && left!.Count == 1 && left.LastValue.Value == 11,
-                "A window still shows history that was deleted.");
+            Require(SpinWait.SpinUntil(stored.Poll, 10_000) && !Read(out _) && SpinWait.SpinUntil(stored.Poll, 10_000) && Read(out var left) && left!.Count == 1 && left.LastValue.Value == 11
+                && stored.HasNotice == false, "A window still shows history that was deleted.");
 
             // A read that fails leaves the window with memory and says so in the place of the legend.
             var broken = new HistoryRanges { Disk = disk, KeyOf = _ => new(HistoryChannel.Primary, 0, 0, new string('x', 40_000), "") };
@@ -293,7 +302,7 @@ internal sealed class HistoryRanges
             broken.End();
             Require(SpinWait.SpinUntil(broken.Poll, 10_000), "A failed read was not reported.");
             broken.Begin(10_800, 900, now);
-            Require(broken.Resolve(ref torn) && !ReferenceEquals(torn, memory) && torn!.Count == 1 && broken.Notice(first) == Loc.T("Historii z disku se nepodařilo načíst") && broken.Notice(second) is null,
+            Require(broken.Resolve(ref torn) && !ReferenceEquals(torn, memory) && torn!.Count == 1 && broken.HasNotice && broken.Notice(first) == Loc.T("Historii z disku se nepodařilo načíst") && broken.Notice(second) is null,
                 "A read that failed did not leave the window with memory, or did not say so.");
             broken.End();
             Require(!broken.Poll(), "A failed read was repeated at once.");

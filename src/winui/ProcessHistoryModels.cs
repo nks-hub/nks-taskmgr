@@ -69,11 +69,11 @@ public sealed partial class ProcessHistoryRow
             : Display.Number(average / scale, "", decimals) + " / " + Display.Number((Peak(metric) ?? average) / scale, unit, decimals);
         CpuText = Text(HistoryDisk.Cpu, 1, " %", 1); MemoryText = Text(HistoryDisk.WorkingSet, 1048576, " MiB", point ? 1 : 0);
         NetworkText = point ? Average(HistoryDisk.Network) is { } network ? ProcessNetworkRate.Text(network) : "—" : Text(HistoryDisk.Network, 125000, " Mb/s", 2);
-        double? read = Average(HistoryDisk.Read), write = Average(HistoryDisk.Write);
-        IoText = read is null && write is null ? Loc.T("I/O nedostupné")
-            : point ? Display.Number(((read ?? 0) + (write ?? 0)) / 1048576d, " MiB/s", 2)
-            : Display.Number(((read ?? 0) + (write ?? 0)) / 1048576d, "", 2) + " / ≥ "
-                + Display.Number(Math.Max(Peak(HistoryDisk.Read) ?? 0, Peak(HistoryDisk.Write) ?? 0) / 1048576d, " MiB/s", 2);
+        // As in the history from memory, a sum of read and write needs both: a missing one must not pass for zero.
+        IoText = Average(HistoryDisk.Read) is not { } read || Average(HistoryDisk.Write) is not { } write ? Loc.T("I/O nedostupné")
+            : point ? Display.Number((read + write) / 1048576d, " MiB/s", 2)
+            : Display.Number((read + write) / 1048576d, "", 2) + " / ≥ "
+                + Display.Number(Math.Max(Peak(HistoryDisk.Read) ?? read, Peak(HistoryDisk.Write) ?? write) / 1048576d, " MiB/s", 2);
     }
 
     internal ProcessHistoryRow(ProcessHistorySample sample)

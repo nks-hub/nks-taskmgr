@@ -74,7 +74,7 @@ public sealed partial class ChartView
         // A long window names the moment of its left edge, to the minute; a read that failed says so in place of the legend.
         long left = now - seconds * 1_000_000_000L;
         var next = new AxisState(unit, maximum, seconds, secondary is not null, primaryName, secondaryName,
-            longRange is { } history ? HistoryRange.FloorDivide(history.WallMs(left), 60_000) : 0, longRange?.Notice(timelineOwner));
+            longRange is { } history ? HistoryRange.FloorDivide(history.WallMs(left), 60_000) : 0, series is not null && canvas.ActualWidth > 0 ? longRange?.Notice(timelineOwner) : null);
         if (axisState == next) return;
         SetAxisText(upper, Format(maximum)); SetAxisText(middle, Format(maximum / 2)); SetAxisText(lower, Format(0));
         SetAxisText(startTime, longRange is { } range ? HistoryRange.Label(seconds) + " · " + range.Moment(left, false) : seconds >= 60 ? seconds / 60 + " min" : seconds + " s");
