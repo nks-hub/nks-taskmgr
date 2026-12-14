@@ -1,5 +1,44 @@
 namespace NksTaskMgr.WinUI;
 
+/// <summary>The last snapshots saved in this run, which the comparison offers as its two files.</summary>
+internal static class SnapshotPair
+{
+    /// <summary>The two newest paths, the older first; a path saved again moves to the end.</summary>
+    internal static string[] Remember(string[] saved, string path) =>
+        [.. saved.Where(known => !string.Equals(known, path, StringComparison.OrdinalIgnoreCase)).Append(path).TakeLast(2)];
+
+    /// <summary>The original and the following file for the comparison; a single saved snapshot is the original.</summary>
+    internal static (string? Before, string? After) Offer(string[] saved) => saved.Length switch { 0 => (null, null), 1 => (saved[0], null), _ => (saved[^2], saved[^1]) };
+}
+
+/// <summary>The order and the short account of the rows of a comparison: what changed most comes first.</summary>
+internal static class ComparisonOrder
+{
+    private static int Rank(ProcessComparisonKind kind) => kind switch {
+        ProcessComparisonKind.Changed => 0, ProcessComparisonKind.Created => 1, ProcessComparisonKind.Ended => 2, ProcessComparisonKind.NotComparable => 3, _ => 4 };
+
+    private static ComparedMetric? Metric(ProcessComparison row, string name) => row.Metrics.FirstOrDefault(metric => metric.Name == name);
+
+    private static double Size(ComparedMetric? metric) => metric is null ? 0 : Math.Abs(metric.FloatingDelta ?? (double)(metric.IntegerDelta ?? 0));
+
+    /// <summary>Changed rows first by the size of the CPU change and then of the working set change, then new, ended, not comparable and unchanged ones; equal rows keep their order.</summary>
+    internal static IEnumerable<ProcessComparison> Sort(IEnumerable<ProcessComparison> rows) => rows.OrderBy(row => Rank(row.Kind))
+        .ThenByDescending(row => row.Kind == ProcessComparisonKind.Changed ? Size(Metric(row, "cpu")) : 0)
+        .ThenByDescending(row => row.Kind == ProcessComparisonKind.Changed ? Size(Metric(row, "workingSet")) : 0);
+
+    /// <summary>The CPU and working set change of a changed row for its line; empty for other rows and for a change in neither.</summary>
+    internal static string Headline(ProcessComparison row)
+    {
+        if (row.Kind != ProcessComparisonKind.Changed) return "";
+        var text = new System.Text.StringBuilder();
+        if (Metric(row, "cpu") is { } cpu && Size(cpu) > 0) text.Append(" · CPU ").Append(SnapshotComparisonView.DeltaText(cpu));
+        if (Metric(row, "workingSet") is { IntegerDelta: decimal bytes and not 0 }) {
+            text.Append(" · ").Append(Loc.T("Pracovní sada")).Append(' ').Append(bytes > 0 ? '+' : '-').Append(Display.Bytes((ulong)Math.Abs(bytes)));
+        }
+        return text.ToString();
+    }
+}
+
 /// <summary>The choices of the rule dialog for a rule that is edited.</summary>
 internal static class RuleEditor
 {

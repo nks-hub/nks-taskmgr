@@ -15,6 +15,7 @@ public sealed partial class MainWindow
     private readonly Button compareSnapshots = Button("");
     private SnapshotComparisonView? snapshotComparison;
     private Task? smokeSnapshotComparison;
+    private string[] savedSnapshots = [];
 
     private void ConfigureSnapshotComparison()
     {
@@ -29,6 +30,7 @@ public sealed partial class MainWindow
                 snapshotComparison = new SnapshotComparisonView();
                 snapshotComparison.Closed += (_, _) => snapshotComparison = null;
             }
+            snapshotComparison.Offer(SnapshotPair.Offer(savedSnapshots));
             snapshotComparison.Activate();
         };
         Closed += (_, _) => snapshotComparison?.Close();
@@ -163,6 +165,18 @@ internal sealed partial class SnapshotComparisonView : Window
         } finally { operation = null; if (!closed) UpdateCommands(); }
     }
 
+    /// <summary>Fills the files that are not chosen yet with the snapshots saved in this run, the older one first.</summary>
+    internal void Offer((string? Before, string? After) saved)
+    {
+        if (operation is not null || picking || closed) return;
+        bool changed = false;
+        if (beforePath is null && saved.Before is not null) { beforePath = saved.Before; changed = true; }
+        if (afterPath is null && saved.After is not null) { afterPath = saved.After; changed = true; }
+        if (!changed) return;
+        UpdateFileNames(); UpdateCommands();
+        if (beforePath is not null && afterPath is not null) status.Text = Loc.T("Soubory se porovnají v pořadí původní → následující.");
+    }
+
     private void UpdateFileNames()
     {
         beforeFile.Text = beforePath is null ? Loc.T("Soubor není vybraný") : Path.GetFileName(beforePath);
@@ -197,8 +211,8 @@ internal sealed partial class SnapshotComparisonView : Window
     private void FilterRows()
     {
         var selected = rows.SelectedIndex >= 0 && rows.SelectedIndex < visible.Length ? visible[rows.SelectedIndex] : null;
-        visible = result?.Processes.Where(row => filter.SelectedIndex <= 0 || row.Kind == Kinds[filter.SelectedIndex - 1]).ToArray() ?? [];
-        rows.ItemsSource = visible.Select(RowText).ToArray();
+        visible = result is null ? [] : ComparisonOrder.Sort(result.Processes.Where(row => filter.SelectedIndex <= 0 || row.Kind == Kinds[filter.SelectedIndex - 1])).ToArray();
+        rows.ItemsSource = visible.Select(row => RowText(row) + ComparisonOrder.Headline(row)).ToArray();
         shown.Text = Loc.F("{0} procesů", visible.Length);
         int position = selected is null ? -1 : Array.IndexOf(visible, selected);
         rows.SelectedIndex = position >= 0 ? position : visible.Length > 0 ? 0 : -1;

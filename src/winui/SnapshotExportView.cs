@@ -72,6 +72,7 @@ public sealed partial class MainWindow
             var file = await picker.PickSaveFileAsync();
             if (file is null) return;
             string? backup = await SnapshotExport.SaveAsync(file.Path, snapshot, Fields());
+            savedSnapshots = SnapshotPair.Remember(savedSnapshots, file.Path);
             footer.Text = Loc.F("Uložen snímek: {0}", Path.GetFileName(file.Path));
             if (backup is not null) await Appearance.Dialog(new ContentDialog { Title = Loc.T("Snímek je uložený"), XamlRoot = root.XamlRoot,
                 Content = Loc.F("Původní zálohu se nepodařilo odstranit. Zůstala v souboru: {0}", backup), CloseButtonText = Loc.T("Zavřít") }).ShowAsync();

@@ -1,3 +1,5 @@
+using NksTaskMgr.Native;
+
 namespace NksTaskMgr.WinUI;
 
 /// <summary>The checks of the rules behind the list flows (jumps between pages, searches, comparisons) that need no window.</summary>
@@ -8,12 +10,36 @@ internal static class ListFlowChecks
         ProcessReveal.Check();
         SearchTexts();
         ServiceJumps();
+        Comparisons();
         RuleEdits();
         Require(StartupJump.Query(@"Q:\Fixture\Tool\viewer.exe") == "viewer.exe" && StartupJump.Query("viewer.exe") == "viewer.exe" && StartupJump.Query(@"Q:\Fixture\") == "Fixture",
             "The jump to Po spuštění did not search by the file name of the program.");
     }
 
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+
+    private static void Comparisons()
+    {
+        Require(SnapshotPair.Remember([], "a.json") is ["a.json"] && SnapshotPair.Remember(["a.json"], "b.json") is ["a.json", "b.json"]
+            && SnapshotPair.Remember(["a.json", "b.json"], "c.json") is ["b.json", "c.json"] && SnapshotPair.Remember(["a.json", "b.json"], "A.JSON") is ["b.json", "A.JSON"],
+            "The saved snapshots were not kept as the last two, the older first.");
+        Require(SnapshotPair.Offer([]) is (null, null) && SnapshotPair.Offer(["a.json"]) is ("a.json", null) && SnapshotPair.Offer(["a.json", "b.json"]) is ("a.json", "b.json"),
+            "The comparison was not offered the saved snapshots as the original and the following one.");
+        var empty = new Dictionary<string, ImportedMetric>();
+        ProcessComparison Row(ProcessComparisonKind kind, uint pid, double cpu = 0, decimal memory = 0)
+        {
+            var process = new ImportedProcess(new ProcessKey(new(1, 2), pid, GenerationKind.CreationTime, 7), true, "demo" + pid + ".exe", 0, empty);
+            return new(kind, SnapshotComparisonReason.None, process, process, [new ComparedMetric("cpu", null, null, cpu, null), new ComparedMetric("workingSet", null, null, null, memory)]);
+        }
+        var rows = new[] { Row(ProcessComparisonKind.Unchanged, 1), Row(ProcessComparisonKind.Changed, 2, 1.5), Row(ProcessComparisonKind.Created, 3), Row(ProcessComparisonKind.Changed, 4, -9),
+            Row(ProcessComparisonKind.Changed, 5, 1.5, 4096), Row(ProcessComparisonKind.Ended, 6), Row(ProcessComparisonKind.NotComparable, 7), Row(ProcessComparisonKind.Unchanged, 8) };
+        var sorted = ComparisonOrder.Sort(rows).Select(row => row.After!.Key.Pid).ToArray();
+        Require(sorted.SequenceEqual([4u, 5u, 2u, 3u, 6u, 7u, 1u, 8u]), "The comparison did not list what changed most first, or reordered rows of one kind without a reason: " + string.Join(",", sorted));
+        Require(ComparisonOrder.Headline(rows[1]).Contains("CPU", StringComparison.Ordinal) && !ComparisonOrder.Headline(rows[1]).Contains(Loc.T("Pracovní sada"), StringComparison.Ordinal)
+            && ComparisonOrder.Headline(rows[4]).Contains(Loc.T("Pracovní sada"), StringComparison.Ordinal) && ComparisonOrder.Headline(rows[0]).Length == 0
+            && ComparisonOrder.Headline(rows[2]).Length == 0 && ComparisonOrder.Headline(Row(ProcessComparisonKind.Changed, 9)).Length == 0,
+            "The line of a changed row did not carry its CPU and memory change, or an unchanged value, or another kind, got one.");
+    }
 
     private static void RuleEdits()
     {
