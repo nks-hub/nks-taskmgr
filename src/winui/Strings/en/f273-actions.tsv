@@ -64,7 +64,6 @@ soubor chybí	file missing
 Program, který položka spouští, už na disku není: {0}	The program that the item starts is no longer on disk: {0}
 Přenos nastavení	Settings transfer
 Exportovat nastavení	Export settings
-Volby nastavení, rozložení tabulek, pravidla a nehlášené programy do textového souboru.	The choices of the settings, the table layouts, the rules and the programs that are not reported, in a text file.
 Exportovat…	Export…
 Importovat nastavení	Import settings
 Načte soubor nastavení. Před změnou uvidíte, co se změní.	Loads a settings file. You see what will change before it does.

@@ -1,0 +1,30 @@
+# F282: graphs, Historie, Spojení, quick overview and settings transfer.
+Ukončit vybraný proces; ve Spojení zavřít vybrané spojení	End the selected process; in Connections, close the selected connection
+Podrobnosti vybraného procesu; ve Spojení a v Historii přejít na proces	Details of the selected process; in Connections and History, go to the process
+V grafu: kurzor po vzorcích; Enter připne čas, Shift+Enter vybere úsek, Esc výběr zruší	In a graph: the cursor moves by samples; Enter pins the time, Shift+Enter selects a range, Esc clears the selection
+Znovu načíst položky po spuštění a historii	Reload the startup items and the history
+kliknutím zrušit připnutí	click to unpin
+Přejít na službu {0}	Go to service {0}
+Přejít na službu	Go to service
+Služba už v seznamu není.	The service is no longer in the list.
+Naslouchající port se zavře ukončením procesu, který ho drží.	A listening port is closed by ending the process that holds it.
+{0} – vyhrazená paměť	{0} – dedicated memory
+{0} – sdílená paměť	{0} – shared memory
+{0} – čtení	{0} – read
+{0} – zápis	{0} – write
+Otevřít Procesy seřazené podle tohoto údaje	Open Processes sorted by this reading
+Procesy podle vyhrazené paměti GPU	Processes by dedicated GPU memory
+Vyhrazená paměť GPU každého procesu; u víc adaptérů součet všech.	Dedicated GPU memory of each process; with several adapters, the sum of all.
+Klepnutím otevřete Procesy seřazené podle tohoto údaje.	Click to open Processes sorted by this reading.
+měření není dostupné	measurement not available
+historie nezaznamenává paměť GPU po procesech	the history does not record GPU memory per process
+Zapnut sloupec „{0}“, procesy jsou seřazené podle něj.	Column “{0}” switched on; processes are sorted by it.
+{0} zařízení · {1} skryto filtrem	{0} devices · {1} hidden by filter
+Filtr sítě skrývá odpojená nebo pomocná rozhraní: {0}. Zobrazíte je v nabídce pravého tlačítka.	The network filter hides disconnected or auxiliary interfaces: {0}. Show them from the right-click menu.
+Skrytá zařízení ve Výkonu	Hidden devices in Performance
+Pořadí zařízení ve Výkonu	Order of devices in Performance
+Volby nastavení, rozložení tabulek, prahy, zařízení ve Výkonu, pravidla a nehlášené programy do textového souboru.	Settings choices, table layouts, limits, devices in Performance, rules and unreported programs, saved to a text file.
+Hledat proces v záznamu nebo PID	Search a recorded process or PID
+Bez ikony u hodin prahy barví jen údaj ve Výkonu.	Without the notification icon, limits only colour the reading in Performance.
+Zrušit stahování	Cancel download
+Stahování bylo zrušeno.	The download was cancelled.

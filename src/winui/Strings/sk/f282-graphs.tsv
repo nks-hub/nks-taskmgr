@@ -1,0 +1,30 @@
+# F282: graphs, Historie, Spojení, quick overview and settings transfer.
+Ukončit vybraný proces; ve Spojení zavřít vybrané spojení	Ukončiť vybraný proces; v Spojeniach zavrieť vybrané spojenie
+Podrobnosti vybraného procesu; ve Spojení a v Historii přejít na proces	Podrobnosti vybraného procesu; v Spojeniach a v Histórii prejsť na proces
+V grafu: kurzor po vzorcích; Enter připne čas, Shift+Enter vybere úsek, Esc výběr zruší	V grafe: kurzor po vzorkách; Enter pripne čas, Shift+Enter vyberie úsek, Esc výber zruší
+Znovu načíst položky po spuštění a historii	Znova načítať položky po spustení a históriu
+kliknutím zrušit připnutí	kliknutím zrušiť pripnutie
+Přejít na službu {0}	Prejsť na službu {0}
+Přejít na službu	Prejsť na službu
+Služba už v seznamu není.	Služba už v zozname nie je.
+Naslouchající port se zavře ukončením procesu, který ho drží.	Počúvajúci port sa zatvorí ukončením procesu, ktorý ho drží.
+{0} – vyhrazená paměť	{0} – vyhradená pamäť
+{0} – sdílená paměť	{0} – zdieľaná pamäť
+{0} – čtení	{0} – čítanie
+{0} – zápis	{0} – zápis
+Otevřít Procesy seřazené podle tohoto údaje	Otvoriť Procesy zoradené podľa tohto údaja
+Procesy podle vyhrazené paměti GPU	Procesy podľa vyhradenej pamäte GPU
+Vyhrazená paměť GPU každého procesu; u víc adaptérů součet všech.	Vyhradená pamäť GPU každého procesu; pri viacerých adaptéroch súčet všetkých.
+Klepnutím otevřete Procesy seřazené podle tohoto údaje.	Kliknutím otvoríte Procesy zoradené podľa tohto údaja.
+měření není dostupné	meranie nie je dostupné
+historie nezaznamenává paměť GPU po procesech	história nezaznamenáva pamäť GPU po procesoch
+Zapnut sloupec „{0}“, procesy jsou seřazené podle něj.	Zapnutý stĺpec „{0}“, procesy sú zoradené podľa neho.
+{0} zařízení · {1} skryto filtrem	{0} zariadení · {1} skryté filtrom
+Filtr sítě skrývá odpojená nebo pomocná rozhraní: {0}. Zobrazíte je v nabídce pravého tlačítka.	Filter siete skrýva odpojené alebo pomocné rozhrania: {0}. Zobrazíte ich v ponuke pravého tlačidla.
+Skrytá zařízení ve Výkonu	Skryté zariadenia vo Výkone
+Pořadí zařízení ve Výkonu	Poradie zariadení vo Výkone
+Volby nastavení, rozložení tabulek, prahy, zařízení ve Výkonu, pravidla a nehlášené programy do textového souboru.	Voľby nastavení, rozloženie tabuliek, prahy, zariadenia vo Výkone, pravidlá a nehlásené programy do textového súboru.
+Hledat proces v záznamu nebo PID	Hľadať proces v zázname alebo PID
+Bez ikony u hodin prahy barví jen údaj ve Výkonu.	Bez ikony pri hodinách prahy farbia len údaj vo Výkone.
+Zrušit stahování	Zrušiť sťahovanie
+Stahování bylo zrušeno.	Sťahovanie bolo zrušené.

@@ -1,0 +1,30 @@
+# F282: graphs, Historie, Spojení, quick overview and settings transfer.
+Ukončit vybraný proces; ve Spojení zavřít vybrané spojení	Ausgewählten Prozess beenden; in Verbindungen die ausgewählte Verbindung schließen
+Podrobnosti vybraného procesu; ve Spojení a v Historii přejít na proces	Details des ausgewählten Prozesses; in Verbindungen und Verlauf zum Prozess wechseln
+V grafu: kurzor po vzorcích; Enter připne čas, Shift+Enter vybere úsek, Esc výběr zruší	Im Diagramm: Cursor pro Messwert; Eingabe heftet die Zeit an, Umschalt+Eingabe wählt einen Bereich, Esc hebt die Auswahl auf
+Znovu načíst položky po spuštění a historii	Autostart-Einträge und den Verlauf neu laden
+kliknutím zrušit připnutí	Klicken, um das Anheften aufzuheben
+Přejít na službu {0}	Zum Dienst {0} wechseln
+Přejít na službu	Zum Dienst wechseln
+Služba už v seznamu není.	Der Dienst ist nicht mehr in der Liste.
+Naslouchající port se zavře ukončením procesu, který ho drží.	Ein lauschender Port wird geschlossen, indem der Prozess beendet wird, der ihn hält.
+{0} – vyhrazená paměť	{0} – dedizierter Speicher
+{0} – sdílená paměť	{0} – freigegebener Speicher
+{0} – čtení	{0} – Lesen
+{0} – zápis	{0} – Schreiben
+Otevřít Procesy seřazené podle tohoto údaje	Prozesse nach diesem Wert sortiert öffnen
+Procesy podle vyhrazené paměti GPU	Prozesse nach dediziertem GPU-Speicher
+Vyhrazená paměť GPU každého procesu; u víc adaptérů součet všech.	Dedizierter GPU-Speicher jedes Prozesses; bei mehreren Adaptern die Summe aller.
+Klepnutím otevřete Procesy seřazené podle tohoto údaje.	Klicken, um Prozesse nach diesem Wert sortiert zu öffnen.
+měření není dostupné	Messung nicht verfügbar
+historie nezaznamenává paměť GPU po procesech	der Verlauf zeichnet den GPU-Speicher pro Prozess nicht auf
+Zapnut sloupec „{0}“, procesy jsou seřazené podle něj.	Spalte „{0}“ eingeschaltet; die Prozesse sind danach sortiert.
+{0} zařízení · {1} skryto filtrem	{0} Geräte · {1} durch Filter ausgeblendet
+Filtr sítě skrývá odpojená nebo pomocná rozhraní: {0}. Zobrazíte je v nabídce pravého tlačítka.	Der Netzwerkfilter blendet getrennte oder Hilfsschnittstellen aus: {0}. Sie lassen sich im Kontextmenü einblenden.
+Skrytá zařízení ve Výkonu	Ausgeblendete Geräte in Leistung
+Pořadí zařízení ve Výkonu	Reihenfolge der Geräte in Leistung
+Volby nastavení, rozložení tabulek, prahy, zařízení ve Výkonu, pravidla a nehlášené programy do textového souboru.	Einstellungen, Tabellenlayouts, Schwellenwerte, Geräte in Leistung, Regeln und nicht gemeldete Programme in einer Textdatei.
+Hledat proces v záznamu nebo PID	Aufgezeichneten Prozess oder PID suchen
+Bez ikony u hodin prahy barví jen údaj ve Výkonu.	Ohne das Symbol im Infobereich färben die Schwellenwerte nur den Wert in Leistung.
+Zrušit stahování	Download abbrechen
+Stahování bylo zrušeno.	Der Download wurde abgebrochen.

@@ -1,0 +1,30 @@
+# F282: graphs, Historie, Spojení, quick overview and settings transfer.
+Ukončit vybraný proces; ve Spojení zavřít vybrané spojení	Zakończ wybrany proces; w Połączeniach zamknij wybrane połączenie
+Podrobnosti vybraného procesu; ve Spojení a v Historii přejít na proces	Szczegóły wybranego procesu; w Połączeniach i Historii przejdź do procesu
+V grafu: kurzor po vzorcích; Enter připne čas, Shift+Enter vybere úsek, Esc výběr zruší	Na wykresie: kursor po próbkach; Enter przypina czas, Shift+Enter wybiera zakres, Esc anuluje wybór
+Znovu načíst položky po spuštění a historii	Wczytaj ponownie elementy autostartu i historię
+kliknutím zrušit připnutí	kliknij, aby odpiąć
+Přejít na službu {0}	Przejdź do usługi {0}
+Přejít na službu	Przejdź do usługi
+Služba už v seznamu není.	Usługi nie ma już na liście.
+Naslouchající port se zavře ukončením procesu, který ho drží.	Nasłuchujący port zamyka się, kończąc proces, który go zajmuje.
+{0} – vyhrazená paměť	{0} – pamięć dedykowana
+{0} – sdílená paměť	{0} – pamięć udostępniona
+{0} – čtení	{0} – odczyt
+{0} – zápis	{0} – zapis
+Otevřít Procesy seřazené podle tohoto údaje	Otwórz Procesy posortowane według tej wartości
+Procesy podle vyhrazené paměti GPU	Procesy według pamięci dedykowanej GPU
+Vyhrazená paměť GPU každého procesu; u víc adaptérů součet všech.	Pamięć dedykowana GPU każdego procesu; przy kilku adapterach suma wszystkich.
+Klepnutím otevřete Procesy seřazené podle tohoto údaje.	Kliknij, aby otworzyć Procesy posortowane według tej wartości.
+měření není dostupné	pomiar niedostępny
+historie nezaznamenává paměť GPU po procesech	historia nie zapisuje pamięci GPU według procesów
+Zapnut sloupec „{0}“, procesy jsou seřazené podle něj.	Włączono kolumnę „{0}”, procesy są według niej posortowane.
+{0} zařízení · {1} skryto filtrem	{0} urządzeń · {1} ukryte filtrem
+Filtr sítě skrývá odpojená nebo pomocná rozhraní: {0}. Zobrazíte je v nabídce pravého tlačítka.	Filtr sieci ukrywa odłączone lub pomocnicze interfejsy: {0}. Pokażesz je w menu prawego przycisku.
+Skrytá zařízení ve Výkonu	Ukryte urządzenia w Wydajności
+Pořadí zařízení ve Výkonu	Kolejność urządzeń w Wydajności
+Volby nastavení, rozložení tabulek, prahy, zařízení ve Výkonu, pravidla a nehlášené programy do textového souboru.	Opcje ustawień, układy tabel, progi, urządzenia w Wydajności, reguły i niezgłaszane programy do pliku tekstowego.
+Hledat proces v záznamu nebo PID	Szukaj procesu w zapisie lub PID
+Bez ikony u hodin prahy barví jen údaj ve Výkonu.	Bez ikony przy zegarze progi kolorują tylko wartość w Wydajności.
+Zrušit stahování	Anuluj pobieranie
+Stahování bylo zrušeno.	Pobieranie zostało anulowane.
