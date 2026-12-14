@@ -48,6 +48,7 @@ internal static class SnapshotComparisonUiChecks
             var imported = window.CompareFilesAsync(before, after);
             Require(await heartbeat.Task.WaitAsync(TimeSpan.FromSeconds(5)), "Snapshot import blocked the UI queue.");
             await imported; await ComparisonRendered();
+            await LayoutAudit.SmokeAsync("window/snapshot-comparison", window.Root);
             Require(window.ResultsList.Items.Count == 10_000 && window.StatusText == Loc.T("Porovnání dokončeno."), "The production import path lost snapshot rows.");
             Require(!((string)window.ResultsList.Items[0]).EndsWith("\ud83d…", StringComparison.Ordinal), "A comparison label split a Unicode scalar.");
             Require(window.SummaryText.IndexOf("12:00:00.000 UTC", StringComparison.Ordinal) < window.SummaryText.IndexOf("11:00:00.000 UTC", StringComparison.Ordinal),
@@ -66,6 +67,7 @@ internal static class SnapshotComparisonUiChecks
             Require(window.ResultsList.Items.Count == 0 && window.DetailText == Loc.T("Vyberte proces ze seznamu."), "An empty filter kept the previous detail.");
             window.StatusFilter.SelectedIndex = 0;
             window.AppWindow.ResizeDip(720, 500); await ComparisonRendered(); window.Root.UpdateLayout();
+            LayoutAudit.Smoke("window/snapshot-comparison", window.Root);
             foreach (var button in window.Commands) {
                 var bounds = button.TransformToVisual(window.Root).TransformBounds(new Windows.Foundation.Rect(0, 0, button.ActualWidth, button.ActualHeight));
                 Require(bounds.Left >= 0 && bounds.Top >= 0 && bounds.Right <= window.Root.ActualWidth + 1 && bounds.Bottom <= window.Root.ActualHeight + 1,

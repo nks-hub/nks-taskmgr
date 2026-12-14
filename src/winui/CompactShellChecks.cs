@@ -66,6 +66,7 @@ public sealed partial class MainWindow
                 ShowView(next);
                 await NextRenderedFrame(); await NextRenderedFrame(); root.UpdateLayout();
                 if (Math.Abs(root.ActualWidth - 1000) > 40) throw new InvalidOperationException($"Compact shell check got width {root.ActualWidth:F1} DIP instead of about 1000.");
+                await LayoutAudit.SmokeAsync(LaunchArguments.ViewName(next), root);
                 var header = Bounds(shellHeader);
                 var tools = (FrameworkElement)shellHeader.Children[1];
                 var parts = new[] { heading, overviewScroll, tools }.Where(part => part.Visibility == Visibility.Visible && part.ActualWidth > 0).Select(Bounds).ToArray();

@@ -93,6 +93,8 @@ internal sealed partial class ProcessDetailsView : Window
     private ProcessDetailsCommand mode = ProcessDetailsCommand.Threads;
     private bool activated, closed, targetChanged;
     internal ProcessKey Key { get; }
+    /// <summary>The content of the window, which the layout walk audits.</summary>
+    internal FrameworkElement LayoutRoot => layout;
 
     internal ProcessDetailsView(ProcessDetailsClient client, ProcessKey key, string name, Func<bool> isCurrent,
         ulong created100ns = 0, Func<ProcessActionsRequest, bool, CancellationToken, Task<ProcessActionsBatch>>? executeAction = null,

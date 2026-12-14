@@ -11,6 +11,9 @@ public partial class App : Application
     internal static string? DumpCheckPath { get; } = LaunchArguments.Value(LaunchArguments.Current, "--check-dump=");
     internal static string? ApplicationGroupsCheckPath { get; } = LaunchArguments.Value(LaunchArguments.Current, "--check-applications=");
     internal static string? ProcessDetailsCheckPath { get; } = LaunchArguments.Value(LaunchArguments.Current, "--check-details=");
+    internal static string? LayoutCheckPath { get; } = LaunchArguments.Value(LaunchArguments.Current, "--check-layout=");
+    /// <summary>The first unhandled UI exception of a layout walk, which ends the run with an error instead of stopping it.</summary>
+    internal static string? LayoutUnhandledError { get; private set; }
     internal static bool ProcessDetailsUnhandledError { get; private set; }
     internal static bool ApplicationGroupsUnhandledError { get; private set; }
     internal static void Trace(string stage) { if ((SmokePath ?? EventsCheckPath ?? ActionsCheckPath ?? DumpCheckPath ?? ApplicationGroupsCheckPath ?? ProcessDetailsCheckPath) is { } path) File.AppendAllText(path, stage + Environment.NewLine); }
@@ -46,6 +49,11 @@ public partial class App : Application
             }
             if (ProcessDetailsCheckPath is not null) {
                 ProcessDetailsUnhandledError = true;
+                Environment.ExitCode = 1;
+                args.Handled = true;
+            }
+            if (LayoutCheckPath is not null) {
+                LayoutUnhandledError ??= args.Exception.GetType().Name + ": " + args.Exception.Message;
                 Environment.ExitCode = 1;
                 args.Handled = true;
             }
@@ -105,6 +113,8 @@ public partial class App : Application
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(applicationPath))!);
         if (ProcessDetailsCheckPath is { } detailsPath)
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(detailsPath))!);
+        if (LayoutCheckPath is { } layoutPath)
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(layoutPath))!);
         Trace("Constructing window");
         var main = new MainWindow();
         window = main;
@@ -115,5 +125,6 @@ public partial class App : Application
         }
         if (ApplicationGroupsCheckPath is not null) main.BeginApplicationGroupChecks();
         if (ProcessDetailsCheckPath is { } processDetailsPath) main.BeginProcessDetailsChecks(processDetailsPath, () => ProcessDetailsUnhandledError);
+        if (LayoutCheckPath is { } layoutResult) main.BeginLayoutWalk(layoutResult);
     }
 }

@@ -31,6 +31,8 @@ internal sealed partial class ProcessEventsWindow : Window
     private MenuFlyout? menu;
     private ScrollViewer? scroller;
 
+    /// <summary>The content of the window, which the layout walk audits.</summary>
+    internal FrameworkElement LayoutRoot => layout;
     /// <summary>Set by the main window: restarts the application elevated so the ETW capture can start.</summary>
     internal Action? RequestElevation { get; set; }
     /// <summary>Set by the main window: selects the live process in Procesy; false when it is gone.</summary>

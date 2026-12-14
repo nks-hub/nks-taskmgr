@@ -523,6 +523,7 @@ public sealed partial class MainWindow
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
         var before = view; string argument = CurrentViewArgument();
         ShowSettings(); root.UpdateLayout();
+        LayoutAudit.Smoke("settings", root);
         Require(settingsOpen && view == before && CurrentViewArgument() == argument && settingsPage.Visibility == Visibility.Visible
             && page.Visibility == Visibility.Collapsed && shellHeader.Visibility == Visibility.Collapsed, "The settings page did not cover the open view, or replaced it.");
         Require(settingRows.Count == settings.Rows.Count && settingRows.Count >= 9 && settingSections.Count >= 4

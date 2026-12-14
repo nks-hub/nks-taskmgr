@@ -122,7 +122,7 @@ public sealed partial class MainWindow : Window
         ConfigureResources(); ConfigureSnapshotExport(); ConfigureSnapshotComparison(); ConfigureProcessDetails(); ConfigureProcessActions(); ConfigureProcessDump(); ConfigureProcessEvents(); ConfigureGlobalObjectSearch(); BuildShell(); ConfigureAppearance(); ConfigureUpdates(); BuildPerformance(); BuildProcesses(); BuildServices(); BuildHardware(); BuildUsers(); BuildStartup(); BuildAppHistory(); InitializeContextMenus();
         BuildConnections();
         // Wide enough for the sidebar, page margins and the process columns without horizontal scrolling.
-        AppWindow.ResizeDip((int)Math.Ceiling(sidebarWidth + 32 + processTable.Columns.MinimumWidth), 760);
+        AppWindow.ResizeDip(DefaultWindowWidth, 760);
         // Below this the process toolbar and the tables start to overlap.
         // shortcut: the limit is fixed for the DPI of the first monitor, recompute on DPI change if mixed-DPI setups complain.
         double minimumScale = AppWindow.DpiScale();
@@ -802,6 +802,7 @@ public sealed partial class MainWindow : Window
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
+            LayoutAudit.Check(root);
             HistoryResourcesChecks.Check(); HistoryMemory.Check();
             ProcessRules.Check(); CheckRuleSources();
             ProcessLeaks.Check();
@@ -855,6 +856,7 @@ public sealed partial class MainWindow : Window
             if (smokeSharedIcon is not { IsCompletedSuccessfully: true })
                 throw new InvalidOperationException("Shared executable icon checks did not pass.", smokeSharedIcon?.Exception);
             ListAccessibility.RequireItemNames(processList, "Process list");
+            LayoutAudit.Smoke("processes", root);
             verifyProcessTable!(); model.VisibleProcesses.RefreshView(); smokeColumnsChecked = true; resourceList.SelectedItem = model.Resources.First(row => row.Kind == ResourceKind.Memory); ShowView(true);
         }
         if (smokeModelsChecked && elapsed == 30) { CheckGraphRefresh(); resourceList.SelectedItem = model.Resources.First(row => row.Kind == ResourceKind.Cpu); cpuMode = 1; RefreshPerformance(); }
@@ -863,11 +865,13 @@ public sealed partial class MainWindow : Window
             cpuMode = 2; RefreshPerformance();
             CheckResourceViews();
             ListAccessibility.RequireItemNames(resourceList, "Resource list");
+            LayoutAudit.Smoke("performance", root);
             ShowView(DesktopView.Hardware); root.UpdateLayout();
             var hardwareShown = hardwareSections.Values.Where(section => section.Section is not null).ToArray();
             if (hardwareShown.Length < 7 || hardwareShown.Any(section => section.RowCount == 0 || section.ActualWidth <= 0))
                 throw new InvalidOperationException($"Hardware overview did not render its sections: {string.Join(", ", hardwareShown.Select(section => section.Key + "=" + section.RowCount))}.");
             App.Trace($"Hardware overview passed: {hardwareShown.Length} sections, {hardwareShown.Sum(section => section.RowCount)} rows, {hardwareColumnCount} column(s)");
+            LayoutAudit.Smoke("hardware", root);
         }
         if (smokeModelsChecked && elapsed == 50) { ShowView(DesktopView.Services); smokeServicesStage = 1; }
         if (smokeServicesStage == 1 && servicesModel!.Time > 0 && servicesModel.Find("RpcSs") is not null) {
@@ -883,6 +887,7 @@ public sealed partial class MainWindow : Window
             int realized = Enumerable.Range(0, servicesModel.Visible.Count).Count(index => serviceList.ContainerFromIndex(index) is not null);
             if (servicesModel.Visible.Count > 100 && realized >= servicesModel.Visible.Count / 2) throw new InvalidOperationException("Service table materialized offscreen rows.");
             App.Trace($"Service virtualization passed: {realized}/{servicesModel.Visible.Count} realized rows");
+            LayoutAudit.Smoke("services", root);
             if (servicesModel.Host(model) is { } host) {
                 model.SetQuery("no-matching-process"); processQuery = "no-matching-process";
                 OpenServiceHost();
@@ -914,6 +919,7 @@ public sealed partial class MainWindow : Window
             if (smokeSnapshotComparison is null) { smokeSnapshotComparison = SnapshotComparisonUiChecks.RunAsync(); return; }
             if (!smokeSnapshotComparison.IsCompleted) return;
             smokeSnapshotComparison.GetAwaiter().GetResult();
+            LayoutAudit.RequireSmoke();
             App.Trace($"aot={!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported};ready={smokeModelsChecked};models={smokeModelsChecked};minimized={smokeMinimizedChecked};services={smokeServicesChecked};columns={smokeColumnsChecked};export=True;comparison=True;processes={model.Processes.Count};resources={model.Resources.Count};charts={coreCharts.Count}");
             RequestMainClose();
         }

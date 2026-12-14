@@ -95,6 +95,7 @@ public sealed partial class MainWindow
             menu.ShowAt(container);
             await Task.Delay(100);
             Require(menu.IsOpen && ResourceContextCurrent(target), "The clicked resource context menu failed to open or lost its target.");
+            LayoutAudit.SmokeAbove("menu/resource-context", root, []);
             App.Trace("Live resource context passed: unselected single-list row, current resource and open performance/network menu; no action invoked");
         } finally {
             menu?.Hide(); if (ReferenceEquals(activeContextMenu, menu)) activeContextMenu = null;

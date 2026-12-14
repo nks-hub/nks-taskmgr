@@ -79,6 +79,9 @@ internal sealed partial class GlobalObjectSearchView : Window
     private bool dirty, liveLinks;
     private volatile bool closed;
 
+    /// <summary>The content of the window, which the layout walk audits.</summary>
+    internal FrameworkElement LayoutRoot => layout;
+
     internal GlobalObjectSearchView(ProcessDetailsClient client, Func<BootIdentifier?> getBoot,
         Func<ProcessKey, bool> isCurrent, Func<ProcessKey, bool> openOwner)
     {
