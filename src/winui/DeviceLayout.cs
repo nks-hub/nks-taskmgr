@@ -228,10 +228,10 @@ internal sealed class DeviceLayout
     private static string Text(DeviceKey key) => Letter(key.Kind) + key.Ordinal.ToString(CultureInfo.InvariantCulture) + ":" + Escape(key.Name);
 
     private static string Letter(ResourceKind kind) => kind switch {
-        ResourceKind.Cpu => "c", ResourceKind.Memory => "m", ResourceKind.Disk => "d", ResourceKind.Gpu => "g", _ => "n" };
+        ResourceKind.Cpu => "c", ResourceKind.Memory => "m", ResourceKind.Disk => "d", ResourceKind.Gpu => "g", ResourceKind.Battery => "b", _ => "n" };
 
     private static ResourceKind? Kind(char letter) => letter switch {
-        'c' => ResourceKind.Cpu, 'm' => ResourceKind.Memory, 'd' => ResourceKind.Disk, 'g' => ResourceKind.Gpu, 'n' => ResourceKind.Network, _ => null };
+        'c' => ResourceKind.Cpu, 'm' => ResourceKind.Memory, 'd' => ResourceKind.Disk, 'g' => ResourceKind.Gpu, 'b' => ResourceKind.Battery, 'n' => ResourceKind.Network, _ => null };
 
     // Over the limits, devices that are not connected go first, from the end of the list; then the end of the list itself.
     private string Format(IEnumerable<DeviceKey> keys, int limit)

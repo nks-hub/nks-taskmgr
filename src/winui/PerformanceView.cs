@@ -56,19 +56,25 @@ public sealed partial class MainWindow
         // Only memory needs a word: the other readings are a plain percentage or carry their arrows.
         string reading = resource.Kind switch {
             ResourceKind.Cpu => Loc.T("Využití"), ResourceKind.Memory => Loc.T("Použito"), ResourceKind.Disk => Loc.T("Aktivní čas"),
-            ResourceKind.Gpu => Loc.T("Využití"), _ => Loc.T("Příjem")
+            ResourceKind.Gpu => Loc.T("Využití"), ResourceKind.Battery => Loc.T("Nabití"), _ => Loc.T("Příjem")
         };
         resourceEyebrow.Text = resource.Kind == ResourceKind.Memory ? reading : "";
         string readingTip = resource.Kind == ResourceKind.Disk ? reading + "\n" + Loc.T("Podíl času, kdy měl disk rozpracovaný aspoň jeden požadavek; stejně ho počítá Správce úloh Windows. Jediný dlouho nevyřízený požadavek drží 100 % i bez přenosu dat (fronta požadavků pak ukazuje 1). Průměrná odezva ho započítá až po dokončení.") : reading;
         if (ToolTipService.GetToolTip(performanceReading) as string != readingTip) ToolTipService.SetToolTip(performanceReading, readingTip);
         bool cpu = resource.Kind == ResourceKind.Cpu, memory = resource.Kind == ResourceKind.Memory, gpu = resource.Kind == ResourceKind.Gpu;
+        bool battery = resource.Kind == ResourceKind.Battery;
+        scaleChoice.Visibility = battery ? Visibility.Collapsed : Visibility.Visible;
         cpuModes.Visibility = cpu ? Visibility.Visible : Visibility.Collapsed;
         PlaceChartControls(cpu);
         processors.Visibility = cpu && cpuMode > 0 ? Visibility.Visible : Visibility.Collapsed;
         chart.Visibility = gpu || (cpu && cpuMode > 0) ? Visibility.Collapsed : Visibility.Visible;
         gpuPanel.Visibility = gpu ? Visibility.Visible : Visibility.Collapsed;
         if (gpu) RefreshGpu(resource, now);
-        if (chart.Visibility == Visibility.Visible) {
+        if (chart.Visibility == Visibility.Visible && battery) {
+            // The graph of a battery is the rate in watts, charging or discharging; the charge is the value above it.
+            chart.Configure(Loc.T("Výkon baterie"), ChartUnit.Watts);
+            chart.Set(resource.Upload, null, now, rangeSeconds, ChartView.ScaleMaximum(RangeMaximum(resource.Upload, now, 5), double.MaxValue), color);
+        } else if (chart.Visibility == Visibility.Visible) {
             chart.Configure(resource.Kind == ResourceKind.Network ? Loc.T("Příjem ↓") : resource.Title,
                 memory ? ChartUnit.Bytes : resource.Kind == ResourceKind.Network ? ChartUnit.BitsPerSecond : ChartUnit.Percent,
                 secondName: cpu ? Loc.T("Čas jádra") : Loc.T("Odesílání ↑"));
@@ -97,7 +103,8 @@ public sealed partial class MainWindow
             : Loc.F("Historie {0} · {1} vzorků · zobrazeno {2} s", Display.Number(duration, " s"), resource.History.Count, rangeSeconds))
             + "\n" + Loc.T("Kliknutím do grafu připnete čas, Shift+kliknutím vyberete úsek.");
         if (ToolTipService.GetToolTip(chartControls) as string != history) ToolTipService.SetToolTip(chartControls, history);
-        string nextFacts = resource.Id + ":" + (memory ? model.Memory.State.ToString() : "") + ":" + string.Join('|', resource.HardwareFacts.Keys);
+        // The facts of a battery are named by its state, so a change of state builds them again.
+        string nextFacts = resource.Id + ":" + (memory ? model.Memory.State.ToString() : "") + ":" + (resource.Battery?.State.ToString() ?? "") + ":" + string.Join('|', resource.HardwareFacts.Keys);
         if (factsKey != nextFacts) {
             diskDetailsExpanded = diskDetailsResource == resource.Id && diskDetails?.IsExpanded == true;
             factsKey = nextFacts; facts.Children.Clear(); factValues.Clear(); diskDetails = null;
@@ -114,6 +121,7 @@ public sealed partial class MainWindow
             if (resource.HardwareFacts.TryGetValue("Rychlost", out var speed)) Fact("Rychlost", Display.Frequency(speed));
             Fact(Loc.T("Procesy"), model.Processes.Count.ToString()); Fact(Loc.T("Vlákna"), model.Processes.Sum(row => (long)row.Threads).ToString());
             Fact(Loc.T("Logické procesory"), model.LogicalProcessors.ToString());
+            Fact(Loc.T("Příkon procesoru"), HardwareReading.CpuPower(model.CpuPower, resource.Stale));
             Fact(Loc.T("Popisovače"), model.Processes.Sum(row => (long)row.Handles).ToString());
             Fact(Loc.T("Doba provozu"), SystemFacts.Uptime());
         } else if (memory && model.Memory.State == SampleState.Valid) {
@@ -147,11 +155,14 @@ public sealed partial class MainWindow
             } else if (resource.Kind == ResourceKind.Disk) {
                 Fact(Loc.T("Čtení / zápis"), resource.Stale ? Loc.T("Zastaralé") : Display.Metric(resource.Secondary, " / ", Display.Mega) + Display.Metric(resource.Tertiary, Display.MegaRateUnit, Display.Mega));
                 RefreshDiskFacts(resource, Fact);
+            } else if (resource.Battery is { } batteryState) {
+                foreach (var (label, text) in HardwareReading.BatteryFacts(batteryState, resource.Secondary, resource.Stale)) Fact(label, text);
             } else {
                 Fact(Loc.T("Kapacita VRAM"), Display.Number(resource.Capacity / Display.Giga, Display.GigaUnit));
                 Fact(Loc.T("Limit sdílené paměti"), Display.Number(resource.Gpu!.SharedCapacity / Display.Giga, Display.GigaUnit));
                 Fact(Loc.T("Enginy"), resource.Gpu.Engines.Count.ToString());
                 Fact(Loc.T("Teplota GPU"), resource.Stale ? Loc.T("Zastaralé") : GpuPower.Text(resource.HardwareFacts) ?? Display.Metric(resource.Gpu.Temperature, " °C"));
+                foreach (var (label, text) in HardwareReading.GpuFacts(resource.Gpu, resource.Stale, GpuPower.Text(resource.HardwareFacts))) Fact(label, text);
             }
         }
         foreach (var fact in resource.HardwareFacts) {
@@ -246,6 +257,10 @@ public sealed partial class MainWindow
     private static string NetworkTotal(NetworkTotals? value, bool received, bool stale) => stale ? Loc.T("Zastaralé")
         : value is { State: SampleState.Valid } total ? Display.Bytes(received ? total.ReceivedBytes : total.SentBytes) : Loc.T("nedostupné");
 
+    /// <summary>"P" or "E" in the given format for a core of a hybrid processor, empty for every other core.</summary>
+    private string CoreMark(uint group, uint index, string format) =>
+        CoreKinds.Letter(model.Cores.KindOf(group, index)) is { Length: > 0 } letter ? string.Format(format, letter) : "";
+
     private void RefreshProcessors(long now)
     {
         var keys = model.Processors.Keys.OrderBy(key => key.Group).ThenBy(key => key.Index).ToArray();
@@ -254,7 +269,7 @@ public sealed partial class MainWindow
         int columns = Math.Max(1, Math.Min(Math.Min(preferred, keys.Length), (int)(plotWidth / 112)));
         int rows = Math.Max(1, (keys.Length + columns - 1) / columns);
         double coreHeight = Math.Clamp(performancePlotHeight / rows - 20, 52, 220);
-        string layout = cpuMode + ":" + columns + ":" + string.Join(',', keys.Select(key => key.Group + ":" + key.Index));
+        string layout = cpuMode + ":" + columns + ":" + model.Cores.Signature + ":" + string.Join(',', keys.Select(key => key.Group + ":" + key.Index));
         if (layout != coreLayout) {
             coreLayout = layout; processors.Children.Clear(); processors.ColumnDefinitions.Clear(); processors.RowDefinitions.Clear(); coreCharts.Clear(); coreLabels.Clear();
             for (int i = 0; i < (cpuMode == 1 ? columns : 1); ++i) processors.ColumnDefinitions.Add(new ColumnDefinition());
@@ -265,13 +280,15 @@ public sealed partial class MainWindow
             for (int i = 0; i < keys.Length; ++i) {
                 if (cpuMode == 2) break;
                 var core = new ChartView { Height = coreHeight, Timeline = performanceTimeline };
+                var kind = model.Cores.KindOf(keys[i].Group, keys[i].Index);
                 core.Configure(Loc.F("Logický procesor {0}:{1}", keys[i].Group, keys[i].Index), showAxes: false, interactive: cpuMode == 1);
-                AutomationProperties.SetName(core, Loc.F("Logický procesor {0}:{1}", keys[i].Group, keys[i].Index));
+                AutomationProperties.SetName(core, Loc.F("Logický procesor {0}:{1}", keys[i].Group, keys[i].Index) + (kind == CoreKind.Unknown ? "" : ", " + CoreKinds.Name(kind)));
                 coreCharts.Add(keys[i], core);
                 FrameworkElement child = core;
                 if (cpuMode == 1) {
                     var tile = new StackPanel { Spacing = 3, Padding = new Thickness(4) };
                     var label = Label("", 9, 0x95a4ad); coreLabels.Add(keys[i], label);
+                    if (kind != CoreKind.Unknown) ToolTipService.SetToolTip(label, CoreKinds.Name(kind));
                     tile.Children.Add(label); tile.Children.Add(core); child = tile;
                     Grid.SetColumn(child, i % columns); Grid.SetRow(child, i / columns);
                 }
@@ -286,15 +303,15 @@ public sealed partial class MainWindow
         }
         if (cpuMode == 2 && keys.Length > 0) {
             uint[] colors = [0x80c5c0, 0xabb0f1, 0x83bca0, 0xcc9bb6, 0xdfaf76];
-            coreOverlay.Configure($"CPU {keys[0].Group}:{keys[0].Index}");
-            coreOverlay.SetOverlays(keys.Skip(1).Select((key, index) => ($"CPU {key.Group}:{key.Index}", model.Processors[key], colors[(index + 1) % colors.Length])).ToArray());
+            coreOverlay.Configure($"CPU {keys[0].Group}:{keys[0].Index}" + CoreMark(keys[0].Group, keys[0].Index, " ({0})"));
+            coreOverlay.SetOverlays(keys.Skip(1).Select((key, index) => ($"CPU {key.Group}:{key.Index}" + CoreMark(key.Group, key.Index, " ({0})"), model.Processors[key], colors[(index + 1) % colors.Length])).ToArray());
             coreOverlay.Set(model.Processors[keys[0]], null, now, rangeSeconds, 100, colors[0], area: false, autoScale: scaleChoice.IsChecked == true);
             return;
         }
         double coreMaximum = scaleChoice.IsChecked == true ? ChartView.ScaleMaximum(keys.Select(key => RangeMaximum(model.Processors[key], now, 1)).DefaultIfEmpty(1).Max(), 100) : 100;
         foreach (var key in keys) {
             coreCharts[key].Height = coreHeight;
-            coreLabels[key].Text = $"{key.Group}:{key.Index} · 0–" + Display.Number(coreMaximum, " %", 0);
+            coreLabels[key].Text = $"{key.Group}:{key.Index}" + CoreMark(key.Group, key.Index, " · {0}") + " · 0–" + Display.Number(coreMaximum, " %", 0);
             coreCharts[key].Set(model.Processors[key], null, now, rangeSeconds, coreMaximum, 0x80c5c0);
         }
     }

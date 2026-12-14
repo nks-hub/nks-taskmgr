@@ -10,7 +10,7 @@ public sealed partial class ResourceRow : INotifyPropertyChanged
     public IReadOnlyDictionary<string, string> HardwareFacts { get; internal set; } = new Dictionary<string, string>();
     public ResourceRow(string id, ResourceKind kind)
     {
-        Id = id; Kind = kind; Gpu = kind == ResourceKind.Gpu ? new GpuModel() : null;
+        Id = id; Kind = kind; Gpu = kind == ResourceKind.Gpu ? new GpuModel() : null; Battery = kind == ResourceKind.Battery ? new BatteryModel() : null;
     }
     public string Id { get; }
     public ResourceKind Kind { get; }
@@ -20,6 +20,7 @@ public sealed partial class ResourceRow : INotifyPropertyChanged
     public bool IsNetworkConnected => Kind == ResourceKind.Network && (HardwareFacts.TryGetValue("Stav rozhraní Windows", out var state)
         ? state == "1" : IsNativeStatus(Status, "Připojeno"));
     public GpuModel? Gpu { get; }
+    public BatteryModel? Battery { get; }
     public string Title { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
     public string Status { get; private set; } = string.Empty;
@@ -41,7 +42,7 @@ public sealed partial class ResourceRow : INotifyPropertyChanged
     private readonly record struct PublishedState(string Title, string Description, string Status,
         (double, SampleState, MetricSource) Primary, (double, SampleState, MetricSource) Secondary,
         (double, SampleState, MetricSource) Tertiary, double Capacity, bool Stale, bool VirtualNetwork, bool NetworkConnected,
-        IReadOnlyDictionary<string, string> Facts, (double, SampleState, MetricSource) Temperature);
+        IReadOnlyDictionary<string, string> Facts, (double, SampleState, MetricSource) Temperature, string Extra);
     private PublishedState? publishedState;
     private static (double, SampleState, MetricSource) MetricState(Metric value) => (value.Value, value.State, value.Source);
     public string Value => Stale ? Loc.T("Zastaralá data") : Kind == ResourceKind.Network && Primary.State == SampleState.Valid
@@ -56,6 +57,7 @@ public sealed partial class ResourceRow : INotifyPropertyChanged
         ResourceKind.Disk when Secondary.State == SampleState.Valid && Tertiary.State == SampleState.Valid
             => Value + " · " + Display.MegabytesPerSecond(Secondary.Value + Tertiary.Value),
         ResourceKind.Gpu when Gpu is { Temperature.State: SampleState.Valid } => Value + " · " + Display.Metric(Gpu.Temperature, " °C"),
+        ResourceKind.Battery when Battery is { } battery => Value + " · " + battery.StateText,
         _ => Value
     };
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -79,7 +81,7 @@ public sealed partial class ResourceRow : INotifyPropertyChanged
         Primary = primary; Secondary = secondary; Tertiary = tertiary; Capacity = capacity;
         if (recordHistory) {
             History.Append(time, primary);
-            if (Kind == ResourceKind.Network) Upload.Append(time, secondary);
+            if (Kind is ResourceKind.Network or ResourceKind.Battery) Upload.Append(time, secondary);
             RecordDiskHistory(time, secondary, tertiary);
         }
         if (notify) RefreshPreview();
@@ -89,7 +91,7 @@ public sealed partial class ResourceRow : INotifyPropertyChanged
     {
         // Native titles and states are Czech: keep the native text to skip allocations and translate only when it changes.
         string title = RetainText(source.Title, nativeTitle), status = RetainText(source.Status, nativeStatus);
-        if (!ReferenceEquals(title, nativeTitle)) { nativeTitle = title; translatedTitle = Loc.Native(title); }
+        if (!ReferenceEquals(title, nativeTitle)) { nativeTitle = title; translatedTitle = Kind == ResourceKind.Battery ? BatteryModel.Title(title) : Loc.Native(title); }
         if (!ReferenceEquals(status, nativeStatus)) { nativeStatus = status; translatedStatus = Loc.Native(status); }
         Update(translatedTitle, RetainText(source.Description, Description), translatedStatus,
             source.Primary, source.Secondary, source.Tertiary, source.Capacity, time, notify, recordHistory);
@@ -120,7 +122,7 @@ public sealed partial class ResourceRow : INotifyPropertyChanged
             previewState = state;
         }
         var published = new PublishedState(Title, Description, Status, MetricState(Primary), MetricState(Secondary),
-            MetricState(Tertiary), Capacity, Stale, IsVirtualNetwork, IsNetworkConnected, HardwareFacts, MetricState(Gpu?.Temperature ?? default));
+            MetricState(Tertiary), Capacity, Stale, IsVirtualNetwork, IsNetworkConnected, HardwareFacts, MetricState(Gpu?.Temperature ?? default), Battery?.StateText ?? "");
         if (!previewChanged && publishedState == published) return;
         publishedState = published;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));

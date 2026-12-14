@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace NksTaskMgr.WinUI;
 
-public enum ChartUnit { Percent, Bytes, BitsPerSecond, BytesPerSecond }
+public enum ChartUnit { Percent, Bytes, BitsPerSecond, BytesPerSecond, Watts }
 
 public sealed partial class ChartView
 {

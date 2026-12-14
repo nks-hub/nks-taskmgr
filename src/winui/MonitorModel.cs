@@ -41,6 +41,10 @@ public sealed partial class MonitorModel : IDisposable
     public BootIdentityInfo BootIdentity { get; private set; } = new() { State = SampleState.Unavailable };
     public string CpuModel { get; private set; } = string.Empty;
     public uint LogicalProcessors { get; private set; }
+    /// <summary>Package power of the processor in watts; unavailable where Windows has no Energy Meter counters.</summary>
+    public Metric CpuPower { get; private set; } = new() { State = SampleState.Unavailable, Source = MetricSource.PerformanceCounter };
+    /// <summary>The performance and efficiency cores of the processor; every kind is unknown on a processor with one efficiency class.</summary>
+    internal CoreTopology Cores { get; } = new();
     public long ProcessTime { get; private set; }
     public long ProcessWallTimeUnixNs { get; private set; }
     public long ResourceTime { get; private set; }
@@ -161,6 +165,7 @@ public sealed partial class MonitorModel : IDisposable
                     frame.ReadGpu(data => ApplyGpu(data, false));
                     frame.ReadNetworkTransfers(ApplyNetworkTransfers);
                 }
+                if ((view.Flags & (FrameFlags.ProcessData | FrameFlags.ResourceData)) != 0) frame.ReadSensors(data => ApplySensors(data, view));
             });
             frame.ReadHardware(data => ApplyHardware(data, hardwareScope));
             changed = true;
@@ -319,6 +324,33 @@ public sealed partial class MonitorModel : IDisposable
         for (uint i = 0; i < data.GpuCount; ++i) {
             var gpu = data.Gpus[i];
             if (resources.TryGetValue(gpu.ResourceId.Copy(), out var row)) row.Gpu?.Apply(gpu, row, ResourceTime, recordHistory);
+        }
+    }
+
+    /// <summary>
+    /// Fan, power and clocks of the adapters, the power of the processor, the batteries and the kinds of the cores. The entries are
+    /// parallel to the GPUs and processors of the frame and are matched by identity, never by position alone.
+    /// </summary>
+    private unsafe void ApplySensors(SensorData data, FrameView view)
+    {
+        if ((view.Flags & FrameFlags.ResourceData) != 0) {
+            CpuPower = data.CpuPowerWatts;
+            for (uint i = 0; i < data.GpuCount; ++i) {
+                var gpu = data.Gpus[i];
+                if (resources.TryGetValue(gpu.ResourceId.Copy(), out var row)) row.Gpu?.ApplySensors(gpu);
+            }
+            for (uint i = 0; i < data.BatteryCount; ++i) {
+                var battery = data.Batteries[i];
+                if (resources.TryGetValue(battery.ResourceId.Copy(), out var row)) row.Battery?.Apply(battery);
+            }
+        }
+        if ((view.Flags & FrameFlags.ProcessData) != 0 && data.ProcessorCount == view.Processes.ProcessorCount) {
+            Cores.Clear();
+            for (uint i = 0; i < data.ProcessorCount; ++i) {
+                ushort value = data.ProcessorEfficiency[i];
+                Cores.Set(view.Processes.Processors[i].Group, view.Processes.Processors[i].Index, value == SensorData.UnknownEfficiency ? -1 : value);
+            }
+            Cores.Seal();
         }
     }
 

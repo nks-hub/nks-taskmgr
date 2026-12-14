@@ -88,7 +88,7 @@ internal static class MeasurementText
     };
     private static string Unit(MeasurementUnit value) => value switch {
         MeasurementUnit.Percent => "%", MeasurementUnit.Bytes => "B", MeasurementUnit.BytesPerSecond => "B/s", MeasurementUnit.BitsPerSecond => "bit/s",
-        MeasurementUnit.Celsius => "°C", MeasurementUnit.Seconds => "s", MeasurementUnit.Count => Loc.T("počet"), MeasurementUnit.OperationsPerSecond => Loc.T("operace/s"), _ => Loc.T("neznámá")
+        MeasurementUnit.Celsius => "°C", MeasurementUnit.Seconds => "s", MeasurementUnit.Count => Loc.T("počet"), MeasurementUnit.OperationsPerSecond => Loc.T("operace/s"), MeasurementUnit.Watts => "W", _ => Loc.T("neznámá")
     };
     private static string Basis(MeasurementBasis value) => value switch {
         MeasurementBasis.Gauge => Loc.T("okamžitá hodnota"), MeasurementBasis.ElapsedDelta => Loc.T("rozdíl čítačů za skutečný časový interval"),

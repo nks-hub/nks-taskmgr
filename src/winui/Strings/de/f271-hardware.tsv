@@ -1,0 +1,34 @@
+# F271: fan, power and clocks of graphics adapters, processor power, battery, performance and efficiency cores.
+výkonné jádro	Leistungskern
+úsporné jádro	Effizienzkern
+Kritická úroveň	Kritischer Ladestand
+Vybíjí se	Wird entladen
+Nenabíjí se, síťové napájení	Lädt nicht, Netzbetrieb
+Stav neznámý	Zustand unbekannt
+Do plného nabití	Bis zur Volladung
+Do vybití	Bis zur Entladung
+Nabíjecí výkon	Ladeleistung
+Vybíjecí výkon	Entladeleistung
+Tok energie	Energiefluss
+ovladač hodnotu neposkytuje	Treiber liefert den Wert nicht
+hodnota se nehlásí	Wert wird nicht gemeldet
+hodnota je mimo rozsah	Wert außerhalb des Bereichs
+baterie hlásí jen relativní kapacitu	Akku meldet nur relative Kapazität
+baterie kapacitu nehlásí	Akku meldet keine Kapazität
+baterie výkon nehlásí	Akku meldet keine Leistung
+baterie čas nehlásí	Akku meldet keine Zeit
+baterie cykly nehlásí	Akku meldet keine Ladezyklen
+ovladač hodnotu nehlásí	Treiber meldet den Wert nicht
+Windows nemá čítač Energy Meter nebo zatím nic nehlásí	Windows hat keinen Energy-Meter-Zähler oder meldet noch nichts
+{0} ot./min	{0} U/min
+{0} limitu	{0} des Limits
+Opotřebení	Verschleiß
+Počet cyklů	Ladezyklen
+Plná / konstrukční kapacita	Volle / Design-Kapazität
+Ventilátor GPU	GPU-Lüfter
+Příkon GPU	GPU-Leistungsaufnahme
+Takt GPU	GPU-Takt
+Takt paměti GPU	GPU-Speichertakt
+Příkon procesoru	Prozessor-Leistungsaufnahme
+Výkon baterie	Akkuleistung
+Baterie {0}	Akku {0}

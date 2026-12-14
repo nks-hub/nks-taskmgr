@@ -30,7 +30,7 @@ public static partial class Display
     public static SolidColorBrush Brush(uint color) => ThemePalette.Brush(color);
     public static uint ResourceColor(ResourceKind kind) => kind switch {
         ResourceKind.Cpu => 0x80c5c0, ResourceKind.Memory => 0xabb0f1, ResourceKind.Disk => 0x83bca0,
-        ResourceKind.Gpu => 0xcc9bb6, _ => 0xdfaf76
+        ResourceKind.Gpu => 0xcc9bb6, ResourceKind.Battery => 0xc3c77b, _ => 0xdfaf76
     };
 
     [LibraryImport("user32.dll")] private static partial uint GetDpiForWindow(nint window);

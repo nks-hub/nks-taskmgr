@@ -10,7 +10,7 @@ internal sealed record HistoryChoice(HistorySeriesKey Key, string Title, ChartUn
 /// <summary>Makes the list of quantities of the Prostředky page from the series the store holds and the devices that run now.</summary>
 internal static class HistoryChoices
 {
-    private static int Order(ResourceKind kind) => kind switch { ResourceKind.Cpu => 0, ResourceKind.Memory => 1, ResourceKind.Disk => 2, ResourceKind.Network => 3, _ => 4 };
+    private static int Order(ResourceKind kind) => kind switch { ResourceKind.Cpu => 0, ResourceKind.Memory => 1, ResourceKind.Disk => 2, ResourceKind.Network => 3, ResourceKind.Gpu => 4, _ => 5 };
 
     /// <summary>
     /// One choice for the main series of every resource, and a second one for the upload of a network adapter. The kind of a
@@ -54,6 +54,7 @@ internal static class HistoryChoices
         ResourceKind.Cpu => "CPU", ResourceKind.Memory => Loc.T("Paměť"),
         ResourceKind.Disk => place == 0 ? Loc.T("Disk") : Loc.F("Disk {0}", place),
         ResourceKind.Network => place == 0 ? Loc.T("Síť") : Loc.F("Síť {0}", place),
+        ResourceKind.Battery => place == 0 ? Loc.T("Baterie") : Loc.F("Baterie {0}", place),
         _ => place == 0 ? "GPU" : "GPU " + place
     };
 }

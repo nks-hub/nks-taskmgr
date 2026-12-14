@@ -105,6 +105,8 @@ public sealed partial class MonitorModel
                 case HistoryChannel.Primary: resource.AttachHistory(series.History, false); break;
                 // The second series of the processor is its kernel time.
                 case HistoryChannel.Upload or HistoryChannel.Kernel: resource.AttachHistory(series.History, true); break;
+                // The rate of a battery in watts is the second series of its tile.
+                case HistoryChannel.Power when resource.Kind == ResourceKind.Battery: resource.AttachHistory(series.History, true); break;
                 case HistoryChannel.DiskRead: resource.AttachDiskHistory(series.History, false); break;
                 case HistoryChannel.DiskWrite: resource.AttachDiskHistory(series.History, true); break;
                 case HistoryChannel.Dedicated when resource.Gpu is { } dedicated: dedicated.Dedicated = series.History; break;

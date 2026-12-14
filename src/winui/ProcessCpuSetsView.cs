@@ -6,9 +6,10 @@ namespace NksTaskMgr.WinUI;
 
 public sealed partial class MainWindow
 {
-    private sealed record CpuSetChoice(ProcessCpuSet Cpu)
+    private sealed record CpuSetChoice(ProcessCpuSet Cpu, CoreKind Kind = CoreKind.Unknown)
     {
         public override string ToString() => Loc.F("Skupina {0} · CPU {1} · jádro {2} · třída efektivity {3} · ID {4}", Cpu.Group, Cpu.LogicalProcessor, Cpu.Core, Cpu.Efficiency, Cpu.Id)
+            + (Kind == CoreKind.Unknown ? "" : " · " + CoreKinds.Name(Kind))
             + (!Cpu.Available ? " · " + Loc.T("rezervováno jinému procesu") : (Cpu.Flags & 1) != 0 ? " · " + Loc.T("zaparkováno") : "");
     }
 
@@ -24,7 +25,7 @@ public sealed partial class MainWindow
             FontFamily = UiTypography.Font, FontSize = 12 };
         content.Children.Add(reset);
         var choices = snapshot.Processors.OrderBy(cpu => cpu.Group).ThenBy(cpu => cpu.LogicalProcessor).ThenBy(cpu => cpu.Id)
-            .Select(cpu => new CpuSetChoice(cpu)).ToArray();
+            .Select(cpu => new CpuSetChoice(cpu, CpuSetKind(snapshot, cpu))).ToArray();
         var list = new ListView { ItemsSource = choices, SelectionMode = ListViewSelectionMode.Multiple,
             IsMultiSelectCheckBoxEnabled = true, Height = 230, FontFamily = UiTypography.Font, FontSize = 12 };
         var existing = snapshot.DefaultIds.ToHashSet();
@@ -56,6 +57,14 @@ public sealed partial class MainWindow
         if (choiceResult != ContentDialogResult.Primary) return null;
         uint[] ids = reset.IsChecked == true ? [] : list.SelectedItems.OfType<CpuSetChoice>().Select(choice => choice.Cpu.Id).Order().ToArray();
         return ActionRequest(ProcessActionCommand.CpuSets, rows) with { CpuSets = new(snapshot.Baseline, Array.AsReadOnly(ids)) };
+    }
+
+    /// <summary>The kind of a CPU set from the efficiency classes of all the sets of the machine; unknown where there is only one class.</summary>
+    private static CoreKind CpuSetKind(ProcessCpuSetsSnapshot snapshot, ProcessCpuSet cpu)
+    {
+        int highest = -1;
+        foreach (var other in snapshot.Processors) highest = Math.Max(highest, (int)other.Efficiency);
+        return CoreKinds.Of((int)cpu.Efficiency, highest, CoreKinds.IsHybrid(snapshot.Processors.Select(other => (int)other.Efficiency)));
     }
 
     private static void AddCpuSetsResults(StackPanel content, ProcessRow row, ProcessActionsBatch result)

@@ -1,0 +1,34 @@
+# F271: fan, power and clocks of graphics adapters, processor power, battery, performance and efficiency cores.
+výkonné jádro	výkonné jadro
+úsporné jádro	úsporné jadro
+Kritická úroveň	Kritická úroveň
+Vybíjí se	Vybíja sa
+Nenabíjí se, síťové napájení	Nenabíja sa, sieťové napájanie
+Stav neznámý	Stav neznámy
+Do plného nabití	Do plného nabitia
+Do vybití	Do vybitia
+Nabíjecí výkon	Nabíjací výkon
+Vybíjecí výkon	Vybíjací výkon
+Tok energie	Tok energie
+ovladač hodnotu neposkytuje	ovládač hodnotu neposkytuje
+hodnota se nehlásí	hodnota sa nehlási
+hodnota je mimo rozsah	hodnota je mimo rozsahu
+baterie hlásí jen relativní kapacitu	batéria hlási len relatívnu kapacitu
+baterie kapacitu nehlásí	batéria kapacitu nehlási
+baterie výkon nehlásí	batéria výkon nehlási
+baterie čas nehlásí	batéria čas nehlási
+baterie cykly nehlásí	batéria cykly nehlási
+ovladač hodnotu nehlásí	ovládač hodnotu nehlási
+Windows nemá čítač Energy Meter nebo zatím nic nehlásí	Windows nemá počítadlo Energy Meter alebo zatiaľ nič nehlási
+{0} ot./min	{0} ot./min
+{0} limitu	{0} limitu
+Opotřebení	Opotrebenie
+Počet cyklů	Počet cyklov
+Plná / konstrukční kapacita	Plná / konštrukčná kapacita
+Ventilátor GPU	Ventilátor GPU
+Příkon GPU	Príkon GPU
+Takt GPU	Takt GPU
+Takt paměti GPU	Takt pamäte GPU
+Příkon procesoru	Príkon procesora
+Výkon baterie	Výkon batérie
+Baterie {0}	Batéria {0}

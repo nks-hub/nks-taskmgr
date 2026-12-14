@@ -170,7 +170,7 @@ public sealed partial class MainWindow
             for (int cpu = 0; cpu < 64; ++cpu) {
                 ulong mask = 1ul << cpu;
                 if ((result.SystemMask & mask) == 0) continue;
-                var choice = new CheckBox { Content = "CPU " + cpu, IsChecked = (result.ProcessMask & mask) != 0, FontSize = 12, MinWidth = 0 };
+                var choice = new CheckBox { Content = "CPU " + cpu + CoreMark(result.Group, (uint)cpu, " · {0}"), IsChecked = (result.ProcessMask & mask) != 0, FontSize = 12, MinWidth = 0 };
                 processors.Add((choice, mask)); choices.Children.Add(choice);
             }
             content.Children.Add(choices); content.Children.Add(ActionText(Loc.T("Vyberte alespoň jeden procesor. CPU sets se tímto ovládáním nenastavují.")));

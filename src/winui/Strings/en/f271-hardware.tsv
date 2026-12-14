@@ -1,0 +1,34 @@
+# F271: fan, power and clocks of graphics adapters, processor power, battery, performance and efficiency cores.
+výkonné jádro	performance core
+úsporné jádro	efficiency core
+Kritická úroveň	Critical level
+Vybíjí se	Discharging
+Nenabíjí se, síťové napájení	Not charging, on mains power
+Stav neznámý	State unknown
+Do plného nabití	Time to full charge
+Do vybití	Time to empty
+Nabíjecí výkon	Charging power
+Vybíjecí výkon	Discharging power
+Tok energie	Energy flow
+ovladač hodnotu neposkytuje	driver does not provide the value
+hodnota se nehlásí	value not reported
+hodnota je mimo rozsah	value out of range
+baterie hlásí jen relativní kapacitu	battery reports relative capacity only
+baterie kapacitu nehlásí	battery does not report its capacity
+baterie výkon nehlásí	battery does not report its power
+baterie čas nehlásí	battery does not report the time
+baterie cykly nehlásí	battery does not report its cycles
+ovladač hodnotu nehlásí	driver does not report the value
+Windows nemá čítač Energy Meter nebo zatím nic nehlásí	Windows has no Energy Meter counter or has not reported yet
+{0} ot./min	{0} rpm
+{0} limitu	{0} of limit
+Opotřebení	Wear
+Počet cyklů	Cycle count
+Plná / konstrukční kapacita	Full / design capacity
+Ventilátor GPU	GPU fan
+Příkon GPU	GPU power draw
+Takt GPU	GPU clock
+Takt paměti GPU	GPU memory clock
+Příkon procesoru	Processor power draw
+Výkon baterie	Battery power
+Baterie {0}	Battery {0}

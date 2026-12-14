@@ -17,8 +17,21 @@ public sealed class GpuModel
     public int TopologyVersion { get; private set; }
     public double SharedCapacity { get; private set; }
     public Metric Temperature { get; private set; } = new() { State = SampleState.Unavailable, Source = MetricSource.GpuAdapter };
+    public Metric FanRpm { get; private set; } = Unavailable;
+    public Metric FanPercent { get; private set; } = Unavailable;
+    /// <summary>Power draw in percent of the board power limit.</summary>
+    public Metric Power { get; private set; } = Unavailable;
+    public Metric EngineClock { get; private set; } = Unavailable;
+    public Metric MemoryClock { get; private set; } = Unavailable;
+    private static Metric Unavailable => new() { State = SampleState.Unavailable, Source = MetricSource.GpuAdapter };
     public HistorySeries Dedicated { get; internal set; } = new();
     public HistorySeries Shared { get; internal set; } = new();
+
+    internal void ApplySensors(in GpuSensorInfo info)
+    {
+        FanRpm = info.FanRpm; FanPercent = info.FanPercent; Power = info.PowerPercent;
+        EngineClock = info.EngineClockMhz; MemoryClock = info.MemoryClockMhz;
+    }
 
     public unsafe void Apply(GpuInfo info, ResourceRow resource, long time, bool recordHistory = true)
     {

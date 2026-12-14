@@ -72,6 +72,7 @@ public static partial class Display
     internal static string ChartValue(double value, ChartUnit unit, double scale)
     {
         if (unit == ChartUnit.Percent) return Number(value, " %", value % 1 == 0 ? 0 : 1);
+        if (unit == ChartUnit.Watts) return Number(value, " W", value % 1 == 0 ? 0 : 1);
         if (unit == ChartUnit.BitsPerSecond && Network == NetworkUnits.Bytes) { value /= 8; scale /= 8; unit = ChartUnit.BytesPerSecond; }
         double divisor = unit is ChartUnit.Bytes or ChartUnit.BytesPerSecond ? Kilo : 1000;
         string[] suffixes = unit == ChartUnit.Bytes ? [" B", KiloUnit, MegaUnit, GigaUnit, TeraUnit]
