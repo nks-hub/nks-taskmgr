@@ -144,7 +144,11 @@ void backgroundMonitor()
             for (const auto& definition : batch->definitions)
                 if (definition.resourceId == L"cpu" && definition.channel == nks::HistoryChannel::primary) cpuSeries = definition.id;
             for (const auto& point : batch->points)
-                if (point.series == cpuSeries) { require(point.metric.valid(), "Background CPU history point was not valid"); cpuTimes.push_back(point.timeNs); }
+                if (point.series == cpuSeries) {
+                    // The very first sample has nothing to compare with; on a busy machine it arrives after the queue was emptied above.
+                    if (cpuTimes.empty() && point.metric.state == nks::SampleState::first) continue;
+                    require(point.metric.valid(), "Background CPU history point was not valid"); cpuTimes.push_back(point.timeNs);
+                }
         }
         require(processError.empty(), "Background collection reported an error");
         std::this_thread::sleep_for(20ms);
