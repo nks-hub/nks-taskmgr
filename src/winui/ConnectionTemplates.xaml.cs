@@ -129,9 +129,10 @@ public sealed partial class ConnectionLines : ObservableCollection<ConnectionLin
 {
     private bool bulk;
 
-    internal void Sync(IReadOnlyList<ConnectionLine> wanted)
+    /// <summary>Makes the list equal to <paramref name="wanted"/>; true when that was published as a reset.</summary>
+    internal bool Sync(IReadOnlyList<ConnectionLine> wanted)
     {
-        if (Count == wanted.Count && this.SequenceEqual(wanted)) return;
+        if (Count == wanted.Count && this.SequenceEqual(wanted)) return false;
         if (Steps(new List<ConnectionLine>(this), wanted, 64) > 64) {
             bulk = true;
             try { Clear(); foreach (var line in wanted) Add(line); }
@@ -139,9 +140,10 @@ public sealed partial class ConnectionLines : ObservableCollection<ConnectionLin
             OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
             OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
             OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
-            return;
+            return true;
         }
         Steps(this, wanted, int.MaxValue);
+        return false;
     }
 
     /// <summary>

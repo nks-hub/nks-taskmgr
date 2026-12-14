@@ -32,6 +32,7 @@ UDP nemá spojení, které by šlo zavřít.	UDP hat keine Verbindung, die sich 
 Windows umí na žádost zavřít jen spojení TCP přes IPv4.	Windows kann auf Anforderung nur TCP-Verbindungen über IPv4 schließen.
 Zavřít lze jen navázané spojení.	Nur eine hergestellte Verbindung kann geschlossen werden.
 Proces, kterému spojení patří, nejde ověřit, nebo je to systém či NKS sám.	Der Prozess, dem die Verbindung gehört, lässt sich nicht überprüfen, oder es ist das System oder NKS selbst.
+Spojení služeb a procesů jiných relací odsud zavřít nejde.	Verbindungen von Diensten und von Prozessen anderer Sitzungen lassen sich von hier aus nicht schließen.
 Spojení může zavřít jen správce.	Eine Verbindung kann nur ein Administrator schließen.
 Windows spojení zruší hned. Programy na obou stranách dostanou chybu a neodeslaná data se ztratí.	Windows trennt die Verbindung sofort. Die Programme an beiden Enden erhalten einen Fehler und nicht gesendete Daten gehen verloren.
 Vyžaduje práva správce: následuje UAC a vlastní potvrzení.	Erfordert Administratorrechte: Es folgen UAC und eine eigene Bestätigung.

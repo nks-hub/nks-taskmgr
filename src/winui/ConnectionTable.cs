@@ -194,6 +194,12 @@ internal static class ConnectionTable
         : entry.Ipv6 ? Loc.T("Windows umí na žádost zavřít jen spojení TCP přes IPv4.")
         : entry.State != ConnectionEntry.Established ? Loc.T("Zavřít lze jen navázané spojení.") : null;
 
+    /// <summary>
+    /// True for an owner whose session is known and is not the one of this application: a service, or a process of another
+    /// signed-in user. The elevated actions refuse both, so closing is not offered for them.
+    /// </summary>
+    internal static bool ForeignSession(bool known, uint session, uint own) => known && session != own;
+
     /// <summary>Session value of the filters and the sort: protocol, family, state, column and 1 for descending.</summary>
     internal static string SessionText(ConnectionFilter filter, int column, bool descending) =>
         FormattableString.Invariant($"{(int)filter.Protocol},{(int)filter.Family},{(int)filter.State},{column},{(descending ? 1 : 0)}");
@@ -318,6 +324,8 @@ internal static class ConnectionTable
         Require(CloseObstacle(connected) is null && CloseObstacle(udp) is { Length: > 0 } noConnection && CloseObstacle(listener) is { Length: > 0 } notConnected
             && CloseObstacle(Tcp6(tcp6)) is { Length: > 0 } notIpv4 && noConnection != notIpv4 && notIpv4 != notConnected
             && CloseObstacle(connected with { State = 8 }) == notConnected, "Closing was offered for a row Windows cannot close, or without the reason.");
+        Require(ForeignSession(true, 0, 1) && ForeignSession(true, 2, 1) && !ForeignSession(true, 1, 1) && !ForeignSession(false, 0, 1) && !ForeignSession(true, 0, 0),
+            "The owner of a connection was not told from a service or from a process of another session, or an unknown session counted as one.");
 
         var saved = new ConnectionFilter(ConnectionProtocolFilter.Udp, ConnectionFamilyFilter.Ipv6, ConnectionStateFilter.Other);
         Require(SessionText(saved, 6, true) == "2,2,3,6,1" && Restore("2,2,3,6,1") == (saved, 6, true) && Restore(SessionText(default, 0, false)) == default

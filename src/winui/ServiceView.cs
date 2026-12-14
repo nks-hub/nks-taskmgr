@@ -114,7 +114,8 @@ public sealed partial class MainWindow
     private void TickServices(bool active)
     {
         if (servicesModel is null) return;
-        servicesModel.SetActivity(active, model.Paused);
+        // Spojení a porty names the services of a host, so it lets them load once even while the values are paused.
+        servicesModel.SetActivity(active, model.Paused && (view != DesktopView.Connections || servicesModel.Time != 0));
         if (!active) return;
         // Spojení a porty only asks which services a process hosts; the list of this view is not on screen then.
         if (view != DesktopView.Services) {

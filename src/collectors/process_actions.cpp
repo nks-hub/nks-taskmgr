@@ -417,8 +417,13 @@ void closeOwnedConnection(const Connection& connection, DWORD owner, Result& res
         if (const auto error = readConnections(table)) {
             result.outcome = Outcome::unverified; result.reason = Reason::nativeUnavailable; result.error = error; return;
         }
-        if (matchConnection(table, connection, owner) != ConnectionMatch::established) {
+        const auto listed = matchConnection(table, connection, owner);
+        if (listed == ConnectionMatch::missing || listed == ConnectionMatch::notEstablished) {
             result.outcome = Outcome::applied; result.flags |= effectConfirmed; return;
+        }
+        // The same ends under another owner are another connection; that says nothing about the one that was asked for.
+        if (listed == ConnectionMatch::otherOwner) {
+            result.outcome = Outcome::unverified; result.reason = Reason::connectionChanged; result.error = ERROR_RETRY; return;
         }
     }
     result.outcome = Outcome::unverified; result.reason = Reason::readbackMismatch; result.error = ERROR_RETRY;

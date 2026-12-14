@@ -41,12 +41,28 @@ public sealed partial class MainWindow
     private string connectionsQuery = "";
     private int connectionsSortColumn;
     private bool connectionsSortDescending, connectionsClosed;
-    // connectionsRead is set by the first reading that was taken over and stays set for the life of the window; the rows kept
-    // between two visits are replaced by the first reading of the next one. connectionsFailed is set by a reading Windows did
-    // not return and cleared by the next one it did. connectionsReading is true from the start of a read until its task ends.
-    private bool connectionsRead, connectionsFailed, connectionsReading;
+    // Readings taken over since the window opened, counted up to five and never reset; the rows kept between two visits are
+    // replaced by the first reading of the next one.
+    private int connectionsReadings;
+    // connectionsFailed is set by a reading Windows did not return or that could not be taken over, and cleared by the next
+    // one that was. connectionsReading is true from the start of a read until its task ends. connectionsForce asks for one
+    // reading in spite of a pause after a connection was closed; the read it starts clears it.
+    private bool connectionsFailed, connectionsReading, connectionsForce;
     // Tick counts: when the next read may start (zero means at the next tick) and when the shown reading was taken.
     private long connectionsDue, connectionsTime;
+    private static readonly uint ownSession = OwnSession();
+
+    private static uint OwnSession()
+    {
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        return (uint)self.SessionId;
+    }
+
+    /// <summary>
+    /// True while a paused view may still read. Its first picture is complete after a second reading, which brings the
+    /// descriptions the first one asked for, and once the services are loaded; five readings are the limit.
+    /// </summary>
+    private bool ConnectionsPictureDue => connectionsReadings < 2 || connectionsReadings < 5 && servicesModel is { Time: 0 };
 
     /// <summary>The full name of a column, for screen readers, tooltips and the copy command.</summary>
     internal static string ConnectionHeading(int column) => column switch {
@@ -238,15 +254,15 @@ public sealed partial class MainWindow
     /// <summary>
     /// Refreshes the table while the view is on screen. The tables of Windows are read on a pool thread, one read at a time,
     /// at the pace of the other views but at most once a second. A pause holds the last picture; a view that has none yet
-    /// still gets its first one.
+    /// still gets its first one, and a closed connection is read once more.
     /// </summary>
     private void TickConnections(bool active)
     {
-        if (!active || connectionsReading || model.Paused && connectionsRead) return;
+        if (!active || connectionsReading || model.Paused && !connectionsForce && !ConnectionsPictureDue) return;
         long now = Environment.TickCount64;
         if (now < connectionsDue) return;
         connectionsDue = now + Math.Max(1000u, model.Interval);
-        connectionsReading = true;
+        connectionsReading = true; connectionsForce = false;
         _ = ReadConnectionsAsync();
     }
 
@@ -262,8 +278,14 @@ public sealed partial class MainWindow
             // Rows already shown stay; the status bar says that they are no longer current.
             connectionsFailed = true; RefreshConnectionsEmpty(); return;
         }
-        connectionsFailed = false; connectionsRead = true; connectionsTime = Environment.TickCount64;
-        ApplyConnections(entries);
+        if (connectionsReadings < 5) ++connectionsReadings;
+        bool applied = false;
+        try { ApplyConnections(entries); applied = true; }
+        finally {
+            // A reading that could not be taken over leaves the table as it was, and the status bar must not call it current.
+            connectionsFailed = !applied;
+            if (applied) connectionsTime = Environment.TickCount64;
+        }
     }
 
     /// <summary>Takes over one reading of the tables: known rows are updated in place, new ones added and ended ones dropped.</summary>
@@ -316,48 +338,56 @@ public sealed partial class MainWindow
                 connectionShown.Add(line);
         connectionShown.Sort(connectionOrder ??= (a, b) => CompareConnections(a, b));
         var selected = connectionsList.SelectedItem as ConnectionLine;
-        bool focused = selected is not null && ConnectionRowFocused();
+        bool focused = selected is not null && ReferenceEquals(FocusedConnection(), selected);
         var restoreScroll = PreserveConnectionScroll();
-        connectionLines.Sync(connectionShown);
+        bool reset = connectionLines.Sync(connectionShown);
         // A row that changed its place was taken out and put back, which dropped its selection.
         if (selected is not null && !ReferenceEquals(connectionsList.SelectedItem, selected) && connectionLines.Contains(selected)) connectionsList.SelectedItem = selected;
-        restoreScroll();
-        if (focused && ReferenceEquals(connectionsList.SelectedItem, selected) && !ConnectionRowFocused()) {
+        restoreScroll(reset);
+        // The list may have moved the focus to a neighbour of the row it lost for a moment.
+        if (focused && ReferenceEquals(connectionsList.SelectedItem, selected) && !ReferenceEquals(FocusedConnection(), selected)) {
             connectionsList.UpdateLayout();
             (connectionsList.ContainerFromItem(selected) as Control)?.Focus(FocusState.Programmatic);
         }
         RefreshConnectionsEmpty();
     }
 
-    private bool ConnectionRowFocused()
+    /// <summary>The row whose container holds the keyboard focus, or null.</summary>
+    private ConnectionLine? FocusedConnection()
     {
         // The focus query throws once the window's XamlRoot is gone.
         try {
-            return root.XamlRoot is { } xaml && ContextAncestor<ListViewItem>(FocusManager.GetFocusedElement(xaml) as DependencyObject, connectionsList) is not null;
-        } catch (ArgumentException) { return false; }
+            return root.XamlRoot is { } xaml && ContextAncestor<ListViewItem>(FocusManager.GetFocusedElement(xaml) as DependencyObject, connectionsList) is { } container
+                ? connectionsList.ItemFromContainer(container) as ConnectionLine : null;
+        } catch (ArgumentException) { return null; }
     }
 
-    /// <summary>Remembers the first row on screen and returns the step that scrolls it back to where it was.</summary>
-    private Action PreserveConnectionScroll()
+    /// <summary>
+    /// Remembers the first row on screen and returns the step that scrolls it back to where it was; after a reset of the list
+    /// the step lays the list out first, because the offset still reads as before the reset until then.
+    /// </summary>
+    private Action<bool> PreserveConnectionScroll()
     {
         var scroll = connectionsScroll ??= Descendant<ScrollViewer>(connectionsList);
         double offset = scroll?.VerticalOffset ?? 0;
         int index = (int)(offset / ConnectionRowHeight);
         var anchor = index < connectionLines.Count ? connectionLines[index] : null;
         double remainder = offset % ConnectionRowHeight;
-        return () => {
+        return reset => {
             if (scroll is null || anchor is null) return;
             int current = connectionLines.IndexOf(anchor);
             double target = current >= 0 ? current * ConnectionRowHeight + remainder : offset;
+            if (reset) connectionsList.UpdateLayout();
             if (Math.Abs(target - scroll.VerticalOffset) < 0.5) return;
-            connectionsList.UpdateLayout(); scroll.ChangeView(null, target, null, true);
+            if (!reset) connectionsList.UpdateLayout();
+            scroll.ChangeView(null, target, null, true);
         };
     }
 
     private void RefreshConnectionsEmpty()
     {
         string text = connectionLines.Count > 0 ? ""
-            : !connectionsRead ? connectionsFailed ? Loc.T("Tabulky spojení Windows nejdou přečíst.") : Loc.T("Načítám spojení…")
+            : connectionsReadings == 0 ? connectionsFailed ? Loc.T("Tabulky spojení Windows nejdou přečíst.") : Loc.T("Načítám spojení…")
             : connectionsQuery.Trim().Length > 0 ? Loc.F("Hledání „{0}“ nic nenašlo. Esc v poli hledání ho vymaže.", connectionsQuery.Trim())
             : connectionFilter != default ? Loc.T("Žádný řádek neodpovídá filtru.") : Loc.T("Windows nehlásí žádné spojení ani otevřený port.");
         if (connectionsEmpty.Text == text) return;
@@ -370,7 +400,7 @@ public sealed partial class MainWindow
     private string ConnectionsFooter() => TableState.ConnectionFooter(
         model.Paused ? Loc.T("Pozastaveno") : connectionsFailed ? Loc.T("Zastaralá data") : Loc.T("Živá data"),
         connectionLines.Count != connectionsByKey.Count ? connectionLines.Count : null, connectionsByKey.Count,
-        connectionsRead ? Display.Number((Environment.TickCount64 - connectionsTime) / 1000d, " s") : "—");
+        connectionsTime != 0 ? Display.Number((Environment.TickCount64 - connectionsTime) / 1000d, " s") : "—");
 
     /// <summary>Opens Procesy on the owner of the row.</summary>
     private void OpenConnectionProcess(ConnectionLine line)
@@ -393,7 +423,8 @@ public sealed partial class MainWindow
 
     /// <summary>Why the row cannot be closed from here; null when the request can be sent.</summary>
     private string? ConnectionCloseObstacle(ConnectionLine line) => ConnectionTable.CloseObstacle(line.Entry)
-        ?? (line.Process is { } owner && Actionable(owner) ? null : Loc.T("Proces, kterému spojení patří, nejde ověřit, nebo je to systém či NKS sám."));
+        ?? (line.Process is not { } owner || !Actionable(owner) ? Loc.T("Proces, kterému spojení patří, nejde ověřit, nebo je to systém či NKS sám.")
+            : ConnectionTable.ForeignSession(owner.ExtraKnown, owner.Extra.SessionId, ownSession) ? Loc.T("Spojení služeb a procesů jiných relací odsud zavřít nejde.") : null);
 
     private void ConnectionContextRequested(ContextRequestedEventArgs args)
     {
@@ -471,8 +502,8 @@ public sealed partial class MainWindow
                 Note(Loc.T("Spojení se mezitím změnilo nebo skončilo. Nic nebylo odesláno.")); return;
             }
             await ExecuteProcessActionAsync(ActionRequest(ProcessActionCommand.CloseConnection, [owner], argument, group), [owner], operation, elevated: !RunningElevated);
-            // The table shows the result at the next tick instead of after its usual pause.
-            connectionsDue = 0;
+            // The table shows the result at the next tick, also while the values are paused.
+            connectionsForce = true; connectionsDue = 0;
         } catch (System.Runtime.InteropServices.COMException) {
             // Another dialog opened meanwhile; a further dialog would fail the same way.
             if (!processActionsClosed) Note(processActionDispatched ? Loc.T("Akce byla odeslána, ale výsledek nejde zobrazit, protože je otevřený jiný dialog.")

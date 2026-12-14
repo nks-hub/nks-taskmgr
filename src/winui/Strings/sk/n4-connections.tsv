@@ -32,6 +32,7 @@ UDP nemá spojení, které by šlo zavřít.	UDP nemá spojenie, ktoré by sa da
 Windows umí na žádost zavřít jen spojení TCP přes IPv4.	Windows vie na požiadanie zatvoriť len spojenia TCP cez IPv4.
 Zavřít lze jen navázané spojení.	Zatvoriť možno len nadviazané spojenie.
 Proces, kterému spojení patří, nejde ověřit, nebo je to systém či NKS sám.	Proces, ktorému spojenie patrí, sa nedá overiť, alebo je to systém či samotný NKS.
+Spojení služeb a procesů jiných relací odsud zavřít nejde.	Spojenia služieb a procesov iných relácií sa odtiaľto zatvoriť nedajú.
 Spojení může zavřít jen správce.	Spojenie môže zatvoriť len správca.
 Windows spojení zruší hned. Programy na obou stranách dostanou chybu a neodeslaná data se ztratí.	Windows spojenie zruší hneď. Programy na oboch stranách dostanú chybu a neodoslané údaje sa stratia.
 Vyžaduje práva správce: následuje UAC a vlastní potvrzení.	Vyžaduje práva správcu: nasleduje UAC a vlastné potvrdenie.
