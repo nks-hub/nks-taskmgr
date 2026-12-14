@@ -534,8 +534,9 @@ public sealed partial class MainWindow : Window
         bool connections = next == DesktopView.Connections;
         // Spojení a porty names the services behind a shared host, so it reads the services as well.
         if ((services || connections) && servicesModel is null) {
-            servicesModel = new ServiceModel();
-            if (SessionState.Numbers(savedServices) is [int filter, int column, int reverse and (0 or 1)]) servicesModel.Restore(filter, column, reverse == 1);
+            // Without the service reader Spojení a porty still lists every connection, only without the service names.
+            try { servicesModel = new ServiceModel(); } catch (NativeMonitorException) when (connections) { }
+            if (servicesModel is not null && SessionState.Numbers(savedServices) is [int filter, int column, int reverse and (0 or 1)]) servicesModel.Restore(filter, column, reverse == 1);
         }
         heading.Text = connections ? Loc.T("Spojení a porty") : startup ? Loc.T("Po spuštění") : appHistory ? Loc.T("Historie aplikací") : hardware ? Loc.T("Sestava") : services ? Loc.T("Služby") : performance ? Loc.T("Výkon") : applications ? Loc.T("Aplikace") : Loc.T("Procesy");
         heading.Visibility = services || hardware || startup || appHistory || connections ? Visibility.Visible : Visibility.Collapsed;
