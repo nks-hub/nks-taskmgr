@@ -51,6 +51,8 @@ english.InvalidPortableMarker=The portable marker in this directory is invalid o
 czech.InvalidPortableMarker=Označení přenosné kopie v této složce je neplatné nebo je nelze přečíst. Nebyly nainstalovány žádné soubory.
 english.PortableMarkerWriteFailed=The application files were installed, but the portable marker could not be saved. Do not use this copy for automatic updates.
 czech.PortableMarkerWriteFailed=Soubory aplikace byly nainstalovány, ale označení přenosné kopie se nepodařilo uložit. Tuto kopii nepoužívejte k automatickým aktualizacím.
+english.ApplicationStillRunning=NKS Task Manager is still running and could not be closed. Exit it from the menu of its icon by the clock, then run this again.
+czech.ApplicationStillRunning=NKS Task Manager stále běží a nepodařilo se ho zavřít. Ukončete ho z nabídky ikony u hodin a spusťte tuto akci znovu.
 english.TaskManagerKeepFailed=Setup could not update the Windows Task Manager replacement (code %1). In NKS Task Manager settings, turn the replacement off and on again.
 czech.TaskManagerKeepFailed=Instalátor nemohl upravit náhradu Správce úloh Windows (kód %1). V nastavení NKS Task Manager náhradu vypněte a znovu zapněte.
 english.TaskManagerReleaseFailed=Setup could not restore the Windows Task Manager registration (code %1). If Task Manager does not start, delete the value Debugger in HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe.
@@ -76,6 +78,7 @@ const
     'appId=3DC15B35-D778-4DD6-AF81-55EC144B6575' + #10;
   AutostartKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   AutostartValue = 'NksTaskMgr';
+  AutostartMarkKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
 
 var
   ExplicitDirectory: String;
@@ -135,6 +138,43 @@ end;
 function NormalizeDirectory(const Directory: String): String;
 begin
   Result := RemoveBackslashUnlessRoot(ExpandFileName(Directory));
+end;
+
+{ The application may run without a window. A copy started from Directory is asked to close, so that its files are
+  free; builds before 0.2.24 do not know the switch and would open their window instead. False means a copy still runs. }
+function CloseRunningApplication(const Directory: String): Boolean;
+var
+  Executable: String;
+  VersionHigh, VersionLow: Cardinal;
+  ResultCode: Integer;
+begin
+  Result := True;
+  Executable := AddBackslash(Directory) + 'NksTaskMgr.WinUI.exe';
+  if not FileExists(Executable) or not GetVersionNumbers(Executable, VersionHigh, VersionLow) then
+    Exit;
+  if (VersionHigh < 2) or ((VersionHigh = 2) and ((VersionLow shr 16) < 24)) then
+    Exit;
+  if Exec(Executable, '--quit', Directory, SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    Log('Running application asked to close, exit code ' + IntToStr(ResultCode) + '.');
+    Result := ResultCode = 0;
+  end
+  else
+    Log('Running application could not be asked to close: ' + SysErrorMessage(ResultCode));
+end;
+
+{ The start after sign-in is a setting of the application; only a value that starts this copy is removed. }
+procedure RemoveAutostart;
+var
+  Command: String;
+begin
+  if RegQueryStringValue(HKEY_CURRENT_USER, AutostartKey, AutostartValue, Command) and
+     (Pos(Lowercase(ExpandConstant('{app}\NksTaskMgr.WinUI.exe')), Lowercase(Command)) > 0) then
+  begin
+    if RegDeleteValue(HKEY_CURRENT_USER, AutostartKey, AutostartValue) then
+      Log('Start after sign-in removed.');
+    RegDeleteValue(HKEY_CURRENT_USER, AutostartMarkKey, AutostartValue);
+  end;
 end;
 
 function InitializeSetup: Boolean;
@@ -214,38 +254,8 @@ begin
     else if MarkerContent <> PortableMarkerData then
       Result := CustomMessage('InvalidPortableMarker');
   end;
-  if Result = '' then
-    CloseRunningApplication(Directory);
-end;
-
-{ The application may run without a window. A copy started from Directory is asked to close, so that its files are
-  free; builds before 0.2.24 do not know the switch and would open their window instead. }
-procedure CloseRunningApplication(const Directory: String);
-var
-  Executable: String;
-  VersionHigh, VersionLow: Cardinal;
-  ResultCode: Integer;
-begin
-  Executable := AddBackslash(Directory) + 'NksTaskMgr.WinUI.exe';
-  if not FileExists(Executable) or not GetVersionNumbers(Executable, VersionHigh, VersionLow) then
-    Exit;
-  if (VersionHigh < 2) or ((VersionHigh = 2) and ((VersionLow shr 16) < 24)) then
-    Exit;
-  if Exec(Executable, '--quit', Directory, SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-    Log('Running application asked to close, exit code ' + IntToStr(ResultCode) + '.')
-  else
-    Log('Running application could not be asked to close: ' + SysErrorMessage(ResultCode));
-end;
-
-{ The start after sign-in is a setting of the application; only a value that starts this copy is removed. }
-procedure RemoveAutostart;
-var
-  Command: String;
-begin
-  if RegQueryStringValue(HKEY_CURRENT_USER, AutostartKey, AutostartValue, Command) and
-     (Pos(Lowercase(ExpandConstant('{app}\NksTaskMgr.WinUI.exe')), Lowercase(Command)) > 0) then
-    if RegDeleteValue(HKEY_CURRENT_USER, AutostartKey, AutostartValue) then
-      Log('Start after sign-in removed.');
+  if (Result = '') and not CloseRunningApplication(Directory) then
+    Result := CustomMessage('ApplicationStillRunning');
 end;
 
 procedure SavePortableMarker;
@@ -294,7 +304,12 @@ begin
   { Runs before the files are removed, so the application and the helper are still present. }
   if CurUninstallStep = usUninstall then
   begin
-    CloseRunningApplication(ExpandConstant('{app}'));
+    { Removing the files of a copy that still runs would leave half of them behind. }
+    if not CloseRunningApplication(ExpandConstant('{app}')) then
+    begin
+      SuppressibleMsgBox(CustomMessage('ApplicationStillRunning'), mbError, MB_OK, IDOK);
+      Abort;
+    end;
     RemoveAutostart;
   end;
   if (CurUninstallStep = usUninstall) and IsAdminInstallMode then
