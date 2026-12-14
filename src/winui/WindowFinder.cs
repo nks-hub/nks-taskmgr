@@ -137,6 +137,10 @@ internal static unsafe partial class WindowFinder
         return 1;
     }
 
+    /// <summary>PAINTSTRUCT.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PaintArea { public nint Dc; public int Erase; public Box Area; public int Restore, Update; public fixed byte Reserved[32]; }
+
     [UnmanagedCallersOnly]
     private static nint Procedure(nint window, uint message, nint wParam, nint lParam, nuint id, nuint data)
     {
@@ -146,6 +150,12 @@ internal static unsafe partial class WindowFinder
                     case 0x14: // WM_ERASEBKGND
                         if (GetClientRect(window, out var area)) FillRect(wParam, in area, window == frame ? brush : GetStockObject(4));
                         return 1;
+                    case 0xF when window == frame: // WM_PAINT; the static control would draw its own background over the frame
+                        PaintArea paint;
+                        nint dc = BeginPaint(window, &paint);
+                        if (dc != 0 && GetClientRect(window, out var whole)) FillRect(dc, in whole, brush);
+                        EndPaint(window, &paint);
+                        return 0;
                     case 0x20 when window == overlay: // WM_SETCURSOR
                         SetCursor(LoadCursor(0, 32515));
                         return 1;
@@ -191,6 +201,8 @@ internal static unsafe partial class WindowFinder
     [LibraryImport("gdi32.dll")] private static partial nint CreateSolidBrush(uint color);
     [LibraryImport("gdi32.dll")] private static partial nint GetStockObject(int index);
     [LibraryImport("user32.dll")] private static partial uint GetSysColor(int index);
+    [LibraryImport("user32.dll")] private static partial nint BeginPaint(nint window, PaintArea* paint);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool EndPaint(nint window, PaintArea* paint);
     [LibraryImport("user32.dll")] private static partial int FillRect(nint dc, in Box area, nint brush);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool GetClientRect(nint window, out Box area);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool GetWindowRect(nint window, out Box area);
