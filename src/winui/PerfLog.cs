@@ -11,6 +11,7 @@ public sealed partial class MainWindow
     private readonly PerfLog? perfLog = PerfLog.FromArguments();
     private long BeginPerfTick() => perfLog is null ? 0 : Stopwatch.GetTimestamp();
     private void MarkPerfModel(long token) => perfLog?.MarkModel(token);
+    private void LapPerf(long token, string name) => perfLog?.Lap(token, name);
     private void EndPerfTick(long token) => perfLog?.EndTick(token, model, (int)view, WindowResting);
 
     private void ConfigurePerfLog()
@@ -45,6 +46,7 @@ internal sealed class PerfLog
     private double probeMaxMs;
     private int probeCount;
     private DispatcherQueueHandler? pong;
+    private long lapAt;
     private long pongAt;
     private readonly ManualResetEventSlim ponged = new(false);
 
@@ -82,6 +84,16 @@ internal sealed class PerfLog
         prober.Start();
     }
 
+    /// <summary>Records the time since the previous lap of this tick (or the tick start) under <paramref name="name"/> when it is at least half a millisecond.</summary>
+    internal void Lap(long token, string name)
+    {
+        if (token == 0) return;
+        long now = Stopwatch.GetTimestamp();
+        double ms = Ms(now - (lapAt == 0 ? token : lapAt));
+        lapAt = now;
+        if (ms >= 0.5) lock (gate) pending.Append(CultureInfo.InvariantCulture, $"lap,{Ms(now - startedAt):F1},{name},{ms:F2}\n");
+    }
+
     internal void MarkModel(long token)
     {
         if (token == 0) return;
@@ -91,6 +103,7 @@ internal sealed class PerfLog
     internal void EndTick(long token, MonitorModel model, int view, bool minimized)
     {
         if (token == 0) return;
+        Lap(token, "tail"); lapAt = 0;
         long end = Stopwatch.GetTimestamp();
         long nowNs = NativeMonitor.MonotonicNowNs;
         double modelMs = modelStart != 0 && modelEnd >= modelStart ? Ms(modelEnd - modelStart) : -1;

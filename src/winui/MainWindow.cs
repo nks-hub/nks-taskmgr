@@ -649,23 +649,29 @@ public sealed partial class MainWindow : Window
             SetLiveCpuState(cpuTick, minimized);
             MarkLiveCpuModel(cpuTick, true);
             MarkPerfModel(perfTick);
+            LapPerf(perfTick, "setup");
             bool changed = model.Tick(!minimized && view != DesktopView.Services);
-            MarkPerfModel(perfTick);
+            MarkPerfModel(perfTick); LapPerf(perfTick, "model");
             FollowDiskHealth();
             FollowHistory();
+            LapPerf(perfTick, "follow");
             MarkLiveCpuModel(cpuTick, false);
             if (model.RefreshProcessNames() && view is DesktopView.Processes or DesktopView.Applications) RefreshProcesses();
             processTable.SetHeld(model.Held);
             processTimeline.Observe(model);
             FollowProcessRules();
+            LapPerf(perfTick, "names-rules");
             if (!minimized) {
                 bool canExport = !exporting && model.ProcessTime > 0;
                 if (exportSnapshot.IsEnabled != canExport) exportSnapshot.IsEnabled = canExport;
                 RefreshApplicationInventory();
             }
+            LapPerf(perfTick, "inventory");
             TickServices(!minimized && (view is DesktopView.Services or DesktopView.Connections || FollowSearchSources()));
+            LapPerf(perfTick, "services");
             // The settings page covers the view it was opened from, so that view is not on screen meanwhile.
             TickConnections(!minimized && view == DesktopView.Connections && !settingsOpen);
+            LapPerf(perfTick, "connections");
             if (changed && !minimized) {
                 if (selectedResource is null || !model.ShownResources.Contains(selectedResource)) resourceList.SelectedItem = DeviceToSelect();
                 if (selectedResource is not null && !ReferenceEquals(selectedResource, model.ShownResources.FirstOrDefault())) pendingResource = null;
@@ -678,6 +684,7 @@ public sealed partial class MainWindow : Window
                 else if (view == DesktopView.Hardware) RefreshHardware();
                 else if (view == DesktopView.Users && model.ProcessTablesChanged) RefreshUsers();
             }
+            LapPerf(perfTick, "refresh");
             if (secondTick) UpdateTrayTip();
             if (secondTick || idleMemory.Released) ReleaseIdleMemory(minimized);
             if (secondTick && !minimized && view == DesktopView.Startup) RefreshStartupRunning();
