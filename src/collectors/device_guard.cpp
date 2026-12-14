@@ -127,8 +127,12 @@ DiskHealthDecision decideDiskHealth(const DiskHealthInput& input) noexcept
     if (input.guard == DiskGuardState::unavailable) return {DiskHealthAction::guardUnavailable, L"Měření nedostupné"};
     if (input.power == DevicePower::asleep) return {DiskHealthAction::asleep, L"Uspaný"};
     if (input.power == DevicePower::unknown) return {DiskHealthAction::powerUnknown, L"Stav napájení nezjištěn"};
-    // A disk that may have spun down on its own is left alone until something else has used it.
-    if (input.media != DiskMedia::solidState && !input.activity) return {DiskHealthAction::idle, L"Čeká na aktivitu disku"};
+    if (input.media != DiskMedia::solidState) {
+        // A disk that may have spun down on its own is left alone until something else has used it. When its
+        // transfers cannot be counted, nothing tells whether it spins, and it is left alone as well.
+        if (!input.activityKnown) return {DiskHealthAction::activityUnknown, L"Aktivitu disku nelze změřit"};
+        if (!input.activity) return {DiskHealthAction::idle, L"Čeká na aktivitu disku"};
+    }
     return {DiskHealthAction::query, L""};
 }
 
@@ -144,7 +148,7 @@ std::wstring diskHealthAge(std::chrono::seconds age)
 bool diskHealthKeepsReading(DiskHealthAction action) noexcept
 {
     return action == DiskHealthAction::asleep || action == DiskHealthAction::powerUnknown || action == DiskHealthAction::idle
-        || action == DiskHealthAction::guardUnavailable;
+        || action == DiskHealthAction::activityUnknown || action == DiskHealthAction::guardUnavailable;
 }
 
 std::vector<HardwareFact> diskHealthShown(const DiskHealthDecision& decision, const std::vector<HardwareFact>& reading,
@@ -173,8 +177,7 @@ std::vector<HardwareFact> diskHealthShown(const DiskHealthDecision& decision, co
 
 GpuTemperatureAction decideGpuTemperature(DevicePower power) noexcept
 {
-    return power == DevicePower::working ? GpuTemperatureAction::query
-        : power == DevicePower::asleep ? GpuTemperatureAction::asleep : GpuTemperatureAction::powerUnknown;
+    return power == DevicePower::asleep ? GpuTemperatureAction::asleep : GpuTemperatureAction::query;
 }
 
 std::wstring deviceInstanceId(unsigned long node)
@@ -309,10 +312,11 @@ DiskGuardState DiskHealthGuard::evaluate()
     return recorded ? DiskGuardState::failed : DiskGuardState::clear;
 }
 
-DiskGuardState DiskHealthGuard::refresh()
+DiskGuardState DiskHealthGuard::refresh(Clock::time_point answerBy)
 {
     std::lock_guard lock(mutex);
     evaluated = true;
+    answerLimit = answerBy;
     if (tripped) return current = DiskGuardState::failed;
     if (marker != INVALID_HANDLE_VALUE) return current;
     const auto pinned = pin(false);
@@ -341,8 +345,12 @@ bool DiskHealthGuard::begin(std::uint64_t device)
     std::unique_lock lock(mutex);
     if (!evaluated || tripped || current != DiskGuardState::clear) return false;
     // A query starts with at least half of the round ahead of it; one that would not is left to the next round.
-    const auto enough = [&] { return deadline - std::chrono::steady_clock::now() >= limit / 2; };
+    const auto enough = [&](Clock::time_point end) { return end - Clock::now() >= limit / 2; };
     if (marker == INVALID_HANDLE_VALUE) {
+        // The round ends early enough for the watchdog to put a query that never returns on record before the
+        // helper is terminated. What came before the round in the same request has used up part of that time.
+        const auto roundEnd = [&] { return (std::min)(Clock::now() + limit, answerLimit - answerReserve); };
+        if (!enough(roundEnd())) return false;
         if (folder == INVALID_HANDLE_VALUE) {
             if (pin(true) != Folder::held) { current = DiskGuardState::unavailable; return false; }
             if ((current = evaluate()) != DiskGuardState::clear) return false;
@@ -351,17 +359,18 @@ bool DiskHealthGuard::begin(std::uint64_t device)
         // Another instance is in its own round, or the name is taken: no record, so no query this time.
         if (file.found != Found::regular) return false;
         marker = file.release();
-        deadline = std::chrono::steady_clock::now() + limit;
+        deadline = roundEnd();
         ++round;
-    } else if (!enough()) return false;
+    } else if (!enough(deadline)) return false;
     if (!write(marker, 'Q', device)) {
         CloseHandle(marker);
         marker = INVALID_HANDLE_VALUE;
         return false;
     }
     // Flushing the record to a slow disk can use up the round by itself.
-    if (!enough()) return false;
+    if (!enough(deadline)) return false;
     armedDevice = device;
+    watched = Clock::now();
     armed = true;
     if (!watchdog.joinable()) watchdog = std::jthread([this](std::stop_token stop) { watch(stop); });
     lock.unlock();
@@ -398,6 +407,8 @@ bool DiskHealthGuard::reset()
     tripped = false;
     failed = 0;
     evaluated = true;
+    // A watchdog that is still trying to write the failure gives up on it.
+    signal.notify_all();
     const auto pinned = pin(false);
     if (pinned != Folder::held) {
         current = pinned == Folder::missing ? DiskGuardState::clear : DiskGuardState::unavailable;
@@ -418,24 +429,38 @@ bool DiskHealthGuard::reset()
 
 void DiskHealthGuard::watch(std::stop_token stop)
 {
+    using namespace std::chrono_literals;
+    constexpr auto slice = 200ms, frozen = 300ms;
     std::unique_lock lock(mutex);
     while (!stop.stop_requested()) {
         if (!armed) {
             signal.wait(lock, stop, [&] { return armed; });
             continue;
         }
-        const auto until = deadline;
+        // The round is watched in short steps, each measured from the previous look at the clock.
         const auto seen = round;
-        if (signal.wait_until(lock, stop, until, [&] { return !armed || round != seen; }) || stop.stop_requested()) continue;
+        const auto due = (std::min)(watched + slice, deadline);
+        if (signal.wait_until(lock, stop, due, [&] { return !armed || round != seen; }) || stop.stop_requested()) continue;
+        const auto now = Clock::now();
+        // A look that comes long after it was due means the helper itself stood still: the computer slept or the
+        // process was suspended. The query did not have that time either, so the round is extended by it.
+        const auto late = now - due;
+        watched = now;
+        if (late > frozen) {
+            deadline += late;
+            continue;
+        }
+        if (now < deadline) continue;
         // The round ran out of time with a query still out: it is recorded as failed while the helper is still alive.
         const auto device = armedDevice;
         armed = false;
         tripped = true;
         failed = device;
         current = DiskGuardState::failed;
-        lock.unlock();
-        writeFailure(device);
-        lock.lock();
+        // Without the record on disk the next helper would ask the same disk again. A file that a scanner or another
+        // instance holds for a moment is tried again until the record is written or the failure is reset.
+        for (auto pause = 25ms; !writeFailure(device); pause = (std::min)(pause * 2, 1000ms))
+            if (signal.wait_for(lock, stop, pause, [&] { return !tripped; }) || stop.stop_requested()) break;
     }
 }
 

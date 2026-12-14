@@ -148,6 +148,14 @@ DevicePower handlePower(HANDLE handle, std::optional<std::uint32_t> nodeState)
 }
 
 const wchar_t* powerText(DevicePower power) { return power == DevicePower::asleep ? L"Uspaný" : L"Stav napájení nezjištěn"; }
+
+std::optional<std::uint32_t> deviceNumber(HANDLE handle)
+{
+    STORAGE_DEVICE_NUMBER device{};
+    DWORD used = 0;
+    return DeviceIoControl(handle, IOCTL_STORAGE_GET_DEVICE_NUMBER, nullptr, 0, &device, sizeof(device), &used, nullptr) && used >= sizeof(device)
+        ? std::optional<std::uint32_t>(device.DeviceNumber) : std::nullopt;
+}
 }
 
 DevicePower diskPower(const std::wstring& path, std::optional<std::uint32_t> nodeState)
@@ -158,21 +166,25 @@ DevicePower diskPower(const std::wstring& path, std::optional<std::uint32_t> nod
     return handle.value == INVALID_HANDLE_VALUE ? DevicePower::unknown : handlePower(handle.value, nodeState);
 }
 
-DiskHardware diskHardware(const std::wstring& path, std::optional<std::uint32_t> nodeState)
+DiskHardware diskHardware(const std::wstring& path, std::optional<std::uint32_t> nodeState, std::optional<std::uint32_t> knownNumber)
 {
     DiskHardware result;
+    result.number = knownNumber;
     result.power = classifyDevicePower(nodeState, std::nullopt);
-    if (result.power == DevicePower::asleep) {
+    if (result.power == DevicePower::asleep && knownNumber) {
         result.facts = {{L"Parametry disku", powerText(result.power)}};
         return result;
     }
     DiskHandle handle(path);
     if (handle.value == INVALID_HANDLE_VALUE) {
-        result.facts = {{L"Parametry disku", failure(GetLastError())}};
+        result.facts = {{L"Parametry disku", result.power == DevicePower::asleep ? powerText(result.power) : failure(GetLastError())}};
         return result;
     }
-    result.power = handlePower(handle.value, nodeState);
+    if (result.power != DevicePower::asleep) result.power = handlePower(handle.value, nodeState);
     if (result.power != DevicePower::working) {
+        // Without its number a disk has no counters and no volumes in the list, so that much is read even from a
+        // disk that sleeps: the driver answers it from what it assigned when the disk started.
+        if (!result.number) result.number = deviceNumber(handle.value);
         result.facts = {{L"Parametry disku", powerText(result.power)}};
         return result;
     }
@@ -205,9 +217,7 @@ DiskHardware diskHardware(const std::wstring& path, std::optional<std::uint32_t>
         && used >= sizeof(alignment) && alignment.BytesPerLogicalSector)
         facts.push_back({L"Sektor logický / fyzický", std::to_wstring(alignment.BytesPerLogicalSector) + L" / "
             + (alignment.BytesPerPhysicalSector ? std::to_wstring(alignment.BytesPerPhysicalSector) : L"?") + L" B"});
-    STORAGE_DEVICE_NUMBER device{};
-    if (DeviceIoControl(handle.value, IOCTL_STORAGE_GET_DEVICE_NUMBER, nullptr, 0, &device, sizeof(device), &used, nullptr)
-        && used >= sizeof(device)) result.number = device.DeviceNumber;
+    if (const auto number = deviceNumber(handle.value)) result.number = number;
     return result;
 }
 

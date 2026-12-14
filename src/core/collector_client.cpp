@@ -165,7 +165,7 @@ public:
     }
 
     std::vector<std::byte> request(const collector::Header& request, std::span<const std::byte> body, std::stop_token stop) {
-        const auto deadline = GetTickCount64() + 5000;
+        const auto deadline = GetTickCount64() + static_cast<ULONGLONG>(collector::requestTimeout.count());
         if (!ResetEvent(cancellation.get())) winError("Reset collector cancellation event");
         std::stop_callback callback(stop, [&] { SetEvent(cancellation.get()); });
         auto header = collector::encodeHeader(request);

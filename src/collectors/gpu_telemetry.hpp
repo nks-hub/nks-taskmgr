@@ -18,6 +18,9 @@ Metric<double> gpuTemperature(LUID luid, const GpuAdapterFunctions& functions = 
 bool gpuDisplayAlias(LUID luid);
 /// The PnP instance of the adapter with this LUID, found through the display device interfaces; empty when there is none.
 std::wstring gpuAdapterInstance(LUID luid);
+/// The instance to use for an adapter at an inventory: the one found before, or a new search. A search that found
+/// nothing is not remembered, so an adapter whose interface was not there yet is found the next time.
+std::wstring gpuInstanceFor(const std::wstring* found, LUID luid, std::wstring (*search)(LUID) = gpuAdapterInstance);
 /// Driver version and date, DirectX version and PCI location of the adapter, like the GPU page of Task Manager.
 /// Loads the Direct3D runtime and the user-mode driver, so call it once per adapter and off the UI thread.
 std::vector<HardwareFact> gpuFacts(IDXGIAdapter* adapter, LUID luid, const std::wstring& instance);

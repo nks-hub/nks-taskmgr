@@ -15,8 +15,10 @@ struct DiskHardware {
     DiskMedia media{DiskMedia::unknown};
     std::optional<std::uint32_t> number;
 };
-/// nodeState is the power state the PnP manager last recorded for the disk, when it is known.
-DiskHardware diskHardware(const std::wstring& path, std::optional<std::uint32_t> nodeState);
+/// nodeState is the power state the PnP manager last recorded for the disk, when it is known. A disk that is not
+/// powered up is asked for nothing but its device number, which the driver assigned when the disk started and which
+/// a handle without access rights may read; with knownNumber the caller has it already and such a disk is left alone.
+DiskHardware diskHardware(const std::wstring& path, std::optional<std::uint32_t> nodeState, std::optional<std::uint32_t> knownNumber = std::nullopt);
 /// Power state from the device node and from a handle that carries no access to the disk; neither wakes it.
 DevicePower diskPower(const std::wstring& path, std::optional<std::uint32_t> nodeState);
 /// Health and temperature. This sends commands to the disk, so decideDiskHealth has to allow it first.

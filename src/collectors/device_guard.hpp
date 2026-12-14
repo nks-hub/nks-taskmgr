@@ -24,7 +24,8 @@ DevicePower classifyDevicePower(std::optional<std::uint32_t> nodeState, std::opt
 enum class DiskMedia { solidState, rotational, unknown };
 enum class DiskGuardState { clear, failed, unavailable };
 enum class DiskHealthAction {
-    query, disabledAfterFailure, disabledByUser, usbBridge, unverifiedController, guardUnavailable, asleep, powerUnknown, idle
+    query, disabledAfterFailure, disabledByUser, usbBridge, unverifiedController, guardUnavailable, asleep, powerUnknown, idle,
+    activityUnknown
 };
 
 /// STORAGE_BUS_TYPE of a disk behind a USB bridge.
@@ -37,8 +38,10 @@ struct DiskHealthInput {
     std::wstring_view controllerService;
     DevicePower power{DevicePower::unknown};
     DiskMedia media{DiskMedia::unknown};
-    /// Transfers were counted on the disk since its previous reading.
+    /// Transfers were counted on the disk since the previous round decided about it.
     bool activity{};
+    /// The transfer counters of the disk have a value at all. Without them nothing tells whether a hard disk spins.
+    bool activityKnown{true};
     /// The setting that reads health and temperature at all.
     bool enabled{true};
     /// The setting that also queries controllers outside the verified list.
@@ -68,9 +71,36 @@ std::vector<HardwareFact> diskHealthShown(const DiskHealthDecision& decision, co
 /// The reading survives this reason and is shown again by diskHealthShown.
 bool diskHealthKeepsReading(DiskHealthAction action) noexcept;
 
-enum class GpuTemperatureAction { query, asleep, powerUnknown };
+/// What the transfer counters said about a disk since a round of health reading last decided about it. A hard disk
+/// is read only after transfers, and transfers that an earlier round has seen do not count again: a disk that was
+/// used once and then held back for hours has long stopped spinning.
+class DiskActivity {
+public:
+    /// One look at the counters. measured: they had a value for this disk; transfers: one of them was above zero.
+    void sample(bool measured, bool transfers) noexcept
+    {
+        if (samples < settling) ++samples;
+        latest = measured;
+        since = since || measured;
+        active = active || (measured && transfers);
+    }
+    /// A rate needs two samples, so right after a disk appears the counters cannot say anything yet.
+    bool pending() const noexcept { return !measured() && samples < settling; }
+    bool measured() const noexcept { return latest || since; }
+    bool transfers() const noexcept { return active; }
+    /// A round has decided about the disk: what was seen until now is used up.
+    void decided() noexcept { active = since = false; }
 
-/// An adapter that is not known to be powered up is not asked for its temperature.
+private:
+    static constexpr unsigned settling = 3;
+    unsigned samples{};
+    bool latest{}, since{}, active{};
+};
+
+enum class GpuTemperatureAction { query, asleep };
+
+/// Only an adapter that Windows reports as powered down is left alone. One whose state Windows does not report is
+/// asked as before: nothing says that it sleeps, and its temperature would otherwise never be read.
 GpuTemperatureAction decideGpuTemperature(DevicePower power) noexcept;
 
 /// The PnP instance id of a device node handle; empty when it cannot be read.
@@ -87,9 +117,12 @@ std::optional<std::uint32_t> deviceNodePowerState(const std::wstring& instance);
 /// accepts only records of the exact length and content it writes; whatever else it finds can only keep the reading off.
 class DiskHealthGuard {
 public:
+    using Clock = std::chrono::steady_clock;
     static constexpr const wchar_t* markerName = L"disk-health.marker";
     static constexpr const wchar_t* failureName = L"disk-health.off";
     static constexpr std::size_t recordBytes = 37;
+    /// The time kept for writing the failure record before the one waiting for the helper's answer terminates it.
+    static constexpr std::chrono::milliseconds answerReserve{1000};
 
     /// directory: absolute path of the product folder of the user; it is created when the first query is recorded.
     /// limit: how long one round of queries may take. It has to stay below the time after which the application gives
@@ -100,7 +133,9 @@ public:
     DiskHealthGuard& operator=(const DiskHealthGuard&) = delete;
 
     /// Reads the records in the folder and keeps the folder pinned until finish(). Call it once before each round of queries.
-    DiskGuardState refresh();
+    /// answerBy: when the one waiting for the answer gives up and terminates the helper. The round ends answerReserve
+    /// before that, so a query that never returns is on record while the helper still lives.
+    DiskGuardState refresh(Clock::time_point answerBy = Clock::time_point::max());
     DiskGuardState state();
     /// Key of the device a recorded failure belongs to; zero when none is recorded.
     std::uint64_t failedDevice();
@@ -134,7 +169,7 @@ private:
     DiskGuardState current{DiskGuardState::clear};
     std::uint64_t failed{};
     HANDLE folder{INVALID_HANDLE_VALUE}, marker{INVALID_HANDLE_VALUE};
-    std::chrono::steady_clock::time_point deadline{};
+    Clock::time_point deadline{}, watched{}, answerLimit{Clock::time_point::max()};
     std::uint64_t armedDevice{}, round{};
     bool evaluated{}, tripped{}, armed{};
     std::jthread watchdog;

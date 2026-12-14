@@ -1,6 +1,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
+#include "collectors/disk_telemetry.hpp"
 #include "collectors/process_collector.hpp"
 #include "collectors/resource_collector.hpp"
 #include "core/process_sampler.hpp"
@@ -263,6 +264,29 @@ void knownProcessAndDiskIo()
         "No physical disk reported the unbuffered write");
     std::printf("PASS 64 MiB unbuffered I/O: process write %.1f MiB, read %.1f MiB; busiest disk write %.1f MiB over %.2f s\n",
         processWritten / mib, processRead / mib, diskWritten / mib, seconds);
+}
+
+// A disk that sleeps is asked for nothing but its number, which places it among the volumes and the counters. The
+// real disks of this machine stand in for a sleeping one: their device node state is given as D3.
+void sleepingDiskKeepsNumber()
+{
+    ResourceCollector collector;
+    const auto sample = collector.collect();
+    unsigned checked = 0;
+    for (const auto& device : sample.devices) {
+        if (device.kind != ResourceKind::disk) continue;
+        const auto path = device.id.substr(5);
+        const auto awake = diskHardware(path, std::nullopt);
+        if (awake.power != DevicePower::working || !awake.number) continue;
+        const auto asleep = diskHardware(path, 4u);
+        require(asleep.power == DevicePower::asleep && asleep.facts.size() == 1 && asleep.facts[0].name == L"Parametry disku"
+            && asleep.facts[0].value == L"Uspaný" && !asleep.busType && asleep.media == DiskMedia::unknown, "A sleeping disk was asked about its hardware");
+        require(asleep.number == awake.number, "A disk that sleeps when first seen has no number, so no volumes and no counters");
+        const auto known = diskHardware(path, 4u, 77u);
+        require(known.power == DevicePower::asleep && known.number == 77u && known.facts.size() == 1, "A sleeping disk lost the number it already had");
+        ++checked;
+    }
+    std::printf("PASS sleeping disk number: %u disks keep their number when the device node reports D3\n", checked);
 }
 
 // A recorded failure of a health query keeps every disk unread until the reading is switched back on, and a reading
@@ -970,9 +994,10 @@ int main(int argc, char** argv)
         knownPrivateAllocation();
         knownProcessAndDiskIo();
         diskHealthGuarded();
+        sleepingDiskKeepsNumber();
         const int network = efficiencyMode() + knownNetworkSend() + adapterReconnectTotals() + knownGpuLoad() + clockShiftIdentity()
             + extensionAgainstHandles() + knownStorageWriteOfChild() + pipeTransferIsNotStorage() + loopbackTransferIsNotStorage();
-        std::cout << 4 + network << '/' << 4 + network << " live collector checks passed\n";
+        std::cout << 5 + network << '/' << 5 + network << " live collector checks passed\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL live collector: " << error.what() << '\n';

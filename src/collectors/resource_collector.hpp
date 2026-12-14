@@ -26,7 +26,10 @@ public:
     explicit ResourceCollector(std::unique_ptr<DiskHealthGuard> guard = nullptr);
     ~ResourceCollector();
     ResourceSnapshot collect(bool cpuSensors = false);
-    ResourceSnapshot collect(const ResourceOptions& options);
+    /// answerBy: when the one waiting for this sample gives up and terminates the helper; health queries leave the
+    /// guard enough of that time to record one that never returns.
+    ResourceSnapshot collect(const ResourceOptions& options,
+        std::chrono::steady_clock::time_point answerBy = std::chrono::steady_clock::time_point::max());
     std::vector<DiskHealthStatus> diskHealthStatus() const;
     /// Title and power state of each adapter as the last temperature round saw it; for diagnostics.
     std::vector<std::pair<std::wstring, DevicePower>> gpuPowerStatus() const;
@@ -37,13 +40,16 @@ private:
         DiskMedia media{DiskMedia::unknown};
         DevicePower power{DevicePower::unknown};
         DiskHealthAction action{};
-        bool decided{}, activity{};
+        // described: the disk has reported its hardware while it was powered up.
+        bool decided{}, described{};
+        DiskActivity activity;
         std::vector<HardwareFact> reading, shown;
         std::chrono::steady_clock::time_point readAt{};
     };
     void inventory();
     void networks(ResourceSnapshot& snapshot);
-    void diskHealthRound(const ResourceOptions& options, bool all, std::chrono::steady_clock::time_point now);
+    void diskHealthRound(const ResourceOptions& options, bool all, std::chrono::steady_clock::time_point now,
+        std::chrono::steady_clock::time_point answerBy);
     struct NetworkBefore {
         std::uint64_t received{}, sent{};
         bool connected{};

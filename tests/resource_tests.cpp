@@ -145,10 +145,32 @@ void pdhSampleStates()
 }
 }
 
+unsigned instanceSearches{};
+std::wstring instanceSearch(LUID luid)
+{
+    ++instanceSearches;
+    require(luid.LowPart == adapterLuid.LowPart && luid.HighPart == adapterLuid.HighPart, "The instance of a different GPU was searched for");
+    return instanceSearches < 3 ? L"" : L"PCI\\VEN_0000&DEV_0000\\EXAMPLE";
+}
+
+// A search that found nothing is repeated at the next inventory; a found instance is kept without another search.
+void gpuInstanceRetried()
+{
+    std::wstring found = nks::gpuInstanceFor(nullptr, adapterLuid, instanceSearch);
+    require(found.empty() && instanceSearches == 1, "A new adapter was not searched for");
+    found = nks::gpuInstanceFor(&found, adapterLuid, instanceSearch);
+    require(found.empty() && instanceSearches == 2, "A search that found nothing was remembered as the answer");
+    found = nks::gpuInstanceFor(&found, adapterLuid, instanceSearch);
+    require(found == L"PCI\\VEN_0000&DEV_0000\\EXAMPLE" && instanceSearches == 3, "An adapter whose interface appeared later was not found");
+    found = nks::gpuInstanceFor(&found, adapterLuid, instanceSearch);
+    require(found == L"PCI\\VEN_0000&DEV_0000\\EXAMPLE" && instanceSearches == 3, "A found instance was searched for again");
+}
+
 int main()
 {
     try {
         gpuTemperatureStates();
+        gpuInstanceRetried();
         require(nks::gpuDirectXText(D3D_FEATURE_LEVEL_12_1, true) == L"12 (FL 12.1)" && nks::gpuDirectXText(D3D_FEATURE_LEVEL_12_2, true) == L"12 (FL 12.2)"
             && nks::gpuDirectXText(D3D_FEATURE_LEVEL_10_1, false) == L"11 (FL 10.1)" && nks::gpuDirectXText(D3D_FEATURE_LEVEL_9_3, false) == L"11 (FL 9.3)",
             "Wrong DirectX version text");

@@ -207,11 +207,12 @@ std::vector<ResourceCollector::DiskHealthStatus> ResourceCollector::diskHealthSt
     return result;
 }
 
-void ResourceCollector::diskHealthRound(const ResourceOptions& options, bool all, std::chrono::steady_clock::time_point now)
+void ResourceCollector::diskHealthRound(const ResourceOptions& options, bool all, std::chrono::steady_clock::time_point now,
+    std::chrono::steady_clock::time_point answerBy)
 {
     // Switching the reading back on is how the user clears a recorded failure.
     if (healthGuard && options.diskHealth && options.resetDiskHealth) healthGuard->reset();
-    if (healthGuard) healthGuard->refresh();
+    if (healthGuard) healthGuard->refresh(answerBy);
     diskHealthPending = false;
     for (const auto& device : devices) {
         if (device.kind != ResourceKind::disk) continue;
@@ -219,8 +220,8 @@ void ResourceCollector::diskHealthRound(const ResourceOptions& options, bool all
         if (!all && state.decided) continue;
         const auto path = device.id.substr(5);
         const auto key = DiskHealthGuard::deviceKey(device.id);
-        DiskHealthInput input{state.busType, state.controller, state.power, state.media, state.activity, options.diskHealth,
-            options.unverifiedControllers};
+        DiskHealthInput input{state.busType, state.controller, state.power, state.media, state.activity.transfers(),
+            state.activity.measured(), options.diskHealth, options.unverifiedControllers};
         // A failure recorded earlier in this round counts for the disks after it.
         const auto guarded = [&] {
             input.guard = healthGuard ? healthGuard->state() : DiskGuardState::clear;
@@ -234,21 +235,28 @@ void ResourceCollector::diskHealthRound(const ResourceOptions& options, bool all
             decision = decideDiskHealth(input);
         }
         state.decided = true;
+        if (decision.action == DiskHealthAction::activityUnknown && state.activity.pending()) {
+            // The counters of a disk that has just appeared have no rate yet; it is looked at again in a moment.
+            decision = {DiskHealthAction::idle, L"Čeká na aktivitu disku"};
+            state.decided = false;
+        }
         if (decision.action == DiskHealthAction::query && healthGuard && !healthGuard->begin(key)) {
-            // Without a record on disk the disk is not asked. A record that is only busy is tried again shortly.
+            // Without a record on disk the disk is not asked. A record that is only busy, or a round that the
+            // request left too little time for, is tried again shortly.
             decision = guarded();
             if (input.guard == DiskGuardState::clear) {
                 input.guard = DiskGuardState::unavailable;
                 decision = decideDiskHealth(input);
                 state.decided = false;
-                diskHealthPending = true;
             }
         }
+        // Transfers count once: a disk that is held back now is not asked later because of what it did before.
+        if (state.decided) state.activity.decided();
+        else diskHealthPending = true;
         if (decision.action == DiskHealthAction::query) {
             state.reading = diskHealth(path, state.media != DiskMedia::solidState);
             if (healthGuard) healthGuard->end();
             state.readAt = std::chrono::steady_clock::now();
-            state.activity = false;
             state.shown = state.reading;
             // An answer that came after the round's time was up is shown by the failure it was recorded as.
             if (decision = guarded(); decision.action != DiskHealthAction::disabledAfterFailure) {
@@ -262,7 +270,7 @@ void ResourceCollector::diskHealthRound(const ResourceOptions& options, bool all
     }
     if (healthGuard) healthGuard->finish();
     if (all) diskHealthAt = now;
-    diskHealthRetryAt = now + std::chrono::seconds(5);
+    diskHealthRetryAt = now + std::chrono::seconds(2);
 }
 
 void ResourceCollector::inventory()
@@ -316,20 +324,26 @@ void ResourceCollector::inventory()
                 diskHealthPending = true;
                 diskHealthRetryAt = {};
             }
-            auto hardware = diskHardware(detail->DevicePath, deviceNodePowerState(state.instance));
+            const auto numbered = diskNumbers.find(disk.id);
+            auto hardware = diskHardware(detail->DevicePath, deviceNodePowerState(state.instance),
+                numbered == diskNumbers.end() ? std::nullopt : std::optional<std::uint32_t>(numbered->second));
             state.power = hardware.power;
             const auto known = std::find_if(devices.begin(), devices.end(), [&](const auto& item) { return item.id == disk.id; });
-            if (hardware.power != DevicePower::working && known != devices.end()) {
-                // A disk that is not powered up is not asked again; what it reported while awake stays.
-                disk.facts = known->facts;
-                disk.title = known->title;
-                if (const auto number = diskNumbers.find(disk.id); number != diskNumbers.end()) nextNumbers.insert(*number);
-            } else {
-                disk.facts = std::move(hardware.facts);
-                if (hardware.power == DevicePower::working) { state.busType = hardware.busType; state.media = hardware.media; }
-                if (hardware.number) {
-                    nextNumbers.emplace(disk.id, *hardware.number);
-                    disk.title = L"Disk " + std::to_wstring(*hardware.number);
+            // A disk that is not powered up is not asked again; what it reported while awake stays.
+            const bool kept = hardware.power != DevicePower::working && state.described && known != devices.end();
+            if (kept) disk.facts = known->facts;
+            else disk.facts = std::move(hardware.facts);
+            if (hardware.power == DevicePower::working) {
+                state.described = true;
+                state.busType = hardware.busType;
+                state.media = hardware.media;
+            }
+            // The number places the disk among the volumes and the counters, also while the disk sleeps.
+            if (hardware.number) {
+                nextNumbers.emplace(disk.id, *hardware.number);
+                disk.title = L"Disk " + std::to_wstring(*hardware.number);
+                // Kept facts already carry the volumes when the number was known at the time.
+                if (!kept || numbered == diskNumbers.end()) {
                     const auto placement = volumeFacts(volumes, *hardware.number);
                     disk.facts.insert(disk.facts.end(), placement.begin(), placement.end());
                 }
@@ -376,13 +390,15 @@ void ResourceCollector::inventory()
                 gpu.measurements.secondary = gpu.measurements.tertiary = measurementMetadata(MeasurementUnit::bytes, MeasurementNormalization::none, MeasurementBasis::gauge, 0);
                 gpu.measurements.temperature = measurementMetadata(MeasurementUnit::celsius, MeasurementNormalization::none, MeasurementBasis::gauge, 0);
                 const auto instance = gpuInstances.find(gpu.id);
-                nextInstances.emplace(gpu.id, old != devices.end() && instance != gpuInstances.end() ? instance->second
-                    : gpuAdapterInstance(description.AdapterLuid));
+                nextInstances.emplace(gpu.id, gpuInstanceFor(old != devices.end() && instance != gpuInstances.end() ? &instance->second : nullptr,
+                    description.AdapterLuid));
                 if (old != devices.end()) {
                     gpu.temperature = old->temperature;
                     gpu.measurements.temperature = old->measurements.temperature;
-                    gpu.facts = old->facts;
-                } else gpu.facts = gpuFacts(adapter.Get(), description.AdapterLuid, nextInstances.at(gpu.id));
+                }
+                // The driver facts come from the instance, so they are read again when it turns up late.
+                const bool late = instance != gpuInstances.end() && instance->second.empty() && !nextInstances.at(gpu.id).empty();
+                gpu.facts = old != devices.end() && !late ? old->facts : gpuFacts(adapter.Get(), description.AdapterLuid, nextInstances.at(gpu.id));
                 nextLuids.emplace(gpu.id, gpu.id);
                 nextLuidValues.emplace(gpu.id, description.AdapterLuid);
                 next.push_back(std::move(gpu));
@@ -548,7 +564,7 @@ void ResourceCollector::networks(ResourceSnapshot& snapshot)
     previousNetworks = std::move(next);
 }
 
-ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options)
+ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std::chrono::steady_clock::time_point answerBy)
 {
     const auto now = std::chrono::steady_clock::now();
     if (now - inventoryAt > std::chrono::seconds(15))
@@ -556,7 +572,7 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options)
     // A changed setting shows at once; a disk that joined, or whose record was busy, does not wait for the next round.
     const bool healthDue = now - diskHealthAt >= std::chrono::seconds(30) || options.diskHealth != healthOptions.diskHealth
         || options.unverifiedControllers != healthOptions.unverifiedControllers || options.resetDiskHealth;
-    if (healthDue || (diskHealthPending && now >= diskHealthRetryAt)) diskHealthRound(options, healthDue, now);
+    if (healthDue || (diskHealthPending && now >= diskHealthRetryAt)) diskHealthRound(options, healthDue, now, answerBy);
     healthOptions = options;
     const auto collected = counters.collect();
     ResourceSnapshot result;
@@ -596,7 +612,7 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options)
             item.secondary = gpuMemoryUsage(dedicated, item.id);
             item.tertiary = gpuMemoryUsage(shared, item.id);
             if (telemetryDue) {
-                // The device node tells whether the adapter is powered up; asking the adapter itself could power it up.
+                // The device node tells whether the adapter is powered down; asking the adapter itself could power it up.
                 const auto instance = gpuInstances.find(item.id);
                 const auto power = classifyDevicePower(instance == gpuInstances.end() ? std::nullopt
                     : deviceNodePowerState(instance->second), std::nullopt);
@@ -616,7 +632,11 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options)
         const auto health = diskStates.find(item.id);
         if (health != diskStates.end()) item.facts.insert(item.facts.end(), health->second.shown.begin(), health->second.shown.end());
         const auto number = diskNumbers.find(item.id);
-        if (number == diskNumbers.end()) continue;
+        if (number == diskNumbers.end()) {
+            // No number, no counters: the transfers of this disk cannot be measured.
+            if (health != diskStates.end()) health->second.activity.sample(false, false);
+            continue;
+        }
         const auto prefix = std::to_wstring(number->second);
         item.facts.push_back({L"Číslo disku", prefix});
         std::wstring instance;
@@ -636,14 +656,16 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options)
         item.measurements.secondary = counters.measurement(1);
         item.measurements.tertiary = counters.measurement(2);
         constexpr std::array labels{L"Průměrná odezva", L"Odezva čtení", L"Odezva zápisu", L"Fronta požadavků", L"Čtení IOPS", L"Zápis IOPS"};
+        // Read and write rates and operations are what tells whether the disk is in use.
+        bool measured = item.secondary.valid() || item.tertiary.valid();
         bool active = (item.secondary.valid() && item.secondary.value > 0) || (item.tertiary.valid() && item.tertiary.value > 0);
         for (std::size_t i = 0; i < diskDetails.size(); ++i) {
             const auto detail = find(diskDetails[i], instance);
+            measured = measured || (i > 3 && detail.valid());
             active = active || (i > 3 && detail.valid() && detail.value > 0);
             item.facts.push_back({labels[i], diskValue(detail, i < 3 ? 1000 : 1, i < 3 ? L" ms" : i > 3 ? L" operací/s" : L" požadavků")});
         }
-        // Transfers since the last health reading are what lets a hard disk be asked again.
-        if (active && health != diskStates.end()) health->second.activity = true;
+        if (health != diskStates.end()) health->second.activity.sample(measured, active);
         item.capacity = 100;
     }
     networks(result);

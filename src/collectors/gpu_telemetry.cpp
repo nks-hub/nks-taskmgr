@@ -42,6 +42,11 @@ std::wstring gpuAdapterInstance(LUID luid)
     return {};
 }
 
+std::wstring gpuInstanceFor(const std::wstring* found, LUID luid, std::wstring (*search)(LUID))
+{
+    return found && !found->empty() ? *found : search(luid);
+}
+
 namespace {
 
 std::wstring adapterLocation(LUID luid)

@@ -88,7 +88,7 @@ internal static class DiskHealth
         // Texts the collector composes; each has to be in the table of every language, because the UI looks them up whole.
         string[] native = ["Uspaný", "Uspaná", "Stav napájení nezjištěn", "Čeká na aktivitu disku", "Nepodporováno přes USB", "Nepodporováno na tomto řadiči",
             "Vypnuto v nastavení", "Čtení vypnuto po selhání na tomto disku", "Čtení vypnuto po selhání na jiném disku", "Nastavení → Číst zdraví a teplotu disků",
-            "30 s při aktivitě disku", "Ovladač řadiče", "Stáří údajů SMART", "Obnovení čtení", "Parametry disku", GpuPower.Fact];
+            "30 s při aktivitě disku", "Aktivitu disku nelze změřit", "Ovladač řadiče", "Stáří údajů SMART", "Obnovení čtení", "Parametry disku", GpuPower.Fact];
         foreach (string language in Loc.Languages.Where(language => language != "cs")) {
             var table = Loc.Load(language).Table;
             Require(native.All(table.ContainsKey), language + " lacks a disk health text of the collector: " + native.FirstOrDefault(text => !table.ContainsKey(text)));

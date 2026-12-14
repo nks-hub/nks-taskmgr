@@ -39,6 +39,21 @@ std::wstring stateDirectory()
     return result;
 }
 
+// When this process was created, on the clock the collectors use. The client starts the worker and sends the first
+// request at once, so its wait for that answer has been running since then.
+std::chrono::steady_clock::time_point processStarted()
+{
+    const auto now = std::chrono::steady_clock::now();
+    FILETIME created{}, exited{}, kernel{}, user{}, current{};
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return now - nks::collector::requestTimeout;
+    GetSystemTimeAsFileTime(&current);
+    const auto ticks = [](const FILETIME& time) { return (static_cast<std::uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime; };
+    // A wall clock that moved meanwhile gives a nonsense age; the whole wait then counts as used up.
+    const auto age = ticks(current) >= ticks(created) ? std::chrono::nanoseconds((ticks(current) - ticks(created)) * 100)
+        : std::chrono::nanoseconds(nks::collector::requestTimeout);
+    return now - (std::min)(age, std::chrono::nanoseconds(nks::collector::requestTimeout));
+}
+
 int serve(nks::collector::Kind kind)
 {
     const auto input = GetStdHandle(STD_INPUT_HANDLE), output = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -48,9 +63,12 @@ int serve(nks::collector::Kind kind)
     std::unique_ptr<nks::ResourceCollector> resources;
     std::unique_ptr<nks::ServiceCollector> services;
     std::uint64_t previousId{};
+    const auto started = processStarted();
     for (;;) {
         std::array<std::byte, nks::collector::headerBytes> bytes{};
         if (!transfer(input, bytes, false)) return 0;
+        // The client gives up this long after it sent the request and then terminates this process.
+        const auto answerBy = (previousId ? std::chrono::steady_clock::now() : started) + nks::collector::requestTimeout;
         auto request = nks::collector::decodeHeader(bytes);
         const bool serviceMode = kind == nks::collector::Kind::services;
         if ((request.kind != kind && !(serviceMode && request.kind == nks::collector::Kind::serviceDetail))
@@ -73,7 +91,7 @@ int serve(nks::collector::Kind kind)
             } else if (kind == nks::collector::Kind::resources) {
                 const auto options = nks::collector::decodeResourceOptions(body);
                 if (!resources) resources = std::make_unique<nks::ResourceCollector>(std::make_unique<nks::DiskHealthGuard>(stateDirectory()));
-                payload = nks::collector::encode(resources->collect(options));
+                payload = nks::collector::encode(resources->collect(options, answerBy));
             } else {
                 std::wstring name;
                 if (detailRequest) {

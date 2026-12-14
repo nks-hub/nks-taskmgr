@@ -41,7 +41,7 @@ const char* name(nks::DiskMedia media)
 const char* name(nks::DiskHealthAction action)
 {
     constexpr const char* names[]{"query", "disabledAfterFailure", "disabledByUser", "usbBridge", "unverifiedController",
-        "guardUnavailable", "asleep", "powerUnknown", "idle"};
+        "guardUnavailable", "asleep", "powerUnknown", "idle", "activityUnknown"};
     return names[static_cast<std::size_t>(action)];
 }
 

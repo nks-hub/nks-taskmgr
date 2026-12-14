@@ -10,6 +10,7 @@ Uspaný	Asleep
 Uspaná	Asleep
 Stav napájení nezjištěn	Power state unknown
 Čeká na aktivitu disku	Waiting for disk activity
+Aktivitu disku nelze změřit	Disk activity cannot be measured
 Nepodporováno přes USB	Not supported over USB
 Nepodporováno na tomto řadiči	Not supported on this controller
 Vypnuto v nastavení	Switched off in Settings

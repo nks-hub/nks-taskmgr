@@ -1,5 +1,6 @@
 #include "collectors/device_guard.hpp"
 #include <cfgmgr32.h>
+#include <tlhelp32.h>
 #include <winioctl.h>
 #include <cstring>
 #include <iostream>
@@ -50,7 +51,9 @@ void powerStates()
         "A handle that reports the device on was not working");
     require(nks::decideGpuTemperature(DevicePower::working) == nks::GpuTemperatureAction::query, "A powered adapter was not asked");
     require(nks::decideGpuTemperature(DevicePower::asleep) == nks::GpuTemperatureAction::asleep, "A sleeping adapter was asked");
-    require(nks::decideGpuTemperature(DevicePower::unknown) == nks::GpuTemperatureAction::powerUnknown, "An adapter of unknown power was asked");
+    // Windows reports sleep only for adapters whose state it reports at all; the others keep their temperature.
+    require(nks::decideGpuTemperature(DevicePower::unknown) == nks::GpuTemperatureAction::query,
+        "An adapter whose power state Windows does not report lost its temperature");
 }
 
 void diskDecisions()
@@ -80,6 +83,20 @@ void diskDecisions()
     require(decides(unknownMedia, DiskHealthAction::idle, L"Čeká na aktivitu disku"), "A disk of unknown kind was treated as an SSD");
     unknownMedia.activity = true;
     require(decides(unknownMedia, DiskHealthAction::query, L""), "A disk of unknown kind was not read after activity");
+
+    // Without a value from the transfer counters nothing tells whether a hard disk spins.
+    auto unmeasured = ssd(L"storahci");
+    unmeasured.media = DiskMedia::rotational;
+    unmeasured.activityKnown = false;
+    require(decides(unmeasured, DiskHealthAction::activityUnknown, L"Aktivitu disku nelze změřit"),
+        "A hard disk whose activity cannot be measured was asked, or is said to wait for activity");
+    unmeasured.media = DiskMedia::unknown;
+    require(decides(unmeasured, DiskHealthAction::activityUnknown, L"Aktivitu disku nelze změřit"), "A disk of unknown kind was asked without a measured activity");
+    unmeasured.power = DevicePower::asleep;
+    require(decides(unmeasured, DiskHealthAction::asleep, L"Uspaný"), "Sleep did not come before the missing activity measurement");
+    unmeasured.power = DevicePower::working;
+    unmeasured.media = DiskMedia::solidState;
+    require(decides(unmeasured, DiskHealthAction::query, L""), "An SSD was held back for an activity it does not need");
 
     auto usb = ssd(L"storahci");
     usb.busType = nks::diskBusUsb;
@@ -165,11 +182,47 @@ void shownFacts()
     const auto failure = nks::diskHealthShown({DiskHealthAction::disabledAfterFailure, L"Čtení vypnuto po selhání na tomto disku"}, reading, 30s, L"stornvme");
     require(failure.size() == 3 && value(failure, L"SMART") == L"Čtení vypnuto po selhání na tomto disku"
         && value(failure, L"Obnovení čtení") == L"Nastavení → Číst zdraví a teplotu disků", "A recorded failure did not say how to switch the reading back on");
-    for (const auto action : {DiskHealthAction::asleep, DiskHealthAction::powerUnknown, DiskHealthAction::idle, DiskHealthAction::guardUnavailable})
+    for (const auto action : {DiskHealthAction::asleep, DiskHealthAction::powerUnknown, DiskHealthAction::idle, DiskHealthAction::activityUnknown,
+        DiskHealthAction::guardUnavailable})
         require(nks::diskHealthKeepsReading(action), "A passing reason dropped the last reading");
     for (const auto action : {DiskHealthAction::query, DiskHealthAction::disabledAfterFailure, DiskHealthAction::disabledByUser,
         DiskHealthAction::usbBridge, DiskHealthAction::unverifiedController})
         require(!nks::diskHealthKeepsReading(action), "A lasting reason kept an old reading");
+}
+
+// Transfers let a hard disk be asked once, in the round that follows them; counters without a value say nothing.
+void activityBetweenRounds()
+{
+    nks::DiskActivity fresh;
+    require(fresh.pending() && !fresh.measured() && !fresh.transfers(), "A disk that has just appeared already has an activity");
+    fresh.sample(false, false); fresh.sample(false, false);
+    require(fresh.pending(), "The counters were given up on before they could have a rate");
+    fresh.sample(false, false);
+    require(!fresh.pending() && !fresh.measured() && !fresh.transfers(), "Counters that never had a value still count as measuring");
+    fresh.sample(false, true);
+    require(!fresh.transfers() && !fresh.measured(), "Transfers were taken from counters without a value");
+
+    nks::DiskActivity disk;
+    disk.sample(true, false);
+    require(!disk.pending() && disk.measured() && !disk.transfers(), "An idle disk with working counters is not measured as idle");
+    disk.sample(true, true); disk.sample(true, false);
+    require(disk.transfers(), "Transfers were forgotten before a round used them");
+    disk.decided();
+    require(!disk.transfers() && disk.measured(), "Transfers counted for more than one round");
+    // Held back for a long time after a single write: every round uses up what it saw, so nothing is left to ask for.
+    for (int round = 0; round < 100; ++round) { disk.sample(true, false); disk.decided(); }
+    require(!disk.transfers() && disk.measured(), "A disk held back for long is asked for a transfer from long ago");
+    disk.sample(true, true);
+    require(disk.transfers(), "A new transfer after a long pause was not seen");
+
+    // One sample without a value between two rounds does not make the activity unmeasurable; losing the counters does.
+    nks::DiskActivity flapping;
+    flapping.sample(true, true); flapping.sample(true, false); flapping.sample(false, false);
+    require(flapping.measured() && flapping.transfers(), "A single sample without a value hid the measured activity");
+    flapping.decided();
+    require(!flapping.measured() && !flapping.pending(), "Counters that stopped giving values still count as measuring");
+    flapping.sample(false, false); flapping.decided();
+    require(!flapping.measured(), "Lost counters came back without a sample");
 }
 
 void recordFormat()
@@ -519,27 +572,148 @@ void watchdog()
     restarted.finish();
 }
 
+// The round ends early enough before the helper's answer is due that a query which never returns is on record by then.
+void answerDeadline()
+{
+    using namespace std::chrono_literals;
+    using Clock = DiskHealthGuard::Clock;
+    const Case test(L"answer");
+    DiskHealthGuard guard(test.state, 2000ms);
+    // What is left of the request does not hold a query and the time kept for the record: nothing starts.
+    require(guard.refresh(Clock::now() + 1900ms) == DiskGuardState::clear && !guard.begin(firstDisk)
+        && guard.state() == DiskGuardState::clear && !exists(test.marker()), "A query started that could not be recorded in time");
+    guard.finish();
+    const auto answerBy = Clock::now() + 2300ms;
+    require(guard.refresh(answerBy) == DiskGuardState::clear && guard.begin(firstDisk), "A query with enough of the request left did not start");
+    while (Clock::now() < answerBy - 400ms && guard.state() != DiskGuardState::failed) Sleep(20);
+    const bool recorded = guard.state() == DiskGuardState::failed && exists(test.failure()) && read(test.failure()) == DiskHealthGuard::record('F', firstDisk);
+    require(recorded && Clock::now() < answerBy, "A query that never returns was not on record before the helper would be terminated");
+    guard.end();
+    guard.finish();
+    require(guard.reset() && guard.state() == DiskGuardState::clear, "The recorded failure could not be reset");
+}
+
+std::string readIfFree(const std::wstring& path)
+{
+    const auto file = openShared(path);
+    if (file == INVALID_HANDLE_VALUE) return {};
+    const auto bytes = read(file);
+    CloseHandle(file);
+    return bytes;
+}
+
+// The failure has to reach the disk even when its file is held by something else at the moment the round runs out.
+void failureRetried()
+{
+    using namespace std::chrono_literals;
+    const Case test(L"retried");
+    DiskHealthGuard guard(test.state, 1000ms);
+    require(guard.refresh() == DiskGuardState::clear && guard.begin(firstDisk), "The round did not start");
+    const auto held = CreateFileW(test.failure().c_str(), GENERIC_READ, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    require(held != INVALID_HANDLE_VALUE, "The failure record could not be held");
+    Sleep(1500);
+    const bool tripped = guard.state() == DiskGuardState::failed && guard.failedDevice() == firstDisk;
+    CloseHandle(held);
+    require(tripped, "A query that did not return was not noticed while its record was held");
+    bool recorded = false;
+    for (int attempt = 0; attempt < 200 && !recorded; ++attempt) { Sleep(20); recorded = readIfFree(test.failure()) == DiskHealthGuard::record('F', firstDisk); }
+    require(recorded, "A failure that could not be written at once was never put on record");
+    guard.end();
+    guard.finish();
+    DiskHealthGuard restarted(test.state);
+    require(restarted.refresh() == DiskGuardState::failed && restarted.failedDevice() == firstDisk, "The late record did not survive a restart");
+    restarted.finish();
+}
+
+std::wstring frozenFolder(DWORD process) { return temporaryRoot(process) + L"\\frozen"; }
+
+// Suspends or resumes every thread of a process, the way a debugger or the system freezes it.
+void freezeProcess(DWORD process, bool freeze)
+{
+    const auto snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    require(snapshot != INVALID_HANDLE_VALUE, "The threads of the helper could not be listed");
+    THREADENTRY32 entry{sizeof(entry)};
+    unsigned changed = 0;
+    for (BOOL more = Thread32First(snapshot, &entry); more; more = Thread32Next(snapshot, &entry)) {
+        if (entry.th32OwnerProcessID != process) continue;
+        if (const auto thread = OpenThread(THREAD_SUSPEND_RESUME, FALSE, entry.th32ThreadID)) {
+            if ((freeze ? SuspendThread(thread) : ResumeThread(thread)) != static_cast<DWORD>(-1)) ++changed;
+            CloseHandle(thread);
+        }
+    }
+    CloseHandle(snapshot);
+    require(changed >= 2, "The threads of the helper could not be suspended or resumed");
+}
+
+PROCESS_INFORMATION startSelf(const wchar_t* mode)
+{
+    wchar_t executable[MAX_PATH + 1]{};
+    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
+    require(length > 0 && length < MAX_PATH, "The test executable has no path");
+    std::wstring command = L"\"" + std::wstring(executable) + L"\" " + mode + L" " + std::to_wstring(GetCurrentProcessId());
+    STARTUPINFOW startup{sizeof(startup)};
+    PROCESS_INFORMATION child{};
+    require(CreateProcessW(executable, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &child) != FALSE,
+        "The helper process did not start");
+    return child;
+}
+
+bool waitForQuery(HANDLE process, const std::wstring& marker)
+{
+    for (unsigned attempt = 0; attempt < 500 && WaitForSingleObject(process, 20) == WAIT_TIMEOUT; ++attempt)
+        if (readIfFree(marker) == DiskHealthGuard::record('Q', firstDisk)) return true;
+    return false;
+}
+
+// A helper that stands still with a query out, because the computer slept or the process was suspended, comes back
+// with the round's time long over. That is not a query that failed to return.
+void frozenHelper()
+{
+    const Case test(L"frozen");
+    auto child = startSelf(L"--freeze");
+    const bool recorded = waitForQuery(child.hProcess, test.marker());
+    DWORD code = 99;
+    bool ended = false;
+    if (recorded) {
+        // The watchdog thread starts with the query; a moment later every thread of the helper exists.
+        Sleep(150);
+        freezeProcess(child.dwProcessId, true);
+        Sleep(3000);
+        freezeProcess(child.dwProcessId, false);
+        // The helper runs again and its query is still out for a while.
+        Sleep(400);
+        write(test.path + L"\\release", "go");
+        ended = WaitForSingleObject(child.hProcess, 15000) == WAIT_OBJECT_0 && GetExitCodeProcess(child.hProcess, &code);
+    }
+    if (!ended) TerminateProcess(child.hProcess, 9);
+    WaitForSingleObject(child.hProcess, 10000);
+    CloseHandle(child.hThread);
+    CloseHandle(child.hProcess);
+    require(recorded && ended, "The helper with a query out did not run to its end");
+    require(code == 0 && !exists(test.failure()) && !exists(test.marker()), "A helper that stood still was recorded as a query that did not return");
+}
+
+int freeze(DWORD parent)
+{
+    using namespace std::chrono_literals;
+    DiskHealthGuard guard(frozenFolder(parent) + L"\\state", 2000ms);
+    if (guard.refresh() != DiskGuardState::clear || !guard.begin(firstDisk)) return 3;
+    // The query: it returns when the parent says so.
+    for (unsigned waited = 0; !exists(frozenFolder(parent) + L"\\release") && waited < 1500; ++waited) Sleep(20);
+    guard.end();
+    const auto state = guard.state();
+    guard.finish();
+    return state == DiskGuardState::clear ? 0 : 5;
+}
+
 std::wstring heldFolder(DWORD process) { return temporaryRoot(process) + L"\\terminated\\state"; }
 
 // The helper is terminated by the application whenever a request is cancelled; that must not read as a failure.
 void terminatedLeavesNothing()
 {
     const Case test(L"terminated");
-    wchar_t executable[MAX_PATH + 1]{};
-    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
-    require(length > 0 && length < MAX_PATH, "The test executable has no path");
-    std::wstring command = L"\"" + std::wstring(executable) + L"\" --hold " + std::to_wstring(GetCurrentProcessId());
-    STARTUPINFOW startup{sizeof(startup)};
-    PROCESS_INFORMATION child{};
-    require(CreateProcessW(executable, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &child) != FALSE,
-        "The holding process did not start");
-    bool recorded = false;
-    for (unsigned attempt = 0; attempt < 500 && !recorded && WaitForSingleObject(child.hProcess, 20) == WAIT_TIMEOUT; ++attempt) {
-        const auto file = openShared(test.marker());
-        if (file == INVALID_HANDLE_VALUE) continue;
-        recorded = read(file) == DiskHealthGuard::record('Q', firstDisk);
-        CloseHandle(file);
-    }
+    auto child = startSelf(L"--hold");
+    const bool recorded = waitForQuery(child.hProcess, test.marker());
     TerminateProcess(child.hProcess, 9);
     const bool ended = WaitForSingleObject(child.hProcess, 10000) == WAIT_OBJECT_0;
     CloseHandle(child.hThread);
@@ -566,14 +740,15 @@ int main(int argc, char** argv)
 {
     try {
         if (argc == 3 && std::string_view(argv[1]) == "--hold") return hold(std::stoul(argv[2]));
-        powerStates(); diskDecisions(); shownFacts(); recordFormat(); deviceTree();
+        if (argc == 3 && std::string_view(argv[1]) == "--freeze") return freeze(std::stoul(argv[2]));
+        powerStates(); diskDecisions(); activityBetweenRounds(); shownFacts(); recordFormat(); deviceTree();
         writtenBeforeRemovedAfter(); foundAtStart(); malformedIgnored();
         const auto symbolic = linksNotFollowed();
-        busyInstance(); watchdog(); terminatedLeavesNothing();
+        busyInstance(); watchdog(); answerDeadline(); failureRetried(); frozenHelper(); terminatedLeavesNothing();
         const auto root = temporaryRoot(GetCurrentProcessId());
         RemoveDirectoryW(root.c_str());
         require(!exists(root), "The tests left files in the temporary folder");
-        std::cout << "Device guard checks passed: 12 cases, symbolic link cases run: " << symbolic << " of 2\n";
+        std::cout << "Device guard checks passed: 16 cases, symbolic link cases run: " << symbolic << " of 2\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Device guard checks failed: " << error.what() << '\n';
