@@ -239,7 +239,6 @@ public sealed partial class MainWindow
     private void ApplyHistoryPage()
     {
         bool resources = historyPageShowsResources;
-        if (view == DesktopView.AppHistory) { search.Visibility = resources ? Visibility.Visible : Visibility.Collapsed; if (resources) SetNavigationSearchText(historyQuery); }
         historyPageResources.Visibility = resources ? Visibility.Visible : Visibility.Collapsed;
         appHistoryCard.Visibility = appHistoryInfo.Visibility = appHistoryCommands.Visibility = resources ? Visibility.Collapsed : Visibility.Visible;
         foreach (var (button, selected) in new[] { (historyPageResourcesButton, resources), (historyPageAppsButton, !resources) }) {
@@ -258,12 +257,12 @@ public sealed partial class MainWindow
     private HistorySeriesKey? historyPageWanted;
     private string historyQuery = "";
 
-    /// <summary>Filters the processes of the page, those of a moment or stretch and those that started or ended in it, by name or PID.</summary>
+    /// <summary>Filters the lists of both pages: the processes of a moment or stretch and those that started or ended in it, by name or PID, and the applications by name.</summary>
     private void SetHistoryQuery(string text)
     {
         if (historyQuery == text) return;
         historyQuery = text; historyPageLinesDirty = true; historyPageEventsFor = null;
-        RefreshHistoryResources();
+        if (historyPageShowsResources) RefreshHistoryResources(); else RenderAppHistory();
     }
 
 

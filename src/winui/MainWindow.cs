@@ -227,7 +227,7 @@ public sealed partial class MainWindow : Window
             else if (args.Key == VirtualKey.N) _ = RunNewTaskAsync();
             else if (args.Key == VirtualKey.P) InvokeContextButton(pause);
             else {
-                if (view is DesktopView.Performance or DesktopView.Hardware or DesktopView.Users || view == DesktopView.AppHistory && !historyPageShowsResources) ShowView(false);
+                if (view is DesktopView.Performance or DesktopView.Hardware or DesktopView.Users) ShowView(false);
                 search.Focus(FocusState.Keyboard);
             }
             args.Handled = true;
@@ -560,7 +560,7 @@ public sealed partial class MainWindow : Window
         processColumnsButton.Visibility = applications ? Visibility.Collapsed : Visibility.Visible;
         servicesPage.Visibility = services ? Visibility.Visible : Visibility.Collapsed;
         hardwarePage.Visibility = hardware ? Visibility.Visible : Visibility.Collapsed;
-        search.Visibility = performance || hardware || appHistory && !historyPageShowsResources ? Visibility.Collapsed : Visibility.Visible;
+        search.Visibility = performance || hardware ? Visibility.Collapsed : Visibility.Visible;
         overviewScroll.Visibility = next == DesktopView.Processes ? Visibility.Visible : Visibility.Collapsed;
         interval.Visibility = services || hardware || startup || appHistory ? Visibility.Collapsed : Visibility.Visible;
         search.PlaceholderText = TableState.SearchPlaceholder(next) ?? "";

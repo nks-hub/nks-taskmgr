@@ -173,7 +173,14 @@ public sealed partial class MainWindow
         int sign = appHistorySortDescending ? -1 : 1;
         var selected = (appHistoryList.SelectedItem as AppHistoryRow)?.Usage;
         Array.Sort(appHistoryRows, (a, b) => { int value = sign * order(a, b); return value != 0 ? value : string.Compare(a.Detail, b.Detail, StringComparison.OrdinalIgnoreCase); });
-        appHistoryList.ItemsSource = appHistoryRows.ToArray();
+        string query = historyQuery.Trim();
+        var shown = query.Length == 0 ? appHistoryRows.ToArray() : [.. appHistoryRows.Where(row => row.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || row.Detail.Contains(query, StringComparison.CurrentCultureIgnoreCase))];
+        appHistoryList.ItemsSource = shown;
+        // An empty list says whether Windows recorded nothing or the search found nothing.
+        if (appHistoryRows.Length > 0) {
+            if (shown.Length == 0) appHistoryEmpty.Text = Loc.F("Hledání „{0}“ nic nenašlo.", query);
+            appHistoryEmpty.Visibility = shown.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
         if (selected is not null)
             appHistoryList.SelectedItem = appHistoryRows.FirstOrDefault(row => row.Usage.Kind == selected.Kind && string.Equals(row.Usage.Identity, selected.Identity, StringComparison.OrdinalIgnoreCase));
     }
