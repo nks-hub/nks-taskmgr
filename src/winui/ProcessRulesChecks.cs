@@ -396,7 +396,7 @@ internal static partial class ProcessRules
             engine.SetPreviousRun(last);
             var running = Enumerable.Range(0, 100).Select(index => Seen(index, first + (ulong)(behind ? 99 - index : index))).Append(Seen(100, last - 1)).ToArray();
             engine.Observe(running, taken);
-            Require(asked.Wait(5000), "The engine did not send its first batch.");
+            Require(asked.Wait(5000) && !engine.Idle, "The engine did not send its first batch, or does not tell that it is at work.");
             ulong waiting = engine.SeenUntil;
             engine.Dispose();
             ulong closed = engine.SeenUntil;
