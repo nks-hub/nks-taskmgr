@@ -66,7 +66,6 @@ Přenos nastavení	Prenos nastavení
 Exportovat nastavení	Exportovať nastavenia
 Volby nastavení, rozložení tabulek, pravidla a nehlášené programy do textového souboru.	Voľby nastavení, rozloženie tabuliek, pravidlá a nehlásené programy do textového súboru.
 Exportovat…	Exportovať…
-Soubor neobsahuje historii, poznámky ani cesty z tohoto počítače, kromě cest v pravidlech.	Súbor neobsahuje históriu, poznámky ani cesty z tohto počítača, okrem ciest v pravidlách.
 Importovat nastavení	Importovať nastavenia
 Načte soubor nastavení. Před změnou uvidíte, co se změní.	Načíta súbor nastavení. Pred zmenou uvidíte, čo sa zmení.
 Importovat…	Importovať…
@@ -102,3 +101,14 @@ Současné nastavení se nepodařilo uložit do složky záloh, nic se nezměnil
 Nastavení je načtené. Jazyk se změní po restartu aplikace.	Nastavenia sú načítané. Jazyk sa zmení po reštarte aplikácie.
 Nastavení je načtené.	Nastavenia sú načítané.
 Nastavení je načtené, ale {0} změn se nepodařilo provést.	Nastavenia sú načítané, ale {0} zmien sa nepodarilo vykonať.
+Soubor neobsahuje historii ani poznámky. Cesty z tohoto počítače jsou v něm jen v pravidlech a v seznamu nehlášených programů.	Súbor neobsahuje históriu ani poznámky. Cesty z tohto počítača sú v ňom len v pravidlách a v zozname nehlásených programov.
+Uživatelské služby vytváří Windows samo pro každé přihlášení, proto se tady nemažou.	Používateľské služby vytvára Windows samo pri každom prihlásení, preto sa tu nemažú.
+Nastavení služby nejde přečíst celé, a proto se nic nemaže.	Nastavenia služby nejde prečítať celé, a preto sa nič nemaže.
+Služba má v registru víc dat, než kolik záloha udrží, a proto se nic nemaže.	Služba má v registri viac údajov, než koľko záloha udrží, a preto sa nič nemaže.
+Účet: {0}	Účet: {0}
+Obnoví se: {0}	Obnoví sa: {0}
+Spouští: {0}	Spúšťa: {0}
+Pod účtem: {0}	Pod účtom: {0}
+Vznikne služba pro celý počítač. Pokračujte, jen když tento program a účet znáte.	Vznikne služba pre celý počítač. Pokračujte, len keď tento program a účet poznáte.
+Položka se bude spouštět všem uživatelům. Pokračujte, jen když tento příkaz znáte.	Položka sa bude spúšťať všetkým používateľom. Pokračujte, len keď tento príkaz poznáte.
+Obnovit {0}?	Obnoviť {0}?

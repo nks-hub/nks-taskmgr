@@ -7,6 +7,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <set>
+#include <tuple>
 #include <stdexcept>
 #include <string>
 
@@ -105,7 +107,7 @@ void store(const fs::path& root)
 {
     const auto folder = (root / L"store").wstring();
     nks::BackupFields one, two;
-    one.add(L"name", L"first"); two.add(L"name", L"second"); two.add(L"display", L"Second display");
+    one.add(L"name", L"first"); two.add(L"name", L"second"); two.add(L"display", L"Second display"); two.add(L"path", L"D:\\Invented\\svc.exe -x"); two.add(L"account", L"LocalSystem");
     const auto textOne = nks::serializeBackup(nks::BackupKind::startupRegistry, nks::backupTimestamp(at(2026, 1, 1, 10, 0, 0), false), one);
     const auto textTwo = nks::serializeBackup(nks::BackupKind::service, nks::backupTimestamp(at(2026, 1, 2, 10, 0, 0), false), two);
     std::wstring fileOne, fileTwo, fileThree;
@@ -124,7 +126,7 @@ void store(const fs::path& root)
         std::ofstream(root / L"store" / L"note.txt") << "x";
     }
     const auto list = nks::listBackups(folder);
-    require(list.size() == 3 && list[0].created == L"2026-01-02T10:00:00Z" && list[2].file == fileOne && list[2].name == L"first" && list[0].detail == L"Second display" && list[0].kind == nks::BackupKind::service,
+    require(list.size() == 3 && list[0].created == L"2026-01-02T10:00:00Z" && list[2].file == fileOne && list[2].name == L"first" && list[0].detail == L"D:\\Invented\\svc.exe -x" && list[0].account == L"LocalSystem" && list[0].machineWide && !list[2].machineWide && list[0].kind == nks::BackupKind::service,
         "The backups were not listed newest first, without the foreign file");
     require(nks::listBackups((root / L"nowhere").wstring()).empty() && nks::listBackups(L"").empty(), "A missing folder listed backups");
     nks::removeBackup(folder, fileOne);
@@ -202,7 +204,8 @@ void registryItems(const fs::path& root)
     require(nks::readBackupFile(folder, file, kind, created, fields) && kind == nks::BackupKind::startupRegistry && fields.get(L"name") == L"App One" && fields.get(L"type") == L"REG_SZ"
         && fields.get(L"source") == L"user-run" && fields.get(L"location") == std::wstring(L"HKCU\\") + runKey && fields.get(L"data") == std::wstring(reinterpret_cast<const wchar_t*>(oneData.data())), "The backup does not describe the value");
     const auto listed = nks::listBackups(folder);
-    require(listed.size() == 1 && listed[0].name == L"App One" && listed[0].file == file, "The deleted value is not listed");
+    require(listed.size() == 1 && listed[0].name == L"App One" && listed[0].file == file && listed[0].detail == std::wstring(reinterpret_cast<const wchar_t*>(oneData.data())) && !listed[0].machineWide,
+        "The deleted value is not listed with its data");
 
     // The value comes back exactly: type, data and the mark that disabled it.
     require(nks::restoreStartupBackup(locations, folder, file) == ERROR_SUCCESS && readValue(fixture.user, runKey, L"App One", type, data) && type == REG_SZ && data == oneData
@@ -223,7 +226,8 @@ void registryItems(const fs::path& root)
         && nks::restoreStartupBackup(locations, folder, file) == ERROR_SUCCESS && hasValue(fixture.user, runKey, L"P\u0159\u00edli\u0161 \u017elu\u0165ou\u010dk\u00fd"), "A value with a Czech name was not deleted and restored");
     require(nks::deleteStartupItem(locations, nks::StartupSource::userRunOnce, L"Once", folder, file) == ERROR_SUCCESS && !hasValue(fixture.user, runOnceKey, L"Once")
         && nks::restoreStartupBackup(locations, folder, file) == ERROR_SUCCESS && hasValue(fixture.user, runOnceKey, L"Once"), "A RunOnce value was not deleted and restored");
-    require(nks::deleteStartupItem(locations, nks::StartupSource::machineRun, L"Machine App", folder, file) == ERROR_SUCCESS && !hasValue(fixture.machine, runKey, L"Machine App")
+    require(nks::deleteStartupItem(locations, nks::StartupSource::machineRun, L"Machine App", folder, file) == ERROR_SUCCESS && nks::listBackups(folder).size() == 1
+        && nks::listBackups(folder)[0].machineWide && nks::listBackups(folder)[0].detail == L"machine.exe" && !hasValue(fixture.machine, runKey, L"Machine App")
         && nks::restoreStartupBackup(locations, folder, file) == ERROR_SUCCESS && hasValue(fixture.machine, runKey, L"Machine App"), "A machine-wide value was not deleted and restored");
 
     // Requests that must change nothing.
@@ -270,7 +274,7 @@ void folderItems(const fs::path& root)
     nks::BackupFields fields;
     require(nks::readBackupFile(folder, file, kind, created, fields) && kind == nks::BackupKind::startupFile && fields.get(L"size") == std::to_wstring(content.size()) && fs::exists(fs::path(folder) / fields.get(L"file")),
         "The backup of a Startup folder file holds no copy");
-    require(nks::listBackups(folder).size() == 1, "The deleted file is not listed");
+    require(nks::listBackups(folder).size() == 1 && nks::listBackups(folder)[0].detail == startup.wstring() && !nks::listBackups(folder)[0].machineWide, "The deleted file is not listed with its folder");
     require(nks::restoreStartupBackup(locations, folder, file) == ERROR_SUCCESS && fs::exists(startup / L"Tool \u017elu\u0165ou\u010dk\u00fd.cmd") && nks::listBackups(folder).empty()
         && fs::directory_iterator(folder) == fs::directory_iterator(), "A Startup folder file was not restored with its copy removed");
     {
@@ -295,6 +299,24 @@ void folderItems(const fs::path& root)
     require(fs::exists(common / L"Shared.cmd") && nks::listBackups(folder).size() == 1, "A refused deletion changed something");
 }
 
+// A tree with every value type, the default value, an empty value, nested keys and the entries a service manager owns.
+nks::RegistryTree sampleTree()
+{
+    nks::RegistryTree tree;
+    tree.keys = {L"", L"Parameters", L"Parameters\\Nested \u017elu\u0165ou\u010dk\u00fd", L"Security", L"Empty"};
+    const auto dword = [](std::uint32_t value) { return Bytes{static_cast<std::uint8_t>(value), static_cast<std::uint8_t>(value >> 8), static_cast<std::uint8_t>(value >> 16), static_cast<std::uint8_t>(value >> 24)}; };
+    Bytes multi = bytesOf(L"first");
+    { const auto second = bytesOf(L"second line\n"); multi.insert(multi.end(), second.begin(), second.end()); multi.push_back(0); multi.push_back(0); }
+    tree.values = {
+        {0, L"Start", REG_DWORD, dword(2)}, {0, L"ImagePath", REG_EXPAND_SZ, bytesOf(L"%SystemRoot%\\invented.exe")}, {0, L"Type", REG_DWORD, dword(16)},
+        {0, L"Own value \u017elu\u0165ou\u010dk\u00fd", REG_SZ, bytesOf(L"kept")}, {0, L"", REG_SZ, bytesOf(L"the default value")},
+        {1, L"Text", REG_SZ, bytesOf(L"a=b\r\nc\\d")}, {1, L"Expand", REG_EXPAND_SZ, bytesOf(L"%ProgramData%\\x")}, {1, L"Multi", REG_MULTI_SZ, multi},
+        {1, L"Count", REG_DWORD, dword(0xfffffffe)}, {1, L"Big", REG_QWORD, Bytes{1, 2, 3, 4, 5, 6, 7, 0x88}}, {1, L"Blob", REG_BINARY, Bytes{0, 1, 0xfe, 0xff, 0}},
+        {1, L"Type", REG_DWORD, dword(7)}, {1, L"EmptyBinary", REG_BINARY, {}}, {1, L"EmptyText", REG_SZ, {}}, {1, L"", REG_SZ, bytesOf(L"nested default")},
+        {2, L"Deep", REG_DWORD, dword(9)}, {3, L"Security", REG_BINARY, Bytes{1, 2, 3}}, {4, L"Nothing", REG_NONE, {}}};
+    return tree;
+}
+
 nks::ServiceConfigBackup serviceConfig()
 {
     nks::ServiceConfigBackup config;
@@ -305,6 +327,14 @@ nks::ServiceConfigBackup serviceConfig()
     config.hasRecovery = true; config.resetSeconds = 86400; config.rebootMessage = L"Restarting\nnow"; config.recoveryCommand = L"D:\\Invented Vendor\\recover.exe /x";
     config.recoveryOnErrorExit = true;
     config.actions = {{SC_ACTION_RESTART, 60000}, {SC_ACTION_RUN_COMMAND, 120000}, {SC_ACTION_NONE, 0}};
+    config.sidType = SERVICE_SID_TYPE_UNRESTRICTED; config.preshutdownMs = 45000;
+    config.privileges = {L"SeChangeNotifyPrivilege", L"SeImpersonatePrivilege"};
+    config.triggers = {
+        {SERVICE_TRIGGER_TYPE_DEVICE_INTERFACE_ARRIVAL, SERVICE_TRIGGER_ACTION_SERVICE_START, L"{53F56307-B6BF-11D0-94F2-00A0C91EFB8B}",
+            {{SERVICE_TRIGGER_DATA_TYPE_STRING, bytesOf(L"USBSTOR\\Invented")}, {SERVICE_TRIGGER_DATA_TYPE_BINARY, {1, 2, 3, 0xff}}}},
+        {SERVICE_TRIGGER_TYPE_CUSTOM_SYSTEM_STATE_CHANGE, SERVICE_TRIGGER_ACTION_SERVICE_STOP, L"", {}}};
+    config.security = L"O:SYG:SYD:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)";
+    config.tree = sampleTree();
     return config;
 }
 
@@ -323,6 +353,10 @@ void serviceRules()
     }
     config.type = 0;
     require(nks::serviceDeletionRefusal(config, windows) == nks::ServiceRefusal::driver, "A service of no known type was not refused");
+    for (const DWORD user : {0x50u, 0xD0u, 0x60u, 0xE0u, 0x40u | SERVICE_WIN32_OWN_PROCESS, 0x80u | SERVICE_WIN32_SHARE_PROCESS}) {
+        config.type = user;
+        require(nks::serviceDeletionRefusal(config, windows) == nks::ServiceRefusal::userService, "A per-user service was not refused as one: " + std::to_string(user));
+    }
     config = serviceConfig();
     for (const auto* name : {L"RpcSs", L"rpcss", L"EventLog", L"WinDefend", L"Dnscache", L"TrustedInstaller"}) {
         config.name = name;
@@ -365,15 +399,29 @@ void serviceText()
         && back.delayed == config.delayed && back.hasRecovery && back.resetSeconds == config.resetSeconds && back.rebootMessage == config.rebootMessage
         && back.recoveryCommand == config.recoveryCommand && back.recoveryOnErrorExit && back.actions.size() == 3 && back.actions[1].type == SC_ACTION_RUN_COMMAND
         && back.actions[1].delayMs == 120000 && back.actions[2].type == SC_ACTION_NONE, "A service configuration did not survive its backup");
+    require(back.sidType == config.sidType && back.preshutdownMs == 45000 && back.privileges == config.privileges && back.triggers == config.triggers && back.security == config.security
+        && back.tree == config.tree, "The triggers, privileges, security or registry tree of a service did not survive its backup");
+    require(nks::serviceBackupFields(back).list == nks::serviceBackupFields(config).list, "A service backup does not read back to the same fields");
+    require(text.find("regtext.") != std::string::npos && text.find("Nested") != std::string::npos, "The registry values of a service are not described for the reader of the file");
     auto plain = config;
     plain.dependencies.clear(); plain.hasRecovery = false; plain.actions.clear(); plain.delayed = false;
     nks::BackupFields plainFields = nks::serviceBackupFields(plain);
     require(plainFields.find(L"recovery.reset") == nullptr && plainFields.find(L"dependency.1") == nullptr && nks::serviceFromBackupFields(plainFields, back) && !back.hasRecovery
         && back.dependencies.empty() && !back.delayed, "A service without recovery or dependencies did not survive its backup");
-    for (const auto* broken : {L"name", L"path", L"type", L"start", L"error"}) {
+    for (const auto* broken : {L"name", L"path", L"type", L"start", L"error", L"sid-type", L"preshutdown", L"security", L"regkey.0"}) {
         nks::BackupFields damaged;
         for (const auto& field : fields.list) if (field.first != broken) damaged.list.push_back(field);
         require(!nks::serviceFromBackupFields(damaged, back), std::string("A service backup without a required field was accepted: ") + ascii(broken));
+    }
+    for (const char* damage : {"trigger.1=7:1", "trigger.1=x:1:-", "trigger.1=7:1:{broken}", "trigger.1.item.1=3", "trigger.1.item.1=3:zz", "privilege.1=", "regval.1=0 4 - zz", "regval.1=9 4 - -", "regval.1=0 4 abc -",
+                              "regval.1=0 4 - - extra", "regkey.0=Not empty"}) {
+        auto edited = fields;
+        const std::wstring line(damage, damage + strlen(damage));
+        const auto equals = line.find(L'=');
+        bool replaced = false;
+        for (auto& field : edited.list) if (field.first == line.substr(0, equals)) { field.second = line.substr(equals + 1); replaced = true; }
+        if (!replaced) edited.add(line.substr(0, equals), line.substr(equals + 1));
+        require(!nks::serviceFromBackupFields(edited, back), std::string("A damaged service backup was accepted: ") + damage);
     }
     auto number = fields;
     for (auto& field : number.list) if (field.first == L"start") field.second = L"2x";
@@ -385,17 +433,156 @@ void serviceText()
     require(!nks::serviceFromBackupFields(action, back), "A recovery action without a delay was accepted");
 }
 
+using TreeKey = std::tuple<std::wstring, std::wstring, std::uint32_t, Bytes>;
+
+// The keys and values of a tree without their order, which the registry decides.
+std::pair<std::set<std::wstring>, std::set<TreeKey>> canonical(const nks::RegistryTree& tree, bool withoutOwned = false)
+{
+    std::pair<std::set<std::wstring>, std::set<TreeKey>> result;
+    for (const auto& key : tree.keys) {
+        const auto top = key.substr(0, key.find(L'\\'));
+        if (!withoutOwned || key.empty() || !nks::serviceOwnedSubkey(top)) result.first.insert(key);
+    }
+    for (const auto& value : tree.values) {
+        const auto& key = tree.keys.at(value.key);
+        if (withoutOwned && ((key.empty() && nks::serviceOwnedValue(value.name)) || (!key.empty() && nks::serviceOwnedSubkey(key.substr(0, key.find(L'\\')))))) continue;
+        result.second.insert({key, value.name, value.type, value.data});
+    }
+    return result;
+}
+
+void registryTrees()
+{
+    Fixture fixture;
+    const auto source = sampleTree();
+    require(nks::writeRegistryTree(fixture.user, L"Source", source, false) == ERROR_SUCCESS, "A key tree was not written");
+    nks::RegistryTree copy;
+    require(nks::captureRegistryTree(fixture.user, L"Source", copy) == ERROR_SUCCESS && copy.keys.size() == source.keys.size() && copy.values.size() == source.values.size()
+        && copy.keys[0].empty() && canonical(copy) == canonical(source), "A key tree was not copied exactly: every type, the default value, empty values and nested keys");
+    // The copy goes through the text of a backup and back.
+    nks::BackupFields fields;
+    auto config = serviceConfig();
+    config.tree = copy;
+    const auto text = nks::serializeBackup(nks::BackupKind::service, L"2026-12-14T10:15:30Z", nks::serviceBackupFields(config));
+    nks::BackupKind kind{};
+    std::wstring created;
+    nks::ServiceConfigBackup parsed;
+    require(nks::parseBackup(text, kind, created, fields) && nks::serviceFromBackupFields(fields, parsed) && parsed.tree == copy, "A copied key tree did not survive the text of a backup");
+
+    // A service key gets everything except what the service manager owns.
+    require(nks::writeRegistryTree(fixture.user, L"Service", copy, true) == ERROR_SUCCESS, "A tree was not written as a service key");
+    nks::RegistryTree written;
+    require(nks::captureRegistryTree(fixture.user, L"Service", written) == ERROR_SUCCESS, "The written service key was not read");
+    const auto [keys, values] = canonical(written);
+    const auto [expectedKeys, expectedValues] = canonical(source, true);
+    require(keys == expectedKeys && values == expectedValues, "The values or subkeys of the service manager were written back, or something else was left out");
+    for (const auto& value : written.values)
+        require(!(written.keys[value.key].empty() && nks::serviceOwnedValue(value.name)), "An owned value was written back: " + ascii(value.name));
+    require(std::any_of(written.values.begin(), written.values.end(), [&](const auto& value) { return written.keys[value.key] == L"Parameters" && value.name == L"Type"; }),
+        "A value named like an owned one was left out of a subkey");
+    require(std::find(written.keys.begin(), written.keys.end(), L"Security") == written.keys.end() && std::find(written.keys.begin(), written.keys.end(), L"Empty") != written.keys.end(),
+        "A subkey of the service manager was written back, or an ordinary empty one was left out");
+
+    // What the service manager owns.
+    for (const auto* owned : {L"Type", L"start", L"ERRORCONTROL", L"ImagePath", L"DisplayName", L"ObjectName", L"Group", L"Tag", L"DependOnService", L"DependOnGroup", L"Description",
+             L"FailureActions", L"FailureActionsOnNonCrashFailures", L"DelayedAutostart", L"TriggerInfo", L"Security", L"DeleteFlag", L"ServiceSidType", L"RequiredPrivileges", L"PreshutdownTimeout"})
+        require(nks::serviceOwnedValue(owned), std::string("A value of the service manager is not on the list: ") + ascii(owned));
+    require(!nks::serviceOwnedValue(L"Parameters") && !nks::serviceOwnedValue(L"") && !nks::serviceOwnedValue(L"Description2") && nks::serviceOwnedSubkey(L"security")
+        && nks::serviceOwnedSubkey(L"TriggerInfo") && !nks::serviceOwnedSubkey(L"Parameters"), "The list of owned values and subkeys is wrong");
+
+    // The limits: a tree above one is not returned at all.
+    nks::RegistryTree limited;
+    require(nks::captureRegistryTree(fixture.user, L"Source", limited, {.keys = 2}) == ERROR_FILE_TOO_LARGE && limited.keys.empty() && limited.values.empty(), "Too many keys were copied");
+    require(nks::captureRegistryTree(fixture.user, L"Source", limited, {.values = 3}) == ERROR_FILE_TOO_LARGE && limited.values.empty(), "Too many values were copied");
+    require(nks::captureRegistryTree(fixture.user, L"Source", limited, {.bytes = 20}) == ERROR_FILE_TOO_LARGE && limited.values.empty(), "Too many bytes were copied");
+    require(nks::captureRegistryTree(fixture.user, L"Source", limited, {.depth = 1}) == ERROR_FILE_TOO_LARGE && limited.keys.empty(), "A tree that is too deep was copied");
+    require(nks::captureRegistryTree(fixture.user, L"Source", limited, {.keys = copy.keys.size(), .values = copy.values.size(), .bytes = 1u << 20, .depth = 2}) == ERROR_SUCCESS && limited == copy,
+        "A tree exactly at the limits was refused");
+    require(nks::captureRegistryTree(fixture.user, L"Missing", limited) == ERROR_FILE_NOT_FOUND && limited.keys.empty(), "A missing key was copied");
+    nks::RegistryTree broken = source;
+    broken.values.push_back({99, L"x", REG_SZ, {}});
+    require(nks::writeRegistryTree(fixture.user, L"Broken", broken, false) == ERROR_INVALID_DATA, "A value of a key that is not in the tree was written");
+}
+
+std::wstring valueOf(const std::vector<std::pair<std::wstring, std::wstring>>& list, const wchar_t* key)
+{
+    for (const auto& field : list) if (field.first == key) return field.second;
+    return {};
+}
+
+// Deletes and restores one service that the caller made for this test and compares everything before and after; nothing else is touched.
+int serviceRoundTrip(const std::wstring& name)
+{
+    const auto root = temporaryFolder(L"service");
+    const auto folder = (root / L"backup").wstring();
+    const auto read = [&](nks::ServiceConfigBackup& config) {
+        SC_HANDLE manager = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
+        require(manager != nullptr, "The service manager cannot be opened");
+        SC_HANDLE service = OpenServiceW(manager, name.c_str(), SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS | READ_CONTROL);
+        const auto opened = service != nullptr;
+        DWORD error = opened ? nks::readServiceConfig(service, name, config) : GetLastError();
+        if (opened) {
+            SERVICE_STATUS_PROCESS status{};
+            DWORD size = 0;
+            if (QueryServiceStatusEx(service, SC_STATUS_PROCESS_INFO, reinterpret_cast<LPBYTE>(&status), sizeof(status), &size) && status.dwCurrentState != SERVICE_STOPPED)
+                throw std::runtime_error("The service is running; stop it first, a running service is only marked for deletion");
+            CloseServiceHandle(service);
+        }
+        CloseServiceHandle(manager);
+        require(error == ERROR_SUCCESS, "The service cannot be read before or after: Windows error " + std::to_string(error));
+        require(nks::captureRegistryTree(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Services\\" + name, config.tree) == ERROR_SUCCESS, "The key of the service cannot be copied");
+    };
+    nks::ServiceConfigBackup before, after;
+    read(before);
+    nks::ServiceRefusal refusal{};
+    bool running = false;
+    std::wstring file;
+    require(nks::deleteService(name, folder, true, refusal, running, file) == ERROR_SUCCESS && refusal == nks::ServiceRefusal::none && !running, "The service is refused or cannot be deleted by this caller: refusal " + std::to_string(static_cast<int>(refusal)));
+    const auto error = nks::deleteService(name, folder, false, refusal, running, file);
+    require(error == ERROR_SUCCESS && !file.empty(), "The service was not deleted: Windows error " + std::to_string(error));
+    bool needsPassword = false;
+    const auto restored = nks::restoreServiceBackup(folder, file, needsPassword);
+    require(restored == ERROR_SUCCESS, "The service was not restored: Windows error " + std::to_string(restored));
+    read(after);
+    unsigned differences = 0;
+    const auto plain = [](const nks::ServiceConfigBackup& config) {
+        std::vector<std::pair<std::wstring, std::wstring>> list;
+        for (const auto& field : nks::serviceBackupFields(config).list)
+            if (!field.first.starts_with(L"regkey.") && !field.first.starts_with(L"regval.") && !field.first.starts_with(L"regtext.")) list.push_back(field);
+        return list;
+    };
+    const auto fieldsBefore = plain(before), fieldsAfter = plain(after);
+    for (const auto& field : fieldsBefore)
+        if (valueOf(fieldsAfter, field.first.c_str()) != field.second) { std::wcerr << L"differs: " << field.first << L"\n"; ++differences; }
+    if (fieldsBefore.size() != fieldsAfter.size()) { std::wcerr << L"the number of fields differs\n"; ++differences; }
+    if (canonical(before.tree, true) != canonical(after.tree, true)) { std::wcerr << L"the keys or values below the service key differ\n"; ++differences; }
+    std::error_code ignored;
+    fs::remove_all(root, ignored);
+    if (differences) { std::cerr << "backup: " << differences << " differences after the round trip\n"; return 1; }
+    std::cout << "backup: service " << ascii(name) << " deleted and restored, " << before.tree.keys.size() << " keys and " << before.tree.values.size() << " values compared; account needs password: " << needsPassword << "\n";
+    return 0;
+}
+
 // Reads real services without changing anything: the configuration of EventLog and the dry run on services that exist on every Windows.
 void serviceLive(const fs::path& root)
 {
     const auto folder = (root / L"live").wstring();
     SC_HANDLE manager = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
     require(manager != nullptr, "The service manager cannot be opened");
-    SC_HANDLE service = OpenServiceW(manager, L"EventLog", SERVICE_QUERY_CONFIG);
+    SC_HANDLE service = OpenServiceW(manager, L"EventLog", SERVICE_QUERY_CONFIG | READ_CONTROL);
     require(service != nullptr, "The EventLog service cannot be opened for reading");
     nks::ServiceConfigBackup config;
     const auto error = nks::readServiceConfig(service, L"EventLog", config);
     CloseServiceHandle(service); CloseServiceHandle(manager);
+    // A standard user cannot read every subkey of every service, so the first of a few ordinary services that can be read whole is copied.
+    bool copied = false;
+    for (const auto* candidate : {L"EventLog", L"Dnscache", L"Dhcp", L"W32Time", L"BITS", L"Themes", L"Schedule", L"Winmgmt"}) {
+        if (nks::captureRegistryTree(HKEY_LOCAL_MACHINE, std::wstring(L"SYSTEM\\CurrentControlSet\\Services\\") + candidate, config.tree) != ERROR_SUCCESS) continue;
+        copied = !config.tree.keys.empty() && config.tree.keys[0].empty()
+            && std::any_of(config.tree.values.begin(), config.tree.values.end(), [](const auto& value) { return value.key == 0 && value.name == L"ImagePath"; });
+        if (copied) break;
+    }
+    require(copied, "The key of an ordinary Windows service was not copied");
     require(error == ERROR_SUCCESS && config.name == L"EventLog" && !config.path.empty() && !config.display.empty() && (config.type & (SERVICE_WIN32_OWN_PROCESS | SERVICE_WIN32_SHARE_PROCESS))
         && config.start == SERVICE_AUTO_START, "The configuration of EventLog was not read");
     // The configuration of a real service goes through the backup text and back unchanged.
@@ -407,6 +594,9 @@ void serviceLive(const fs::path& root)
     require(nks::parseBackup(text, kind, created, fields) && nks::serviceFromBackupFields(fields, back) && back.path == config.path && back.dependencies == config.dependencies
         && back.description == config.description && back.display == config.display && back.type == config.type && back.start == config.start && back.account == config.account,
         "The configuration of a real service did not survive its backup");
+    require(back.tree == config.tree && back.security == config.security && back.triggers == config.triggers && back.privileges == config.privileges && back.sidType == config.sidType
+        && back.preshutdownMs == config.preshutdownMs && nks::serviceBackupFields(back).list == nks::serviceBackupFields(config).list && !config.security.empty(),
+        "The key, security, triggers or privileges of a real service did not survive its backup");
 
     nks::ServiceRefusal refusal{};
     bool running = false;
@@ -417,7 +607,7 @@ void serviceLive(const fs::path& root)
         "An empty name or folder was accepted");
     // A driver that every Windows has; where Windows does not let a standard user read it, the check is left out.
     SC_HANDLE again = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
-    SC_HANDLE driver = OpenServiceW(again, L"Null", SERVICE_QUERY_CONFIG);
+    SC_HANDLE driver = OpenServiceW(again, L"Null", SERVICE_QUERY_CONFIG | READ_CONTROL);
     if (driver) {
         nks::ServiceConfigBackup driverConfig;
         require(nks::readServiceConfig(driver, L"Null", driverConfig) == ERROR_SUCCESS && nks::serviceDeletionRefusal(driverConfig, L"C:\\Windows") == nks::ServiceRefusal::driver, "A driver was not refused");
@@ -454,8 +644,15 @@ void abi()
 
 }
 
-int wmain()
+int wmain(int argc, wchar_t** argv)
 {
+    // The one destructive run: only with --service <name>, for a service the caller made for it. Without the argument nothing of the kind happens.
+    if (argc >= 2 && std::wstring_view(argv[1]) == L"--service") {
+        if (argc != 3 || !argv[2][0]) { std::cerr << "backup: --service needs the name of a service made for this test\n"; return 2; }
+        try { return serviceRoundTrip(argv[2]); }
+        catch (const std::exception& error) { std::cerr << "backup: " << error.what() << '\n'; return 1; }
+    }
+    if (argc != 1) { std::cerr << "backup: unknown argument; the only one is --service <name>\n"; return 2; }
     const auto root = temporaryFolder(L"all");
     try {
         fs::create_directories(root);
@@ -465,6 +662,7 @@ int wmain()
         folderItems(root);
         serviceRules();
         serviceText();
+        registryTrees();
         serviceLive(root);
         abi();
     } catch (const std::exception& error) {

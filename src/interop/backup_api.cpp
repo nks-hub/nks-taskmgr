@@ -12,7 +12,7 @@ struct NksBackupList {
     NksBackupView view{};
 };
 
-static_assert(sizeof(NksBackupItem) == 72 && sizeof(NksBackupView) == 16);
+static_assert(sizeof(NksBackupItem) == 88 && sizeof(NksBackupView) == 16);
 
 namespace {
 NksString16 string(const std::wstring& value) { return {value.data(), static_cast<uint32_t>(value.size()), 0}; }
@@ -28,7 +28,8 @@ NksResult __cdecl nks_backup_list(uint32_t version, NksBackupList** result) noex
         list->source = nks::listBackups(nks::defaultBackupFolder());
         list->items.reserve(list->source.size());
         for (const auto& entry : list->source)
-            list->items.push_back({string(entry.file), string(entry.name), string(entry.detail), string(entry.created), static_cast<uint32_t>(entry.kind), 0});
+            list->items.push_back({string(entry.file), string(entry.name), string(entry.detail), string(entry.created), string(entry.account), static_cast<uint32_t>(entry.kind),
+                entry.machineWide ? NKS_BACKUP_ITEM_MACHINE_WIDE : 0u});
         list->view = {NKS_BACKUP_ABI_VERSION, static_cast<uint32_t>(list->items.size()), list->items.data()};
         *result = list.release();
         return NKS_OK;

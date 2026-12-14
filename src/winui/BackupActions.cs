@@ -29,8 +29,11 @@ internal static class BackupRules
     internal static string Created(string iso) => DateTime.TryParseExact(iso, "yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture,
         System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var time) ? Display.Timestamp(time.ToLocalTime()) : iso;
 
-    internal static string Refusal(ServiceRefusal refusal) => refusal switch {
+    internal static string Refusal(ServiceRefusal refusal, uint error = 0) => refusal switch {
         ServiceRefusal.Driver => Loc.T("Ovladače se tady nemažou."), ServiceRefusal.Essential => Loc.T("Patří k základním službám Windows."),
+        ServiceRefusal.UserService => Loc.T("Uživatelské služby vytváří Windows samo pro každé přihlášení, proto se tady nemažou."),
+        ServiceRefusal.Unreadable => Loc.T("Nastavení služby nejde přečíst celé, a proto se nic nemaže.") + (error != 0 ? " " + new System.ComponentModel.Win32Exception((int)error).Message : ""),
+        ServiceRefusal.TooLarge => Loc.T("Služba má v registru víc dat, než kolik záloha udrží, a proto se nic nemaže."),
         _ => Loc.T("Její program je součástí Windows.")
     };
 
@@ -86,7 +89,7 @@ public sealed partial class MainWindow
             string name = row.Name, title = row.Title, command = row.Config.Command, account = row.Config.Account;
             var check = await Task.Run(() => NativeBackup.DeleteService(name, true));
             if (check.Refusal != ServiceRefusal.None) {
-                await BackupMessageAsync(Loc.F("Službu {0} nelze smazat", title), BackupRules.Refusal(check.Refusal)); return;
+                await BackupMessageAsync(Loc.F("Službu {0} nelze smazat", title), BackupRules.Refusal(check.Refusal, check.Error)); return;
             }
             if (check.Error == 5 && !RunningElevated) {
                 runTaskOpen = false;
@@ -101,7 +104,7 @@ public sealed partial class MainWindow
             if (BackupRules.AccountNeedsPassword(account)) lines.Add((Loc.F("Služba běží pod účtem {0}. Heslo účtu se nezálohuje, po obnovení ho zadejte znovu.", account), false));
             if (!await BackupConfirmAsync(Loc.F("Smazat službu {0}?", title), lines, Loc.T("Smazat"))) return;
             var done = await Task.Run(() => NativeBackup.DeleteService(name, false));
-            if (done.Refusal != ServiceRefusal.None) { await BackupMessageAsync(Loc.F("Službu {0} nelze smazat", title), BackupRules.Refusal(done.Refusal)); return; }
+            if (done.Refusal != ServiceRefusal.None) { await BackupMessageAsync(Loc.F("Službu {0} nelze smazat", title), BackupRules.Refusal(done.Refusal, done.Error)); return; }
             Note(done.Error == 0 ? Loc.F("Služba {0} je smazaná, záloha je uložená.", title) : Loc.F("Službu nelze smazat: {0}", BackupWindowsError(done.Error)));
         } catch (Exception error) when (error is NativeMonitorException or DllNotFoundException or EntryPointNotFoundException) {
             Note(Loc.F("Službu nelze smazat: {0}", error.Message));
@@ -158,6 +161,7 @@ public sealed partial class MainWindow
                 var cell = new StackPanel { Spacing = 2, Padding = new Thickness(0, 4, 0, 4) };
                 cell.Children.Add(ServiceActionText(entry.Name + " · " + BackupRules.Kind(entry.Kind) + " · " + BackupRules.Created(entry.Created), 0xe9eef0));
                 var detail = ServiceActionText(entry.Detail, 0x95a4ad); detail.FontFamily = UiTypography.Mono; cell.Children.Add(detail);
+                if (entry.Account.Length > 0) cell.Children.Add(ServiceActionText(Loc.F("Účet: {0}", entry.Account), 0x95a4ad));
                 list.Items.Add(new ListViewItem { Content = cell, Tag = entry });
                 AutomationProperties.SetName((ListViewItem)list.Items[^1], entry.Name + ", " + BackupRules.Kind(entry.Kind) + ", " + BackupRules.Created(entry.Created));
             }
@@ -167,6 +171,15 @@ public sealed partial class MainWindow
             });
             list.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = list.SelectedItem is ListViewItem { Tag: BackupEntry };
             if (await dialog.ShowAsync() != ContentDialogResult.Primary || list.SelectedItem is not ListViewItem { Tag: BackupEntry chosen }) return;
+            // The folder of the backups is writable by every program of the user, so what a restore would start is named first.
+            if (chosen.Kind == BackupKind.Service || chosen.MachineWide) {
+                var lines = new List<(string, bool)> {
+                    (Loc.F("Obnoví se: {0}", chosen.Name), false), (Loc.F("Spouští: {0}", chosen.Detail), true) };
+                if (chosen.Kind == BackupKind.Service) lines.Add((Loc.F("Pod účtem: {0}", chosen.Account.Length > 0 ? chosen.Account : "LocalSystem"), true));
+                lines.Add((chosen.Kind == BackupKind.Service ? Loc.T("Vznikne služba pro celý počítač. Pokračujte, jen když tento program a účet znáte.")
+                    : Loc.T("Položka se bude spouštět všem uživatelům. Pokračujte, jen když tento příkaz znáte."), false));
+                if (!await BackupConfirmAsync(Loc.F("Obnovit {0}?", chosen.Name), lines, Loc.T("Obnovit vybranou položku"))) return;
+            }
             bool needsPassword = false;
             uint error = await Task.Run(() => NativeBackup.Restore(chosen.File, out needsPassword));
             if (error == 5 && !RunningElevated) {

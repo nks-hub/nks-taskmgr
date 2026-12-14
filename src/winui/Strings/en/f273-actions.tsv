@@ -66,7 +66,6 @@ Přenos nastavení	Settings transfer
 Exportovat nastavení	Export settings
 Volby nastavení, rozložení tabulek, pravidla a nehlášené programy do textového souboru.	The choices of the settings, the table layouts, the rules and the programs that are not reported, in a text file.
 Exportovat…	Export…
-Soubor neobsahuje historii, poznámky ani cesty z tohoto počítače, kromě cest v pravidlech.	The file holds no history, no notes and no paths of this computer, except the paths in the rules.
 Importovat nastavení	Import settings
 Načte soubor nastavení. Před změnou uvidíte, co se změní.	Loads a settings file. You see what will change before it does.
 Importovat…	Import…
@@ -102,3 +101,14 @@ Současné nastavení se nepodařilo uložit do složky záloh, nic se nezměnil
 Nastavení je načtené. Jazyk se změní po restartu aplikace.	The settings are loaded. The language changes after the application restarts.
 Nastavení je načtené.	The settings are loaded.
 Nastavení je načtené, ale {0} změn se nepodařilo provést.	The settings are loaded, but {0} changes could not be made.
+Soubor neobsahuje historii ani poznámky. Cesty z tohoto počítače jsou v něm jen v pravidlech a v seznamu nehlášených programů.	The file holds no history and no notes. Paths of this computer are in it only in the rules and in the list of programs that are not reported.
+Uživatelské služby vytváří Windows samo pro každé přihlášení, proto se tady nemažou.	Per-user services are created by Windows for each sign-in, so they are not deleted here.
+Nastavení služby nejde přečíst celé, a proto se nic nemaže.	The service settings cannot be read in full, so nothing is deleted.
+Služba má v registru víc dat, než kolik záloha udrží, a proto se nic nemaže.	The service holds more data in the registry than a backup can keep, so nothing is deleted.
+Účet: {0}	Account: {0}
+Obnoví se: {0}	To be restored: {0}
+Spouští: {0}	Starts: {0}
+Pod účtem: {0}	Under the account: {0}
+Vznikne služba pro celý počítač. Pokračujte, jen když tento program a účet znáte.	A service for the whole computer will be created. Continue only if you know this program and account.
+Položka se bude spouštět všem uživatelům. Pokračujte, jen když tento příkaz znáte.	The item will start for all users. Continue only if you know this command.
+Obnovit {0}?	Restore {0}?

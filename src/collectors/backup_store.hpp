@@ -24,9 +24,12 @@ struct BackupFields {
 };
 
 /// One backup in the folder as the restore list shows it.
+/// detail is what restoring would start or put in place: the command line of a service, the data of a registry item, the folder of a file.
+/// account is the account of a service. machineWide marks a service and everything that runs for all users.
 struct BackupEntry {
-    std::wstring file, name, detail, created;
+    std::wstring file, name, detail, created, account;
     BackupKind kind{};
+    bool machineWide{};
 };
 
 /// "%LOCALAPPDATA%\NksTaskMgr\backup"; empty when the profile folder is unknown.

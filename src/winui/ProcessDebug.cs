@@ -70,7 +70,10 @@ internal static partial class JitDebugger
 
     internal static string OwnSid { get; } = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value ?? "";
 
-    /// <summary>Starts the debugger for the process; returns zero or the Windows error. The event handle is inherited and closed here.</summary>
+    /// <summary>
+    /// Starts the debugger for the process; returns zero or the Windows error. The event handle is the only handle the debugger inherits, named in
+    /// a handle list of the start; every other inheritable handle of this process stays out. The event is closed here.
+    /// </summary>
     internal static unsafe uint Start(string command, uint pid)
     {
         var security = new SecurityAttributes { Length = (uint)sizeof(SecurityAttributes), Inherit = 1 };
@@ -80,13 +83,23 @@ internal static partial class JitDebugger
             string? line = CommandLine(command, pid, (nuint)signal);
             if (line is null) return 87;
             var chars = (line + "\0").ToCharArray();
-            var startup = new StartupInfo { Size = (uint)sizeof(StartupInfo) };
-            ProcessInformation created;
-            bool started;
-            fixed (char* buffer = chars) started = CreateProcess(null, buffer, 0, 0, 1, 0, 0, null, &startup, &created) != 0;
-            if (!started) return (uint)Marshal.GetLastPInvokeError();
-            CloseHandle(created.Process); CloseHandle(created.Thread);
-            return 0;
+            nuint listSize = 0;
+            InitializeProcThreadAttributeList(0, 1, 0, ref listSize);
+            nint list = Marshal.AllocHGlobal((nint)listSize);
+            try {
+                if (!InitializeProcThreadAttributeList(list, 1, 0, ref listSize)) return (uint)Marshal.GetLastPInvokeError();
+                try {
+                    nint inherited = signal;
+                    if (!UpdateProcThreadAttribute(list, 0, HandleListAttribute, &inherited, (nuint)sizeof(nint), 0, 0)) return (uint)Marshal.GetLastPInvokeError();
+                    var startup = new StartupInfoEx { Info = new StartupInfo { Size = (uint)sizeof(StartupInfoEx) }, AttributeList = list };
+                    ProcessInformation created;
+                    bool started;
+                    fixed (char* buffer = chars) started = CreateProcess(null, buffer, 0, 0, 1, ExtendedStartupInfoPresent, 0, null, (StartupInfo*)&startup, &created) != 0;
+                    if (!started) return (uint)Marshal.GetLastPInvokeError();
+                    CloseHandle(created.Process); CloseHandle(created.Thread);
+                    return 0;
+                } finally { DeleteProcThreadAttributeList(list); }
+            } finally { Marshal.FreeHGlobal(list); }
         } finally { CloseHandle(signal); }
     }
 
@@ -119,6 +132,12 @@ internal static partial class JitDebugger
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct StartupInfoEx { public StartupInfo Info; public nint AttributeList; }
+
+    private const nuint HandleListAttribute = 0x00020002;
+    private const uint ExtendedStartupInfoPresent = 0x00080000;
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct ProcessInformation { public nint Process, Thread; public uint ProcessId, ThreadId; }
 
     [LibraryImport("kernel32.dll", EntryPoint = "CreateEventW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
@@ -126,6 +145,14 @@ internal static partial class JitDebugger
     [LibraryImport("kernel32.dll", EntryPoint = "CreateProcessW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     private static unsafe partial int CreateProcess(string? application, char* commandLine, nint processAttributes, nint threadAttributes, int inheritHandles,
         uint flags, nint environment, string? directory, StartupInfo* startup, ProcessInformation* created);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool InitializeProcThreadAttributeList(nint list, uint count, uint flags, ref nuint size);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool UpdateProcThreadAttribute(nint list, uint flags, nuint attribute, void* value, nuint size, nint previous, nint returned);
+    [LibraryImport("kernel32.dll")]
+    private static partial void DeleteProcThreadAttributeList(nint list);
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CloseHandle(nint handle);

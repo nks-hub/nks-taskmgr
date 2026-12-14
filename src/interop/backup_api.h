@@ -12,17 +12,23 @@ extern "C" {
 typedef struct NksBackupList NksBackupList;
 
 typedef enum NksBackupKind { NKS_BACKUP_STARTUP_REGISTRY = 1, NKS_BACKUP_STARTUP_FILE = 2, NKS_BACKUP_SERVICE = 3 } NksBackupKind;
-// Why a service is not deleted: a driver, one of the essential Windows services, or a program in the Windows folder.
-typedef enum NksServiceRefusal { NKS_SERVICE_REFUSAL_NONE = 0, NKS_SERVICE_REFUSAL_DRIVER = 1, NKS_SERVICE_REFUSAL_ESSENTIAL = 2, NKS_SERVICE_REFUSAL_WINDOWS = 3 } NksServiceRefusal;
+// Why a service is not deleted: a driver, one of the essential Windows services, a program in the Windows folder, a per-user service,
+// a configuration that could not be read whole (the Windows error is returned with it), or a service key larger than a backup keeps.
+typedef enum NksServiceRefusal {
+    NKS_SERVICE_REFUSAL_NONE = 0, NKS_SERVICE_REFUSAL_DRIVER = 1, NKS_SERVICE_REFUSAL_ESSENTIAL = 2, NKS_SERVICE_REFUSAL_WINDOWS = 3,
+    NKS_SERVICE_REFUSAL_USER_SERVICE = 4, NKS_SERVICE_REFUSAL_UNREADABLE = 5, NKS_SERVICE_REFUSAL_TOO_LARGE = 6
+} NksServiceRefusal;
+#define NKS_BACKUP_ITEM_MACHINE_WIDE 1u     // restoring starts something for all users: a service, a machine-wide Run value, a common Startup file
 // Bits of the flags that the service calls return.
 #define NKS_SERVICE_FLAG_RUNNING 1u         // the service was not stopped, so Windows removes it only when it stops
 #define NKS_BACKUP_FLAG_NEEDS_PASSWORD 1u   // the restored service runs under an account whose password has to be entered again
 
 #pragma pack(push, 8)
 typedef struct NksBackupItem {
-    // file is the bare name of the backup file; name is the value, file or service; detail is the key, folder or display name.
-    NksString16 file, name, detail, created;
-    uint32_t kind, reserved;
+    // file is the bare name of the backup file; name is the value, file or service; detail is what a restore would start or put in place:
+    // the command line of a service, the data of a registry value, the folder of a file. account is the account of a service.
+    NksString16 file, name, detail, created, account;
+    uint32_t kind, flags;
 } NksBackupItem;
 
 typedef struct NksBackupView {

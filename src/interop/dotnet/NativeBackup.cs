@@ -3,14 +3,17 @@ using System.Runtime.InteropServices;
 namespace NksTaskMgr.Native;
 
 public enum BackupKind : uint { StartupRegistry = 1, StartupFile = 2, Service = 3 }
-/// <summary>Why a service is not deleted: a driver, one of the essential Windows services, or a program in the Windows folder.</summary>
-public enum ServiceRefusal : uint { None, Driver, Essential, WindowsBinary }
+/// <summary>
+/// Why a service is not deleted: a driver, one of the essential Windows services, a program in the Windows folder, a per-user service, a
+/// configuration that could not be read whole (the call then also returns the Windows error), or a service key larger than a backup keeps.
+/// </summary>
+public enum ServiceRefusal : uint { None, Driver, Essential, WindowsBinary, UserService, Unreadable, TooLarge }
 
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
 public struct BackupItemInfo
 {
-    public String16 File, Name, Detail, Created;
-    public uint Kind, Reserved;
+    public String16 File, Name, Detail, Created, Account;
+    public uint Kind, Flags;
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -20,8 +23,12 @@ public unsafe struct BackupView
     public BackupItemInfo* Items;
 }
 
-/// <summary>One backup of a deleted startup item or service; Created is the UTC time in ISO form, File the bare name of the backup file.</summary>
-public sealed record BackupEntry(string File, string Name, string Detail, string Created, BackupKind Kind);
+/// <summary>
+/// One backup of a deleted startup item or service; Created is the UTC time in ISO form, File the bare name of the backup file. Detail is what
+/// a restore would start or put in place: the command line of a service, the data of a registry value, the folder of a file. MachineWide
+/// marks what runs for all users.
+/// </summary>
+public sealed record BackupEntry(string File, string Name, string Detail, string Created, string Account, BackupKind Kind, bool MachineWide);
 
 /// <summary>The result of a service deletion or of its dry run; Error is zero or the Windows error.</summary>
 public readonly record struct ServiceDeletion(uint Error, ServiceRefusal Refusal, bool Running);
@@ -46,7 +53,7 @@ public static partial class NativeBackup
             for (int i = 0; i < result.Length; ++i) {
                 var item = view.Items[i];
                 if (item.Kind is < 1 or > 3) throw new NativeMonitorException(NativeResult.AbiMismatch);
-                result[i] = new(item.File.Copy(), item.Name.Copy(), item.Detail.Copy(), item.Created.Copy(), (BackupKind)item.Kind);
+                result[i] = new(item.File.Copy(), item.Name.Copy(), item.Detail.Copy(), item.Created.Copy(), item.Account.Copy(), (BackupKind)item.Kind, (item.Flags & 1) != 0);
             }
             return result;
         } finally { Release(list); }
@@ -81,9 +88,9 @@ public static partial class NativeBackup
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         var result = DeleteServiceCore(name, checked((uint)name.Length), dryRun ? 1 : 0, out uint refusal, out uint flags, out uint error);
-        if (result == NativeResult.Failed && error != 0) return new(error, refusal <= (uint)ServiceRefusal.WindowsBinary ? (ServiceRefusal)refusal : ServiceRefusal.None, (flags & FlagRunning) != 0);
+        if (result == NativeResult.Failed && error != 0) return new(error, refusal <= (uint)ServiceRefusal.TooLarge ? (ServiceRefusal)refusal : ServiceRefusal.None, (flags & FlagRunning) != 0);
         NativeMonitor.Check(result);
-        return new(0, refusal <= (uint)ServiceRefusal.WindowsBinary ? (ServiceRefusal)refusal : ServiceRefusal.None, (flags & FlagRunning) != 0);
+        return new(0, refusal <= (uint)ServiceRefusal.TooLarge ? (ServiceRefusal)refusal : ServiceRefusal.None, (flags & FlagRunning) != 0);
     }
 
     [LibraryImport(Library, EntryPoint = "nks_backup_list")]

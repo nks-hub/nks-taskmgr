@@ -175,7 +175,7 @@ public sealed partial class MainWindow
     {
         settings.Add(new ButtonSetting("export-settings", TransferSection, Loc.T("Exportovat nastavení"),
             Loc.T("Volby nastavení, rozložení tabulek, pravidla a nehlášené programy do textového souboru."), Loc.T("Exportovat…"), () => _ = ExportSettingsAsync()) {
-            Tip = Loc.T("Soubor neobsahuje historii, poznámky ani cesty z tohoto počítače, kromě cest v pravidlech.")
+            Tip = Loc.T("Soubor neobsahuje historii ani poznámky. Cesty z tohoto počítače jsou v něm jen v pravidlech a v seznamu nehlášených programů.")
         });
         settings.Add(new ButtonSetting("import-settings", TransferSection, Loc.T("Importovat nastavení"),
             Loc.T("Načte soubor nastavení. Před změnou uvidíte, co se změní."), Loc.T("Importovat…"), () => _ = ImportSettingsAsync()) {

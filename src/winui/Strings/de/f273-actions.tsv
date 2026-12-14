@@ -66,7 +66,6 @@ Přenos nastavení	Einstellungen übertragen
 Exportovat nastavení	Einstellungen exportieren
 Volby nastavení, rozložení tabulek, pravidla a nehlášené programy do textového souboru.	Die Auswahl der Einstellungen, die Tabellenlayouts, die Regeln und die nicht gemeldeten Programme in einer Textdatei.
 Exportovat…	Exportieren…
-Soubor neobsahuje historii, poznámky ani cesty z tohoto počítače, kromě cest v pravidlech.	Die Datei enthält weder Verlauf noch Notizen noch Pfade dieses Computers, außer den Pfaden in den Regeln.
 Importovat nastavení	Einstellungen importieren
 Načte soubor nastavení. Před změnou uvidíte, co se změní.	Lädt eine Einstellungsdatei. Vor der Änderung sehen Sie, was sich ändert.
 Importovat…	Importieren…
@@ -102,3 +101,14 @@ Současné nastavení se nepodařilo uložit do složky záloh, nic se nezměnil
 Nastavení je načtené. Jazyk se změní po restartu aplikace.	Die Einstellungen sind geladen. Die Sprache ändert sich nach einem Neustart der Anwendung.
 Nastavení je načtené.	Die Einstellungen sind geladen.
 Nastavení je načtené, ale {0} změn se nepodařilo provést.	Die Einstellungen sind geladen, aber {0} Änderungen konnten nicht vorgenommen werden.
+Soubor neobsahuje historii ani poznámky. Cesty z tohoto počítače jsou v něm jen v pravidlech a v seznamu nehlášených programů.	Die Datei enthält weder Verlauf noch Notizen. Pfade dieses Computers stehen darin nur in den Regeln und in der Liste der nicht gemeldeten Programme.
+Uživatelské služby vytváří Windows samo pro každé přihlášení, proto se tady nemažou.	Benutzerdienste legt Windows bei jeder Anmeldung selbst an, deshalb werden sie hier nicht gelöscht.
+Nastavení služby nejde přečíst celé, a proto se nic nemaže.	Die Einstellungen des Dienstes lassen sich nicht vollständig lesen, daher wird nichts gelöscht.
+Služba má v registru víc dat, než kolik záloha udrží, a proto se nic nemaže.	Der Dienst hat in der Registrierung mehr Daten, als eine Sicherung aufnehmen kann, daher wird nichts gelöscht.
+Účet: {0}	Konto: {0}
+Obnoví se: {0}	Wird wiederhergestellt: {0}
+Spouští: {0}	Startet: {0}
+Pod účtem: {0}	Unter dem Konto: {0}
+Vznikne služba pro celý počítač. Pokračujte, jen když tento program a účet znáte.	Es wird ein Dienst für den ganzen Computer erstellt. Fahren Sie nur fort, wenn Sie dieses Programm und dieses Konto kennen.
+Položka se bude spouštět všem uživatelům. Pokračujte, jen když tento příkaz znáte.	Der Eintrag wird für alle Benutzer gestartet. Fahren Sie nur fort, wenn Sie diesen Befehl kennen.
+Obnovit {0}?	{0} wiederherstellen?

@@ -6,7 +6,7 @@ namespace nks {
 namespace {
 
 constexpr char titleLine[] = "NKS Task Manager backup";
-constexpr std::size_t maximumBackupBytes = 1u << 20, maximumBackups = 2000;
+constexpr std::size_t maximumBackupBytes = 16u << 20, maximumBackups = 2000, headBytes = 64u << 10;
 
 struct Handle {
     HANDLE value{INVALID_HANDLE_VALUE};
@@ -93,6 +93,24 @@ std::wstring sanitize(std::wstring_view stem)
     }
     while (!result.empty() && result.back() == L'.') result.pop_back();
     return result.empty() ? L"item" : result;
+}
+
+/// The first headBytes of a file cut at its last whole line, for a list that needs only the first fields.
+bool readHead(const std::wstring& path, std::string& text)
+{
+    Handle file(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (!file.valid()) return false;
+    LARGE_INTEGER size{};
+    if (!GetFileSizeEx(file.value, &size) || size.QuadPart < 0 || static_cast<std::uint64_t>(size.QuadPart) > maximumBackupBytes) return false;
+    text.resize(static_cast<std::size_t>(std::min<std::uint64_t>(size.QuadPart, headBytes)));
+    DWORD read = 0;
+    if (!text.empty() && (!ReadFile(file.value, text.data(), static_cast<DWORD>(text.size()), &read, nullptr) || read != text.size())) return false;
+    if (static_cast<std::uint64_t>(size.QuadPart) > headBytes) {
+        const auto last = text.rfind('\n');
+        if (last == std::string::npos) return false;
+        text.resize(last + 1);
+    }
+    return true;
 }
 
 bool readAll(const std::wstring& path, std::string& text)
@@ -273,8 +291,12 @@ std::vector<BackupEntry> listBackups(const std::wstring& folder)
         BackupKind kind{};
         std::wstring created;
         BackupFields fields;
-        if (!readBackupFile(folder, data.cFileName, kind, created, fields)) continue;
-        BackupEntry entry{data.cFileName, fields.get(L"name"), fields.get(kind == BackupKind::service ? L"display" : L"location"), created, kind};
+        std::string head;
+        if (!readHead(folder + L"\\" + data.cFileName, head) || !parseBackup(head, kind, created, fields)) continue;
+        BackupEntry entry{data.cFileName, fields.get(L"name"), {}, created, {}, kind, false};
+        if (kind == BackupKind::service) { entry.detail = fields.get(L"path"); entry.account = fields.get(L"account"); entry.machineWide = true; }
+        else if (kind == BackupKind::startupRegistry) { entry.detail = fields.get(L"data"); entry.machineWide = fields.get(L"source").starts_with(L"machine-"); }
+        else { entry.detail = fields.get(L"location"); entry.machineWide = fields.get(L"source") == L"common-folder"; }
         result.push_back(std::move(entry));
     } while (result.size() < maximumBackups && FindNextFileW(find.value, &data));
     std::sort(result.begin(), result.end(), [](const BackupEntry& a, const BackupEntry& b) { return a.created != b.created ? a.created > b.created : a.file > b.file; });

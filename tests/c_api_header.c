@@ -19,7 +19,7 @@ _Static_assert(sizeof(NksProcessExtension) == 112 && offsetof(NksProcessExtraDat
 _Static_assert(sizeof(NksServiceConfig) == 80 && sizeof(NksService) == 128, "C service layout changed");
 _Static_assert(sizeof(NksServiceDetail) == 168 && sizeof(NksServiceFrameView) == 248, "C service detail layout changed");
 _Static_assert(sizeof(NksStartupItem) == 80 && sizeof(NksStartupView) == 16, "C startup layout changed");
-_Static_assert(sizeof(NksBackupItem) == 72 && sizeof(NksBackupView) == 16, "C backup layout changed");
+_Static_assert(sizeof(NksBackupItem) == 88 && sizeof(NksBackupView) == 16, "C backup layout changed");
 
 _Static_assert(sizeof(NksHistoryStoreError) == 8 && sizeof(NksHistoryStoreConfig) == 56 && sizeof(NksHistoryStoreStatus) == 88
     && sizeof(NksHistoryStoreInfo) == 48 && sizeof(NksHistoryDay) == 24, "C history store layout changed");

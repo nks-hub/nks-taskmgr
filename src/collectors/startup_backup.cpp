@@ -49,25 +49,28 @@ bool isFile(const std::wstring& path)
 
 bool exists(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
-bool readFile(const std::wstring& path, std::vector<std::uint8_t>& bytes)
+/// Reads a file whole; zero, ERROR_FILE_TOO_LARGE for one past the limit, or the Windows error of the failed step.
+DWORD readFile(const std::wstring& path, std::vector<std::uint8_t>& bytes)
 {
     const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return false;
+    if (file == INVALID_HANDLE_VALUE) return GetLastError();
+    DWORD error = ERROR_SUCCESS;
     LARGE_INTEGER size{};
-    bool ok = GetFileSizeEx(file, &size) && size.QuadPart >= 0 && static_cast<std::uint64_t>(size.QuadPart) <= maximumCopyBytes;
-    DWORD read = 0;
-    if (ok) {
+    if (!GetFileSizeEx(file, &size) || size.QuadPart < 0) error = GetLastError();
+    else if (static_cast<std::uint64_t>(size.QuadPart) > maximumCopyBytes) error = ERROR_FILE_TOO_LARGE;
+    else {
         bytes.resize(static_cast<std::size_t>(size.QuadPart));
-        ok = bytes.empty() || (ReadFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &read, nullptr) && read == bytes.size());
+        DWORD read = 0;
+        if (!bytes.empty() && (!ReadFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &read, nullptr) || read != bytes.size())) error = GetLastError() ? GetLastError() : ERROR_READ_FAULT;
     }
     CloseHandle(file);
-    return ok;
+    return error;
 }
 
 bool sameFiles(const std::wstring& left, const std::wstring& right)
 {
     std::vector<std::uint8_t> a, b;
-    return readFile(left, a) && readFile(right, b) && a == b;
+    return readFile(left, a) == ERROR_SUCCESS && readFile(right, b) == ERROR_SUCCESS && a == b;
 }
 
 /// The StartupApproved value of the item as stored, empty when there is none.
@@ -166,7 +169,7 @@ DWORD deleteFolderItem(const StartupLocations& locations, StartupSource source, 
     if (copy.empty()) return ERROR_ALREADY_EXISTS;
     const auto copyPath = folder + L"\\" + copy;
     std::vector<std::uint8_t> bytes;
-    if (!readFile(original, bytes)) return ERROR_FILE_TOO_LARGE;
+    if (const auto error = readFile(original, bytes)) return error;
     if (!CopyFileW(original.c_str(), copyPath.c_str(), TRUE)) return GetLastError();
     if (!sameFiles(original, copyPath)) { DeleteFileW(copyPath.c_str()); return ERROR_WRITE_FAULT; }
     const auto approval = readApproval(root, L"StartupFolder", name);

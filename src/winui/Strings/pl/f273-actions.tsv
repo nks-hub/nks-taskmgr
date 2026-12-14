@@ -66,7 +66,6 @@ Přenos nastavení	Przenoszenie ustawień
 Exportovat nastavení	Eksportuj ustawienia
 Volby nastavení, rozložení tabulek, pravidla a nehlášené programy do textového souboru.	Wybory z ustawień, układy tabel, reguły i programy, o których się nie informuje, w pliku tekstowym.
 Exportovat…	Eksportuj…
-Soubor neobsahuje historii, poznámky ani cesty z tohoto počítače, kromě cest v pravidlech.	Plik nie zawiera historii, notatek ani ścieżek z tego komputera, poza ścieżkami w regułach.
 Importovat nastavení	Importuj ustawienia
 Načte soubor nastavení. Před změnou uvidíte, co se změní.	Wczytuje plik ustawień. Przed zmianą zobaczysz, co się zmieni.
 Importovat…	Importuj…
@@ -102,3 +101,14 @@ Současné nastavení se nepodařilo uložit do složky záloh, nic se nezměnil
 Nastavení je načtené. Jazyk se změní po restartu aplikace.	Ustawienia zostały wczytane. Język zmieni się po ponownym uruchomieniu aplikacji.
 Nastavení je načtené.	Ustawienia zostały wczytane.
 Nastavení je načtené, ale {0} změn se nepodařilo provést.	Ustawienia zostały wczytane, ale nie udało się wprowadzić {0} zmian.
+Soubor neobsahuje historii ani poznámky. Cesty z tohoto počítače jsou v něm jen v pravidlech a v seznamu nehlášených programů.	Plik nie zawiera historii ani notatek. Ścieżki z tego komputera znajdują się w nim tylko w regułach i na liście programów, o których się nie informuje.
+Uživatelské služby vytváří Windows samo pro každé přihlášení, proto se tady nemažou.	Usługi użytkownika tworzy system Windows sam przy każdym logowaniu, więc nie są tu usuwane.
+Nastavení služby nejde přečíst celé, a proto se nic nemaže.	Ustawień usługi nie można odczytać w całości, dlatego nic nie jest usuwane.
+Služba má v registru víc dat, než kolik záloha udrží, a proto se nic nemaže.	Usługa ma w rejestrze więcej danych, niż pomieści kopia zapasowa, dlatego nic nie jest usuwane.
+Účet: {0}	Konto: {0}
+Obnoví se: {0}	Zostanie przywrócone: {0}
+Spouští: {0}	Uruchamia: {0}
+Pod účtem: {0}	Na koncie: {0}
+Vznikne služba pro celý počítač. Pokračujte, jen když tento program a účet znáte.	Zostanie utworzona usługa dla całego komputera. Kontynuuj tylko wtedy, gdy znasz ten program i to konto.
+Položka se bude spouštět všem uživatelům. Pokračujte, jen když tento příkaz znáte.	Element będzie uruchamiany dla wszystkich użytkowników. Kontynuuj tylko wtedy, gdy znasz to polecenie.
+Obnovit {0}?	Przywrócić {0}?
