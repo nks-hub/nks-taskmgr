@@ -206,12 +206,12 @@ internal sealed class QuickPanelWindow : Window
     /// </summary>
     internal void ShowAt(RectInt32 anchor)
     {
-        var areas = new List<ScreenArea>();
-        foreach (var display in DisplayArea.FindAll()) areas.Add(new(display.OuterBounds, display.WorkArea));
+        // The monitor of the icon is asked for directly: the list of DisplayArea.FindAll cannot be enumerated, foreach over it throws.
+        var display = DisplayArea.GetFromRect(anchor, DisplayAreaFallback.Nearest);
         AppWindow.Move(new PointInt32(anchor.X, anchor.Y));
         double scale = AppWindow.DpiScale();
         var size = new SizeInt32((int)Math.Round(WidthDip * scale), (int)Math.Round(HeightDip * scale));
-        AppWindow.MoveAndResize(QuickPanelPlacement.Place(anchor, size, areas, (int)Math.Round(QuickPanelPlacement.Gap * scale)));
+        AppWindow.MoveAndResize(QuickPanelPlacement.Place(anchor, size, [new(display.OuterBounds, display.WorkArea)], (int)Math.Round(QuickPanelPlacement.Gap * scale)));
         Activate();
         var guard = DispatcherQueue.CreateTimer(); guard.Interval = TimeSpan.FromSeconds(1); guard.IsRepeating = false;
         guard.Tick += (_, _) => { if (!activated && !closed) Close(); };

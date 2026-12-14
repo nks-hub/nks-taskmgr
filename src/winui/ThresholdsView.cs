@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -123,6 +124,21 @@ public sealed partial class MainWindow
         panel.Closed += (_, _) => { if (ReferenceEquals(quickPanel, panel)) quickPanel = null; };
         panel.Refresh(model, thresholdTracker);
         panel.ShowAt(anchor);
+    }
+
+    /// <summary>Opens the overview for real beside a made-up icon in a corner of the work area, reads its place and closes it.</summary>
+    private void CheckQuickPanel()
+    {
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        var panel = new QuickPanelWindow();
+        try {
+            panel.Refresh(model, thresholdTracker);
+            panel.ShowAt(new(area.X + area.Width - 24, area.Y + area.Height, 24, 24));
+            var at = panel.AppWindow.Position; var size = panel.AppWindow.Size;
+            if (size.Width < 100 || size.Height < 100 || at.X < area.X || at.Y < area.Y || at.X + size.Width > area.X + area.Width || at.Y + size.Height > area.Y + area.Height)
+                throw new InvalidOperationException($"The quick overview opened at {at.X},{at.Y} {size.Width}x{size.Height}, outside the work area.");
+            App.Trace($"Quick overview passed: {size.Width}x{size.Height} at {at.X},{at.Y}");
+        } finally { panel.Close(); }
     }
 
     /// <summary>The dialog of the limits: a row for each reading, the delay and the notification switch. Saving is possible only while everything is valid.</summary>

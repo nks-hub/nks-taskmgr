@@ -845,7 +845,7 @@ public sealed partial class MainWindow : Window
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
             Every(WinUiChecks.ContextMenus, LaunchArguments.Check, ElevationPreference.Check, SessionState.Check, ProcessSockets.Check, StartupImpact.Check, WaitChain.Check, ProcessGpu.Check,
-                ProcessEnergy.Check, SystemFacts.Check, HardwareInventory.Check, TrayIcon.Check, AppHistory.Check, CrashLog.Check, GraphUx.Check, ListFlowChecks.Run, ThresholdChecks.Check,
+                ProcessEnergy.Check, SystemFacts.Check, HardwareInventory.Check, TrayIcon.Check, AppHistory.Check, CrashLog.Check, GraphUx.Check, ListFlowChecks.Run, ThresholdChecks.Check, CheckQuickPanel,
                 QuickPanelPlacement.Check, DesktopMonitor.Check, HardwareReading.Check, PastConsumers.Check, ProcessPriorities.Check, JitDebugger.Check, BackupRules.Check, SettingsTransfer.Check,
                 () => LayoutAudit.Check(root), FindPackageChecks.Run, HistoryResourcesChecks.Check, HistoryMemory.Check, ProcessRules.Check, CheckRuleSources, ProcessLeaks.Check,
                 FileUsersChecks.Check, HistoryRange.Check, HistoryDisk.Check, HistoryRanges.Check, CheckHistoryWiring, ConnectionTable.Check, ConnectionChecks.Check, Autostart.Check,
