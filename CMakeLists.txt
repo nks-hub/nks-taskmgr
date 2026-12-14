@@ -164,6 +164,7 @@ add_executable(nks-update-worker
     src/update_worker/install.cpp
     src/update_worker/cleanup.cpp
     src/update_worker/cache_delete.cpp
+    src/update_worker/verify.cpp
     src/update_worker/app.rc
     src/core/update_image.cpp
     src/core/broker_trust.cpp
@@ -245,6 +246,31 @@ if(BUILD_TESTING)
     target_include_directories(nks-update-cleanup-tests SYSTEM PRIVATE third_party/phnt/include)
     add_test(NAME update-cleanup-retention COMMAND nks-update-cleanup-tests)
     set_tests_properties(update-cleanup-retention PROPERTIES TIMEOUT 20)
+    # The setup check is built twice: without a publisher key, as every unsigned build is, and with an invented one.
+    get_target_property(nks_update_verify_definitions nks-update-worker COMPILE_DEFINITIONS)
+    list(FILTER nks_update_verify_definitions EXCLUDE REGEX "^NKS_(BROKER|UPDATE)_PUBLISHER_SPKI_SHA256=")
+    string(REPEAT "1f" 32 nks_update_verify_pin)
+    foreach(variant unpinned pinned)
+        set(target nks-update-verify-${variant}-tests)
+        add_executable(${target} tests/update_verify_tests.cpp ${nks_update_test_sources})
+        foreach(property INCLUDE_DIRECTORIES COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS MSVC_RUNTIME_LIBRARY)
+            get_target_property(value nks-update-worker ${property})
+            if(NOT value STREQUAL "value-NOTFOUND")
+                set_property(TARGET ${target} PROPERTY ${property} "${value}")
+            endif()
+        endforeach()
+        set(pin "")
+        if(variant STREQUAL "pinned")
+            set(pin "${nks_update_verify_pin}")
+        endif()
+        set_property(TARGET ${target} PROPERTY COMPILE_DEFINITIONS "${nks_update_verify_definitions}")
+        target_compile_definitions(${target} PRIVATE NKS_BROKER_PUBLISHER_SPKI_SHA256="${pin}" NKS_UPDATE_PUBLISHER_SPKI_SHA256="${pin}")
+        target_include_directories(${target} SYSTEM PRIVATE third_party/phnt/include)
+        # The checks start the worker that was built beside them.
+        add_dependencies(${target} nks-update-worker)
+        add_test(NAME update-verify-${variant} COMMAND ${target})
+        set_tests_properties(update-verify-${variant} PROPERTIES TIMEOUT 20)
+    endforeach()
     add_executable(nks-memory-query-tests tests/memory_query_tests.cpp)
     target_include_directories(nks-memory-query-tests SYSTEM PRIVATE third_party/phnt/include)
     target_compile_definitions(nks-memory-query-tests PRIVATE PHNT_VERSION=117)

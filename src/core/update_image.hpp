@@ -4,9 +4,12 @@
 #include <stdexcept>
 
 namespace nks::update {
+/// Why an image was refused, for a caller that reports the class of the failure; the update protocol carries only Status.
+enum class Refusal { other, inaccessible, signature, publisher, role, size };
 struct Error : std::runtime_error {
-    Status status; DWORD windows;
-    Error(Status value, const char* message, DWORD code = 0) : std::runtime_error(message), status(value), windows(code) {}
+    Status status; DWORD windows; Refusal refusal;
+    Error(Status value, const char* message, DWORD code = 0, Refusal why = Refusal::other)
+        : std::runtime_error(message), status(value), windows(code), refusal(why) {}
 };
 enum class Role { application, worker, installer };
 struct Image {

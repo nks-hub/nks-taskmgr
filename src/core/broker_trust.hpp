@@ -24,8 +24,11 @@ struct Peer {
     FILE_ID_INFO fileId{};
     std::wstring path;
 };
+/// Why verifyImageFile refused a file: the build carries no publisher pin, the file cannot be held on a local fixed
+/// drive, its Authenticode signature does not verify on this machine, or it verifies for another key than the pinned one.
+enum class ImageRefusal { none, unpinned, location, signature, publisher };
 bool trustConfigured() noexcept;
-bool verifyImageFile(Peer& peer);
+bool verifyImageFile(Peer& peer, ImageRefusal* refusal = nullptr);
 bool readToken(HANDLE process, TokenIdentity& token);
 bool sameLogon(const TokenIdentity& left, const TokenIdentity& right) noexcept;
 DWORD parentPid(HANDLE process) noexcept;

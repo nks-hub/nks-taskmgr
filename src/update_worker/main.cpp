@@ -1,4 +1,5 @@
 #include "cleanup.hpp"
+#include "verify.hpp"
 #include "core/taskmgr_replacement.hpp"
 #include <shlobj.h>
 #include <algorithm>
@@ -75,6 +76,15 @@ int enableTaskManager()
     const auto gui = self.substr(0, self.rfind(L'\\')) + L"\\NksTaskMgr.WinUI.exe";
     if (root.empty() || nks::replacement::machineLocation(gui, root) != nks::replacement::Location::safe) return 4;
     return nks::replacement::applySystem(true, gui).error ? 3 : 0;
+}
+/// Checks a setup as before starting it, prints the one result line and starts nothing; verify.hpp lists the exit codes.
+int verifyOnly(const std::wstring& path)
+{
+    const auto check = verifyInstaller(path);
+    const auto line = describe(check) + "\n";
+    const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE); DWORD written = 0;
+    if (output && output != INVALID_HANDLE_VALUE) WriteFile(output, line.data(), static_cast<DWORD>(line.size()), &written, nullptr);
+    return static_cast<int>(check.verdict);
 }
 int cleanupSession(HANDLE input, HANDLE output, const Header& request, Cache& cache, const Context& context, std::atomic<ULONGLONG>& deadline) noexcept
 {
@@ -220,6 +230,10 @@ int wmain(int argc, wchar_t** argv)
         try { return bootstrap(argv[2]); }
         catch (const Error& error) { return error.status == Status::io || error.status == Status::unknown || error.status == Status::cacheFull ? 3 : 2; }
         catch (...) { return 3; }
+    }
+    if (argc == 3 && std::wstring_view(argv[1]) == L"--verify-installer") {
+        try { return verifyOnly(argv[2]); }
+        catch (...) { return static_cast<int>(Verdict::failed); }
     }
     if (argc == 2 && std::wstring_view(argv[1]) == L"--release-taskmgr") return settleTaskManager(false, {});
     if (argc == 2 && std::wstring_view(argv[1]) == L"--enable-taskmgr") return enableTaskManager();

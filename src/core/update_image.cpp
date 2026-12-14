@@ -51,7 +51,8 @@ Hash hashFile(HANDLE file, std::uint64_t limit)
     } catch (...) { if (digest) BCryptDestroyHash(digest); BCryptCloseAlgorithmProvider(algorithm, 0); throw; }
 }
 
-void verifyVersion(Image& image, Role role)
+namespace {
+void readVersion(Image& image, Role role)
 {
     DWORD ignored = 0; const DWORD length = GetFileVersionInfoSizeExW(FILE_VER_GET_NEUTRAL, image.lease.path.c_str(), &ignored);
     if (!length || length > 1048576) throw Error(Status::rejected, "Missing or oversized image version resource");
@@ -98,15 +99,24 @@ void verifyVersion(Image& image, Role role)
     for (auto& c : image.revision) { if (!((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f') || (c >= L'A' && c <= L'F'))) throw Error(Status::rejected, "Invalid image revision"); c = static_cast<wchar_t>(towlower(c)); }
     image.version = version.substr(0, plus + 1) + image.revision;
 }
+}
+void verifyVersion(Image& image, Role role)
+{
+    try { readVersion(image, role); }
+    catch (const Error& error) { throw Error(error.status, error.what(), error.windows, Refusal::role); }
+}
 bool sameVersion(const Image& a, const Image& b) noexcept { return a.version == b.version; }
 Image inspectImage(broker::Handle file, Role role)
 {
     if (!broker::trustConfigured()) throw Error(Status::trustMissing, "Update publisher trust is not configured", broker::trustNotConfigured);
     Image result; result.lease.image = std::move(file);
-    if (!broker::verifyImageFile(result.lease)) throw Error(Status::rejected, "Cannot verify immutable signed image", GetLastError());
+    broker::ImageRefusal refused{};
+    if (!broker::verifyImageFile(result.lease, &refused))
+        throw Error(Status::rejected, "Cannot verify immutable signed image", GetLastError(),
+            refused == broker::ImageRefusal::signature ? Refusal::signature : refused == broker::ImageRefusal::publisher ? Refusal::publisher : Refusal::inaccessible);
     LARGE_INTEGER size{};
     if (!GetFileSizeEx(result.lease.image.get(), &size) || size.QuadPart <= 0 || static_cast<std::uint64_t>(size.QuadPart) > maxPackageSize)
-        throw Error(Status::rejected, "Invalid image size", GetLastError());
+        throw Error(Status::rejected, "Invalid image size", GetLastError(), Refusal::size);
     result.size = static_cast<std::uint64_t>(size.QuadPart); result.hash = hashFile(result.lease.image.get(), maxPackageSize);
     verifyVersion(result, role); return result;
 }
@@ -116,7 +126,7 @@ Image openImage(const std::wstring& path, Role role)
         FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
     FILE_ATTRIBUTE_TAG_INFO attributes{};
     if (!file || file.get() == INVALID_HANDLE_VALUE || !GetFileInformationByHandleEx(file.get(), FileAttributeTagInfo, &attributes, sizeof(attributes))
-        || (attributes.FileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY))) throw Error(Status::rejected, "Image is inaccessible or redirected", GetLastError());
+        || (attributes.FileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY))) throw Error(Status::rejected, "Image is inaccessible or redirected", GetLastError(), Refusal::inaccessible);
     return inspectImage(std::move(file), role);
 }
 }

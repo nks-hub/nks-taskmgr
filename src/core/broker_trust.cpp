@@ -69,16 +69,19 @@ bool lockPath(Peer& peer)
         || std::memcmp(id.FileId.Identifier, peer.fileId.FileId.Identifier, sizeof(id.FileId.Identifier))) return false;
     peer.path = std::move(path); return true;
 }
-bool signerPinned(HANDLE file, const std::wstring& path)
+enum class Signer { pinned, invalid, foreign };
+/// `foreign` is a signature that verifies on this machine for another key than the pinned one; everything that does
+/// not verify, or whose signer cannot be read, is `invalid`.
+Signer signer(HANDLE file, const std::wstring& path)
 {
-    if (!trustConfigured()) return false;
+    if (!trustConfigured()) return Signer::invalid;
     WINTRUST_FILE_INFO info{sizeof(info), path.c_str(), file, nullptr};
     WINTRUST_DATA data{}; data.cbStruct = sizeof(data); data.dwUIChoice = WTD_UI_NONE;
     data.fdwRevocationChecks = WTD_REVOKE_WHOLECHAIN; data.dwUnionChoice = WTD_CHOICE_FILE;
     data.pFile = &info; data.dwStateAction = WTD_STATEACTION_VERIFY;
     data.dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL | WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT;
     GUID policy = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-    bool valid = false;
+    Signer result = Signer::invalid;
     const LONG status = WinVerifyTrust(nullptr, &policy, &data);
     if (status == ERROR_SUCCESS) {
         const auto provider = WTHelperProvDataFromStateData(data.hWVTStateData);
@@ -91,18 +94,20 @@ bool signerPinned(HANDLE file, const std::wstring& path)
                 std::array<BYTE, 32> digest{}, expected{};
                 for (std::size_t i = 0; i < expected.size(); ++i)
                     expected[i] = static_cast<BYTE>((hex(publisherPin[i * 2]) << 4) | hex(publisherPin[i * 2 + 1]));
-                BCRYPT_ALG_HANDLE algorithm = nullptr;
+                BCRYPT_ALG_HANDLE algorithm = nullptr; bool hashed = false;
                 if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0) {
-                    valid = BCryptHash(algorithm, nullptr, 0, encoded, length, digest.data(), static_cast<ULONG>(digest.size())) == 0;
+                    hashed = BCryptHash(algorithm, nullptr, 0, encoded, length, digest.data(), static_cast<ULONG>(digest.size())) == 0;
                     BCryptCloseAlgorithmProvider(algorithm, 0);
                 }
-                valid = valid && digest == expected; LocalFree(encoded);
+                if (hashed) result = digest == expected ? Signer::pinned : Signer::foreign;
+                LocalFree(encoded);
             }
         }
     }
     data.dwStateAction = WTD_STATEACTION_CLOSE; WinVerifyTrust(nullptr, &policy, &data);
-    return valid;
+    return result;
 }
+bool signerPinned(HANDLE file, const std::wstring& path) { return signer(file, path) == Signer::pinned; }
 }
 
 bool trustConfigured() noexcept
@@ -110,15 +115,19 @@ bool trustConfigured() noexcept
     return publisherPin.size() == 64 && std::all_of(publisherPin.begin(), publisherPin.end(), [](char c) { return hex(c) >= 0; });
 }
 
-bool verifyImageFile(Peer& peer)
+bool verifyImageFile(Peer& peer, ImageRefusal* refusal)
 {
-    if (!trustConfigured()) { SetLastError(trustNotConfigured); return false; }
+    const auto refuse = [&](ImageRefusal why, DWORD error) { if (refusal) *refusal = why; SetLastError(error); return false; };
+    if (refusal) *refusal = ImageRefusal::none;
+    if (!trustConfigured()) return refuse(ImageRefusal::unpinned, trustNotConfigured);
     if (!peer.image || peer.image.get() == INVALID_HANDLE_VALUE
         || !GetFileInformationByHandleEx(peer.image.get(), FileIdInfo, &peer.fileId, sizeof(peer.fileId))
-        || !lockPath(peer) || !signerPinned(peer.image.get(), peer.path)) { SetLastError(trustRejected); return false; }
+        || !lockPath(peer)) return refuse(ImageRefusal::location, trustRejected);
+    const auto who = signer(peer.image.get(), peer.path);
+    if (who != Signer::pinned) return refuse(who == Signer::foreign ? ImageRefusal::publisher : ImageRefusal::signature, trustRejected);
     FILE_ID_INFO after{};
     if (!GetFileInformationByHandleEx(peer.image.get(), FileIdInfo, &after, sizeof(after))
-        || std::memcmp(&after, &peer.fileId, sizeof(after))) { SetLastError(trustRejected); return false; }
+        || std::memcmp(&after, &peer.fileId, sizeof(after))) return refuse(ImageRefusal::location, trustRejected);
     return true;
 }
 
