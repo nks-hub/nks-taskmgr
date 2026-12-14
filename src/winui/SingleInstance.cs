@@ -14,7 +14,7 @@ internal readonly record struct LaunchRequest(bool Independent, DesktopView? Vie
 internal static class LaunchArguments
 {
     // Keep in sync with the QA and diagnostic switches read in App and MainWindow.
-    private static readonly string[] IndependentPrefixes = ["--smoke=", "--bench-sort", "--check-", "--profile-ticks=", "--diagnose-gaps"];
+    private static readonly string[] IndependentPrefixes = ["--smoke=", "--bench-sort", "--check-", "--profile-ticks=", "--diagnose-gaps", "--perf-"];
 
     /// <summary>Starts without showing the window; the start after sign-in passes it.</summary>
     internal const string HiddenSwitch = "--hidden";
@@ -109,7 +109,7 @@ internal static class LaunchArguments
             Require(ViewFromName(ViewName(each)) == each, "A view does not survive its name round trip: " + each);
         Require(Parse(["gui", "--view=Bogus", "--view=", "--view=1", "/7", "--unknown", "--unknown=x", ""]) == new LaunchRequest(false, null), "Unknown arguments changed behavior.");
         foreach (string qa in new[] { "--smoke=a", "--bench-sort=a", "--bench-sort-no-icons", "--check-events=a", "--check-actions=a", "--check-dump=a",
-            "--check-applications=a", "--check-details=a", "--profile-ticks=a", "--diagnose-gaps=a" })
+            "--check-applications=a", "--check-details=a", "--profile-ticks=a", "--diagnose-gaps=a", "--perf-log=a", "--perf-probe" })
             Require(Parse(["gui", qa]).Independent && Parse(["gui", "--view=Services", qa]).Independent, "A QA switch joined the single instance: " + qa);
         Require(Value(Filter(["gui", taskmgr, "--check-dump=x"], false), "--check-dump=") is null, "A switch after the Task Manager path was honored.");
         Require(Filter(["gui", taskmgr, "/4"], false) is ["gui"] && Filter(["gui", taskmgr, "/0", "/STARTUP", "/7"], true) is ["gui", "--view=startup"]

@@ -244,6 +244,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Changed += (_, _) => { TrackSessionBounds(); Resize(); PaceTimer(); HideWhenMinimized(); };
         smokePath = App.SmokePath;
         ConfigureGapDiagnostics();
+        ConfigurePerfLog();
         var savedView = RestoreSession(); TrackSessionBounds();
         ShowView(LaunchArguments.Parse(LaunchArguments.Current).View ?? savedView ?? DesktopView.Performance);
         StartMonitor();
@@ -627,7 +628,7 @@ public sealed partial class MainWindow : Window
     private void Tick()
     {
         if (sortBenchmarkRunning || applicationCheckRunning || processBranchCheckRunning) return;
-        long cpuTick = BeginLiveCpuTick();
+        long cpuTick = BeginLiveCpuTick(), perfTick = BeginPerfTick();
         try {
             bool minimized = WindowResting;
             PaceTimer(minimized);
@@ -645,7 +646,9 @@ public sealed partial class MainWindow : Window
             if (secondTick) nextSecondTick = nowMs + 1000;
             SetLiveCpuState(cpuTick, minimized);
             MarkLiveCpuModel(cpuTick, true);
+            MarkPerfModel(perfTick);
             bool changed = model.Tick(!minimized && view != DesktopView.Services);
+            MarkPerfModel(perfTick);
             FollowDiskHealth();
             FollowHistory();
             MarkLiveCpuModel(cpuTick, false);
@@ -690,7 +693,7 @@ public sealed partial class MainWindow : Window
             if (smokePath is not null) { App.Trace(error.ToString()); throw; }
             footer.Text = error.Message;
         } catch (Exception error) when (smokePath is not null) { App.Trace(error.ToString()); throw; }
-        finally { RecordGapDiagnosticTick(); EndLiveCpuTick(cpuTick); }
+        finally { RecordGapDiagnosticTick(); EndLiveCpuTick(cpuTick); EndPerfTick(perfTick); }
     }
 
     private long footerNoteUntil;
