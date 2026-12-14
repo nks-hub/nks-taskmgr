@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -107,6 +108,31 @@ internal static class QuickPanelPlacement
     }
 }
 
+/// <summary>Takes the raised edge away that Windows leaves around a window without a border and title bar.</summary>
+internal static partial class PlainFrame
+{
+    private const int Style = -16, ExStyle = -20, CornerPreference = 33;
+    private const long Frames = 0x00C00000 | 0x00040000, ExFrames = 0x1 | 0x100 | 0x200 | 0x20000;
+    private static readonly bool rounded = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);
+
+    /// <summary>The radius Windows 11 gives the corners of the window, for the line drawn along them; 0 where corners stay square.</summary>
+    internal static double Corner => rounded ? 8 : 0;
+
+    internal static unsafe void Apply(nint window)
+    {
+        SetWindowLongPtr(window, Style, GetWindowLongPtr(window, Style) & ~Frames);
+        SetWindowLongPtr(window, ExStyle, GetWindowLongPtr(window, ExStyle) & ~ExFrames);
+        SetWindowPos(window, 0, 0, 0, 0, 0, 0x1 | 0x2 | 0x4 | 0x10 | 0x20);
+        int round = 2;
+        if (rounded) DwmSetWindowAttribute(window, CornerPreference, &round, sizeof(int));
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static partial long GetWindowLongPtr(nint window, int index);
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static partial long SetWindowLongPtr(nint window, int index, long value);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [LibraryImport("dwmapi.dll")] private static unsafe partial int DwmSetWindowAttribute(nint window, int attribute, int* value, int size);
+}
+
 /// <summary>
 /// The quick overview at the notification icon: a small borderless window over the taskbar with four readings, each with its value and
 /// the last minute of its line, and the three busiest processes. It reads the samples the application already has and owns no timer
@@ -148,6 +174,7 @@ internal sealed class QuickPanelWindow : Window
         var presenter = OverlappedPresenter.Create();
         presenter.SetBorderAndTitleBar(false, false); presenter.IsResizable = false; presenter.IsMaximizable = false; presenter.IsMinimizable = false; presenter.IsAlwaysOnTop = true;
         AppWindow.SetPresenter(presenter);
+        PlainFrame.Apply(WinRT.Interop.WindowNative.GetWindowHandle(this));
         AppWindow.IsShownInSwitchers = false;
         lines = [new(ResourceKind.Cpu, ThresholdText.Name(ThresholdReading.Cpu)), new(ResourceKind.Memory, ThresholdText.Name(ThresholdReading.Memory)),
             new(ResourceKind.Disk, ThresholdText.Name(ThresholdReading.Disk)), new(ResourceKind.Gpu, "GPU")];
@@ -183,7 +210,7 @@ internal sealed class QuickPanelWindow : Window
             processNames[i] = name; processValues[i] = value; processCells[i] = cell; processButtons[i] = button;
             stack.Children.Add(button);
         }
-        host.Content = new Border { Padding = new Thickness(12, 10, 12, 10), BorderThickness = new Thickness(1), BorderBrush = Display.Brush(0x2c363d), Background = Display.Brush(0x171d21), Child = stack };
+        host.Content = new Border { Padding = new Thickness(12, 10, 12, 10), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(PlainFrame.Corner), BorderBrush = Display.Brush(0x2c363d), Background = Display.Brush(0x171d21), Child = stack };
         AutomationProperties.SetAutomationId(host, "quick-panel");
         AutomationProperties.SetName(host, Loc.T("Rychlý přehled"));
         host.KeyDown += (_, args) => { if (args.Key == VirtualKey.Escape) { args.Handled = true; Close(); } };
@@ -236,7 +263,8 @@ internal sealed class QuickPanelWindow : Window
             var visibility = best is null ? Visibility.Collapsed : Visibility.Visible;
             if (line.Open.Visibility != visibility) line.Open.Visibility = visibility;
             if (best is null) continue;
-            string value = line.Kind == ResourceKind.Gpu ? best.Summary : best.Value;
+            // A reading without a value is a dash here: its reason does not fit the width and stands in Výkon.
+            string value = best.Primary.State != SampleState.Valid ? "—" : line.Kind == ResourceKind.Gpu ? best.Summary : best.Value;
             if (line.Value.Text != value) line.Value.Text = value;
             var level = line.Kind switch {
                 ResourceKind.Cpu => tracker.Level(ThresholdReading.Cpu), ResourceKind.Memory => tracker.Level(ThresholdReading.Memory),

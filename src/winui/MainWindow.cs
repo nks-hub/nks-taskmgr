@@ -239,7 +239,6 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(pause, Loc.T("Zastaví nebo znovu spustí obnovování hodnot (Ctrl+P); data se při pauze nesbírají"));
         AutomationProperties.SetAcceleratorKey(pause, "Ctrl+P");
         AutomationProperties.SetAcceleratorKey(search, "Ctrl+F");
-        ToolTipService.SetToolTip(search, Loc.T("Hledat (Ctrl+F)"));
         root.SizeChanged += (_, _) => Resize();
         timer = DispatcherQueue.CreateTimer(); timer.Interval = TimeSpan.FromMilliseconds(VisibleTickMs);
         timer.Tick += (_, _) => Tick(); timer.Start();
