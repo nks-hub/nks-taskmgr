@@ -7,13 +7,16 @@ internal enum AutostartState { Off, On, OtherPath }
 
 /// <summary>
 /// Start after sign-in through the Run key of the signed-in user. The registry is the only record of the setting: a value
-/// removed by the user, by a cleanup tool or by the uninstaller simply reads as off. The value is written only when the
-/// user switches the setting, never during start, because Windows is still working through the key then.
+/// removed by the user, by a cleanup tool or by the uninstaller simply reads as off, and so does a value that Windows
+/// Settings, Task Manager or the Startup apps page disabled. The value is written only when the user switches the
+/// setting, never during start, because Windows is still working through the key then.
 /// </summary>
 internal static unsafe partial class Autostart
 {
     internal const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     internal const string ValueName = "NksTaskMgr";
+    /// <summary>Where Windows keeps, under the name of a Run value, the mark that disables it without deleting it.</summary>
+    internal const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     // Windows documents 260 characters as the longest command line of a Run value.
     internal const int MaximumCommand = 260;
     private const int UserName = 5, DomainName = 7;
@@ -40,20 +43,29 @@ internal static unsafe partial class Autostart
     internal static AutostartState State(string? command, string path) => string.IsNullOrWhiteSpace(command) ? AutostartState.Off
         : string.Equals(Executable(command), path, StringComparison.OrdinalIgnoreCase) ? AutostartState.On : AutostartState.OtherPath;
 
-    /// <summary>Reads the state from <paramref name="subKey"/> of <paramref name="root"/>; a key that cannot be read counts as off.</summary>
-    internal static AutostartState Read(RegistryKey root, string subKey, string path)
+    /// <summary>True when the mark Windows keeps beside a Run value disables it: the lowest bit of its first byte.</summary>
+    internal static bool Disabled(object? mark) => mark is byte[] { Length: > 0 } bytes && (bytes[0] & 1) != 0;
+
+    /// <summary>
+    /// Reads the state from <paramref name="subKey"/> of <paramref name="root"/>. A value Windows will not start, because
+    /// <paramref name="approvedKey"/> marks it disabled, is off whatever it names; a key that cannot be read counts as off.
+    /// </summary>
+    internal static AutostartState Read(RegistryKey root, string subKey, string approvedKey, string path)
     {
         try {
+            using var approved = root.OpenSubKey(approvedKey);
+            if (Disabled(approved?.GetValue(ValueName))) return AutostartState.Off;
             using var key = root.OpenSubKey(subKey);
             return State(key?.GetValue(ValueName) as string, path);
         } catch (Exception error) when (error is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return AutostartState.Off; }
     }
 
     /// <summary>
-    /// Writes the value for <paramref name="path"/>, replacing one that names another file, or removes it. Returns false
-    /// when the registry refused or the command line is longer than Windows accepts.
+    /// Writes the value for <paramref name="path"/>, replacing one that names another file, or removes it. Either way the
+    /// mark in <paramref name="approvedKey"/> goes: switched on, the value has to start; switched off, nothing is left to
+    /// mark. Returns false when the registry refused or the command line is longer than Windows accepts.
     /// </summary>
-    internal static bool Write(RegistryKey root, string subKey, string path, bool enabled)
+    internal static bool Write(RegistryKey root, string subKey, string approvedKey, string path, bool enabled)
     {
         try {
             if (enabled) {
@@ -64,6 +76,8 @@ internal static unsafe partial class Autostart
                 using var key = root.OpenSubKey(subKey, true);
                 key?.DeleteValue(ValueName, false);
             }
+            using var approved = root.OpenSubKey(approvedKey, true);
+            approved?.DeleteValue(ValueName, false);
             return true;
         } catch (Exception error) when (error is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
     }
@@ -128,26 +142,47 @@ internal static unsafe partial class Autostart
         Require(SameAccount(("testing", "PC"), "TESTING", "pc") && !SameAccount(("testing", "PC"), "administrator", "PC") && !SameAccount(("testing", "PC"), "testing", "DOMAIN")
             && SameAccount(null, "administrator", "PC") && SameAccount(("", ""), "administrator", "PC") && SameAccount(("testing", ""), "Testing", "PC")
             && !SameAccount(("testing", ""), "administrator", "PC"), "The signed-in account was not compared with the account of the process.");
+        Require(!Disabled(null) && !Disabled("3") && !Disabled(Array.Empty<byte>()) && !Disabled(new byte[] { 2, 0, 0, 0 }) && !Disabled(new byte[] { 6 })
+            && Disabled(new byte[] { 3, 0, 0, 0 }) && Disabled(new byte[] { 7 }), "The mark that disables a Run value was not told from one that enables it.");
 
         // The registry part runs under a key of its own, never under the Run key.
         string subKey = @"Software\NksTaskMgr.Check." + Guid.NewGuid().ToString("N");
+        string approval = subKey + @"\Approved";
         var user = Registry.CurrentUser;
         try {
-            Require(Read(user, subKey, plain) == AutostartState.Off && Write(user, subKey, plain, false) && user.OpenSubKey(subKey) is null,
+            Require(Read(user, subKey, approval, plain) == AutostartState.Off && Write(user, subKey, approval, plain, false) && user.OpenSubKey(subKey) is null,
                 "A missing key read as on, or switching off created it.");
-            Require(Write(user, subKey, spaced, true) && Read(user, subKey, spaced) == AutostartState.On && Read(user, subKey, plain) == AutostartState.OtherPath,
+            Require(Write(user, subKey, approval, spaced, true) && Read(user, subKey, approval, spaced) == AutostartState.On && Read(user, subKey, approval, plain) == AutostartState.OtherPath,
                 "The written Run value was not read back for its own and for another path.");
             using (var key = user.OpenSubKey(subKey, true) ?? throw new InvalidOperationException("The key of the check cannot be opened.")) {
                 Require(key.GetValue(ValueName) as string == Command(spaced) && key.GetValueKind(ValueName) == RegistryValueKind.String && key.ValueCount == 1,
                     "The Run value is not one string with the command line.");
                 key.SetValue("Other", "\"" + plain + "\"", RegistryValueKind.String);
             }
-            Require(Write(user, subKey, plain, true) && Read(user, subKey, plain) == AutostartState.On && Read(user, subKey, spaced) == AutostartState.OtherPath,
+            Require(Write(user, subKey, approval, plain, true) && Read(user, subKey, approval, plain) == AutostartState.On && Read(user, subKey, approval, spaced) == AutostartState.OtherPath,
                 "A value that named another path was not replaced.");
-            Require(!Write(user, subKey, new string('a', MaximumCommand), true) && Read(user, subKey, plain) == AutostartState.On, "A command line that is too long replaced the working value.");
-            Require(Write(user, subKey, plain, false) && Read(user, subKey, plain) == AutostartState.Off && Write(user, subKey, plain, false), "The Run value was not removed, or removing it twice failed.");
+            Require(!Write(user, subKey, approval, new string('a', MaximumCommand), true) && Read(user, subKey, approval, plain) == AutostartState.On, "A command line that is too long replaced the working value.");
+            Require(Write(user, subKey, approval, plain, false) && Read(user, subKey, approval, plain) == AutostartState.Off && Write(user, subKey, approval, plain, false), "The Run value was not removed, or removing it twice failed.");
             using (var key = user.OpenSubKey(subKey))
                 Require(key is not null && key.ValueCount == 1 && key.GetValue("Other") as string == "\"" + plain + "\"", "Switching the start after sign-in touched another value of the key.");
+            // Windows disables a Run value by a mark of twelve bytes whose first byte is odd.
+            Require(Write(user, subKey, approval, plain, true) && user.OpenSubKey(approval) is null, "Switching on created the key of the disabling marks.");
+            using (var marks = user.CreateSubKey(approval, true)) {
+                marks.SetValue(ValueName, new byte[] { 3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8 }, RegistryValueKind.Binary);
+                marks.SetValue("Other", new byte[] { 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, RegistryValueKind.Binary);
+            }
+            Require(Read(user, subKey, approval, plain) == AutostartState.Off && Read(user, subKey, approval, spaced) == AutostartState.Off,
+                "A value Windows will not start was read as a start after sign-in.");
+            Require(Write(user, subKey, approval, plain, true) && Read(user, subKey, approval, plain) == AutostartState.On, "Switching on did not clear the mark that disables the value.");
+            using (var marks = user.CreateSubKey(approval, true)) {
+                Require(marks.GetValue(ValueName) is null && marks.GetValue("Other") is byte[], "Clearing the mark of this value touched the mark of another one, or left its own.");
+                marks.SetValue(ValueName, new byte[] { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, RegistryValueKind.Binary);
+            }
+            Require(Read(user, subKey, approval, plain) == AutostartState.On, "A mark that enables the value was read as disabling it.");
+            using (var marks = user.CreateSubKey(approval, true)) marks.SetValue(ValueName, new byte[] { 7 }, RegistryValueKind.Binary);
+            Require(Write(user, subKey, approval, plain, false) && Read(user, subKey, approval, plain) == AutostartState.Off, "Switching off left the value in place.");
+            using (var marks = user.OpenSubKey(approval))
+                Require(marks is not null && marks.GetValue(ValueName) is null, "Switching off left the mark of the removed value.");
         } finally { user.DeleteSubKeyTree(subKey, false); }
         Require(user.OpenSubKey(subKey) is null, "The check left its registry key behind.");
     }
@@ -185,7 +220,7 @@ public sealed partial class MainWindow
             autostart = AutostartState.Off;
             SetSettingNote("autostart", Loc.T("Program běží pod jiným účtem než přihlášený uživatel, jeho spouštění tak nastavit nelze."));
         } else {
-            autostart = Environment.ProcessPath is { } path ? Autostart.Read(Registry.CurrentUser, Autostart.RunKey, path) : AutostartState.Off;
+            autostart = Environment.ProcessPath is { } path ? Autostart.Read(Registry.CurrentUser, Autostart.RunKey, Autostart.ApprovedKey, path) : AutostartState.Off;
             SetSettingNote("autostart", autostart == AutostartState.OtherPath
                 ? Loc.T("Po přihlášení se spouští jiná kopie programu; vypnutím a zapnutím ji nahradíte touto.") : AutostartSentence);
         }
@@ -196,7 +231,7 @@ public sealed partial class MainWindow
     {
         if (!AutostartAvailable || Environment.ProcessPath is not { } path) return;
         if (on && !Autostart.Fits(path)) Note(Loc.T("Cesta k programu je pro spuštění po přihlášení příliš dlouhá."));
-        else if (!Autostart.Write(Registry.CurrentUser, Autostart.RunKey, path, on)) Note(Loc.T("Spuštění po přihlášení se nepodařilo zapsat do registru."));
+        else if (!Autostart.Write(Registry.CurrentUser, Autostart.RunKey, Autostart.ApprovedKey, path, on)) Note(Loc.T("Spuštění po přihlášení se nepodařilo zapsat do registru."));
         ReadAutostart();
     }
 }
