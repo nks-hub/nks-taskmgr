@@ -46,6 +46,7 @@ public sealed partial class MainWindow
     private readonly HistoryProcessReader historyPageReader = new();
     private HistoryWindow? historyPageWindow;
     private HistoryChoice[] historyPageChoices = [];
+    private int historyPageTitles;
     private HistoryChoice? historyPageChoice;
     private int[] historyPagePeriods = [HistoryWindow.PeriodSeconds[0]];
     private int historyPagePeriodWanted = HistoryWindow.DefaultPeriodSeconds, historyPageSortColumn = HistoryProcessLines.ColumnCpu;
@@ -438,6 +439,11 @@ public sealed partial class MainWindow
             historyPageSeriesRead = disk!.Run(store => store.QuerySeries(from, to));
         }
         if (!diskUsable && (historyPageChoices.Length == 0 || Math.Abs(now - historyPageSeriesAtMs) >= HistoryChoicesEveryMs)) { historyPageSeriesAtMs = now; changed = true; }
+        // The devices get their names a moment after the start, and an adapter can come or go: the list follows their titles.
+        var names = new HashCode();
+        foreach (var device in model.AllResources) { names.Add(device.Id); names.Add(device.Title); names.Add(device.Description); }
+        int titles = names.ToHashCode();
+        if (titles != historyPageTitles) { historyPageTitles = titles; changed = true; }
         if (!changed && historyPageChoices.Length > 0) return;
         var all = new List<NksTaskMgr.Native.HistorySeries>(historyPageDiskSeries);
         foreach (var key in model.LiveKeys) all.Add(new(key, ""));
