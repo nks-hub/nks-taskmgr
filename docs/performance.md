@@ -29,9 +29,22 @@ Back to [README](../README.md). Measured on 14 December 2026.
 | Start: content settled | 1973 / 2008 | 1659 / 1687 | 12 |
 | Floor: one letter in Notepad | 32 / 40 | | 15 |
 
-The runs alternated between the two programs, so the first input of each run also pays for activating the window.
+These rows come from runs that alternated between the two programs, so every trial began right after the window had been activated. That cost our window time: measured alone, the same actions are faster (next table). Rows not repeated alone (pages, search, select, scroll, start) may be too high by the same effect, and so may the Windows Task Manager column.
 
-The package changed none of these paths, so "after" equals "before" for this table. Where it goes: the sort handler takes 17 ms and the layout of the rows 77 ms (`--bench-sort`, 173 live rows), the two frames after it 100 ms in total. A page switch spends 9 to 25 ms in the handler and the rest in layout and rendering.
+Where the time goes: the sort handler takes 17 ms and the layout of the rows 77 ms (`--bench-sort`, 173 live rows), the two frames after it 100 ms in total. A page switch spends 9 to 25 ms in the handler and the rest in layout and rendering.
+
+### Our window alone (fresh start, no other program in front, 15 runs, median / p90 of the first changed frame)
+
+| Action | Alternating (above) | Alone | After the change |
+|---|---|---|---|
+| Sort by CPU | 250 / 259 | 190 / 212 | 153 / 171 |
+| Sort by name | 252 / 270 | 202 / 217 | not repeated |
+| Open the row menu (20 runs) | 408 / 566 | 93 / 98 | unchanged |
+| Restore from minimized, settled | 275 / 283 | 155 / 186 | unchanged |
+| Second start while minimized (12 runs, alternating) | | 120 / 125, settled 277 | unchanged |
+| Scroll 8 notches, settled | 522 / 671 | 589 / 680 | 545 / 655 |
+
+The change is the cache of the process list: it realized one viewport of rows beyond each edge, now half a viewport (sorting 185 to 153 ms at the median in the same run of the same tool, 0.25 gave 156 ms). Scrolling did not change. The row menu builds in 1.9 ms and shows in 8 ms. A second start brings up a minimized window (106 ms) and a window that was started hidden (122 ms); an earlier measurement that said otherwise had a mistake in its script.
 
 ## Data
 
@@ -76,9 +89,27 @@ Processor time of all processes of the application, 1 s interval:
 
 Of the 32.4 ms/s visible, the window takes 24.5 and the collector worker 7.9; minimized 0.8 and 5.5. Private memory is 154 MB visible, 171 MB minimized and 95 MB hidden. At 1 s the window allocates about 12 MB per minute (1.5 collections of generation 0 per minute, none of generation 2). The 30 minute growth measurement was not run.
 
+## Priority under load
+
+Ten busy programs on the ten processors, the test session's own priority (below normal) for the window and its collector workers, 10 runs each (median first frame, ms):
+
+| Variant | Sort by CPU | Switch to Performance |
+|---|---|---|
+| Idle machine | 152 | 89 |
+| Busy machine | 150 | 100 |
+| Window above normal | 177 | 110 |
+| Workers above normal | 152 | 86 |
+
+The load did not slow the interface, and a higher priority did not help it, so nothing was changed. The tick periods of these runs were lost with the output folder and are not reported.
+
+## Not kept
+
+- Smooth lines of the graphs (an offset animation by the compositor, one drawing per sample): written and reverted before it could be measured against the limit on processor time.
+- The start writes its phases into `--perf-log` (`phase` lines: app-ctor, launch, before-window, window-built, window-activated, first-data, first-rows, first-render). They were not measured, and no cost of the start was removed.
+
 ## Found slow and not changed
 
-- Sorting takes 250 ms against 90 ms in the Windows Task Manager; layout of about 350 cells is the largest part. Fewer cells per row or reusing the text layout is a larger change of the table.
-- Restoring from minimized settles after 275 ms against 168 ms; start settles after 1.97 s against 1.66 s.
+- Sorting still takes 153 ms alone against 90 ms in the Windows Task Manager (in the alternating runs); layout of about 350 cells is the largest part. Fewer cells per row or reusing the text layout is a larger change of the table.
+- Restoring from minimized settles after 155 ms alone; start settles after 1.97 s against 1.66 s.
 - Connections and ports costs the window 71 ms/s at 1 s with the probe on (services 33, applications 22 in the same measurement) and blocks the UI thread up to 96 ms.
 - Performance at 250 ms costs the window 131 ms/s, mostly redrawing the graphs.
