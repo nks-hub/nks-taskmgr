@@ -1,0 +1,60 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Hledání podle handlů selhalo: {0}	Wyszukiwanie według dojść nie powiodło się: {0}
+Hledá se jen prvních {0} položek z {1}.	Przeszukiwanych jest tylko pierwszych {0} z {1} elementów.
+Chráněné procesy systému nešly přečíst ({0}).	Nie udało się odczytać chronionych procesów systemu ({0}).
+Bez práv správce nešly přečíst procesy jiných uživatelů a systému ({0}).	Bez uprawnień administratora nie udało się odczytać procesów innych użytkowników i systemu ({0}).
+Přeskočené zaseknuté handly: {0}.	Pominięte zablokowane dojścia: {0}.
+Handly bez čitelného názvu: {0}.	Dojścia bez czytelnej nazwy: {0}.
+Cíl nešel otevřít, porovnává se jen jeho cesta.	Celu nie udało się otworzyć, porównywana jest tylko jego ścieżka.
+Restart Manager dostal jen prvních {0} souborů; ve složce jich je víc.	Restart Manager otrzymał tylko pierwszych {0} plików; w folderze jest ich więcej.
+Restart Manager neodpověděl pro {0} souborů.	Restart Manager nie odpowiedział dla {0} plików.
+Podsložky, které nešly projít: {0}.	Podfoldery, których nie udało się odczytać: {0}.
+Restart Manager	Restart Manager
+handle	dojście
+Restart Manager i handle	Restart Manager i dojście
+handly: {0}	dojścia: {0}
+stejný soubor pod jiným názvem	ten sam plik pod inną nazwą
+položka ve složce	element w folderze
+otevřený cíl	otwarty cel
+pracovní složka	katalog roboczy
+aplikace s oknem	aplikacja z oknem
+Průzkumník Windows	Eksplorator Windows
+konzolová aplikace	aplikacja konsolowa
+kritický proces systému	krytyczny proces systemu
+aplikace bez okna	aplikacja bez okna
+služba {0}	usługa {0}
+Restart Manager: {0} · {1}	Restart Manager: {0} · {1}
+bez názvu	bez nazwy
+Handle 0x{0} · přístup 0x{1} · {2}	Dojście 0x{0} · dostęp 0x{1} · {2}
+Handle není známý: proces nešel přečíst nebo soubor drží jako načtený modul.	Dojście nie jest znane: procesu nie udało się odczytać albo trzyma plik jako załadowany moduł.
+{0} a další ({1})	{0} i inne ({1})
+Hledám, co používá {0}…	Szukam, co używa {0}…
+Procházím handly procesů: {0}/{1}	Przeglądam dojścia procesów: {0}/{1}
+Cesta neexistuje: {0}	Ścieżka nie istnieje: {0}
+Nic to nepoužívá.	Nic tego nie używa.
+Hotovo · procesy: {0}	Gotowe · procesy: {0}
+Nic se nenašlo, ale hledání nebylo úplné.	Niczego nie znaleziono, ale wyszukiwanie nie było pełne.
+Hledání nebylo úplné · procesy: {0}	Wyszukiwanie nie było pełne · procesy: {0}
+Restart Manager: soubory {0}, procesy {1}	Restart Manager: pliki {0}, procesy {1}
+handly: procesy {0}/{1}, prověřeno {2}, přeskočeno {3}	dojścia: procesy {0}/{1}, sprawdzone {2}, pominięte {3}
+Seznam cest je prázdný nebo příliš dlouhý.	Lista ścieżek jest pusta lub zbyt długa.
+pracovník ohlásil stav {0} (Windows {1})	proces pomocniczy zgłosił stan {0} (Windows {1})
+pracovník neodpovídá	proces pomocniczy nie odpowiada
+Neplatný záznam Restart Manageru.	Nieprawidłowy rekord Restart Managera.
+Neplatný průběh hledání.	Nieprawidłowy postęp wyszukiwania.
+Neplatný nález hledání.	Nieprawidłowy wynik wyszukiwania.
+Najít, co používá soubor	Znajdź, co używa pliku
+Proces už neběží.	Proces już nie działa.
+Tento proces odsud ukončit nejde.	Tego procesu nie można stąd zakończyć.
+Najít, co používá soubor…	Znajdź, co używa pliku…
+Zopakovat poslední hledání	Powtórz ostatnie wyszukiwanie
+Soubor…	Plik…
+Složka…	Folder…
+Najít procesy, které používají soubor nebo složku	Znajdź procesy, które używają pliku lub folderu
+Vyberte soubor nebo složku. Přetažení z Průzkumníka do okna se správcovskými právy Windows nepovolí.	Wybierz plik lub folder. System Windows nie pozwala przeciągać z Eksploratora do okna działającego z uprawnieniami administratora.
+Vyberte soubor nebo složku, nebo je přetáhněte z Průzkumníka do hlavního okna.	Wybierz plik lub folder albo przeciągnij je z Eksploratora do okna głównego.
+Aplikace běží jako správce, proto sem nejde přetáhnout soubor z Průzkumníka; použijte tlačítko.	Aplikacja działa jako administrator, dlatego nie można tu przeciągnąć pliku z Eksploratora; użyj przycisku.
+Co hledání nemohlo přečíst	Czego wyszukiwanie nie mogło odczytać
+Ukončit vybraný proces po potvrzení v hlavním okně	Zakończ wybrany proces po potwierdzeniu w oknie głównym
+Zavřít handle vybraného procesu po potvrzení v jeho podrobnostech	Zamknij dojście wybranego procesu po potwierdzeniu w jego szczegółach
+Akci se nepodařilo provést: {0}	Nie udało się wykonać akcji: {0}

@@ -17,18 +17,23 @@ public sealed class GlobalObjectSearchResult
     internal ProcessHandleObservation Observation { get; }
     internal string DisplayName { get; }
     internal DateTimeOffset ReceivedAt { get; }
+    /// <summary>Set for a row of the file users search, which stands for a process and not for one object.</summary>
+    internal FileUser? User { get; }
     internal GlobalObjectSearchResult(ProcessKey owner, string ownerName, ProcessHandleInfo handle,
         ProcessHandleObservation observation, string displayName, DateTimeOffset receivedAt)
     {
         Owner = owner; OwnerName = ownerName; Handle = handle; Observation = observation; DisplayName = displayName; ReceivedAt = receivedAt;
     }
+    internal GlobalObjectSearchResult(FileUser user, DateTimeOffset receivedAt)
+        : this(user.Key, user.Name, new(user.Handles.Length > 0 ? user.Handles[0].Handle : 0, 0, 0, 0),
+            new(0, "File", "", SampleState.Valid, SampleState.Valid, 0, 0, ProcessHandleFingerprint.None), FileUsersText.Summary(user), receivedAt) => User = user;
     public string OwnerText => GlobalObjectSearchText.Flat(OwnerName.Length == 0 ? Loc.T("Proces") : OwnerName, 100) + " · PID " + Owner.Pid;
-    public string HandleText => "0x" + Handle.Value.ToString("X", CultureInfo.InvariantCulture);
+    public string HandleText => User is not null ? FileUsersText.Handles(User) : "0x" + Handle.Value.ToString("X", CultureInfo.InvariantCulture);
     public string TypeText => Observation.TypeState == SampleState.Valid ? Observation.Type.Length == 0 ? Loc.T("(prázdný typ)") : Observation.Type
         : Loc.F("Typ: {0}", GlobalObjectSearchText.State(Observation.TypeState));
     public string NameText => Observation.NameState != SampleState.Valid ? Loc.F("Název: {0}", GlobalObjectSearchText.State(Observation.NameState))
         : DisplayName.Length == 0 ? Loc.T("Bez názvu") : GlobalObjectSearchText.Flat(DisplayName, 200);
-    public string ObjectText => GlobalObjectSearchText.Flat(TypeText, 80) + " · " + NameText;
+    public string ObjectText => User is not null ? DisplayName : GlobalObjectSearchText.Flat(TypeText, 80) + " · " + NameText;
 }
 
 internal sealed record GlobalObjectSearchProgress(int TotalOwners, int ExaminedOwners, int SearchedOwners, int UnavailableOwners,

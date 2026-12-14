@@ -1,0 +1,60 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Hledání podle handlů selhalo: {0}	Die Handle-Suche ist fehlgeschlagen: {0}
+Hledá se jen prvních {0} položek z {1}.	Es werden nur die ersten {0} von {1} Elementen durchsucht.
+Chráněné procesy systému nešly přečíst ({0}).	Geschützte Systemprozesse konnten nicht gelesen werden ({0}).
+Bez práv správce nešly přečíst procesy jiných uživatelů a systému ({0}).	Ohne Administratorrechte konnten Prozesse anderer Benutzer und des Systems nicht gelesen werden ({0}).
+Přeskočené zaseknuté handly: {0}.	Übersprungene blockierte Handles: {0}.
+Handly bez čitelného názvu: {0}.	Handles ohne lesbaren Namen: {0}.
+Cíl nešel otevřít, porovnává se jen jeho cesta.	Das Ziel ließ sich nicht öffnen, daher wird nur sein Pfad verglichen.
+Restart Manager dostal jen prvních {0} souborů; ve složce jich je víc.	Der Restart Manager hat nur die ersten {0} Dateien erhalten; der Ordner enthält mehr.
+Restart Manager neodpověděl pro {0} souborů.	Der Restart Manager hat für {0} Dateien nicht geantwortet.
+Podsložky, které nešly projít: {0}.	Unterordner, die nicht gelesen werden konnten: {0}.
+Restart Manager	Restart Manager
+handle	Handle
+Restart Manager i handle	Restart Manager und Handle
+handly: {0}	Handles: {0}
+stejný soubor pod jiným názvem	dieselbe Datei unter anderem Namen
+položka ve složce	Element im Ordner
+otevřený cíl	geöffnetes Ziel
+pracovní složka	Arbeitsverzeichnis
+aplikace s oknem	Anwendung mit Fenster
+Průzkumník Windows	Windows-Explorer
+konzolová aplikace	Konsolenanwendung
+kritický proces systému	kritischer Systemprozess
+aplikace bez okna	Anwendung ohne Fenster
+služba {0}	Dienst {0}
+Restart Manager: {0} · {1}	Restart Manager: {0} · {1}
+bez názvu	ohne Namen
+Handle 0x{0} · přístup 0x{1} · {2}	Handle 0x{0} · Zugriff 0x{1} · {2}
+Handle není známý: proces nešel přečíst nebo soubor drží jako načtený modul.	Das Handle ist nicht bekannt: Der Prozess konnte nicht gelesen werden oder er hält die Datei als geladenes Modul.
+{0} a další ({1})	{0} und weitere ({1})
+Hledám, co používá {0}…	Suche, was {0} verwendet…
+Procházím handly procesů: {0}/{1}	Handles der Prozesse werden durchsucht: {0}/{1}
+Cesta neexistuje: {0}	Der Pfad existiert nicht: {0}
+Nic to nepoužívá.	Nichts verwendet es.
+Hotovo · procesy: {0}	Fertig · Prozesse: {0}
+Nic se nenašlo, ale hledání nebylo úplné.	Nichts gefunden, aber die Suche war nicht vollständig.
+Hledání nebylo úplné · procesy: {0}	Die Suche war nicht vollständig · Prozesse: {0}
+Restart Manager: soubory {0}, procesy {1}	Restart Manager: Dateien {0}, Prozesse {1}
+handly: procesy {0}/{1}, prověřeno {2}, přeskočeno {3}	Handles: Prozesse {0}/{1}, geprüft {2}, übersprungen {3}
+Seznam cest je prázdný nebo příliš dlouhý.	Die Liste der Pfade ist leer oder zu lang.
+pracovník ohlásil stav {0} (Windows {1})	der Hilfsprozess hat den Zustand {0} gemeldet (Windows {1})
+pracovník neodpovídá	der Hilfsprozess antwortet nicht
+Neplatný záznam Restart Manageru.	Ungültiger Eintrag des Restart Managers.
+Neplatný průběh hledání.	Ungültiger Suchfortschritt.
+Neplatný nález hledání.	Ungültiger Suchtreffer.
+Najít, co používá soubor	Suchen, was die Datei verwendet
+Proces už neběží.	Der Prozess läuft nicht mehr.
+Tento proces odsud ukončit nejde.	Dieser Prozess lässt sich von hier aus nicht beenden.
+Najít, co používá soubor…	Suchen, was eine Datei verwendet…
+Zopakovat poslední hledání	Letzte Suche wiederholen
+Soubor…	Datei…
+Složka…	Ordner…
+Najít procesy, které používají soubor nebo složku	Prozesse suchen, die eine Datei oder einen Ordner verwenden
+Vyberte soubor nebo složku. Přetažení z Průzkumníka do okna se správcovskými právy Windows nepovolí.	Wählen Sie eine Datei oder einen Ordner. Windows erlaubt kein Ziehen aus dem Explorer in ein Fenster mit Administratorrechten.
+Vyberte soubor nebo složku, nebo je přetáhněte z Průzkumníka do hlavního okna.	Wählen Sie eine Datei oder einen Ordner oder ziehen Sie sie aus dem Explorer auf das Hauptfenster.
+Aplikace běží jako správce, proto sem nejde přetáhnout soubor z Průzkumníka; použijte tlačítko.	Die Anwendung läuft als Administrator, daher lässt sich keine Datei aus dem Explorer hierher ziehen; verwenden Sie die Schaltfläche.
+Co hledání nemohlo přečíst	Was die Suche nicht lesen konnte
+Ukončit vybraný proces po potvrzení v hlavním okně	Ausgewählten Prozess nach Bestätigung im Hauptfenster beenden
+Zavřít handle vybraného procesu po potvrzení v jeho podrobnostech	Handle des ausgewählten Prozesses nach Bestätigung in dessen Details schließen
+Akci se nepodařilo provést: {0}	Die Aktion konnte nicht ausgeführt werden: {0}

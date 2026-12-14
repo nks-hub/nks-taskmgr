@@ -25,31 +25,37 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(processDetailsButton, Loc.T("Podrobnosti vybraného procesu"));
         AutomationProperties.SetAutomationId(processDetailsButton, "process-details");
         ToolTipService.SetToolTip(processDetailsButton, Loc.T("Vlákna, moduly, paměť a popisovače procesu"));
-        processDetailsButton.Click += async (_, _) => {
-            if (SelectedProcess is not { } row || !CanReadDetails(row)) return;
-            try {
-                if (processDetailsWindow is { } previous && previous.Key != row.Key) { processDetailsWindow = null; previous.Close(); }
-                if (processDetailsWindow is null) {
-                    var window = new ProcessDetailsView(processDetailsClient, row.Key, row.Name, () => model.IsCurrent(row),
-                        row.Created100ns, ExecuteActionRequestAsync, () => model.IsCurrent(row) ? row : null,
-                        pid => model.Processes.FirstOrDefault(process => process.Key.Pid == pid)?.Name);
-                    window.RequestElevation = () => _ = OfferRestartElevatedAsync(Loc.T("Podrobnosti procesů jiných uživatelů a systému vyžadují práva správce."));
-                    window.RevealParent = pid => {
-                        if (VerifiedParent(row, pid) is not { } parent) return false;
-                        RevealProcess(parent); Activate(); return true;
-                    };
-                    processDetailsWindow = window;
-                    window.Closed += (_, _) => { if (ReferenceEquals(processDetailsWindow, window)) processDetailsWindow = null; };
-                }
-                processDetailsWindow.ShowOwned(this);
-            }
-            catch (Exception error) when (error is Win32Exception or COMException or InvalidOperationException) {
-                processDetailsWindow?.Close(); processDetailsWindow = null;
-                await new ContentDialog { Title = Loc.T("Podrobnosti nelze otevřít"), Content = error.Message,
-                    CloseButtonText = Loc.T("Zavřít"), XamlRoot = root.XamlRoot }.ShowAsync();
-            }
-        };
+        processDetailsButton.Click += async (_, _) => { if (SelectedProcess is { } row) await OpenProcessDetailsAsync(row); };
         Closed += (_, _) => { processDetailsWindow?.Close(); processDetailsClient.Dispose(); };
+    }
+
+    /// <summary>Opens the details of a process, or brings its open window forward; null when they cannot be shown.</summary>
+    private async Task<ProcessDetailsView?> OpenProcessDetailsAsync(ProcessRow row)
+    {
+        if (!CanReadDetails(row)) return null;
+        try {
+            if (processDetailsWindow is { } previous && previous.Key != row.Key) { processDetailsWindow = null; previous.Close(); }
+            if (processDetailsWindow is null) {
+                var window = new ProcessDetailsView(processDetailsClient, row.Key, row.Name, () => model.IsCurrent(row),
+                    row.Created100ns, ExecuteActionRequestAsync, () => model.IsCurrent(row) ? row : null,
+                    pid => model.Processes.FirstOrDefault(process => process.Key.Pid == pid)?.Name);
+                window.RequestElevation = () => _ = OfferRestartElevatedAsync(Loc.T("Podrobnosti procesů jiných uživatelů a systému vyžadují práva správce."));
+                window.RevealParent = pid => {
+                    if (VerifiedParent(row, pid) is not { } parent) return false;
+                    RevealProcess(parent); Activate(); return true;
+                };
+                processDetailsWindow = window;
+                window.Closed += (_, _) => { if (ReferenceEquals(processDetailsWindow, window)) processDetailsWindow = null; };
+            }
+            processDetailsWindow.ShowOwned(this);
+            return processDetailsWindow;
+        }
+        catch (Exception error) when (error is Win32Exception or COMException or InvalidOperationException) {
+            processDetailsWindow?.Close(); processDetailsWindow = null;
+            await new ContentDialog { Title = Loc.T("Podrobnosti nelze otevřít"), Content = error.Message,
+                CloseButtonText = Loc.T("Zavřít"), XamlRoot = root.XamlRoot }.ShowAsync();
+            return null;
+        }
     }
 
     private bool CanReadDetails(ProcessRow row) => model.IsCurrent(row) && !row.Key.Boot.IsEmpty && row.Key.Generation != 0

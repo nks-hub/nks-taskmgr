@@ -800,6 +800,7 @@ public sealed partial class MainWindow : Window
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
             ProcessLeaks.Check();
+            FileUsersChecks.Check();
             HistoryRange.Check(); HistoryDisk.Check(); HistoryRanges.Check(); CheckHistoryWiring();
             ConnectionTable.Check(); ConnectionChecks.Check();
             Autostart.Check(); GlobalHotkey.Check(); IdleMemory.Check();

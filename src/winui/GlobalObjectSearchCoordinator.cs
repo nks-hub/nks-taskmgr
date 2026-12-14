@@ -8,7 +8,7 @@ internal sealed class GlobalObjectSearchCoordinator(ProcessDetailsClient client)
     internal const int MaximumResults = 5000, MaximumQueries = 25000, MaximumPerOwner = 4096;
     private const int BatchSize = 40;
     private const int MaximumResultCharacters = 4 * 1024 * 1024;
-    private static readonly TimeSpan MaximumDuration = TimeSpan.FromMinutes(2);
+    internal static readonly TimeSpan MaximumDuration = TimeSpan.FromMinutes(2);
 
     internal Task SearchAsync(BootIdentifier boot, GlobalObjectSearchQuery query,
         Func<GlobalObjectSearchBatch, CancellationToken, Task> publish, CancellationToken cancellation)

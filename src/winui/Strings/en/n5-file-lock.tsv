@@ -1,0 +1,60 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Hledání podle handlů selhalo: {0}	The handle search failed: {0}
+Hledá se jen prvních {0} položek z {1}.	Only the first {0} of {1} items are searched.
+Chráněné procesy systému nešly přečíst ({0}).	Protected system processes could not be read ({0}).
+Bez práv správce nešly přečíst procesy jiných uživatelů a systému ({0}).	Without administrator rights, processes of other users and of the system could not be read ({0}).
+Přeskočené zaseknuté handly: {0}.	Blocked handles that were skipped: {0}.
+Handly bez čitelného názvu: {0}.	Handles whose name could not be read: {0}.
+Cíl nešel otevřít, porovnává se jen jeho cesta.	The target could not be opened, so only its path is compared.
+Restart Manager dostal jen prvních {0} souborů; ve složce jich je víc.	The Restart Manager was given only the first {0} files; the folder holds more.
+Restart Manager neodpověděl pro {0} souborů.	The Restart Manager gave no answer for {0} files.
+Podsložky, které nešly projít: {0}.	Subfolders that could not be read: {0}.
+Restart Manager	Restart Manager
+handle	handle
+Restart Manager i handle	Restart Manager and handle
+handly: {0}	handles: {0}
+stejný soubor pod jiným názvem	the same file under another name
+položka ve složce	item in the folder
+otevřený cíl	open target
+pracovní složka	working directory
+aplikace s oknem	application with a window
+Průzkumník Windows	Windows Explorer
+konzolová aplikace	console application
+kritický proces systému	critical system process
+aplikace bez okna	application without a window
+služba {0}	service {0}
+Restart Manager: {0} · {1}	Restart Manager: {0} · {1}
+bez názvu	no name
+Handle 0x{0} · přístup 0x{1} · {2}	Handle 0x{0} · access 0x{1} · {2}
+Handle není známý: proces nešel přečíst nebo soubor drží jako načtený modul.	The handle is not known: the process could not be read, or it holds the file as a loaded module.
+{0} a další ({1})	{0} and others ({1})
+Hledám, co používá {0}…	Looking for what uses {0}…
+Procházím handly procesů: {0}/{1}	Going through the handles of processes: {0}/{1}
+Cesta neexistuje: {0}	The path does not exist: {0}
+Nic to nepoužívá.	Nothing uses it.
+Hotovo · procesy: {0}	Done · processes: {0}
+Nic se nenašlo, ale hledání nebylo úplné.	Nothing was found, but the search was not complete.
+Hledání nebylo úplné · procesy: {0}	The search was not complete · processes: {0}
+Restart Manager: soubory {0}, procesy {1}	Restart Manager: files {0}, processes {1}
+handly: procesy {0}/{1}, prověřeno {2}, přeskočeno {3}	handles: processes {0}/{1}, examined {2}, skipped {3}
+Seznam cest je prázdný nebo příliš dlouhý.	The list of paths is empty or too long.
+pracovník ohlásil stav {0} (Windows {1})	the worker reported the state {0} (Windows {1})
+pracovník neodpovídá	the worker does not respond
+Neplatný záznam Restart Manageru.	Invalid Restart Manager record.
+Neplatný průběh hledání.	Invalid search progress.
+Neplatný nález hledání.	Invalid search finding.
+Najít, co používá soubor	Find what uses the file
+Proces už neběží.	The process is no longer running.
+Tento proces odsud ukončit nejde.	This process cannot be ended from here.
+Najít, co používá soubor…	Find what uses a file…
+Zopakovat poslední hledání	Repeat the last search
+Soubor…	File…
+Složka…	Folder…
+Najít procesy, které používají soubor nebo složku	Find the processes that use a file or a folder
+Vyberte soubor nebo složku. Přetažení z Průzkumníka do okna se správcovskými právy Windows nepovolí.	Choose a file or a folder. Windows does not allow dragging from Explorer into a window that runs as administrator.
+Vyberte soubor nebo složku, nebo je přetáhněte z Průzkumníka do hlavního okna.	Choose a file or a folder, or drag them from Explorer onto the main window.
+Aplikace běží jako správce, proto sem nejde přetáhnout soubor z Průzkumníka; použijte tlačítko.	The application runs as administrator, so a file cannot be dragged here from Explorer; use the button.
+Co hledání nemohlo přečíst	What the search could not read
+Ukončit vybraný proces po potvrzení v hlavním okně	End the selected process after confirmation in the main window
+Zavřít handle vybraného procesu po potvrzení v jeho podrobnostech	Close a handle of the selected process after confirmation in its details
+Akci se nepodařilo provést: {0}	The action could not be performed: {0}

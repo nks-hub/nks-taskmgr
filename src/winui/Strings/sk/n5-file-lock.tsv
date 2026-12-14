@@ -1,0 +1,60 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Hledání podle handlů selhalo: {0}	Hľadanie podľa popisovačov zlyhalo: {0}
+Hledá se jen prvních {0} položek z {1}.	Hľadá sa len prvých {0} položiek z {1}.
+Chráněné procesy systému nešly přečíst ({0}).	Chránené procesy systému sa nepodarilo prečítať ({0}).
+Bez práv správce nešly přečíst procesy jiných uživatelů a systému ({0}).	Bez práv správcu sa nepodarilo prečítať procesy iných používateľov a systému ({0}).
+Přeskočené zaseknuté handly: {0}.	Preskočené zaseknuté popisovače: {0}.
+Handly bez čitelného názvu: {0}.	Popisovače bez čitateľného názvu: {0}.
+Cíl nešel otevřít, porovnává se jen jeho cesta.	Cieľ sa nepodarilo otvoriť, porovnáva sa len jeho cesta.
+Restart Manager dostal jen prvních {0} souborů; ve složce jich je víc.	Restart Manager dostal len prvých {0} súborov; v priečinku ich je viac.
+Restart Manager neodpověděl pro {0} souborů.	Restart Manager neodpovedal pre {0} súborov.
+Podsložky, které nešly projít: {0}.	Podpriečinky, ktoré sa nepodarilo prejsť: {0}.
+Restart Manager	Restart Manager
+handle	popisovač
+Restart Manager i handle	Restart Manager aj popisovač
+handly: {0}	popisovače: {0}
+stejný soubor pod jiným názvem	ten istý súbor pod iným názvom
+položka ve složce	položka v priečinku
+otevřený cíl	otvorený cieľ
+pracovní složka	pracovný priečinok
+aplikace s oknem	aplikácia s oknom
+Průzkumník Windows	Prieskumník Windows
+konzolová aplikace	konzolová aplikácia
+kritický proces systému	kritický proces systému
+aplikace bez okna	aplikácia bez okna
+služba {0}	služba {0}
+Restart Manager: {0} · {1}	Restart Manager: {0} · {1}
+bez názvu	bez názvu
+Handle 0x{0} · přístup 0x{1} · {2}	Popisovač 0x{0} · prístup 0x{1} · {2}
+Handle není známý: proces nešel přečíst nebo soubor drží jako načtený modul.	Popisovač nie je známy: proces sa nepodarilo prečítať alebo súbor drží ako načítaný modul.
+{0} a další ({1})	{0} a ďalšie ({1})
+Hledám, co používá {0}…	Hľadám, čo používa {0}…
+Procházím handly procesů: {0}/{1}	Prechádzam popisovače procesov: {0}/{1}
+Cesta neexistuje: {0}	Cesta neexistuje: {0}
+Nic to nepoužívá.	Nič to nepoužíva.
+Hotovo · procesy: {0}	Hotovo · procesy: {0}
+Nic se nenašlo, ale hledání nebylo úplné.	Nič sa nenašlo, ale hľadanie nebolo úplné.
+Hledání nebylo úplné · procesy: {0}	Hľadanie nebolo úplné · procesy: {0}
+Restart Manager: soubory {0}, procesy {1}	Restart Manager: súbory {0}, procesy {1}
+handly: procesy {0}/{1}, prověřeno {2}, přeskočeno {3}	popisovače: procesy {0}/{1}, preverené {2}, preskočené {3}
+Seznam cest je prázdný nebo příliš dlouhý.	Zoznam ciest je prázdny alebo príliš dlhý.
+pracovník ohlásil stav {0} (Windows {1})	pracovník ohlásil stav {0} (Windows {1})
+pracovník neodpovídá	pracovník neodpovedá
+Neplatný záznam Restart Manageru.	Neplatný záznam Restart Managera.
+Neplatný průběh hledání.	Neplatný priebeh hľadania.
+Neplatný nález hledání.	Neplatný nález hľadania.
+Najít, co používá soubor	Nájsť, čo používa súbor
+Proces už neběží.	Proces už nebeží.
+Tento proces odsud ukončit nejde.	Tento proces odtiaľto ukončiť nejde.
+Najít, co používá soubor…	Nájsť, čo používa súbor…
+Zopakovat poslední hledání	Zopakovať posledné hľadanie
+Soubor…	Súbor…
+Složka…	Priečinok…
+Najít procesy, které používají soubor nebo složku	Nájsť procesy, ktoré používajú súbor alebo priečinok
+Vyberte soubor nebo složku. Přetažení z Průzkumníka do okna se správcovskými právy Windows nepovolí.	Vyberte súbor alebo priečinok. Presunutie z Prieskumníka do okna so správcovskými právami Windows nepovolí.
+Vyberte soubor nebo složku, nebo je přetáhněte z Průzkumníka do hlavního okna.	Vyberte súbor alebo priečinok, alebo ich presuňte z Prieskumníka do hlavného okna.
+Aplikace běží jako správce, proto sem nejde přetáhnout soubor z Průzkumníka; použijte tlačítko.	Aplikácia beží ako správca, preto sem nejde presunúť súbor z Prieskumníka; použite tlačidlo.
+Co hledání nemohlo přečíst	Čo hľadanie nemohlo prečítať
+Ukončit vybraný proces po potvrzení v hlavním okně	Ukončiť vybraný proces po potvrdení v hlavnom okne
+Zavřít handle vybraného procesu po potvrzení v jeho podrobnostech	Zavrieť popisovač vybraného procesu po potvrdení v jeho podrobnostiach
+Akci se nepodařilo provést: {0}	Akciu sa nepodarilo vykonať: {0}

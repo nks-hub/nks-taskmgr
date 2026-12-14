@@ -21,16 +21,23 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(globalObjectSearchButton, Loc.T("Hledat otevřené objekty ve všech dostupných procesech"));
         AutomationProperties.SetAutomationId(globalObjectSearchButton, "global-object-search");
         ToolTipService.SetToolTip(globalObjectSearchButton, Loc.T("Hledat otevřené objekty podle názvu nebo typu"));
-        globalObjectSearchButton.Click += (_, _) => {
-            if (globalObjectSearch is null) {
-                globalObjectSearch = new GlobalObjectSearchView(processDetailsClient,
-                    () => model.BootIdentity is { State: SampleState.Valid } boot && !boot.Identifier.IsEmpty ? boot.Identifier : null,
-                    key => CurrentObjectOwner(key) is not null, OpenObjectOwner);
-                globalObjectSearch.Closed += (_, _) => globalObjectSearch = null;
-            }
-            globalObjectSearch.Activate();
-        };
+        globalObjectSearchButton.Click += (_, _) => OpenObjectSearch();
+        FileUsersDrop.Attach(root, paths => FindFileUsers(paths));
         Closed += (_, _) => globalObjectSearch?.Close();
+    }
+
+    private GlobalObjectSearchView OpenObjectSearch()
+    {
+        if (globalObjectSearch is null) {
+            globalObjectSearch = new GlobalObjectSearchView(processDetailsClient,
+                () => model.BootIdentity is { State: SampleState.Valid } boot && !boot.Identifier.IsEmpty ? boot.Identifier : null,
+                key => CurrentObjectOwner(key) is not null, OpenObjectOwner) {
+                EndProcess = key => EndFoundProcessAsync(key), CloseHandle = (key, handle) => CloseFoundHandleAsync(key, handle)
+            };
+            globalObjectSearch.Closed += (_, _) => globalObjectSearch = null;
+        }
+        globalObjectSearch.Activate();
+        return globalObjectSearch;
     }
 
     private ProcessRow? CurrentObjectOwner(ProcessKey key)
@@ -48,7 +55,7 @@ public sealed partial class MainWindow
     }
 }
 
-internal sealed class GlobalObjectSearchView : Window
+internal sealed partial class GlobalObjectSearchView : Window
 {
     private readonly Microsoft.UI.Dispatching.DispatcherQueue ui;
     private readonly GlobalObjectSearchCoordinator coordinator;
@@ -75,7 +82,7 @@ internal sealed class GlobalObjectSearchView : Window
     internal GlobalObjectSearchView(ProcessDetailsClient client, Func<BootIdentifier?> getBoot,
         Func<ProcessKey, bool> isCurrent, Func<ProcessKey, bool> openOwner)
     {
-        ui = DispatcherQueue; coordinator = new(client); this.getBoot = getBoot; this.isCurrent = isCurrent; this.openOwner = openOwner;
+        ui = DispatcherQueue; coordinator = new(client); fileUsers = new(client); this.getBoot = getBoot; this.isCurrent = isCurrent; this.openOwner = openOwner;
         Title = Loc.T("Hledat otevřené objekty") + " · NKS Task Manager";
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico")); AppWindow.ResizeDip(1100, 780);
         Appearance.Attach(this, layout);
@@ -104,6 +111,7 @@ internal sealed class GlobalObjectSearchView : Window
         body.Children.Add(detail); Grid.SetColumn(detail, 1); Grid.SetRow(body, 3); layout.Children.Add(body);
         var footer = new Grid { ColumnSpacing = 10 }; footer.ColumnDefinitions.Add(new ColumnDefinition()); footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         count.VerticalAlignment = VerticalAlignment.Center; count.TextWrapping = TextWrapping.Wrap; footer.Children.Add(count); footer.Children.Add(open); Grid.SetColumn(open, 1); Grid.SetRow(footer, 4); layout.Children.Add(footer);
+        ConfigureFileUsers(commands, summary, footer);
         Identify(name, "object-search-name", Loc.T("Část názvu objektu nebo cesty")); Identify(type, "object-search-type", Loc.T("Část typu objektu"));
         Identify(start, "object-search-start", Loc.T("Spustit nové hledání napříč dostupnými procesy")); Identify(cancel, "object-search-cancel", Loc.T("Zrušit hledání"));
         Identify(list, "object-search-results", Loc.T("Pozorované otevřené objekty a jejich vlastníci")); Identify(detail, "object-search-detail", Loc.T("Údaje vybraného objektu pouze pro čtení"));
@@ -135,6 +143,7 @@ internal sealed class GlobalObjectSearchView : Window
         if (operation is not null || !new GlobalObjectSearchQuery(name.Text, type.Text).IsValid) return;
         if (getBoot() is not { } boot) { status.Text = Loc.T("Identitu spuštění Windows zatím nelze ověřit. Počkejte na sběr dat a zkuste to znovu."); return; }
         using var current = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token); operation = current;
+        LeaveFileUsers();
         results.Clear(); lastProgress = null; dirty = false; liveLinks = true; detail.Text = Loc.T("Vyberte výsledek ze seznamu.");
         count.Text = Loc.F("{0} výsledků · pouze pro čtení", 0);
         status.Text = Loc.T("Načítám vlastníky otevřených objektů…"); progress.Text = Loc.T("Limity: 2 minuty, 25 000 dotazů, 4 096 objektů na vlastníka, 5 000 výsledků a 8 MiB textu. Nedostupné položky se přeskočí.");
@@ -195,11 +204,13 @@ internal sealed class GlobalObjectSearchView : Window
         name.IsEnabled = type.IsEnabled = !busy;
         open.IsEnabled = liveLinks && !dirty && list.SelectedItem is GlobalObjectSearchResult row && isCurrent(row.Owner);
         ToolTipService.SetToolTip(open, open.IsEnabled ? Loc.T("Vybrat shodný aktuální proces v hlavním okně.") : Loc.T("Historická nebo neověřitelná identita nemá živou akci."));
+        UpdateFileUsersAvailability();
     }
 
     private void UpdateDetail()
     {
         if (list.SelectedItem is not GlobalObjectSearchResult row) { detail.Text = Loc.T("Vyberte výsledek ze seznamu."); return; }
+        if (row.User is { } user) { detail.Text = FileUsersText.Detail(user, row.OwnerText); return; }
         var item = row.Observation;
         var text = new StringBuilder().AppendLine(row.OwnerText).AppendLine(Loc.F("Handle: {0}", row.HandleText))
             .AppendLine(Loc.F("Typ: {0} · {1} · NTSTATUS 0x{2}", item.Type, GlobalObjectSearchText.State(item.TypeState), item.TypeNtStatus.ToString("X8")))

@@ -85,7 +85,38 @@ internal sealed partial class ProcessDetailsView
         else menu.ShowAt(list.ContainerFromItem(list.SelectedItem) as FrameworkElement ?? list);
     };
 
+    private bool closingHandle;
+
+    /// <summary>
+    /// Closes a handle that another view found in this process: shows the handles, selects the one with this value and
+    /// continues with the list's own command, so the confirmation and the checks before closing are the same.
+    /// </summary>
+    internal async Task CloseHandleByValueAsync(ulong value)
+    {
+        // The first activation reads the threads; that read has to end before the handles can be shown.
+        for (int wait = 0; (!activated || operation is not null) && wait < 100 && !closed; ++wait) await Task.Delay(50);
+        if (closed || !activated || operation is not null || closingHandle) return;
+        ShowOverview(false);
+        // A filter left in the list could hide the handle, so the filters start again.
+        configuredMode = null;
+        await ReadAsync(ProcessDetailsCommand.Handles);
+        if (closed || mode != ProcessDetailsCommand.Handles || handlesSnapshot is null) return;
+        var item = (list.ItemsSource as ProcessDetailsRow[])?.FirstOrDefault(row => row.Source is ProcessHandleInfo found && found.Value == value);
+        if (item?.Source is not ProcessHandleInfo handle) { state.Text = Loc.T("Handle s touto hodnotou už v procesu není."); return; }
+        list.SelectedItem = item; list.ScrollIntoView(item);
+        await CloseHandleAsync(handle, false);
+    }
+
     private async Task CloseHandleAsync(ProcessHandleInfo handle, bool elevated)
+    {
+        // One confirmation at a time: a second dialog in this window cannot open.
+        if (closingHandle) return;
+        closingHandle = true;
+        try { await CloseSelectedHandleAsync(handle, elevated); }
+        finally { closingHandle = false; }
+    }
+
+    private async Task CloseSelectedHandleAsync(ProcessHandleInfo handle, bool elevated)
     {
         if (executeAction is null || closed || operation is not null) return;
         // The dialog names the object observed under this value right now; the worker rechecks it before closing.

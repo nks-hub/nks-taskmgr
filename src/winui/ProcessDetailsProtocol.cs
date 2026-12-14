@@ -4,7 +4,8 @@ using NksTaskMgr.Native;
 
 namespace NksTaskMgr.WinUI;
 
-internal enum ProcessDetailsCommand : ushort { Threads = 1, Modules = 2, Signature = 3, Memory = 4, Handles = 5, HandleInfo = 6, Owners = 7, Applications = 8, FileSignature = 9 }
+internal enum ProcessDetailsCommand : ushort { Threads = 1, Modules = 2, Signature = 3, Memory = 4, Handles = 5, HandleInfo = 6, Owners = 7, Applications = 8, FileSignature = 9,
+    RestartManager = 10, FileUsers = 11 }
 internal enum ProcessDetailsState : uint { Ok, AccessDenied, Unsupported, Unavailable, TargetChanged, InvalidRequest, LimitExceeded, Error }
 internal enum ProcessArchitecture : uint { Unknown, X86, X64, Arm64 }
 internal enum ModuleSignatureState : uint { Valid, Unsigned, Untrusted, Unavailable }
@@ -35,6 +36,7 @@ internal sealed record ProcessDetailsSnapshot(ProcessDetailsCommand Command, Pro
     internal ProcessHandleObservation? HandleInfo { get; init; }
     internal ProcessOwnerInfo[] Owners { get; init; } = [];
     internal ProcessApplicationInfo[] Applications { get; init; } = [];
+    internal RestartManagerProcess[] RestartManager { get; init; } = [];
 }
 
 internal static partial class ProcessDetailsProtocol
@@ -94,7 +96,8 @@ internal static partial class ProcessDetailsProtocol
             throw Invalid(Loc.T("Pracovník překročil protokol nebo datový limit."));
         bool signature = command is ProcessDetailsCommand.Signature or ProcessDetailsCommand.FileSignature;
         uint expectedFlags = signature ? 2u : 0u;
-        uint allowedFlags = command is ProcessDetailsCommand.Threads or ProcessDetailsCommand.HandleInfo or ProcessDetailsCommand.Owners or ProcessDetailsCommand.Applications ? 1u : expectedFlags;
+        uint allowedFlags = command is ProcessDetailsCommand.Threads or ProcessDetailsCommand.HandleInfo or ProcessDetailsCommand.Owners or ProcessDetailsCommand.Applications
+            or ProcessDetailsCommand.RestartManager ? 1u : command == ProcessDetailsCommand.FileUsers && state == 0 ? MoreFrames : expectedFlags;
         if ((flags & ~allowedFlags) != 0 || (signature && flags != expectedFlags))
             throw Invalid(Loc.T("Pracovník vrátil neplatné příznaky."));
         if (state != 0 && (length != 0 || rows != 0)) throw Invalid(Loc.T("Chybový výsledek obsahuje neověřená data."));
@@ -104,7 +107,9 @@ internal static partial class ProcessDetailsProtocol
             || command == ProcessDetailsCommand.Memory && (rows > 65536 || state == 0 && length != rows * 40)
             || command == ProcessDetailsCommand.Handles && (rows > 65536 || state == 0 && length != rows * 24)
             || command == ProcessDetailsCommand.Owners && rows > 32768
-            || command == ProcessDetailsCommand.Applications && rows > 1024)
+            || command == ProcessDetailsCommand.Applications && rows > 1024
+            || command == ProcessDetailsCommand.RestartManager && rows > 4096
+            || command == ProcessDetailsCommand.FileUsers && (rows > 5000 || state == 0 && length < FileUsersProgressBytes))
             throw Invalid(Loc.T("Pracovník vrátil neplatný počet záznamů."));
         return (int)length;
     }
@@ -114,6 +119,8 @@ internal static partial class ProcessDetailsProtocol
         if (PayloadLength(header, request) != payload.Length) throw Invalid(Loc.T("Neúplný výsledek pracovníka."));
         var command = (ProcessDetailsCommand)BinaryPrimitives.ReadUInt16LittleEndian(header[6..]);
         if (command == ProcessDetailsCommand.Applications) return ReadApplications(header, payload, request);
+        if (command == ProcessDetailsCommand.RestartManager) return ReadRestartManager(header, payload);
+        if (command == ProcessDetailsCommand.FileUsers) throw Invalid(Loc.T("Pracovník vrátil neplatnou hlavičku nebo jiný proces."));
         if (command is >= ProcessDetailsCommand.Memory and <= ProcessDetailsCommand.Owners) return ReadObjects(header, payload, request);
         var state = (ProcessDetailsState)UInt(header, 12);
         var architecture = (ProcessArchitecture)UInt(header, 64);

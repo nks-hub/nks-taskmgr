@@ -38,8 +38,11 @@ internal sealed class ProcessDetailsClient : IDisposable
     internal Task<ProcessDetailsSnapshot> ReadFileSignatureAsync(BootIdentifier boot, string path, CancellationToken cancellation)
         => ReadCoreAsync(ProcessDetailsCommand.FileSignature, new(boot, 0, GenerationKind.SequenceNumber, 0), new(0, 0, "", path), null, true, cancellation);
 
+    internal Task<ProcessDetailsSnapshot> ReadRestartManagerAsync(BootIdentifier boot, IReadOnlyList<string> files, CancellationToken cancellation)
+        => ReadCoreAsync(ProcessDetailsCommand.RestartManager, new(boot, 0, GenerationKind.SequenceNumber, 0), null, null, true, cancellation, files);
+
     private async Task<ProcessDetailsSnapshot> ReadCoreAsync(ProcessDetailsCommand command, ProcessKey key,
-        ProcessModuleInfo? module, ulong? handle, bool persistent, CancellationToken cancellation)
+        ProcessModuleInfo? module, ulong? handle, bool persistent, CancellationToken cancellation, IReadOnlyList<string>? files = null)
     {
         lock (sync) ObjectDisposedException.ThrowIf(disposed, this);
         if (Interlocked.Increment(ref pending) > 4) {
@@ -52,7 +55,8 @@ internal sealed class ProcessDetailsClient : IDisposable
         DetailsSession? session = null;
         ulong requestId = unchecked((ulong)Interlocked.Increment(ref nextRequest));
         try {
-            var request = ProcessDetailsProtocol.Request(command, key, requestId, module, handle);
+            var request = files is null ? ProcessDetailsProtocol.Request(command, key, requestId, module, handle)
+                : ProcessDetailsProtocol.RestartManagerRequest(key, requestId, files);
             await available.WaitAsync(linked.Token).ConfigureAwait(false); leased = true;
             if (!idle.TryDequeue(out session)) throw new InvalidOperationException("A details worker lease was lost.");
             lock (sync) ObjectDisposedException.ThrowIf(disposed, this);
