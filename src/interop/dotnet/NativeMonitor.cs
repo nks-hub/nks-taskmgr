@@ -346,6 +346,12 @@ public sealed class NativeMonitor : SafeHandleZeroOrMinusOneIsInvalid
     public void SetDiskHealth(bool read, bool unverifiedControllers)
         => Check(NativeMethods.SetDiskHealth(this, (read ? 1u : 0u) | (unverifiedControllers ? 2u : 0u)));
     public void SetBackground(bool value) => Check(NativeMethods.SetBackground(this, value ? 1u : 0u));
+    /// <summary>
+    /// Makes the monitor set <paramref name="waitHandle"/> after every published process or resource sample; null detaches it.
+    /// The caller keeps the handle alive until it has detached it or disposed the monitor.
+    /// </summary>
+    public void SetWakeEvent(System.Threading.WaitHandle? waitHandle)
+        => Check(NativeMethods.SetWakeEvent(this, waitHandle is null ? 0 : waitHandle.SafeWaitHandle.DangerousGetHandle()));
     public static long MonotonicNowNs => NativeMethods.MonotonicNowNs();
 
     public static unsafe ProcessIdentityInfo QueryProcessIdentity(SafeProcessHandle process, GenerationKind kind)
@@ -511,6 +517,8 @@ internal static partial class NativeMethods
     internal static partial NativeResult SetDiskHealth(NativeMonitor monitor, uint flags);
     [LibraryImport(Library, EntryPoint = "nks_monitor_set_background")]
     internal static partial NativeResult SetBackground(NativeMonitor monitor, uint background);
+    [LibraryImport(Library, EntryPoint = "nks_monitor_set_wake_event")]
+    internal static partial NativeResult SetWakeEvent(NativeMonitor monitor, nint waitHandle);
     [LibraryImport(Library, EntryPoint = "nks_monitor_read")]
     internal static partial NativeResult Read(NativeMonitor monitor, out NativeFrame frame);
     [LibraryImport(Library, EntryPoint = "nks_frame_get_view")]

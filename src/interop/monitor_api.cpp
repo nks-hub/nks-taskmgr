@@ -272,6 +272,13 @@ NksResult __cdecl nks_monitor_set_background(NksMonitor* monitor, uint32_t backg
     return NKS_OK;
 }
 
+NksResult __cdecl nks_monitor_set_wake_event(NksMonitor* monitor, void* event) noexcept
+{
+    if (!monitor) return NKS_INVALID_ARGUMENT;
+    monitor->monitor.setWakeEvent(event);
+    return NKS_OK;
+}
+
 NksResult __cdecl nks_monitor_read(NksMonitor* monitor, NksFrame** result) noexcept
 {
     if (!result) return NKS_INVALID_ARGUMENT;

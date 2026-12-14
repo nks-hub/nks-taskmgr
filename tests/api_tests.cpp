@@ -50,7 +50,17 @@ void verify()
     NksFrame* pending{};
     require(nks_monitor_read(raw, &pending) == NKS_NO_DATA && !pending, "Paused ABI monitor produced a frame");
     require(nks_monitor_read(nullptr, &pending) == NKS_INVALID_ARGUMENT && !pending, "Null read was accepted");
+    // The wake event stays quiet while paused and is set by the first published sample after the resume.
+    HANDLE wake = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    require(wake != nullptr && nks_monitor_set_wake_event(nullptr, wake) == NKS_INVALID_ARGUMENT && nks_monitor_set_wake_event(raw, wake) == NKS_OK, "The wake event was not accepted");
+    require(WaitForSingleObject(wake, 0) == WAIT_TIMEOUT, "A paused monitor set the wake event");
     require(nks_monitor_set_paused(raw, 0) == NKS_OK, "ABI monitor did not resume");
+    require(WaitForSingleObject(wake, 8000) == WAIT_OBJECT_0, "The wake event was not set by a published sample");
+    require(nks_monitor_set_wake_event(raw, nullptr) == NKS_OK, "The wake event was not detached");
+    ResetEvent(wake);
+    std::this_thread::sleep_for(1500ms);
+    require(WaitForSingleObject(wake, 0) == WAIT_TIMEOUT, "A detached wake event was set");
+    CloseHandle(wake);
     Frame processFrame(nullptr, nks_frame_release), resourceFrame(nullptr, nks_frame_release);
     NksFrameView processes{}, resources{};
     const auto deadline = std::chrono::steady_clock::now() + 8s;

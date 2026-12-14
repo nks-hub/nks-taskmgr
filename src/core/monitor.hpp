@@ -74,12 +74,16 @@ public:
     static constexpr std::chrono::milliseconds backgroundProcessInterval{5000};
     std::shared_ptr<const ProcessSnapshot> takeProcesses(std::wstring& error, std::uint64_t* dropped = nullptr) { return processSlot.take(error, dropped); }
     std::shared_ptr<const ResourceSnapshot> takeResources(std::wstring& error) { return resourceSlot.take(error); }
+    /// The Win32 event is set after every published process or resource sample, so a reader need not poll to learn that
+    /// data is waiting. The caller owns the event; passing null detaches it, and once this returns no thread touches the old handle.
+    void setWakeEvent(void* event) noexcept;
     std::unique_ptr<HistoryBatch> takeHistory() { return history.take(); }
     void historyDeliveryFailed() noexcept { history.failed(); }
     /// Every sample that reaches the in-memory history is also given to this store; null detaches it.
     void setHistoryStore(std::shared_ptr<history::HistoryStore> store) noexcept { persistentHistory.store(std::move(store)); }
 
 private:
+    void signalWake() noexcept;
     void wait(std::stop_token stop, std::uint64_t resumeSeen);
     std::uint64_t resumes();
     SnapshotSlot<ProcessSnapshot> processSlot;
@@ -94,6 +98,8 @@ private:
     std::atomic<unsigned> intervalMilliseconds{1000};
     bool started{};
     std::mutex waitMutex;
+    std::mutex wakeEventMutex;
+    void* wakeEvent{};
     std::condition_variable_any wake;
     std::jthread processThread, resourceThread;
 };

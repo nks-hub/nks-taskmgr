@@ -242,7 +242,8 @@ public sealed partial class MainWindow : Window
         root.SizeChanged += (_, _) => Resize();
         timer = DispatcherQueue.CreateTimer(); timer.Interval = TimeSpan.FromMilliseconds(VisibleTickMs);
         timer.Tick += (_, _) => Tick(); timer.Start();
-        Closed += (_, _) => { SaveSession(); timer.Stop(); IconWorkers.Stop(); servicesModel?.Dispose(); model.Dispose(); };
+        StartDataWake();
+        Closed += (_, _) => { SaveSession(); timer.Stop(); StopDataWake(); IconWorkers.Stop(); servicesModel?.Dispose(); model.Dispose(); };
         AppWindow.Changed += (_, _) => { TrackSessionBounds(); Resize(); PaceTimer(); HideWhenMinimized(); };
         smokePath = App.SmokePath;
         ConfigureGapDiagnostics();

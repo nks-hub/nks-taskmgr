@@ -317,6 +317,10 @@ NKS_MONITOR_API NksResult __cdecl nks_monitor_set_cpu_sensors(NksMonitor* monito
 #define NKS_DISK_HEALTH_UNVERIFIED_CONTROLLERS 2u
 NKS_MONITOR_API NksResult __cdecl nks_monitor_set_disk_health(NksMonitor* monitor, uint32_t flags) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_monitor_set_background(NksMonitor* monitor, uint32_t background) NKS_NOEXCEPT;
+// event is a Win32 event handle that the caller owns. The monitor sets it after every published process or resource sample,
+// so a reader can wait for data instead of polling nks_monitor_read. NULL detaches the event; once the call returns, no
+// thread of the monitor uses the old handle, so the caller may close it. The monitor never resets the event.
+NKS_MONITOR_API NksResult __cdecl nks_monitor_set_wake_event(NksMonitor* monitor, void* event) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_monitor_read(NksMonitor* monitor, NksFrame** result) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_frame_get_view(const NksFrame* frame, uint32_t view_size, NksFrameView* result) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_frame_get_gpu_data(const NksFrame* frame, uint32_t data_size, NksGpuData* result) NKS_NOEXCEPT;

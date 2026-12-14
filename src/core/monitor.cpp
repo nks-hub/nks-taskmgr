@@ -9,6 +9,18 @@ namespace nks {
 
 Monitor::~Monitor() { stop(); }
 
+void Monitor::setWakeEvent(void* event) noexcept
+{
+    std::lock_guard lock(wakeEventMutex);
+    wakeEvent = event;
+}
+
+void Monitor::signalWake() noexcept
+{
+    std::lock_guard lock(wakeEventMutex);
+    if (wakeEvent) SetEvent(static_cast<HANDLE>(wakeEvent));
+}
+
 void Monitor::start()
 {
     if (started) throw std::logic_error("Monitor has already been started");
@@ -46,6 +58,7 @@ void Monitor::start()
                             sample.measurements.systemCpu = system.measurements.systemCpu; sample.measurements.logicalCpu = system.measurements.logicalCpu;
                             lastFull = sample.measuredAt;
                             processSlot.publish(std::move(sample));
+                            signalWake();
                         } catch (const std::exception& error) {
                             try { history.appendGap(true, std::chrono::steady_clock::now()); } catch (const std::exception&) { history.failed(); }
                             processSlot.fail(error.what());
@@ -79,6 +92,7 @@ void Monitor::start()
                             try { history.append(sample); } catch (const std::exception&) { history.failed(); }
                             if (const auto store = persistentHistory.load()) store->append(sample);
                             resourceSlot.publish(std::move(sample));
+                            signalWake();
                         } catch (const std::exception& error) {
                             if (options.resetDiskHealth) diskHealthReset.store(true);
                             try { history.appendGap(false, std::chrono::steady_clock::now()); } catch (const std::exception&) { history.failed(); }

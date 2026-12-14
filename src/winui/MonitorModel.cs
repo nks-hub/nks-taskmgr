@@ -125,6 +125,12 @@ public sealed partial class MonitorModel : IDisposable
         StaleAfterNs = Math.Max(3_000_000_000L, 3L * value * 1_000_000); GapAfterNs = Math.Max(2_500_000_000L, 5L * value * 500_000);
     }
     public bool Background { get; private set; }
+    /// <summary>Has the collector set <paramref name="handle"/> after every published sample; false when the library does not offer it.</summary>
+    internal bool SetWakeEvent(WaitHandle? handle)
+    {
+        try { monitor.SetWakeEvent(handle); return true; }
+        catch (EntryPointNotFoundException) { return false; }
+    }
     public void SetBackground(bool value) { if (Background == value) return; monitor.SetBackground(value); Background = value; }
     public void SetQuery(string value) { held = false; query = value; Rebuild(true); }
     public void SetMode(ProcessMode value) { held = false; Mode = value; Rebuild(true); }
