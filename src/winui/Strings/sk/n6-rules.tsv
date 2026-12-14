@@ -1,0 +1,55 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Pravidlo jmenuje procesor, který tento proces použít nemůže.	Pravidlo uvádza procesor, ktorý tento proces použiť nemôže.
+vydavatel {0}	vydavateľ {0}
+Režim efektivity: zapnout	Režim efektivity: zapnúť
+Režim efektivity: vypnout	Režim efektivity: vypnúť
+Priorita: {0}	Priorita: {0}
+Spřažení: CPU {0}	Afinita: CPU {0}
+CPU sets: {0}	CPU sets: {0}
+Použito {0} · odmítnuto {1} · selhalo {2}	Použité {0} · odmietnuté {1} · zlyhalo {2}
+Příliš mnoho procesů najednou; na tento se pravidlo nepoužilo.	Príliš veľa procesov naraz; na tento sa pravidlo nepoužilo.
+Windows nedovolil přečíst cestu k souboru procesu.	Windows nedovolil prečítať cestu k súboru procesu.
+Proces má vyšší práva než běžné programy, pravidlo na něj použije jen tlačítko Použít teď.	Proces má vyššie práva než bežné programy, pravidlo naň použije len tlačidlo Použiť teraz.
+Podpis souboru se nepodařilo ověřit.	Podpis súboru sa nepodarilo overiť.
+Pravidla	Pravidlá
+Pravidla se nepodařilo uložit.	Pravidlá sa nepodarilo uložiť.
+Pravidla pro procesy	Pravidlá pre procesy
+Pravidla platí, jen když aplikace běží, proto zapněte i „{0}“.	Pravidlá platia, len keď aplikácia beží, preto zapnite aj „{0}“.
+Pravidla platí, jen když aplikace běží.	Pravidlá platia, len keď aplikácia beží.
+Přidat pravidlo…	Pridať pravidlo…
+Pravidlo se použije jednou na každý proces programu spuštěný po vytvoření nebo zapnutí pravidla. Na procesy, které běžely už předtím, ho použije tlačítko Použít teď.	Pravidlo sa použije raz na každý proces programu spustený po vytvorení alebo zapnutí pravidla. Na procesy, ktoré bežali už predtým, ho použije tlačidlo Použiť teraz.
+Soubor pravidel nejde přečíst, proto se pravidla nenačetla a nová se neuloží.	Súbor pravidiel sa nedá prečítať, preto sa pravidlá nenačítali a nové sa neuložia.
+Poškozené řádky souboru pravidel, které se nenačetly: {0}	Poškodené riadky súboru pravidiel, ktoré sa nenačítali: {0}
+Zatím žádné pravidlo.	Zatiaľ žiadne pravidlo.
+Počty od spuštění aplikace.	Počty od spustenia aplikácie.
+Použít teď	Použiť teraz
+Použít teď: {0}	Použiť teraz: {0}
+Použije pravidlo na procesy programu, které už běží.	Použije pravidlo na procesy programu, ktoré už bežia.
+Pravidlo zapnuto: {0}	Pravidlo zapnuté: {0}
+Odebrat pravidlo: {0}	Odstrániť pravidlo: {0}
+Odebrat pravidlo	Odstrániť pravidlo
+Program z pravidla teď neběží.	Program z pravidla teraz nebeží.
+Pravidlo se používá na běžící procesy: {0}	Pravidlo sa používa na bežiace procesy: {0}
+Zadejte název souboru programu, například program.exe.	Zadajte názov súboru programu, napríklad program.exe.
+Cesta musí být celá cesta k souboru, který se jmenuje jako program.	Cesta musí byť celá cesta k súboru, ktorý sa volá ako program.
+Vydavatel je příliš dlouhý nebo obsahuje nepovolené znaky.	Vydavateľ je príliš dlhý alebo obsahuje nepovolené znaky.
+Tuto prioritu pravidlo nastavit nemůže.	Túto prioritu pravidlo nastaviť nemôže.
+Procesory zapište čísly 0 až 63, například 0-3,6.	Procesory zapíšte číslami 0 až 63, napríklad 0-3,6.
+Vyberte, co má pravidlo nastavit.	Vyberte, čo má pravidlo nastaviť.
+Pravidlo nejde vytvořit pro NKS Task Manager ani jeho pomocné procesy.	Pravidlo sa nedá vytvoriť pre NKS Task Manager ani jeho pomocné procesy.
+Pravidlo se stejnou podmínkou už existuje.	Pravidlo s rovnakou podmienkou už existuje.
+Pravidel může být nejvýše {0}.	Pravidiel môže byť najviac {0}.
+Program	Program
+například program.exe	napríklad program.exe
+Celá cesta k souboru (nepovinné)	Celá cesta k súboru (nepovinné)
+Vydavatel podpisu (nepovinné)	Vydavateľ podpisu (nepovinné)
+Neměnit	Nemeniť
+Režim efektivity nastaví i nízkou prioritu; priorita zvolená v pravidle se nastaví po něm.	Režim efektivity nastaví aj nízku prioritu; priorita zvolená v pravidle sa nastaví po ňom.
+Spřažení: procesory (nepovinné)	Afinita: procesory (nepovinné)
+například 0-3,6	napríklad 0-3,6
+CPU sets: procesory (nepovinné)	CPU sets: procesory (nepovinné)
+například 0-3 nebo 1:0-7 pro skupinu 1	napríklad 0-3 alebo 1:0-7 pre skupinu 1
+Pravidlo pro program	Pravidlo pre program
+Pravidlo je uložené. Na procesy, které už běží, ho použije Použít teď v Nastavení.	Pravidlo je uložené. Na procesy, ktoré už bežia, ho použije Použiť teraz v Nastaveniach.
+Pravidlo teď nelze vytvořit.	Pravidlo teraz nemožno vytvoriť.
+Vytvořit pravidlo pro tento program…	Vytvoriť pravidlo pre tento program…

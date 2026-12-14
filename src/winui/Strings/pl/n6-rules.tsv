@@ -1,0 +1,55 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Pravidlo jmenuje procesor, který tento proces použít nemůže.	Reguła wskazuje procesor, którego ten proces nie może użyć.
+vydavatel {0}	wydawca {0}
+Režim efektivity: zapnout	Tryb wydajności: włącz
+Režim efektivity: vypnout	Tryb wydajności: wyłącz
+Priorita: {0}	Priorytet: {0}
+Spřažení: CPU {0}	Koligacja: CPU {0}
+CPU sets: {0}	Zestawy CPU: {0}
+Použito {0} · odmítnuto {1} · selhalo {2}	Zastosowano {0} · odmówiono {1} · niepowodzenie {2}
+Příliš mnoho procesů najednou; na tento se pravidlo nepoužilo.	Zbyt wiele procesów naraz; do tego reguła nie została zastosowana.
+Windows nedovolil přečíst cestu k souboru procesu.	System Windows nie pozwolił odczytać ścieżki pliku procesu.
+Proces má vyšší práva než běžné programy, pravidlo na něj použije jen tlačítko Použít teď.	Proces ma wyższe uprawnienia niż zwykłe programy; regułę zastosuje do niego tylko przycisk Zastosuj teraz.
+Podpis souboru se nepodařilo ověřit.	Nie udało się zweryfikować podpisu pliku.
+Pravidla	Reguły
+Pravidla se nepodařilo uložit.	Nie udało się zapisać reguł.
+Pravidla pro procesy	Reguły dla procesów
+Pravidla platí, jen když aplikace běží, proto zapněte i „{0}“.	Reguły działają tylko wtedy, gdy aplikacja jest uruchomiona, dlatego włącz też „{0}”.
+Pravidla platí, jen když aplikace běží.	Reguły działają tylko wtedy, gdy aplikacja jest uruchomiona.
+Přidat pravidlo…	Dodaj regułę…
+Pravidlo se použije jednou na každý proces programu spuštěný po vytvoření nebo zapnutí pravidla. Na procesy, které běžely už předtím, ho použije tlačítko Použít teď.	Reguła jest stosowana raz do każdego procesu programu uruchomionego po utworzeniu lub włączeniu reguły. Do procesów, które działały już wcześniej, zastosuje ją przycisk Zastosuj teraz.
+Soubor pravidel nejde přečíst, proto se pravidla nenačetla a nová se neuloží.	Nie można odczytać pliku reguł, dlatego reguły nie zostały wczytane, a nowe nie zostaną zapisane.
+Poškozené řádky souboru pravidel, které se nenačetly: {0}	Uszkodzone wiersze pliku reguł, które nie zostały wczytane: {0}
+Zatím žádné pravidlo.	Nie ma jeszcze żadnej reguły.
+Počty od spuštění aplikace.	Liczniki od uruchomienia aplikacji.
+Použít teď	Zastosuj teraz
+Použít teď: {0}	Zastosuj teraz: {0}
+Použije pravidlo na procesy programu, které už běží.	Stosuje regułę do procesów programu, które już działają.
+Pravidlo zapnuto: {0}	Reguła włączona: {0}
+Odebrat pravidlo: {0}	Usuń regułę: {0}
+Odebrat pravidlo	Usuń regułę
+Program z pravidla teď neběží.	Program z reguły teraz nie działa.
+Pravidlo se používá na běžící procesy: {0}	Reguła jest stosowana do działających procesów: {0}
+Zadejte název souboru programu, například program.exe.	Podaj nazwę pliku programu, na przykład program.exe.
+Cesta musí být celá cesta k souboru, který se jmenuje jako program.	Ścieżka musi być pełną ścieżką do pliku o tej samej nazwie co program.
+Vydavatel je příliš dlouhý nebo obsahuje nepovolené znaky.	Wydawca jest zbyt długi lub zawiera niedozwolone znaki.
+Tuto prioritu pravidlo nastavit nemůže.	Reguła nie może ustawić tego priorytetu.
+Procesory zapište čísly 0 až 63, například 0-3,6.	Zapisz procesory liczbami od 0 do 63, na przykład 0-3,6.
+Vyberte, co má pravidlo nastavit.	Wybierz, co reguła ma ustawić.
+Pravidlo nejde vytvořit pro NKS Task Manager ani jeho pomocné procesy.	Nie można utworzyć reguły dla programu NKS Task Manager ani jego procesów pomocniczych.
+Pravidlo se stejnou podmínkou už existuje.	Reguła z tym samym warunkiem już istnieje.
+Pravidel může být nejvýše {0}.	Reguł może być najwyżej {0}.
+Program	Program
+například program.exe	na przykład program.exe
+Celá cesta k souboru (nepovinné)	Pełna ścieżka pliku (opcjonalnie)
+Vydavatel podpisu (nepovinné)	Wydawca podpisu (opcjonalnie)
+Neměnit	Nie zmieniaj
+Režim efektivity nastaví i nízkou prioritu; priorita zvolená v pravidle se nastaví po něm.	Tryb wydajności ustawia też niski priorytet; priorytet wybrany w regule jest ustawiany po nim.
+Spřažení: procesory (nepovinné)	Koligacja: procesory (opcjonalnie)
+například 0-3,6	na przykład 0-3,6
+CPU sets: procesory (nepovinné)	Zestawy CPU: procesory (opcjonalnie)
+například 0-3 nebo 1:0-7 pro skupinu 1	na przykład 0-3 lub 1:0-7 dla grupy 1
+Pravidlo pro program	Reguła dla programu
+Pravidlo je uložené. Na procesy, které už běží, ho použije Použít teď v Nastavení.	Reguła jest zapisana. Do procesów, które już działają, zastosuje ją Zastosuj teraz w Ustawieniach.
+Pravidlo teď nelze vytvořit.	Nie można teraz utworzyć reguły.
+Vytvořit pravidlo pro tento program…	Utwórz regułę dla tego programu…

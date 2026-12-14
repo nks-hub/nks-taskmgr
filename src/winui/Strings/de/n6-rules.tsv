@@ -1,0 +1,55 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Pravidlo jmenuje procesor, který tento proces použít nemůže.	Die Regel nennt einen Prozessor, den dieser Prozess nicht verwenden kann.
+vydavatel {0}	Herausgeber {0}
+Režim efektivity: zapnout	Effizienzmodus: aktivieren
+Režim efektivity: vypnout	Effizienzmodus: deaktivieren
+Priorita: {0}	Priorität: {0}
+Spřažení: CPU {0}	Affinität: CPU {0}
+CPU sets: {0}	CPU-Sets: {0}
+Použito {0} · odmítnuto {1} · selhalo {2}	Angewendet {0} · abgelehnt {1} · fehlgeschlagen {2}
+Příliš mnoho procesů najednou; na tento se pravidlo nepoužilo.	Zu viele Prozesse auf einmal; auf diesen wurde die Regel nicht angewendet.
+Windows nedovolil přečíst cestu k souboru procesu.	Windows hat das Lesen des Dateipfads des Prozesses nicht erlaubt.
+Proces má vyšší práva než běžné programy, pravidlo na něj použije jen tlačítko Použít teď.	Der Prozess hat höhere Rechte als gewöhnliche Programme; nur die Schaltfläche „Jetzt anwenden“ wendet die Regel auf ihn an.
+Podpis souboru se nepodařilo ověřit.	Die Signatur der Datei konnte nicht überprüft werden.
+Pravidla	Regeln
+Pravidla se nepodařilo uložit.	Die Regeln konnten nicht gespeichert werden.
+Pravidla pro procesy	Regeln für Prozesse
+Pravidla platí, jen když aplikace běží, proto zapněte i „{0}“.	Regeln gelten nur, solange die Anwendung läuft; schalten Sie daher auch „{0}“ ein.
+Pravidla platí, jen když aplikace běží.	Regeln gelten nur, solange die Anwendung läuft.
+Přidat pravidlo…	Regel hinzufügen…
+Pravidlo se použije jednou na každý proces programu spuštěný po vytvoření nebo zapnutí pravidla. Na procesy, které běžely už předtím, ho použije tlačítko Použít teď.	Eine Regel wird einmal auf jeden Prozess des Programms angewendet, der nach dem Anlegen oder Einschalten der Regel startet. Auf Prozesse, die damals schon liefen, wendet sie die Schaltfläche „Jetzt anwenden“ an.
+Soubor pravidel nejde přečíst, proto se pravidla nenačetla a nová se neuloží.	Die Regeldatei kann nicht gelesen werden; die Regeln wurden daher nicht geladen und neue werden nicht gespeichert.
+Poškozené řádky souboru pravidel, které se nenačetly: {0}	Beschädigte Zeilen der Regeldatei, die nicht geladen wurden: {0}
+Zatím žádné pravidlo.	Noch keine Regel.
+Počty od spuštění aplikace.	Zähler seit dem Start der Anwendung.
+Použít teď	Jetzt anwenden
+Použít teď: {0}	Jetzt anwenden: {0}
+Použije pravidlo na procesy programu, které už běží.	Wendet die Regel auf die Prozesse des Programms an, die bereits laufen.
+Pravidlo zapnuto: {0}	Regel eingeschaltet: {0}
+Odebrat pravidlo: {0}	Regel entfernen: {0}
+Odebrat pravidlo	Regel entfernen
+Program z pravidla teď neběží.	Das Programm der Regel läuft gerade nicht.
+Pravidlo se používá na běžící procesy: {0}	Die Regel wird auf laufende Prozesse angewendet: {0}
+Zadejte název souboru programu, například program.exe.	Geben Sie den Dateinamen des Programms ein, zum Beispiel program.exe.
+Cesta musí být celá cesta k souboru, který se jmenuje jako program.	Der Pfad muss der vollständige Pfad einer Datei sein, die wie das Programm heißt.
+Vydavatel je příliš dlouhý nebo obsahuje nepovolené znaky.	Der Herausgeber ist zu lang oder enthält unzulässige Zeichen.
+Tuto prioritu pravidlo nastavit nemůže.	Diese Priorität kann eine Regel nicht setzen.
+Procesory zapište čísly 0 až 63, například 0-3,6.	Geben Sie Prozessoren als Zahlen von 0 bis 63 an, zum Beispiel 0-3,6.
+Vyberte, co má pravidlo nastavit.	Wählen Sie, was die Regel setzen soll.
+Pravidlo nejde vytvořit pro NKS Task Manager ani jeho pomocné procesy.	Für NKS Task Manager und seine Hilfsprozesse kann keine Regel angelegt werden.
+Pravidlo se stejnou podmínkou už existuje.	Eine Regel mit derselben Bedingung gibt es bereits.
+Pravidel může být nejvýše {0}.	Es kann höchstens {0} Regeln geben.
+Program	Programm
+například program.exe	zum Beispiel program.exe
+Celá cesta k souboru (nepovinné)	Vollständiger Pfad der Datei (optional)
+Vydavatel podpisu (nepovinné)	Herausgeber der Signatur (optional)
+Neměnit	Nicht ändern
+Režim efektivity nastaví i nízkou prioritu; priorita zvolená v pravidle se nastaví po něm.	Der Effizienzmodus setzt auch die niedrige Priorität; eine in der Regel gewählte Priorität wird danach gesetzt.
+Spřažení: procesory (nepovinné)	Affinität: Prozessoren (optional)
+například 0-3,6	zum Beispiel 0-3,6
+CPU sets: procesory (nepovinné)	CPU-Sets: Prozessoren (optional)
+například 0-3 nebo 1:0-7 pro skupinu 1	zum Beispiel 0-3 oder 1:0-7 für Gruppe 1
+Pravidlo pro program	Regel für ein Programm
+Pravidlo je uložené. Na procesy, které už běží, ho použije Použít teď v Nastavení.	Die Regel ist gespeichert. Auf Prozesse, die bereits laufen, wendet sie „Jetzt anwenden“ in den Einstellungen an.
+Pravidlo teď nelze vytvořit.	Eine Regel kann gerade nicht angelegt werden.
+Vytvořit pravidlo pro tento program…	Regel für dieses Programm anlegen…
