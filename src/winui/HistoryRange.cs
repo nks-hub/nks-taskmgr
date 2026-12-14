@@ -509,6 +509,14 @@ internal static class HistoryMoment
     internal static HistoryMomentSource Source(long startNs, bool memoryHolds, long firstRetainedNs, long reachNs, bool disk) =>
         !disk || memoryHolds && startNs >= firstRetainedNs - Math.Max(0, reachNs) ? HistoryMomentSource.Memory : HistoryMomentSource.Disk;
 
+    /// <summary>
+    /// What is shown once the disk has answered. A store that is open need not have recorded what was asked: the
+    /// recording may be off, or the writer failing. The disk is shown when it has a frame for it; otherwise the frames
+    /// that memory holds of it; and when neither has any, the empty answer of the disk, which names the gap.
+    /// </summary>
+    internal static HistoryMomentSource Shown(bool diskFrames, int memoryFrames) =>
+        diskFrames || memoryFrames <= 0 ? HistoryMomentSource.Disk : HistoryMomentSource.Memory;
+
     internal static void Check()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
@@ -520,5 +528,10 @@ internal static class HistoryMoment
         Require(Source(first - 3600 * second, true, first, second, false) == HistoryMomentSource.Memory && Source(first, false, 0, second, false) == HistoryMomentSource.Memory
             && Source(first, false, 0, second, true) == HistoryMomentSource.Disk && Source(-5, false, 0, second, true) == HistoryMomentSource.Disk
             && Source(first - 2 * second, true, first, -second, true) == HistoryMomentSource.Disk, "Without a store, or without snapshots in memory, the wrong history was asked.");
+        // A stretch from eight minutes ago, of which memory holds the last four, with a store that recorded none of it.
+        Require(Source(first - 240 * second, true, first, second, true) == HistoryMomentSource.Disk && Shown(false, 240) == HistoryMomentSource.Memory
+            && Shown(false, 1) == HistoryMomentSource.Memory && Shown(true, 240) == HistoryMomentSource.Disk && Shown(true, 0) == HistoryMomentSource.Disk
+            && Shown(false, 0) == HistoryMomentSource.Disk && Shown(false, -1) == HistoryMomentSource.Disk,
+            "A store without a frame for the stretch was shown in place of the frames memory holds, or memory without any in place of the store.");
     }
 }

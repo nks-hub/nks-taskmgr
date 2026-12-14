@@ -86,7 +86,7 @@ internal sealed class HistoricalProcessesWindow : Window
 
     internal void ShowSelection(ProcessHistorySelection value, string systemSummary)
     {
-        stored = null; origin.Text = Loc.T("z paměti");
+        stored = null; origin.Text = Loc.T("z paměti"); ToolTipService.SetToolTip(origin, null);
         selection = value; system.Text = systemSummary; system.Visibility = systemSummary.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         when.Text = value.FrameCount == 0 ? Loc.T("Žádný zachycený snímek") : value.Point
             ? ProcessHistoryText.Time(value.FirstSelectedNs, value.FirstWallTimeUnixNs) + "  ·  " + Loc.F("{0} od kurzoru", (value.PointOffsetNs > 0 ? "+" : "") + Display.Number(value.PointOffsetNs / 1_000_000d, " ms", 0))
@@ -146,13 +146,15 @@ internal sealed class HistoricalProcessesWindow : Window
     };
 
     /// <summary>
-    /// Shows a moment or a stretch that memory no longer holds, from the history on disk. Times are milliseconds since
-    /// 1970. The store is read on its worker; the window says that it reads until the answer is in.
+    /// Shows a moment or a stretch that memory no longer holds from its start, from the history on disk. Times are
+    /// milliseconds since 1970. The store is read on its worker; the window says that it reads until the answer is in.
+    /// When the disk has no frame for what was asked, the frames that <paramref name="memory"/> holds of it are shown
+    /// instead, and the header names that source and why.
     /// </summary>
-    internal async void ShowStored(HistoryDisk disk, long startMs, long endMs, long toleranceMs)
+    internal async void ShowStored(HistoryDisk disk, long startMs, long endMs, long toleranceMs, ProcessHistorySelection? memory = null, string memorySummary = "")
     {
         var view = new StoredView(disk, Math.Min(startMs, endMs), Math.Max(startMs, endMs), toleranceMs);
-        stored = view; origin.Text = Loc.T("z historie na disku");
+        stored = view; origin.Text = Loc.T("z historie na disku"); ToolTipService.SetToolTip(origin, null);
         system.Visibility = gaps.Visibility = lifecycle.Visibility = Visibility.Collapsed;
         when.Text = Loc.T("Čtu historii z disku…");
         ShowRows();
@@ -171,6 +173,13 @@ internal sealed class HistoricalProcessesWindow : Window
             view.Failed = true;
         }
         if (closed || !ReferenceEquals(stored, view)) return;
+        bool frames = !view.Failed && (view.Point ? view.Frame is not null : view.Ranked.Values.Any(result => result is not null));
+        if (memory is not null && HistoryMoment.Shown(frames, memory.FrameCount) == HistoryMomentSource.Memory) {
+            ShowSelection(memory, memorySummary);
+            ToolTipService.SetToolTip(origin, view.Failed ? Loc.T("Historii z disku se nepodařilo přečíst.")
+                : Loc.T("V historii na disku pro tento úsek nic není. Zobrazená je část, kterou ještě drží paměť."));
+            return;
+        }
         ShowStoredHeader(view); ShowRows();
     }
 
