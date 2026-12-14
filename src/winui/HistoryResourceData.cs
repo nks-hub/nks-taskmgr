@@ -312,6 +312,22 @@ internal static class HistoryReadout
     }
 
     /// <summary>
+    /// The average and the highest sample of a stretch, for the line over the graph; empty when nothing was recorded in it.
+    /// </summary>
+    internal static string Stretch(HistoryPicture? picture, long startMs, long endMs, ChartUnit unit)
+    {
+        if (picture is null) return "";
+        var points = picture.Points;
+        double sum = 0, peak = 0; int count = 0;
+        for (int i = 0; i < points.Count; ++i) {
+            if (points.TimeAt(i) < startMs - picture.StepMs / 2 || points.TimeAt(i) > endMs + picture.StepMs / 2 || !points.Valid(i)) continue;
+            double value = points.ValueAt(i), highest = points.PeakAt(i);
+            sum += value; peak = Math.Max(peak, double.IsFinite(highest) ? Math.Max(value, highest) : value); ++count;
+        }
+        return count == 0 ? "" : Loc.F("Ve výběru Ø {0} · max {1}", Format(sum / count, unit, sum / count), Format(peak, unit, peak));
+    }
+
+    /// <summary>
     /// What stands at a moment: the value of its bucket, or when there is none the reason that nothing was recorded; with the
     /// newest point when no moment is given. Empty before the first picture.
     /// </summary>

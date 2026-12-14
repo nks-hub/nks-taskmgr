@@ -57,6 +57,7 @@ public sealed partial class MainWindow
     private double historyPageScale = 100;
     private HistoryProcessAnswer? historyPageShown;
     private HistoryProcessLine[] historyPageLines = [];
+    private readonly System.Collections.ObjectModel.ObservableCollection<HistoryProcessLine> historyPageRows = [];
     private static readonly GridLength[] HistoryPageColumns = [new(1, GridUnitType.Star), new(96), new(104), new(104), new(104)];
 
     private static long HistoryNow() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -127,7 +128,7 @@ public sealed partial class MainWindow
         var style = new Style { TargetType = typeof(ListViewItem) };
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0))); style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 28d));
         style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch)); historyPageList.ItemContainerStyle = style;
-        historyPageList.ItemTemplate = (DataTemplate)historyPageTemplates["HistoryProcess"];
+        historyPageList.ItemTemplate = (DataTemplate)historyPageTemplates["HistoryProcess"]; historyPageList.ItemsSource = historyPageRows;
         AutomationProperties.SetName(historyPageList, Loc.T("Procesy vybraného okamžiku nebo úseku")); AutomationProperties.SetAutomationId(historyPageList, "history-processes");
         Grid.SetRow(historyPageList, 5); historyPageContent.Children.Add(historyPageList);
         historyPageSource.TextWrapping = TextWrapping.NoWrap; AutomationProperties.SetAutomationId(historyPageSource, "history-source");
@@ -355,7 +356,7 @@ public sealed partial class MainWindow
         int effective = HistoryWindow.Resolve(historyPagePeriodWanted, periods);
         SetHistoryPeriods(periods, effective);
         if (effective * 1000L != window.PeriodMs) window.SetPeriod(effective * 1000L);
-        if (now - historyPageClockMs >= HistoryClockEveryMs) { historyPageClockMs = now; window.Tick(now); }
+        if (Math.Abs(now - historyPageClockMs) >= HistoryClockEveryMs) { historyPageClockMs = now; window.Tick(now); }
         window.SnapMs = historyPageStrip.MsPerPixel * 3;
         PollHistoryChoices(disk, window, now, diskUsable);
 
@@ -446,6 +447,8 @@ public sealed partial class MainWindow
     {
         var choice = historyPageChoice;
         string text = HistoryReadout.Describe(historyPagePicture, historyPageHover, HistoryNow(), choice?.Unit ?? ChartUnit.Percent);
+        if (historyPageWindow?.Pick is { Point: false } stretch && HistoryReadout.Stretch(historyPagePicture, stretch.StartMs, stretch.EndMs, choice?.Unit ?? ChartUnit.Percent) is { Length: > 0 } summary)
+            text += "      " + summary;
         if (historyPageReadout.Text != text) { historyPageReadout.Text = text; AutomationProperties.SetHelpText(historyPageGraph, text); }
         historyPageGraph.SetCursor(historyPageHover);
     }
@@ -482,8 +485,8 @@ public sealed partial class MainWindow
                 if (!SameHistoryLines(built, historyPageLines)) {
                     var selected = (historyPageList.SelectedItem as HistoryProcessLine)?.Key;
                     historyPageLines = built;
-                    historyPageList.ItemsSource = built;
-                    if (selected is { } key && Array.Find(built, line => line.Key == key) is { } same) historyPageList.SelectedItem = same;
+                    ShowHistoryLines(built);
+                    if (selected is { } key && historyPageRows.FirstOrDefault(line => line.Key == key) is { } same) historyPageList.SelectedItem = same;
                 }
             }
             source = HistoryProcessLines.Source(answer, historyPageReader.Reading);
@@ -545,11 +548,25 @@ public sealed partial class MainWindow
         return coverage != HistoryEventCoverage.Inside ? HistoryEvents.Sentence(processTimeline.ObservingSince) : count == 0 ? Loc.T("V úseku se nespustil ani neukončil žádný proces.") : "";
     }
 
+    /// <summary>Puts the new lines into the list row by row, so that a refresh keeps the place it was scrolled to.</summary>
+    private void ShowHistoryLines(HistoryProcessLine[] lines)
+    {
+        bool focused = FocusManager.GetFocusedElement(historyPageList.XamlRoot) is DependencyObject element && ContextAncestor<ListView>(element, historyPageResources) == historyPageList;
+        for (int i = 0; i < lines.Length; ++i)
+            if (i == historyPageRows.Count) historyPageRows.Add(lines[i]);
+            else if (!SameHistoryLine(historyPageRows[i], lines[i])) historyPageRows[i] = lines[i];
+        while (historyPageRows.Count > lines.Length) historyPageRows.RemoveAt(historyPageRows.Count - 1);
+        // Replacing the focused row would leave the keyboard nowhere.
+        if (focused && FocusManager.GetFocusedElement(historyPageList.XamlRoot) is null) historyPageList.Focus(FocusState.Programmatic);
+    }
+
+    private static bool SameHistoryLine(HistoryProcessLine a, HistoryProcessLine b) =>
+        a.Key == b.Key && a.CpuText == b.CpuText && a.MemoryText == b.MemoryText && a.DiskText == b.DiskText && a.NetworkText == b.NetworkText;
+
     private static bool SameHistoryLines(HistoryProcessLine[] a, HistoryProcessLine[] b)
     {
         if (a.Length != b.Length) return false;
-        for (int i = 0; i < a.Length; ++i)
-            if (a[i].Key != b[i].Key || a[i].CpuText != b[i].CpuText || a[i].MemoryText != b[i].MemoryText || a[i].DiskText != b[i].DiskText || a[i].NetworkText != b[i].NetworkText) return false;
+        for (int i = 0; i < a.Length; ++i) if (!SameHistoryLine(a[i], b[i])) return false;
         return true;
     }
 

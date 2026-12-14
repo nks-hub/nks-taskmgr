@@ -44,6 +44,7 @@ internal sealed partial class HistoryGraphView : Grid
     private long nowMs;
     private (double X, long Time)? press;
     private bool dragging;
+    private long dragged;
     private (HistoryPicture? Picture, long Start, long End, double Maximum, uint Color, double Width, double Height, long NowMinute) drawn;
 
     /// <summary>The moment under the pointer or at the keyboard cursor; null when the pointer left.</summary>
@@ -87,7 +88,8 @@ internal sealed partial class HistoryGraphView : Grid
         PointerMoved += (_, args) => OnPointerMoved(args);
         PointerPressed += (_, args) => OnPointerPressed(args);
         PointerReleased += (_, args) => OnPointerReleased(args);
-        PointerCaptureLost += (_, _) => { press = null; dragging = false; };
+        // A drag that loses the pointer (another window took it) ends where it was, so the page does not wait for its end.
+        PointerCaptureLost += (_, _) => { if (press is { } start && dragging) { press = null; dragging = false; Dragged?.Invoke(start.Time, dragged, true); } press = null; dragging = false; };
         PointerExited += (_, _) => { if (press is null) { hover = null; Hovered?.Invoke(null); Paint(); } };
         PointerWheelChanged += (_, args) => OnWheel(args);
         KeyDown += (_, args) => OnKey(args);
@@ -233,8 +235,8 @@ internal sealed partial class HistoryGraphView : Grid
         var point = args.GetCurrentPoint(plot).Position;
         if (press is { } start) {
             if (!dragging && Math.Abs(point.X - start.X) < 4) return;
-            dragging = true;
-            Dragged?.Invoke(start.Time, TimeAt(point.X), false);
+            dragging = true; dragged = TimeAt(point.X);
+            Dragged?.Invoke(start.Time, dragged, false);
             return;
         }
         hover = TimeAt(point.X); Hovered?.Invoke(hover); Paint();
@@ -253,9 +255,11 @@ internal sealed partial class HistoryGraphView : Grid
     private void OnPointerReleased(PointerRoutedEventArgs args)
     {
         if (press is not { } start) return;
-        press = null; ReleasePointerCapture(args.Pointer);
         long time = TimeAt(args.GetCurrentPoint(plot).Position.X);
-        if (dragging) { dragging = false; Dragged?.Invoke(start.Time, time, true); } else Pinned?.Invoke(start.Time);
+        // Releasing the capture reports it as lost, which must find neither a press nor a drag.
+        bool stretch = dragging;
+        press = null; dragging = false; ReleasePointerCapture(args.Pointer);
+        if (stretch) Dragged?.Invoke(start.Time, time, true); else Pinned?.Invoke(start.Time);
     }
 
     private void OnWheel(PointerRoutedEventArgs args)

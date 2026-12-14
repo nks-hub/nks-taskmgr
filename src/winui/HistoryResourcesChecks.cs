@@ -49,6 +49,12 @@ internal static class HistoryResourcesChecks
         Require(percent == Display.Number(37.5, " %") && HistoryReadout.Format(50, ChartUnit.Percent, 100) == Display.Number(50, " %", 0) && HistoryReadout.Format(3 << 20, ChartUnit.Bytes, 3 << 20) == Display.Number(3, " MiB") && HistoryReadout.Format(8UL << 30, ChartUnit.Bytes, 8UL << 30) == Display.Number(8, " GiB")
             && HistoryReadout.Format(2_500_000, ChartUnit.BitsPerSecond, 100_000_000) == Display.Number(2.5, " Mbit/s"), "A value was not written in its unit.");
         string Moment(long time) => HistoryRange.Moment(time, now, true);
+        string Stretch(double average, double peak) => Loc.F("Ve výběru Ø {0} · max {1}", Display.Number(average, " %", 0), Display.Number(peak, " %", 0));
+        double first = points.ValueAt(0);
+        double firstPeak = double.IsFinite(points.PeakAt(0)) ? Math.Max(first, points.PeakAt(0)) : first;
+        Require(HistoryReadout.Stretch(picture, points.TimeAt(0), points.TimeAt(0), ChartUnit.Percent) == Stretch(first, firstPeak)
+            && HistoryReadout.Stretch(picture, points.TimeAt(0) - 100 * step, points.TimeAt(0) - 50 * step, ChartUnit.Percent) == "" && HistoryReadout.Stretch(null, 0, 1, ChartUnit.Percent) == "",
+            "The average and the peak of a stretch were not taken from its own points.");
         Require(HistoryReadout.Describe(picture, grid.FromMs + 1, now, ChartUnit.Percent) == Display.Number(10, " %", 0) + "  ·  " + Moment(points.TimeAt(0))
             && HistoryReadout.Describe(picture, null, now, ChartUnit.Percent) == Display.Number(90, " %", 0) + "  ·  " + Moment(points.TimeAt(6))
             && HistoryReadout.Describe(picture, grid.FromMs + 6 * step + 1, now, ChartUnit.Percent) == Loc.T("Nedostupné") + "  ·  " + Moment(points.TimeAt(3))
