@@ -12,13 +12,8 @@ Místní adresa	Adres lokalny
 Místní port	Port lokalny
 Vzdálená adresa	Adres zdalny
 Vzdálený port	Port zdalny
-TCP i UDP	TCP i UDP
 IPv4 i IPv6	IPv4 i IPv6
-Všechny stavy	Wszystkie stany
-Protokol: {0}	Protokół: {0}
 vše	wszystko
-Zobrazit jen jeden protokol nebo jednu rodinu adres	Pokaż tylko jeden protokół lub jedną rodzinę adresów
-Naslouchá zahrnuje i koncové body UDP, které stav nemají. Ostatní jsou spojení TCP, která se navazují nebo končí.	Nasłuchiwanie obejmuje też punkty końcowe UDP, które nie mają stanu. Inne to połączenia TCP, które są nawiązywane lub kończone.
 Tabulky spojení Windows nejdou přečíst.	Nie można odczytać tabel połączeń systemu Windows.
 Žádný řádek neodpovídá filtru.	Żaden wiersz nie pasuje do filtru.
 Windows nehlásí žádné spojení ani otevřený port.	System Windows nie zgłasza żadnego połączenia ani otwartego portu.

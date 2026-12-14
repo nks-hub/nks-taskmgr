@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using NksTaskMgr.Native;
@@ -21,7 +22,9 @@ public sealed partial class MainWindow
     private const double ConnectionRowHeight = 28;
     // Padding, the eight columns at their least width and the seven gaps between them.
     private const double ConnectionTableWidth = 24 + 180 + 62 + 72 + 128 + 58 + 128 + 58 + 96 + 7 * 10;
-    private readonly Button connectionsNav = Button(Loc.T("Spojení")), connectionsProtocol = Button(""), connectionsState = Button("");
+    private readonly Button connectionsNav = Button(Loc.T("Spojení")), connectionsMore = Button(""), connectionsClear = Button(Loc.T("Zrušit filtr"));
+    private readonly List<(ConnectionQuick Quick, ToggleButton Button)> connectionQuickButtons = [];
+    private readonly StackPanel connectionsEmptyPanel = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Grid connectionsPage = new();
     private readonly ListView connectionsList = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0), BorderThickness = new Thickness(0) };
     private readonly TextBlock connectionsEmpty = Label(Loc.T("Načítám spojení…"), 12, 0x95a4ad);
@@ -73,23 +76,25 @@ public sealed partial class MainWindow
     /// <summary>The text on a heading; each port column stands right of its address, so the word alone fits its narrow heading.</summary>
     internal static string ConnectionHeadingText(int column) => column is 4 or 6 ? Loc.T("Port") : ConnectionHeading(column);
 
-    private static string ConnectionProtocolText(ConnectionProtocolFilter value) => value switch {
-        ConnectionProtocolFilter.Tcp => "TCP", ConnectionProtocolFilter.Udp => "UDP", _ => Loc.T("TCP i UDP") };
     private static string ConnectionFamilyText(ConnectionFamilyFilter value) => value switch {
         ConnectionFamilyFilter.Ipv4 => "IPv4", ConnectionFamilyFilter.Ipv6 => "IPv6", _ => Loc.T("IPv4 i IPv6") };
-    private static string ConnectionStateText(ConnectionStateFilter value) => value switch {
-        ConnectionStateFilter.Listening => Loc.T("Naslouchá"), ConnectionStateFilter.Connected => Loc.T("Připojeno"),
-        ConnectionStateFilter.Other => Loc.T("Ostatní"), _ => Loc.T("Všechny stavy") };
 
-    /// <summary>Caption of the protocol filter: what it lets through, or "vše" while it hides nothing.</summary>
-    internal static string ConnectionProtocolCaption(ConnectionFilter filter) => Loc.F("Protokol: {0}",
-        filter.Protocol == ConnectionProtocolFilter.All && filter.Family == ConnectionFamilyFilter.All ? Loc.T("vše")
-        : filter.Family == ConnectionFamilyFilter.All ? ConnectionProtocolText(filter.Protocol)
-        : filter.Protocol == ConnectionProtocolFilter.All ? ConnectionFamilyText(filter.Family)
-        : ConnectionProtocolText(filter.Protocol) + " · " + ConnectionFamilyText(filter.Family));
+    /// <summary>The word on a quick filter button.</summary>
+    internal static string ConnectionQuickText(ConnectionQuick value) => value switch {
+        ConnectionQuick.Listening => Loc.T("Naslouchá"), ConnectionQuick.Established => Loc.T("Připojeno"), ConnectionQuick.Udp => "UDP",
+        ConnectionQuick.Transitional => Loc.T("navazuje se nebo končí"), _ => Loc.T("Vše") };
 
-    internal static string ConnectionStateCaption(ConnectionFilter filter) =>
-        Loc.F("Stav: {0}", filter.State == ConnectionStateFilter.All ? Loc.T("vše") : ConnectionStateText(filter.State));
+    /// <summary>Caption of the button of the further filters: plain while they hide nothing, otherwise what they let through.</summary>
+    internal static string ConnectionMoreCaption(ConnectionFilter filter)
+    {
+        string family = filter.Family == ConnectionFamilyFilter.All ? "" : ConnectionFamilyText(filter.Family);
+        string state = filter.Quick == ConnectionQuick.Transitional ? ConnectionQuickText(ConnectionQuick.Transitional) : "";
+        string active = family.Length > 0 && state.Length > 0 ? family + " · " + state : family + state;
+        return active.Length == 0 ? Loc.T("Další filtry") : Loc.F("Další filtry: {0}", active);
+    }
+
+    /// <summary>True when a choice of the further filters hides rows, so the button of them is marked like a selected quick filter.</summary>
+    internal static bool ConnectionMoreActive(ConnectionFilter filter) => filter.Family != ConnectionFamilyFilter.All || filter.Quick == ConnectionQuick.Transitional;
 
     private void BuildConnections()
     {
@@ -97,10 +102,11 @@ public sealed partial class MainWindow
         AutomationProperties.SetAutomationId(connectionsNav, "nav-connections");
         connectionsNav.Click += (_, _) => ShowView(DesktopView.Connections);
         connectionsPage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) }); connectionsPage.RowDefinitions.Add(new RowDefinition());
-        var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        BuildConnectionFilters();
-        foreach (var button in new[] { connectionsProtocol, connectionsState }) { button.Height = 28; filters.Children.Add(button); }
-        connectionsPage.Children.Add(filters);
+        var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        BuildConnectionFilters(filters);
+        // A narrow window scrolls the row sideways, like the mode buttons of Procesy.
+        connectionsPage.Children.Add(new ScrollViewer { Content = filters, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollMode = ScrollMode.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollMode = ScrollMode.Disabled, VerticalAlignment = VerticalAlignment.Center });
 
         var table = new Grid { MinWidth = ConnectionTableWidth };
         table.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) }); table.RowDefinitions.Add(new RowDefinition());
@@ -141,19 +147,27 @@ public sealed partial class MainWindow
             bool control = ShortcutModifier(VirtualKey.Control);
             if (args.Key == VirtualKey.Enter && !control) OpenConnectionProcess(line);
             else if (args.Key == VirtualKey.C && control) CopyText(line.RowText);
+            else if (args.Key == VirtualKey.Delete && !control) { if (ConnectionCloseObstacle(line) is null) _ = CloseConnectionAsync(line); }
             else return;
             args.Handled = true;
         };
         connectionsList.CharacterReceived += (sender, args) => TypeAhead(sender, args);
         connectionsList.ContextRequested += (sender, args) => ConnectionContextRequested(args);
         Closed += (_, _) => connectionsClosed = true;
+        // Matches are drawn by colour or, in high contrast, by underline, so a change of that state draws them again.
+        Appearance.Changed += () => { foreach (var line in connectionsByKey.Values) line.RefreshMarks(); };
         AutomationProperties.SetName(connectionsList, Loc.T("Spojení a otevřené porty"));
         AutomationProperties.SetAutomationId(connectionsList, "connections-list");
         Grid.SetRow(connectionsList, 1); table.Children.Add(connectionsList);
         connectionsEmpty.HorizontalAlignment = HorizontalAlignment.Center; connectionsEmpty.VerticalAlignment = VerticalAlignment.Center;
         connectionsEmpty.TextWrapping = TextWrapping.Wrap; connectionsEmpty.IsHitTestVisible = false;
         AutomationProperties.SetAutomationId(connectionsEmpty, "connections-empty");
-        Grid.SetRow(connectionsEmpty, 1); table.Children.Add(connectionsEmpty);
+        connectionsClear.Height = 28; connectionsClear.HorizontalAlignment = HorizontalAlignment.Center; connectionsClear.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetAutomationId(connectionsClear, "connections-clear-filter");
+        AutomationProperties.SetName(connectionsClear, Loc.T("Zrušit filtr"));
+        connectionsClear.Click += (_, _) => ClearConnectionFilters();
+        connectionsEmptyPanel.Children.Add(connectionsEmpty); connectionsEmptyPanel.Children.Add(connectionsClear);
+        Grid.SetRow(connectionsEmptyPanel, 1); table.Children.Add(connectionsEmptyPanel);
 
         // Below its least width the table scrolls sideways instead of squeezing the addresses.
         var scroll = new ScrollViewer { Content = table, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Auto,
@@ -163,46 +177,90 @@ public sealed partial class MainWindow
         connectionsPage.Visibility = Visibility.Collapsed; page.Children.Add(connectionsPage);
     }
 
-    /// <summary>The two filter buttons; each opens a menu with one choice per group, like the refresh interval.</summary>
-    private void BuildConnectionFilters()
+    /// <summary>
+    /// The quick filters as one row of toggle buttons, like the modes of Procesy, and the button of the further filters at its end.
+    /// One quick filter is always on; the arrow keys move the focus along the row.
+    /// </summary>
+    private void BuildConnectionFilters(StackPanel strip)
     {
-        void Choice(MenuFlyout menu, string text, string id, string group, Func<bool> chosen, Action choose)
+        var order = new List<Control>();
+        void ArrowKeys(Control control)
         {
-            var item = new RadioMenuFlyoutItem { Text = text, GroupName = group };
-            AutomationProperties.SetAutomationId(item, id);
-            item.Click += (_, _) => { choose(); ApplyConnectionFilter(); };
-            menu.Opening += (_, _) => item.IsChecked = chosen();
-            menu.Items.Add(item);
+            order.Add(control);
+            control.PreviewKeyDown += (_, args) => {
+                if (args.Handled || args.Key is not (VirtualKey.Left or VirtualKey.Right) || ShortcutModifier(VirtualKey.Control) || ShortcutModifier(VirtualKey.Menu)) return;
+                int next = order.IndexOf(control) + (args.Key == VirtualKey.Left ? -1 : 1);
+                if (next >= 0 && next < order.Count) order[next].Focus(FocusState.Keyboard);
+                args.Handled = true;
+            };
         }
-        var protocols = new MenuFlyout();
-        foreach (var value in new[] { ConnectionProtocolFilter.All, ConnectionProtocolFilter.Tcp, ConnectionProtocolFilter.Udp })
-            Choice(protocols, ConnectionProtocolText(value), "connections-protocol-" + value.ToString().ToLowerInvariant(), "connections-protocol",
-                () => connectionFilter.Protocol == value, () => connectionFilter = connectionFilter with { Protocol = value });
-        protocols.Items.Add(new MenuFlyoutSeparator());
-        foreach (var value in new[] { ConnectionFamilyFilter.All, ConnectionFamilyFilter.Ipv4, ConnectionFamilyFilter.Ipv6 })
-            Choice(protocols, ConnectionFamilyText(value), "connections-family-" + value.ToString().ToLowerInvariant(), "connections-family",
-                () => connectionFilter.Family == value, () => connectionFilter = connectionFilter with { Family = value });
-        connectionsProtocol.Flyout = protocols;
-        AutomationProperties.SetAutomationId(connectionsProtocol, "connections-filter-protocol");
-        ToolTipService.SetToolTip(connectionsProtocol, Loc.T("Zobrazit jen jeden protokol nebo jednu rodinu adres"));
-        var states = new MenuFlyout();
-        foreach (var value in new[] { ConnectionStateFilter.All, ConnectionStateFilter.Listening, ConnectionStateFilter.Connected, ConnectionStateFilter.Other })
-            Choice(states, ConnectionStateText(value), "connections-state-" + value.ToString().ToLowerInvariant(), "connections-state",
-                () => connectionFilter.State == value, () => connectionFilter = connectionFilter with { State = value });
-        connectionsState.Flyout = states;
-        AutomationProperties.SetAutomationId(connectionsState, "connections-filter-state");
-        ToolTipService.SetToolTip(connectionsState, Loc.T("Naslouchá zahrnuje i koncové body UDP, které stav nemají. Ostatní jsou spojení TCP, která se navazují nebo končí."));
+        foreach (var quick in new[] { ConnectionQuick.All, ConnectionQuick.Listening, ConnectionQuick.Established, ConnectionQuick.Udp }) {
+            var button = Choice(ConnectionQuickText(quick)); button.Height = 28; button.FontSize = 12;
+            AutomationProperties.SetAutomationId(button, "connections-quick-" + quick.ToString().ToLowerInvariant());
+            AutomationProperties.SetName(button, ConnectionQuickText(quick));
+            ToolTipService.SetToolTip(button, quick switch {
+                ConnectionQuick.Listening => Loc.T("Sockety TCP, které čekají na připojení"), ConnectionQuick.Established => Loc.T("Navázaná spojení TCP"),
+                ConnectionQuick.Udp => Loc.T("Všechny koncové body UDP"), _ => Loc.T("Všechna spojení a porty") });
+            button.Click += (_, _) => { connectionFilter = connectionFilter with { Quick = quick }; ApplyConnectionFilter(); };
+            ArrowKeys(button); strip.Children.Add(button); connectionQuickButtons.Add((quick, button));
+        }
+        var menu = new MenuFlyout();
+        var families = new List<(ConnectionFamilyFilter Value, RadioMenuFlyoutItem Item)>();
+        foreach (var value in new[] { ConnectionFamilyFilter.All, ConnectionFamilyFilter.Ipv4, ConnectionFamilyFilter.Ipv6 }) {
+            var item = new RadioMenuFlyoutItem { Text = ConnectionFamilyText(value), GroupName = "connections-family" };
+            AutomationProperties.SetAutomationId(item, "connections-family-" + value.ToString().ToLowerInvariant());
+            item.Click += (_, _) => { connectionFilter = connectionFilter with { Family = value }; ApplyConnectionFilter(); };
+            families.Add((value, item)); menu.Items.Add(item);
+        }
+        menu.Items.Add(new MenuFlyoutSeparator());
+        var transitional = new ToggleMenuFlyoutItem { Text = Loc.T("Navazuje se nebo končí") };
+        AutomationProperties.SetAutomationId(transitional, "connections-state-other");
+        ToolTipService.SetToolTip(transitional, Loc.T("Spojení TCP, která se navazují nebo končí."));
+        transitional.Click += (_, _) => {
+            connectionFilter = connectionFilter with { Quick = connectionFilter.Quick == ConnectionQuick.Transitional ? ConnectionQuick.All : ConnectionQuick.Transitional };
+            ApplyConnectionFilter();
+        };
+        menu.Items.Add(transitional);
+        menu.Opening += (_, _) => {
+            foreach (var (value, item) in families) item.IsChecked = connectionFilter.Family == value;
+            transitional.IsChecked = connectionFilter.Quick == ConnectionQuick.Transitional;
+        };
+        connectionsMore.Height = 28; connectionsMore.Flyout = menu;
+        AutomationProperties.SetAutomationId(connectionsMore, "connections-filter-more");
+        ToolTipService.SetToolTip(connectionsMore, Loc.T("Jen jedna rodina adres, nebo jen spojení, která se navazují nebo končí"));
+        ArrowKeys(connectionsMore); strip.Children.Add(connectionsMore);
         UpdateConnectionFilters();
     }
 
     private void UpdateConnectionFilters()
     {
-        string protocol = ConnectionProtocolCaption(connectionFilter), state = ConnectionStateCaption(connectionFilter);
-        connectionsProtocol.Content = protocol; AutomationProperties.SetName(connectionsProtocol, protocol);
-        connectionsState.Content = state; AutomationProperties.SetName(connectionsState, state);
-        // A filter that hides rows is marked like a selected choice, so a short table is not taken for the whole one.
-        connectionsProtocol.Background = connectionFilter.Protocol != ConnectionProtocolFilter.All || connectionFilter.Family != ConnectionFamilyFilter.All ? choiceSelected : choiceIdle;
-        connectionsState.Background = connectionFilter.State != ConnectionStateFilter.All ? choiceSelected : choiceIdle;
+        foreach (var (quick, button) in connectionQuickButtons) {
+            bool selected = connectionFilter.Quick == quick;
+            if (button.IsChecked != selected) button.IsChecked = selected;
+            ShowChoice(button, selected);
+        }
+        string more = ConnectionMoreCaption(connectionFilter);
+        if ((connectionsMore.Content as string) != more) { connectionsMore.Content = more; AutomationProperties.SetName(connectionsMore, more); }
+        ShowChoice(connectionsMore, ConnectionMoreActive(connectionFilter));
+    }
+
+    /// <summary>A button of the filter row in the colours of a chosen or an idle mode button of Procesy.</summary>
+    private void ShowChoice(Control button, bool selected)
+    {
+        var background = selected ? choiceSelected : choiceIdle;
+        var foreground = selected ? performanceInk : performanceMuted;
+        if (!ReferenceEquals(button.Background, background)) button.Background = background;
+        if (!ReferenceEquals(button.Foreground, foreground)) button.Foreground = foreground;
+    }
+
+    /// <summary>Drops the quick filter, the address family and the search text, which is what the empty table offers.</summary>
+    private void ClearConnectionFilters()
+    {
+        connectionFilter = default;
+        if (search.Text.Length > 0) search.Text = "";
+        SetConnectionsQuery("");
+        ApplyConnectionFilter();
+        connectionQuickButtons[0].Button.Focus(FocusState.Programmatic);
     }
 
     private void ApplyConnectionFilter()
@@ -233,7 +291,10 @@ public sealed partial class MainWindow
     private void SetConnectionsQuery(string text)
     {
         if (connectionsQuery == text) return;
-        connectionsQuery = text; RebuildConnections();
+        connectionsQuery = text;
+        // The matched parts of the cells follow the text; a row whose cells show no other match keeps what is on screen.
+        foreach (var line in connectionsByKey.Values) line.Highlight(text);
+        RebuildConnections();
     }
 
     private void SortConnections(int column)
@@ -302,7 +363,10 @@ public sealed partial class MainWindow
             var entry = entries[i];
             connectionKeys.Add(keys[i]);
             bool added = !connectionsByKey.TryGetValue(keys[i], out var line);
-            if (line is null) connectionsByKey.Add(keys[i], line = new ConnectionLine(keys[i], entry));
+            if (line is null) {
+                connectionsByKey.Add(keys[i], line = new ConnectionLine(keys[i], entry));
+                if (connectionsQuery.Length > 0) line.Highlight(connectionsQuery);
+            }
             var owner = connectionOwners.GetValueOrDefault(entry.Pid);
             bool updated = line.Update(entry, owner, HostedServices(owner));
             // A row on screen is named again for screen readers; one that is not gets its name with its container.
@@ -386,14 +450,18 @@ public sealed partial class MainWindow
 
     private void RefreshConnectionsEmpty()
     {
-        string text = connectionLines.Count > 0 ? ""
+        string query = connectionsQuery.Trim();
+        bool filtered = connectionFilter != default, searched = query.Length > 0, empty = connectionLines.Count == 0;
+        string text = !empty ? ""
             : connectionsReadings == 0 ? connectionsFailed ? Loc.T("Tabulky spojení Windows nejdou přečíst.") : Loc.T("Načítám spojení…")
-            : connectionsQuery.Trim().Length > 0 ? Loc.F("Hledání „{0}“ nic nenašlo. Esc v poli hledání ho vymaže.", connectionsQuery.Trim())
-            : connectionFilter != default ? Loc.T("Žádný řádek neodpovídá filtru.") : Loc.T("Windows nehlásí žádné spojení ani otevřený port.");
+            : searched ? filtered ? Loc.F("Hledání „{0}“ s tímto filtrem nic nenašlo.", query) : Loc.F("Hledání „{0}“ nic nenašlo.", query)
+            : filtered ? Loc.T("Žádný řádek neodpovídá filtru.") : Loc.T("Windows nehlásí žádné spojení ani otevřený port.");
+        // A table that a filter or a search emptied can be given back in one click; the other empty tables have nothing to cancel.
+        SetVisible(connectionsClear, empty && connectionsReadings > 0 && (filtered || searched));
         if (connectionsEmpty.Text == text) return;
         // Announced when it appears, not on every typed letter that only changes the quoted query.
         bool appears = connectionsEmpty.Text.Length == 0 && text.Length > 0;
-        connectionsEmpty.Text = text; SetVisible(connectionsEmpty, text.Length > 0);
+        connectionsEmpty.Text = text; SetVisible(connectionsEmptyPanel, text.Length > 0);
         if (appears) Announce(connectionsEmpty, AutomationLiveSetting.Polite);
     }
 
@@ -409,22 +477,41 @@ public sealed partial class MainWindow
         else Note(Loc.T("Proces tohoto řádku už není v seznamu procesů."));
     }
 
-    /// <summary>The column under a point of the header row, which shares its columns with the rows; null between or beside them.</summary>
-    private int? ConnectionColumnAt(double x)
-    {
-        double left = connectionsHeader.Padding.Left;
-        for (int i = 0; i < connectionsHeader.ColumnDefinitions.Count; ++i) {
-            double width = connectionsHeader.ColumnDefinitions[i].ActualWidth;
-            if (x >= left && x < left + width) return i;
-            left += width + connectionsHeader.ColumnSpacing;
-        }
-        return null;
-    }
+    /// <summary>Why the process that owns the row blocks closing it; null when the owner is a live process of this user and session.</summary>
+    private string? ConnectionOwnerObstacle(ConnectionLine line) => line.Process is not { } owner || !Actionable(owner)
+        ? Loc.T("Proces, kterému spojení patří, nejde ověřit, nebo je to systém či NKS sám.")
+        : ConnectionTable.ForeignSession(owner.ExtraKnown, owner.Extra.SessionId, ownSession) ? Loc.T("Spojení služeb a procesů jiných relací odsud zavřít nejde.") : null;
 
     /// <summary>Why the row cannot be closed from here; null when the request can be sent.</summary>
-    private string? ConnectionCloseObstacle(ConnectionLine line) => ConnectionTable.CloseObstacle(line.Entry)
-        ?? (line.Process is not { } owner || !Actionable(owner) ? Loc.T("Proces, kterému spojení patří, nejde ověřit, nebo je to systém či NKS sám.")
-            : ConnectionTable.ForeignSession(owner.ExtraKnown, owner.Extra.SessionId, ownSession) ? Loc.T("Spojení služeb a procesů jiných relací odsud zavřít nejde.") : null);
+    private string? ConnectionCloseObstacle(ConnectionLine line) => ConnectionTable.CloseObstacle(line.Entry) ?? ConnectionOwnerObstacle(line);
+
+    /// <summary>
+    /// The commands of the row menu in their order, by automation id: closing for a connection Windows can close whose owner allows it,
+    /// ending the process when the process actions may end it, going to the process while it is listed, and the copy commands, the
+    /// remote one only for a row with a remote end. A command that does not apply is left out.
+    /// </summary>
+    internal static string[] ConnectionMenuIds(in ConnectionEntry entry, bool ownerAllowsClose, bool endable, bool listed)
+    {
+        List<string> ids = [];
+        if (ownerAllowsClose && ConnectionTable.CloseObstacle(entry) is null) ids.Add("context-connection-close");
+        if (endable) ids.Add("context-connection-end");
+        if (listed) ids.Add("context-connection-process");
+        ids.Add("context-connection-copy-local");
+        if (entry.HasRemote) ids.Add("context-connection-copy-remote");
+        ids.Add("context-connection-copy-row");
+        return [.. ids];
+    }
+
+    /// <summary>True when the process of the row is one the process actions may end: a live process of this user and session, not the system or NKS itself.</summary>
+    private bool ConnectionProcessEndable(ConnectionLine line) => line.Process is { } owner && Actionable(owner)
+        && !ConnectionTable.ForeignSession(owner.ExtraKnown, owner.Extra.SessionId, ownSession);
+
+    /// <summary>Selects the process of the row in Procesy and starts the confirmed termination there.</summary>
+    private async Task EndConnectionProcessAsync(ConnectionLine line)
+    {
+        if (line.Process is not { } owner || !ConnectionProcessEndable(line)) { Note(Loc.T("Tento proces odsud ukončit nejde.")); return; }
+        await EndProcessRowAsync(owner);
+    }
 
     private void ConnectionContextRequested(ContextRequestedEventArgs args)
     {
@@ -432,36 +519,28 @@ public sealed partial class MainWindow
         args.Handled = true;
         activeContextMenu?.Hide();
         if (ContextRow(connectionsList, args) is not ConnectionLine line) return;
-        // A menu opened by the pointer knows the cell under it; one opened from the keyboard has no cell.
-        int? cell = args.TryGetPosition(connectionsHeader, out var point) ? ConnectionColumnAt(point.X) : null;
         bool Current() => view == DesktopView.Connections && connectionsByKey.TryGetValue(line.Key, out var current) && ReferenceEquals(current, line);
         var menu = new MenuFlyout();
-        menu.Items.Add(ContextItem(Loc.T("Přejít na proces"), "context-connection-process", line.Process is { } owner && model.IsCurrent(owner),
-            () => { if (Current()) OpenConnectionProcess(line); }));
-        menu.Items.Add(new MenuFlyoutSeparator());
-        string? obstacle = ConnectionCloseObstacle(line);
-        var close = ContextItem(Loc.T("Zavřít spojení…"), "context-connection-close", obstacle is null, async () => { if (Current()) await CloseConnectionAsync(line); });
-        menu.Items.Add(close);
-        if (obstacle is not null) {
-            // A disabled menu item raises no tooltip, so the reason also stands below the command and in its help text.
-            ToolTipService.SetToolTip(close, obstacle); AutomationProperties.SetHelpText(close, obstacle);
-            var reason = new MenuFlyoutItem { Text = obstacle, IsEnabled = false };
-            AutomationProperties.SetAutomationId(reason, "context-connection-close-reason");
-            menu.Items.Add(reason);
+        var owner = line.Process;
+        // The texts are taken as they stood when the menu opened.
+        string local = line.LocalEnd, remote = line.RemoteEnd, row = line.RowText;
+        string name = owner?.Name.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ') ?? "";
+        bool copies = false;
+        foreach (string id in ConnectionMenuIds(line.Entry, ConnectionOwnerObstacle(line) is null, ConnectionProcessEndable(line), owner is not null && model.IsCurrent(owner))) {
+            if (!copies && id.StartsWith("context-connection-copy", StringComparison.Ordinal)) {
+                copies = true;
+                if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
+            }
+            menu.Items.Add(id switch {
+                "context-connection-close" => ContextItem(Loc.T("Zavřít spojení…"), id, true, async () => { if (Current()) await CloseConnectionAsync(line); }),
+                "context-connection-end" => ContextItem(Loc.F("Ukončit {0}…", name), id, true, async () => { if (Current()) await EndConnectionProcessAsync(line); }),
+                "context-connection-process" => ContextItem(Loc.T("Přejít na proces"), id, true, () => { if (Current()) OpenConnectionProcess(line); }),
+                "context-connection-copy-local" => ContextItem(Loc.T("Kopírovat místní adresu"), id, true, () => CopyText(local)),
+                "context-connection-copy-remote" => ContextItem(Loc.T("Kopírovat vzdálenou adresu"), id, true, () => CopyText(remote)),
+                _ => ContextItem(Loc.T("Kopírovat řádek"), id, true, () => CopyText(row))
+            });
         }
-        menu.Items.Add(new MenuFlyoutSeparator());
-        if (cell is int column) {
-            // The text is taken as it stood when the menu opened: the value the pointer was on.
-            string shown = line.CellText(column);
-            menu.Items.Add(ContextItem(Loc.F("Kopírovat „{0}“", ConnectionHeading(column)), "context-copy-cell", shown.Length > 0, () => CopyText(shown)));
-        }
-        var copy = new MenuFlyoutSubItem { Text = Loc.T("Kopírovat") };
-        AutomationProperties.SetAutomationId(copy, "context-connection-copy");
-        string local = line.LocalText, remote = line.RemoteText, row = line.RowText;
-        copy.Items.Add(ContextItem(Loc.T("Řádek (Ctrl+C)"), "context-connection-copy-row", true, () => CopyText(row)));
-        copy.Items.Add(ContextItem(Loc.T("Místní adresa"), "context-connection-copy-local", true, () => CopyText(local)));
-        copy.Items.Add(ContextItem(Loc.T("Vzdálená adresa"), "context-connection-copy-remote", remote.Length > 0, () => CopyText(remote)));
-        menu.Items.Add(copy);
+        if (menu.Items[menu.Items.Count - 1] is MenuFlyoutItem last) last.KeyboardAcceleratorTextOverride = Loc.T("Ctrl+C");
         ShowContextMenu(menu, connectionsList, args);
     }
 
@@ -540,14 +619,16 @@ internal static class ConnectionChecks
             && MainWindow.ConnectionHeadingText(3) == MainWindow.ConnectionHeading(3), "Two columns share a full name, or the port headings are not the short ones.");
 
         ConnectionFilter all = default;
-        string everything = MainWindow.ConnectionProtocolCaption(all);
-        Require(everything == Loc.F("Protokol: {0}", Loc.T("vše")) && MainWindow.ConnectionStateCaption(all) == Loc.F("Stav: {0}", Loc.T("vše"))
-            && MainWindow.ConnectionProtocolCaption(all with { Protocol = ConnectionProtocolFilter.Tcp }) == Loc.F("Protokol: {0}", "TCP")
-            && MainWindow.ConnectionProtocolCaption(all with { Family = ConnectionFamilyFilter.Ipv6 }) == Loc.F("Protokol: {0}", "IPv6")
-            && MainWindow.ConnectionProtocolCaption(new(ConnectionProtocolFilter.Udp, ConnectionFamilyFilter.Ipv4, default)) == Loc.F("Protokol: {0}", "UDP · IPv4")
-            && MainWindow.ConnectionStateCaption(all with { State = ConnectionStateFilter.Listening }) == Loc.F("Stav: {0}", Loc.T("Naslouchá"))
-            && MainWindow.ConnectionStateCaption(all with { State = ConnectionStateFilter.Other }) != MainWindow.ConnectionStateCaption(all),
-            "A filter button does not say what it lets through.");
+        ConnectionQuick[] quicks = [ConnectionQuick.All, ConnectionQuick.Listening, ConnectionQuick.Established, ConnectionQuick.Udp];
+        Require(quicks.Select(MainWindow.ConnectionQuickText).Distinct().Count() == 4 && MainWindow.ConnectionQuickText(ConnectionQuick.Listening) == Loc.T("Naslouchá")
+            && MainWindow.ConnectionQuickText(ConnectionQuick.Established) == Loc.T("Připojeno") && MainWindow.ConnectionQuickText(ConnectionQuick.Udp) == "UDP"
+            && quicks.Select(quick => quick.ToString().ToLowerInvariant()).SequenceEqual(["all", "listening", "established", "udp"]),
+            "The quick filters have no distinct texts, or their automation ids do not follow their names.");
+        Require(MainWindow.ConnectionMoreCaption(all) == Loc.T("Další filtry") && !MainWindow.ConnectionMoreActive(all) && !MainWindow.ConnectionMoreActive(all with { Quick = ConnectionQuick.Udp })
+            && MainWindow.ConnectionMoreCaption(all with { Family = ConnectionFamilyFilter.Ipv6 }) == Loc.F("Další filtry: {0}", "IPv6")
+            && MainWindow.ConnectionMoreActive(all with { Family = ConnectionFamilyFilter.Ipv4 }) && MainWindow.ConnectionMoreActive(all with { Quick = ConnectionQuick.Transitional })
+            && MainWindow.ConnectionMoreCaption(new(ConnectionQuick.Transitional, ConnectionFamilyFilter.Ipv4)) == Loc.F("Další filtry: {0}", "IPv4 · " + Loc.T("navazuje se nebo končí")),
+            "The button of the further filters does not say which of them is on.");
 
         // Documentation addresses only.
         var local = ProcessSockets.Address.V4([192, 0, 2, 10]); var remote = ProcessSockets.Address.V4([198, 51, 100, 7]);
@@ -598,6 +679,60 @@ internal static class ConnectionChecks
         host.SetLeak(null, false);
         Require(listening.Update(listener, host, "Dnscache") && !listening.ProcessText.Contains(growing.Sign, StringComparison.Ordinal),
             "A leak mark that ended stayed on the row of the connection.");
+
+        // The search marks what it found in the cells it looks at, and nothing it does not.
+        changes.Clear();
+        line.Highlight("50000");
+        Require(line.LocalPortMark.Ranges.SequenceEqual([0, 5]) && line.PidMark.Ranges.Length == 0 && line.RemotePortMark.Ranges.Length == 0 && line.LocalMark.Ranges.Length == 0
+            && changes.SequenceEqual([nameof(ConnectionLine.LocalPortMark)]), "A port was not marked in its own cell alone.");
+        changes.Clear();
+        line.Highlight("8080"); Require(line.RemotePortMark.Ranges.SequenceEqual([0, 4]) && line.LocalPortMark.Ranges.Length == 0, "A remote port was not marked, or the local one stayed marked.");
+        var longer = new ConnectionLine(keys[0], connected with { LocalPort = 18080, RemotePort = 18080 });
+        longer.Highlight("8080");
+        Require(longer.LocalPortMark.Ranges.Length == 0 && longer.RemotePortMark.Ranges.Length == 0, "A longer port that contains the digits was marked.");
+        line.Highlight("4242"); Require(line.PidMark.Ranges.SequenceEqual([0, 4]) && line.RemotePortMark.Ranges.Length == 0, "A PID was not marked.");
+        line.Highlight("424"); Require(line.PidMark.Ranges.Length == 0, "Part of a PID was marked.");
+        line.Highlight("192.0.2"); Require(line.LocalMark.Ranges.SequenceEqual([0, 7]) && line.RemoteMark.Ranges.Length == 0 && line.LocalPortMark.Ranges.Length == 0, "Part of an address was not marked.");
+        line.Highlight("198.51.100.7"); Require(line.RemoteMark.Ranges.SequenceEqual([0, 12]) && line.LocalMark.Ranges.Length == 0, "A remote address was not marked.");
+        line.Highlight(" dns "); Require(line.ProcessMark.Ranges.SequenceEqual([0, 3]) && line.PidMark.Ranges.Length == 0, "Part of a process name was not marked.");
+        int hosted = listening.ProcessText.IndexOf("Dnscache", StringComparison.Ordinal);
+        Require(hosted > 0 && Highlighted(listening, "dns").ProcessMark.Ranges.SequenceEqual([hosted, hosted + 3]) && Highlighted(listening, "").ProcessMark.Ranges.Length == 0,
+            "A match in the services of a host was not marked.");
+        changes.Clear();
+        var before = line.ProcessMark; line.Highlight("dns"); line.Highlight(" DNS ");
+        Require(changes.Count == 0 && ReferenceEquals(line.ProcessMark, before), "The same search text drew the cells again.");
+        line.Highlight("");
+        Require(line.ProcessMark.Ranges.Length == 0 && line.ProcessMark.Text == "Dnscache" && changes.SequenceEqual([nameof(ConnectionLine.ProcessMark)]), "A cleared search left a match marked.");
+        line.Highlight("8080"); line.RefreshMarks(); changes.Clear(); line.RefreshMarks();
+        Require(line.RemotePortMark.Ranges.SequenceEqual([0, 4]) && changes.Count == 6, "The marks were not made again after the appearance changed.");
+        changes.Clear();
+        Require(line.Update(connected with { State = 8 }, null, "Name") && line.ProcessMark.Text == "Name" && line.ProcessMark.Ranges.Length == 0, "A new process text was not shown.");
+        line.Highlight("nam"); Require(line.ProcessMark.Ranges.SequenceEqual([0, 3]), "A match in a process text was not marked.");
+        Require(line.Update(connected with { State = 8 }, null, "Names") && line.ProcessMark.Ranges.SequenceEqual([0, 3]) && line.ProcessMark.Text == "Names", "A changed process text lost the search.");
+        line.Highlight(""); line.Update(connected with { State = 8 }, null, "Dnscache");
+
+        // A row without a remote end shows a quiet dash that no search marks, and the dash stays out of the copy, the sort and the screen reader name.
+        Require(datagram.RemoteMark.Text == ConnectionLine.NoRemote && datagram.RemotePortMark.Text == ConnectionLine.NoRemote && datagram.RemoteMark.Quiet && datagram.RemotePortMark.Quiet
+            && listening.RemoteMark.Quiet && listening.RemotePortMark.Text == "—" && line.RemoteMark.Text == "198.51.100.7" && !line.RemoteMark.Quiet
+            && line.RemotePortMark.Text == "8080" && !line.RemotePortMark.Quiet && !datagram.LocalMark.Quiet && !datagram.PidMark.Quiet, "A row without a remote end did not show a quiet dash there, or a row with one did.");
+        datagram.Highlight("—"); datagram.Highlight("0");
+        Require(datagram.RemoteMark.Ranges.Length == 0 && datagram.RemotePortMark.Ranges.Length == 0 && !datagram.RowText.Contains('—') && !listening.RowText.Contains('—')
+            && !datagram.AccessibleName.Contains('—') && !listening.AccessibleName.Contains('—') && !datagram.Ends.Contains('—') && datagram.CellText(5) == "" && datagram.CellText(6) == ""
+            && datagram.RemoteEnd == "" && listening.RemoteEnd == "" && line.RemoteEnd == "198.51.100.7:8080" && line.LocalEnd == "192.0.2.10:50000" && datagram.LocalEnd == "[fe80::1%12]:5353",
+            "The dash of a missing remote end was marked, copied, or read out.");
+        Require(MainWindow.ConnectionMenuIds(listener, true, true, true) is ["context-connection-end", "context-connection-process", "context-connection-copy-local", "context-connection-copy-row"],
+            "The menu of a listening socket offers closing or a remote address.");
+        Require(MainWindow.ConnectionMenuIds(connected, true, true, true) is ["context-connection-close", "context-connection-end", "context-connection-process",
+                "context-connection-copy-local", "context-connection-copy-remote", "context-connection-copy-row"], "The menu of an established IPv4 connection is not the full one.");
+        var connected6 = connected with { Local = ProcessSockets.Address.V6(linkLocal, 12), Remote = ProcessSockets.Address.V6(linkLocal, 12) };
+        Require(MainWindow.ConnectionMenuIds(connected6, true, true, true) is ["context-connection-end", "context-connection-process", "context-connection-copy-local",
+                "context-connection-copy-remote", "context-connection-copy-row"], "The menu of an IPv6 connection offers closing.");
+        Require(MainWindow.ConnectionMenuIds(udp, true, true, true) is ["context-connection-end", "context-connection-process", "context-connection-copy-local", "context-connection-copy-row"],
+            "The menu of a UDP endpoint offers closing or a remote address.");
+        Require(MainWindow.ConnectionMenuIds(connected, false, false, false) is ["context-connection-copy-local", "context-connection-copy-remote", "context-connection-copy-row"],
+            "A process that cannot be ended or checked, or one that is not listed, still had its commands.");
+        Require(MainWindow.ConnectionMenuIds(connected, false, true, true) is ["context-connection-end", "context-connection-process", "context-connection-copy-local",
+                "context-connection-copy-remote", "context-connection-copy-row"], "An owner that does not allow closing still had the close command.");
 
         var lines = new ConnectionLines(); var events = new List<NotifyCollectionChangedAction>();
         lines.CollectionChanged += (_, args) => events.Add(args.Action);
@@ -665,6 +800,8 @@ internal static class ConnectionChecks
         }
         App.Trace("Connections view passed: --view=connections, ninth place in the navigation, filter captions, row texts, list updates and the close request");
     }
+
+    private static ConnectionLine Highlighted(ConnectionLine line, string query) { line.Highlight(query); return line; }
 
     private static ProcessActionsBatch Answer(byte[] request, ProcessActionOutcome outcome, ProcessActionReason reason, ProcessActionFlags flags, uint error)
     {

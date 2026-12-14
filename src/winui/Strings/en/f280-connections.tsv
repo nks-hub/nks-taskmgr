@@ -1,0 +1,17 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Další filtry	More filters
+Další filtry: {0}	More filters: {0}
+navazuje se nebo končí	connecting or closing
+Navazuje se nebo končí	Connecting or closing
+Spojení TCP, která se navazují nebo končí.	TCP connections that are being set up or are ending.
+Sockety TCP, které čekají na připojení	TCP sockets waiting for a connection
+Navázaná spojení TCP	Established TCP connections
+Všechny koncové body UDP	All UDP endpoints
+Všechna spojení a porty	All connections and ports
+Jen jedna rodina adres, nebo jen spojení, která se navazují nebo končí	Only one address family, or only connections that are being set up or are ending
+Zrušit filtr	Clear filter
+Hledání „{0}“ s tímto filtrem nic nenašlo.	The search for “{0}” found nothing with this filter.
+Hledání „{0}“ nic nenašlo.	The search for “{0}” found nothing.
+Ukončit {0}…	End {0}…
+Kopírovat místní adresu	Copy local address
+Kopírovat vzdálenou adresu	Copy remote address

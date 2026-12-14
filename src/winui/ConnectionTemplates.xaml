@@ -14,17 +14,15 @@
       <Grid ColumnSpacing="8">
         <Grid.ColumnDefinitions><ColumnDefinition Width="18" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
         <local:ProcessIconView Row="{x:Bind Process, Mode=OneWay}" Width="18" Height="18" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind ProcessText, Mode=OneWay}" FontSize="12"
-                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <local:ConnectionCell Grid.Column="1" Mark="{x:Bind ProcessMark, Mode=OneWay}" />
       </Grid>
-      <TextBlock Grid.Column="1" FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind PidText}" FontSize="12"
-                 HorizontalAlignment="Right" VerticalAlignment="Center" />
+      <local:ConnectionCell Grid.Column="1" Mark="{x:Bind PidMark, Mode=OneWay}" HorizontalAlignment="Right" />
       <TextBlock Grid.Column="2" FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind ProtocolText}" FontSize="12"
                  Foreground="{ThemeResource NksSecondaryTextBrush}" VerticalAlignment="Center" />
-      <TextBlock Grid.Column="3" FontFamily="{x:Bind Mono}" Text="{x:Bind LocalText}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-      <TextBlock Grid.Column="4" FontFamily="{x:Bind Mono}" Text="{x:Bind LocalPortText}" FontSize="12" VerticalAlignment="Center" />
-      <TextBlock Grid.Column="5" FontFamily="{x:Bind Mono}" Text="{x:Bind RemoteText}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-      <TextBlock Grid.Column="6" FontFamily="{x:Bind Mono}" Text="{x:Bind RemotePortText}" FontSize="12" VerticalAlignment="Center" />
+      <local:ConnectionCell Grid.Column="3" Mark="{x:Bind LocalMark, Mode=OneWay}" />
+      <local:ConnectionCell Grid.Column="4" Mark="{x:Bind LocalPortMark, Mode=OneWay}" />
+      <local:ConnectionCell Grid.Column="5" Mark="{x:Bind RemoteMark, Mode=OneWay}" />
+      <local:ConnectionCell Grid.Column="6" Mark="{x:Bind RemotePortMark, Mode=OneWay}" />
       <TextBlock Grid.Column="7" FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind StateText, Mode=OneWay}" FontSize="12"
                  VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
     </Grid>

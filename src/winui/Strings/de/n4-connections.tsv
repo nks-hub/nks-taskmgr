@@ -12,13 +12,8 @@ Místní adresa	Lokale Adresse
 Místní port	Lokaler Port
 Vzdálená adresa	Remoteadresse
 Vzdálený port	Remoteport
-TCP i UDP	TCP und UDP
 IPv4 i IPv6	IPv4 und IPv6
-Všechny stavy	Jeder Status
-Protokol: {0}	Protokoll: {0}
 vše	alle
-Zobrazit jen jeden protokol nebo jednu rodinu adres	Nur ein Protokoll oder eine Adressfamilie anzeigen
-Naslouchá zahrnuje i koncové body UDP, které stav nemají. Ostatní jsou spojení TCP, která se navazují nebo končí.	Abhören umfasst auch UDP-Endpunkte, die keinen Status haben. Sonstige sind TCP-Verbindungen, die gerade aufgebaut oder beendet werden.
 Tabulky spojení Windows nejdou přečíst.	Die Verbindungstabellen von Windows können nicht gelesen werden.
 Žádný řádek neodpovídá filtru.	Keine Zeile entspricht dem Filter.
 Windows nehlásí žádné spojení ani otevřený port.	Windows meldet weder eine Verbindung noch einen offenen Port.

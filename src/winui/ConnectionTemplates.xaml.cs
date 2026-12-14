@@ -2,13 +2,75 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 
 namespace NksTaskMgr.WinUI;
 
 public sealed partial class ConnectionTemplates : ResourceDictionary
 {
     public ConnectionTemplates() { InitializeComponent(); }
+}
+
+/// <summary>
+/// The text of one cell with the parts the search matched, as start and end offset pairs. A cell gets a new object whenever its
+/// text or its matched parts change, so a cell that shows an equal one has nothing to redraw.
+/// </summary>
+public sealed class ConnectionMark
+{
+    internal ConnectionMark(string text, int[] ranges, bool mono, bool quiet) { Text = text; Ranges = ranges; Mono = mono; Quiet = quiet; }
+
+    public string Text { get; }
+    /// <summary>True for the cells that hold an address or a port.</summary>
+    public bool Mono { get; }
+    /// <summary>True for the dash of a missing remote end, which is drawn in the quiet text colour.</summary>
+    public bool Quiet { get; }
+    internal int[] Ranges { get; }
+}
+
+/// <summary>
+/// A cell of a connection row. The matched parts of the search are drawn in the accent colour, or underlined in high contrast,
+/// where the system colours must stay as they are; the text is replaced only when the mark of the cell is another one.
+/// </summary>
+public sealed partial class ConnectionCell : Grid
+{
+    private readonly TextBlock text = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private ConnectionMark? mark;
+    private bool? mono;
+    private bool runs, quiet;
+
+    public ConnectionCell() { Children.Add(text); }
+
+    public ConnectionMark? Mark {
+        get => mark;
+        set { if (ReferenceEquals(mark, value)) return; mark = value; Render(); }
+    }
+
+    private void Render()
+    {
+        if (mark is null) { if (runs) text.Inlines.Clear(); runs = false; text.Text = ""; return; }
+        if (mono != mark.Mono) { mono = mark.Mono; text.FontFamily = mark.Mono ? UiTypography.Mono : UiTypography.Font; }
+        if (quiet != mark.Quiet) {
+            quiet = mark.Quiet;
+            if (quiet) text.Foreground = Display.Brush(0x95a4ad); else text.ClearValue(TextBlock.ForegroundProperty);
+        }
+        if (mark.Ranges.Length == 0) {
+            if (runs) { text.Inlines.Clear(); runs = false; }
+            if (text.Text != mark.Text) text.Text = mark.Text;
+            return;
+        }
+        text.Inlines.Clear(); runs = true;
+        bool contrast = Appearance.IsHighContrast;
+        int at = 0;
+        for (int i = 0; i + 1 < mark.Ranges.Length; i += 2) {
+            if (mark.Ranges[i] > at) text.Inlines.Add(new Run { Text = mark.Text[at..mark.Ranges[i]] });
+            var matched = new Run { Text = mark.Text[mark.Ranges[i]..mark.Ranges[i + 1]] };
+            if (contrast) matched.TextDecorations = Windows.UI.Text.TextDecorations.Underline; else matched.Foreground = Display.Brush(ConnectionLine.MatchColor);
+            text.Inlines.Add(matched);
+            at = mark.Ranges[i + 1];
+        }
+        if (at < mark.Text.Length) text.Inlines.Add(new Run { Text = mark.Text[at..] });
+    }
 }
 
 /// <summary>
@@ -19,7 +81,8 @@ public sealed partial class ConnectionLine : INotifyPropertyChanged
 {
     private ProcessRow? process;
     private string? description, file, suffix, leak;
-    private string processText = "", services = "", stateText = "", tip = "";
+    private string processText = "", services = "", stateText = "", tip = "", query = "";
+    private ConnectionMark processMark = null!, pidMark = null!, localMark = null!, localPortMark = null!, remoteMark = null!, remotePortMark = null!;
 
     internal ConnectionLine(ConnectionKey key, in ConnectionEntry entry)
     {
@@ -31,8 +94,13 @@ public sealed partial class ConnectionLine : INotifyPropertyChanged
         RemoteText = entry.HasRemote ? ConnectionTable.AddressText(entry.Remote) : "";
         RemotePortText = entry.HasRemote ? ConnectionTable.PortText(entry.RemotePort) : "";
         stateText = ConnectionTable.StateText(entry);
-        Compose();
+        Compose(); Remark();
     }
+
+    /// <summary>Palette colour of a matched part of a cell.</summary>
+    internal const uint MatchColor = 0x80c5c0;
+    /// <summary>The dash shown in the remote cells of a row that has no remote end.</summary>
+    internal const string NoRemote = "—";
 
     internal ConnectionKey Key { get; }
     internal ConnectionEntry Entry { get; private set; }
@@ -47,9 +115,14 @@ public sealed partial class ConnectionLine : INotifyPropertyChanged
     public string LocalPortText { get; }
     public string RemoteText { get; }
     public string RemotePortText { get; }
+    public ConnectionMark ProcessMark => processMark;
+    public ConnectionMark PidMark => pidMark;
+    public ConnectionMark LocalMark => localMark;
+    public ConnectionMark LocalPortMark => localPortMark;
+    public ConnectionMark RemoteMark => remoteMark;
+    public ConnectionMark RemotePortMark => remotePortMark;
     public string StateText => stateText;
     public string Tip => tip;
-    public FontFamily Mono => UiTypography.Mono;
     internal string AccessibleName { get; private set; } = "";
     public override string ToString() => AccessibleName;
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -59,6 +132,12 @@ public sealed partial class ConnectionLine : INotifyPropertyChanged
 
     /// <summary>Both ends as one text, the local one first; a row without a remote end has only that one.</summary>
     internal string Ends => End(LocalText, LocalPortText, Entry.Ipv6) + (RemoteText.Length > 0 ? " → " + End(RemoteText, RemotePortText, Entry.Ipv6) : "");
+
+    /// <summary>"address:port" of the local end.</summary>
+    internal string LocalEnd => End(LocalText, LocalPortText, Entry.Ipv6);
+
+    /// <summary>"address:port" of the remote end; empty for a row without one.</summary>
+    internal string RemoteEnd => RemoteText.Length > 0 ? End(RemoteText, RemotePortText, Entry.Ipv6) : "";
 
     /// <summary>The cells of the row separated by tabs, in column order.</summary>
     internal string RowText => string.Join('\t', processText, PidText, ProtocolText, LocalText, LocalPortText, RemoteText, RemotePortText, stateText);
@@ -95,7 +174,7 @@ public sealed partial class ConnectionLine : INotifyPropertyChanged
         string label = ProcessLabel(owner?.LabelText ?? "", hosted);
         // New text objects with the old words, as after a reload of the services, change nothing on screen.
         bool relabelled = label != processText;
-        if (relabelled) { processText = label; Notify(nameof(ProcessText)); }
+        if (relabelled) { processText = label; Notify(nameof(ProcessText)); RemarkProcess(); }
         if (changed || relabelled) Compose();
         return changed || relabelled || !sameProcess;
     }
@@ -106,6 +185,44 @@ public sealed partial class ConnectionLine : INotifyPropertyChanged
         if (a.process is null != b.process is null) return a.process is null ? 1 : -1;
         int order = a.process is null ? 0 : ProcessNames.Compare(a.description ?? "", a.file ?? "", b.description ?? "", b.file ?? "");
         return order != 0 ? order : a.Entry.Pid.CompareTo(b.Entry.Pid);
+    }
+
+    /// <summary>
+    /// Marks the parts of the cells that the search text matches. A text of digits is a number and marks the whole port or PID cell
+    /// that equals it; any other text is marked wherever it occurs in the process, local and remote cell.
+    /// </summary>
+    internal void Highlight(string text)
+    {
+        text = text.Trim();
+        if (text == query) return;
+        query = text; Remark();
+    }
+
+    /// <summary>Starts every cell over with a new mark, as after a change of the high contrast state, which marks are drawn by.</summary>
+    internal void RefreshMarks()
+    {
+        processMark = pidMark = localMark = localPortMark = remoteMark = remotePortMark = null!;
+        Remark();
+    }
+
+    private void RemarkProcess() => Replace(ref processMark, processText, ConnectionTable.TextRanges(query, processText), false, false, nameof(ProcessMark));
+
+    private void Remark()
+    {
+        RemarkProcess();
+        Replace(ref pidMark, PidText, ConnectionTable.NumberRanges(query, PidText, Entry.Pid, true), false, false, nameof(PidMark));
+        Replace(ref localMark, LocalText, ConnectionTable.TextRanges(query, LocalText), true, false, nameof(LocalMark));
+        Replace(ref localPortMark, LocalPortText, ConnectionTable.NumberRanges(query, LocalPortText, Entry.LocalPort, true), true, false, nameof(LocalPortMark));
+        bool remote = Entry.HasRemote;
+        Replace(ref remoteMark, remote ? RemoteText : NoRemote, remote ? ConnectionTable.TextRanges(query, RemoteText) : ConnectionTable.NoRanges, true, !remote, nameof(RemoteMark));
+        Replace(ref remotePortMark, remote ? RemotePortText : NoRemote, ConnectionTable.NumberRanges(query, RemotePortText, Entry.RemotePort, remote), true, !remote, nameof(RemotePortMark));
+    }
+
+    private void Replace(ref ConnectionMark mark, string text, int[] ranges, bool mono, bool quiet, string property)
+    {
+        if (mark is not null && mark.Text == text && mark.Quiet == quiet && mark.Ranges.AsSpan().SequenceEqual(ranges)) return;
+        mark = new ConnectionMark(text, ranges, mono, quiet);
+        Notify(property);
     }
 
     private void Compose()

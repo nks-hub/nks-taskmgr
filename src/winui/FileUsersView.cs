@@ -52,11 +52,18 @@ public sealed partial class MainWindow
         if (paths.Length > 0) OpenObjectSearch().FindFileUsers(paths);
     }
 
-    /// <summary>Selects the process in Procesy and starts the same confirmed termination as the row menu there.</summary>
+    /// <summary>Ends a process the object search found, after the checks of that search.</summary>
     private async Task EndFoundProcessAsync(ProcessKey key)
     {
         if (runTaskOpen || shortcutsOpen || serviceActionBusy || userActionBusy || processActionBusy) return;
         if (CurrentObjectOwner(key) is not { } row) { Note(Loc.T("Proces už neběží.")); return; }
+        await EndProcessRowAsync(row);
+    }
+
+    /// <summary>Selects the row in Procesy and starts the confirmed termination of that one process, as the row menu there does.</summary>
+    private async Task EndProcessRowAsync(ProcessRow row)
+    {
+        if (runTaskOpen || shortcutsOpen || serviceActionBusy || userActionBusy || processActionBusy) return;
         RevealProcess(row); Activate();
         // A list shown for the first time selects the row only once it has loaded.
         for (int wait = 0; wait < 40 && !ReferenceEquals(SelectedProcess, row) && !processActionsClosed; ++wait) await Task.Delay(50);

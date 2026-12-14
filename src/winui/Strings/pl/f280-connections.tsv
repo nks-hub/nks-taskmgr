@@ -1,0 +1,17 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Další filtry	Więcej filtrów
+Další filtry: {0}	Więcej filtrów: {0}
+navazuje se nebo končí	nawiązywane lub kończone
+Navazuje se nebo končí	Nawiązywane lub kończone
+Spojení TCP, která se navazují nebo končí.	Połączenia TCP, które są nawiązywane lub kończone.
+Sockety TCP, které čekají na připojení	Gniazda TCP oczekujące na połączenie
+Navázaná spojení TCP	Nawiązane połączenia TCP
+Všechny koncové body UDP	Wszystkie punkty końcowe UDP
+Všechna spojení a porty	Wszystkie połączenia i porty
+Jen jedna rodina adres, nebo jen spojení, která se navazují nebo končí	Tylko jedna rodzina adresów albo tylko połączenia nawiązywane lub kończone
+Zrušit filtr	Wyczyść filtr
+Hledání „{0}“ s tímto filtrem nic nenašlo.	Wyszukiwanie „{0}” z tym filtrem nic nie znalazło.
+Hledání „{0}“ nic nenašlo.	Wyszukiwanie „{0}” nic nie znalazło.
+Ukončit {0}…	Zakończ {0}…
+Kopírovat místní adresu	Kopiuj adres lokalny
+Kopírovat vzdálenou adresu	Kopiuj adres zdalny

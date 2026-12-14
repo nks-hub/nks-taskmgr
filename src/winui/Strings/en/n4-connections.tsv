@@ -12,13 +12,8 @@ Místní adresa	Local address
 Místní port	Local port
 Vzdálená adresa	Remote address
 Vzdálený port	Remote port
-TCP i UDP	TCP and UDP
 IPv4 i IPv6	IPv4 and IPv6
-Všechny stavy	Any status
-Protokol: {0}	Protocol: {0}
 vše	all
-Zobrazit jen jeden protokol nebo jednu rodinu adres	Show only one protocol or one address family
-Naslouchá zahrnuje i koncové body UDP, které stav nemají. Ostatní jsou spojení TCP, která se navazují nebo končí.	Listening also covers UDP endpoints, which have no status. Other means TCP connections that are being set up or are ending.
 Tabulky spojení Windows nejdou přečíst.	The connection tables of Windows cannot be read.
 Žádný řádek neodpovídá filtru.	No row matches the filter.
 Windows nehlásí žádné spojení ani otevřený port.	Windows reports no connection and no open port.

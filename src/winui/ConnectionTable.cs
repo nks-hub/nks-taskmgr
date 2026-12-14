@@ -5,10 +5,13 @@ using System.Text;
 namespace NksTaskMgr.WinUI;
 
 internal enum ConnectionProtocol : byte { Tcp, Udp }
-internal enum ConnectionStateGroup { Listening, Connected, Other }
-internal enum ConnectionProtocolFilter { All, Tcp, Udp }
 internal enum ConnectionFamilyFilter { All, Ipv4, Ipv6 }
-internal enum ConnectionStateFilter { All, Listening, Connected, Other }
+
+/// <summary>
+/// The quick filter, one choice at a time: every row, TCP sockets that listen, established TCP connections, every UDP
+/// endpoint, or TCP connections that are being set up or are ending.
+/// </summary>
+internal enum ConnectionQuick { All, Listening, Established, Udp, Transitional }
 
 /// <summary>
 /// One row of the TCP or UDP tables of Windows with its owning process. A UDP endpoint has neither a remote end nor a state,
@@ -20,10 +23,6 @@ internal readonly record struct ConnectionEntry(ConnectionProtocol Protocol, Pro
     internal const int Listen = 2, Established = 5;
     internal bool Ipv6 => Local.Ipv6;
     internal bool HasRemote => Protocol == ConnectionProtocol.Tcp && State != Listen && (Remote.Value != 0 || RemotePort != 0);
-
-    /// <summary>The group the state filter sorts the row into; a UDP endpoint waits for datagrams, so it counts as listening.</summary>
-    internal ConnectionStateGroup Group => Protocol == ConnectionProtocol.Udp || State == Listen ? ConnectionStateGroup.Listening
-        : State == Established ? ConnectionStateGroup.Connected : ConnectionStateGroup.Other;
 }
 
 /// <summary>
@@ -33,13 +32,18 @@ internal readonly record struct ConnectionEntry(ConnectionProtocol Protocol, Pro
 internal readonly record struct ConnectionKey(ConnectionProtocol Protocol, ProcessSockets.Address Local, ushort LocalPort,
     ProcessSockets.Address Remote, ushort RemotePort, uint Pid, int Ordinal);
 
-/// <summary>The three filters of the table; the default shows every row.</summary>
-internal readonly record struct ConnectionFilter(ConnectionProtocolFilter Protocol, ConnectionFamilyFilter Family, ConnectionStateFilter State)
+/// <summary>The quick filter and the address family of the table; the default shows every row.</summary>
+internal readonly record struct ConnectionFilter(ConnectionQuick Quick, ConnectionFamilyFilter Family)
 {
     internal bool Includes(in ConnectionEntry entry) =>
-        (Protocol == ConnectionProtocolFilter.All || (Protocol == ConnectionProtocolFilter.Udp) == (entry.Protocol == ConnectionProtocol.Udp))
-        && (Family == ConnectionFamilyFilter.All || (Family == ConnectionFamilyFilter.Ipv6) == entry.Ipv6)
-        && (State == ConnectionStateFilter.All || (int)State - 1 == (int)entry.Group);
+        (Family == ConnectionFamilyFilter.All || (Family == ConnectionFamilyFilter.Ipv6) == entry.Ipv6)
+        && Quick switch {
+            ConnectionQuick.All => true,
+            ConnectionQuick.Listening => entry.Protocol == ConnectionProtocol.Tcp && entry.State == ConnectionEntry.Listen,
+            ConnectionQuick.Established => entry.Protocol == ConnectionProtocol.Tcp && entry.State == ConnectionEntry.Established,
+            ConnectionQuick.Udp => entry.Protocol == ConnectionProtocol.Udp,
+            _ => entry.Protocol == ConnectionProtocol.Tcp && entry.State is not (ConnectionEntry.Listen or ConnectionEntry.Established)
+        };
 }
 
 /// <summary>Reading, searching, ordering and wording of the connection table; nothing here touches the window.</summary>
@@ -111,6 +115,29 @@ internal static class ConnectionTable
         return process.Contains(query, StringComparison.OrdinalIgnoreCase) || services.Contains(query, StringComparison.OrdinalIgnoreCase)
             || local.Contains(query, StringComparison.OrdinalIgnoreCase) || remote.Contains(query, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>No part of a cell is marked.</summary>
+    internal static readonly int[] NoRanges = [];
+
+    /// <summary>
+    /// Start and end offsets of every occurrence of the search text in a cell, ignoring case; none for an empty text and for a text
+    /// of digits, which the search reads as a port or PID and never looks for inside a name or an address.
+    /// </summary>
+    internal static int[] TextRanges(string query, string text)
+    {
+        query = query.Trim();
+        if (query.Length == 0 || text.Length == 0 || Number(query) is not null) return NoRanges;
+        List<int>? found = null;
+        for (int at = text.IndexOf(query, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(query, at + query.Length, StringComparison.OrdinalIgnoreCase)) {
+            found ??= [];
+            found.Add(at); found.Add(at + query.Length);
+        }
+        return found is null ? NoRanges : [.. found];
+    }
+
+    /// <summary>The whole cell when the search text is the number it shows, which is when the search finds that port or PID; none otherwise.</summary>
+    internal static int[] NumberRanges(string query, string text, ulong value, bool applies) =>
+        applies && text.Length > 0 && Number(query.Trim()) is { } number && number == value ? [0, text.Length] : NoRanges;
 
     /// <summary>Order of two addresses by their numbers, part by part: IPv4 before IPv6, then the address, then the zone.</summary>
     internal static int Compare(ProcessSockets.Address a, ProcessSockets.Address b) =>
@@ -200,15 +227,28 @@ internal static class ConnectionTable
     /// </summary>
     internal static bool ForeignSession(bool known, uint session, uint own) => known && session != own;
 
-    /// <summary>Session value of the filters and the sort: protocol, family, state, column and 1 for descending.</summary>
+    /// <summary>Session value of the filters and the sort: quick filter, address family, column and 1 for descending.</summary>
     internal static string SessionText(ConnectionFilter filter, int column, bool descending) =>
-        FormattableString.Invariant($"{(int)filter.Protocol},{(int)filter.Family},{(int)filter.State},{column},{(descending ? 1 : 0)}");
+        FormattableString.Invariant($"{(int)filter.Quick},{(int)filter.Family},{column},{(descending ? 1 : 0)}");
 
-    /// <summary>Reads the session value; anything but five numbers in their ranges gives every row ordered by process.</summary>
-    internal static (ConnectionFilter Filter, int Column, bool Descending) Restore(string? text) =>
-        SessionState.Numbers(text) is [int protocol and >= 0 and <= 2, int family and >= 0 and <= 2, int state and >= 0 and <= 3,
-            int column and >= 0 and < ColumnCount, int reverse and (0 or 1)]
-            ? (new((ConnectionProtocolFilter)protocol, (ConnectionFamilyFilter)family, (ConnectionStateFilter)state), column, reverse == 1) : default;
+    /// <summary>
+    /// Reads the session value; anything but four numbers in their ranges, or the five of the earlier protocol, family and state
+    /// filters, gives every row ordered by process.
+    /// </summary>
+    internal static (ConnectionFilter Filter, int Column, bool Descending) Restore(string? text) => SessionState.Numbers(text) switch {
+        [int quick and >= 0 and <= (int)ConnectionQuick.Transitional, int family and >= 0 and <= 2, int column and >= 0 and < ColumnCount, int reverse and (0 or 1)]
+            => (new((ConnectionQuick)quick, (ConnectionFamilyFilter)family), column, reverse == 1),
+        [int protocol and >= 0 and <= 2, int family and >= 0 and <= 2, int state and >= 0 and <= 3, int column and >= 0 and < ColumnCount, int reverse and (0 or 1)]
+            => (new(FromEarlier(protocol, state), (ConnectionFamilyFilter)family), column, reverse == 1),
+        _ => default
+    };
+
+    /// <summary>
+    /// Maps the protocol (0 all, 1 TCP, 2 UDP) and state (0 all, 1 listening, 2 connected, 3 other) of the earlier two filters to the
+    /// quick filter. A listening state used to cover UDP endpoints too and now means TCP sockets only; TCP alone has no quick filter.
+    /// </summary>
+    private static ConnectionQuick FromEarlier(int protocol, int state) => protocol == 2 ? ConnectionQuick.Udp
+        : state switch { 1 => ConnectionQuick.Listening, 2 => ConnectionQuick.Established, 3 => ConnectionQuick.Transitional, _ => ConnectionQuick.All };
 
     internal static void Check()
     {
@@ -246,22 +286,23 @@ internal static class ConnectionTable
 
         ConnectionFilter all = default;
         Require(all.Includes(connected) && all.Includes(listener) && all.Includes(udp), "The default filter hides a row.");
-        Require(connected.Group == ConnectionStateGroup.Connected && listener.Group == ConnectionStateGroup.Listening && udp.Group == ConnectionStateGroup.Listening
-            && (connected with { State = 8 }).Group == ConnectionStateGroup.Other && (connected with { State = 11 }).Group == ConnectionStateGroup.Other,
-            "A row landed in the wrong state group.");
-        var tcp = all with { Protocol = ConnectionProtocolFilter.Tcp }; var datagram = all with { Protocol = ConnectionProtocolFilter.Udp };
-        Require(tcp.Includes(connected) && tcp.Includes(listener) && !tcp.Includes(udp) && !datagram.Includes(connected) && datagram.Includes(udp),
-            "The protocol filter let the other protocol through.");
+        var closing = connected with { State = 8 }; var waiting = connected with { State = 11 };
+        var listening = all with { Quick = ConnectionQuick.Listening }; var established = all with { Quick = ConnectionQuick.Established };
+        var datagram = all with { Quick = ConnectionQuick.Udp }; var rest = all with { Quick = ConnectionQuick.Transitional };
+        Require(listening.Includes(listener) && !listening.Includes(udp) && !listening.Includes(connected) && !listening.Includes(closing),
+            "Listening did not mean TCP sockets that listen.");
+        Require(established.Includes(connected) && !established.Includes(listener) && !established.Includes(udp) && !established.Includes(closing),
+            "Connected did not mean established TCP connections.");
+        Require(datagram.Includes(udp) && !datagram.Includes(connected) && !datagram.Includes(listener) && !datagram.Includes(connected with { State = ConnectionEntry.Listen }),
+            "UDP did not mean every UDP endpoint.");
+        Require(rest.Includes(closing) && rest.Includes(waiting) && !rest.Includes(connected) && !rest.Includes(listener) && !rest.Includes(udp),
+            "The connections being set up or ended were not told from the rest.");
         var v4 = all with { Family = ConnectionFamilyFilter.Ipv4 }; var v6 = all with { Family = ConnectionFamilyFilter.Ipv6 };
         Require(v4.Includes(connected) && !v4.Includes(udp) && v6.Includes(udp) && !v6.Includes(listener), "The address family filter let the other family through.");
-        var listening = all with { State = ConnectionStateFilter.Listening }; var established = all with { State = ConnectionStateFilter.Connected };
-        var rest = all with { State = ConnectionStateFilter.Other };
-        Require(listening.Includes(listener) && listening.Includes(udp) && !listening.Includes(connected) && established.Includes(connected)
-            && !established.Includes(listener) && !established.Includes(udp) && rest.Includes(connected with { State = 8 }) && !rest.Includes(connected)
-            && !rest.Includes(udp), "The state filter put a row into the wrong group.");
-        Require(new ConnectionFilter(ConnectionProtocolFilter.Tcp, ConnectionFamilyFilter.Ipv4, ConnectionStateFilter.Connected).Includes(connected)
-            && !new ConnectionFilter(ConnectionProtocolFilter.Tcp, ConnectionFamilyFilter.Ipv6, ConnectionStateFilter.Connected).Includes(connected),
-            "The three filters were not combined.");
+        Require(new ConnectionFilter(ConnectionQuick.Established, ConnectionFamilyFilter.Ipv4).Includes(connected)
+            && !new ConnectionFilter(ConnectionQuick.Established, ConnectionFamilyFilter.Ipv6).Includes(connected)
+            && !new ConnectionFilter(ConnectionQuick.Udp, ConnectionFamilyFilter.Ipv4).Includes(udp) && new ConnectionFilter(ConnectionQuick.Udp, ConnectionFamilyFilter.Ipv6).Includes(udp),
+            "The quick filter and the address family were not combined.");
 
         Require(Compare(V4(198, 51, 100, 2), V4(198, 51, 100, 10)) < 0 && Compare(V4(192, 0, 2, 200), V4(198, 51, 100, 1)) < 0
             && Compare(V4(203, 0, 113, 9), V4(203, 0, 113, 9)) == 0 && Compare(V4(9, 0, 0, 0), V4(10, 0, 0, 0)) < 0,
@@ -327,11 +368,31 @@ internal static class ConnectionTable
         Require(ForeignSession(true, 0, 1) && ForeignSession(true, 2, 1) && !ForeignSession(true, 1, 1) && !ForeignSession(false, 0, 1) && !ForeignSession(true, 0, 0),
             "The owner of a connection was not told from a service or from a process of another session, or an unknown session counted as one.");
 
-        var saved = new ConnectionFilter(ConnectionProtocolFilter.Udp, ConnectionFamilyFilter.Ipv6, ConnectionStateFilter.Other);
-        Require(SessionText(saved, 6, true) == "2,2,3,6,1" && Restore("2,2,3,6,1") == (saved, 6, true) && Restore(SessionText(default, 0, false)) == default
-            && Restore(null) == default && Restore("") == default && Restore("3,0,0,0,0") == default && Restore("0,3,0,0,0") == default
-            && Restore("0,0,4,0,0") == default && Restore("0,0,0,8,0") == default && Restore("0,0,0,0,2") == default && Restore("1,1,1,1") == default
-            && Restore("x,0,0,0,0") == default && Restore("-1,0,0,0,0") == default, "The filters and the sort did not survive the session, or a damaged value was applied.");
+        var saved = new ConnectionFilter(ConnectionQuick.Transitional, ConnectionFamilyFilter.Ipv6);
+        Require(SessionText(saved, 6, true) == "4,2,6,1" && Restore("4,2,6,1") == (saved, 6, true) && Restore(SessionText(default, 0, false)) == default
+            && Restore(null) == default && Restore("") == default && Restore("5,0,0,0") == default && Restore("0,3,0,0") == default
+            && Restore("0,0,8,0") == default && Restore("0,0,0,2") == default && Restore("1,1,1") == default && Restore("x,0,0,0") == default
+            && Restore("-1,0,0,0") == default && Restore("0,0,0,0,0,0") == default, "The filters and the sort did not survive the session, or a damaged value was applied.");
+        // The five numbers of the earlier protocol, family and state filters: protocol, family, state, column, direction.
+        Require(Restore("0,0,0,0,0") == default && Restore("0,2,1,6,1") == (new ConnectionFilter(ConnectionQuick.Listening, ConnectionFamilyFilter.Ipv6), 6, true)
+            && Restore("1,0,2,3,0") == (new ConnectionFilter(ConnectionQuick.Established, ConnectionFamilyFilter.All), 3, false)
+            && Restore("0,1,3,7,0") == (new ConnectionFilter(ConnectionQuick.Transitional, ConnectionFamilyFilter.Ipv4), 7, false)
+            && Restore("2,0,0,0,0").Filter.Quick == ConnectionQuick.Udp && Restore("2,0,1,0,0").Filter.Quick == ConnectionQuick.Udp && Restore("1,0,0,0,0").Filter.Quick == ConnectionQuick.All
+            && Restore("3,0,0,0,0") == default && Restore("0,0,4,0,0") == default && Restore("0,0,0,8,0") == default && Restore("0,0,0,0,2") == default,
+            "A session value of the earlier filters was not mapped to the quick filter, or a damaged one was applied.");
+
+        Require(TextRanges("exa", "example.exe").SequenceEqual([0, 3]) && TextRanges("EXE", "example.exe").SequenceEqual([8, 11]) && TextRanges("e", "example.exe").SequenceEqual([0, 1, 6, 7, 8, 9, 10, 11])
+            && TextRanges("  ple ", "example.exe").SequenceEqual([4, 7]) && TextRanges("aa", "aaaa").SequenceEqual([0, 2, 2, 4])
+            && TextRanges("192.0.2", "192.0.2.10").SequenceEqual([0, 7]) && TextRanges("2001:DB8", "2001:db8::1").SequenceEqual([0, 8])
+            && ReferenceEquals(TextRanges("zz", "example.exe"), NoRanges) && ReferenceEquals(TextRanges("", "example.exe"), NoRanges) && ReferenceEquals(TextRanges("ex", ""), NoRanges),
+            "The parts of a cell that a text matches were not found, or another text was marked.");
+        Require(ReferenceEquals(TextRanges("80", "svchost80.exe"), NoRanges) && ReferenceEquals(TextRanges("2", "192.0.2.10"), NoRanges),
+            "A text of digits was looked for inside a name or an address, which the search never does.");
+        Require(NumberRanges("8080", "8080", 8080, true).SequenceEqual([0, 4]) && NumberRanges(" 8080 ", "8080", 8080, true).SequenceEqual([0, 4])
+            && NumberRanges("08080", "8080", 8080, true).SequenceEqual([0, 4]) && ReferenceEquals(NumberRanges("808", "8080", 8080, true), NoRanges)
+            && ReferenceEquals(NumberRanges("80800", "18080", 18080, true), NoRanges) && ReferenceEquals(NumberRanges("8080", "18080", 18080, true), NoRanges)
+            && ReferenceEquals(NumberRanges("8080", "—", 0, false), NoRanges) && ReferenceEquals(NumberRanges("exe", "8080", 8080, true), NoRanges)
+            && ReferenceEquals(NumberRanges("", "8080", 8080, true), NoRanges), "A port or a PID was marked for something but the number it shows.");
         App.Trace("Connection table passed: number search, filters, address order, row keys, address texts, table rows, states and session value");
     }
 }
