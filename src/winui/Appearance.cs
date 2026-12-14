@@ -87,11 +87,14 @@ internal static class Appearance
         window.Closed += (_, _) => Changed -= Update;
     }
 
+    /// <summary>The dialog made by <see cref="Dialog"/> that is open now, so the layout walk can close what it opened.</summary>
+    internal static ContentDialog? OpenDialog { get; private set; }
+
     internal static ContentDialog Dialog(ContentDialog dialog)
     {
         void Update() => dialog.RequestedTheme = Theme;
-        Update(); dialog.Opened += (_, _) => { Update(); Changed += Update; };
-        dialog.Closed += (_, _) => Changed -= Update;
+        Update(); dialog.Opened += (_, _) => { Update(); Changed += Update; OpenDialog = dialog; };
+        dialog.Closed += (_, _) => { Changed -= Update; if (ReferenceEquals(OpenDialog, dialog)) OpenDialog = null; };
         return dialog;
     }
 }

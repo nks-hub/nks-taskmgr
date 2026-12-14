@@ -19,9 +19,20 @@ internal static class Loc
     static Loc()
     {
         Preference = ReadPreference();
-        Language = Preference == SystemPreference ? FromWindows(CultureInfo.CurrentUICulture) : Preference;
+        Language = LaunchLanguage(LaunchArguments.Current) ?? (Preference == SystemPreference ? FromWindows(CultureInfo.CurrentUICulture) : Preference);
         Culture = CultureInfo.GetCultureInfo(Language switch { "en" => "en-US", "de" => "de-DE", "sk" => "sk-SK", "pl" => "pl-PL", _ => "cs-CZ" });
         table = Language == "cs" ? new(StringComparer.Ordinal) : Load(Language).Table;
+    }
+
+    /// <summary>
+    /// The language one launch asked for with <c>--language=cs|en|de|sk|pl</c>, or null. It is honoured only together with
+    /// <c>--smoke=</c> or a <c>--check-</c> switch, so an ordinary start cannot be switched by it, and it is never written to
+    /// the stored preference.
+    /// </summary>
+    internal static string? LaunchLanguage(string[] args)
+    {
+        if (!args.Any(arg => arg.StartsWith("--smoke=", StringComparison.Ordinal) || arg.StartsWith("--check-", StringComparison.Ordinal))) return null;
+        return LaunchArguments.Value(args, "--language=") is { } value ? Languages.FirstOrDefault(language => language.Equals(value, StringComparison.OrdinalIgnoreCase)) : null;
     }
 
     /// <summary>Returns the translation of a Czech UI text, or the text itself when no translation exists.</summary>
