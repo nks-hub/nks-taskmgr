@@ -246,6 +246,8 @@ public sealed partial class MainWindow
         rangeSeconds = HistoryRange.Parse(saved.GetValueOrDefault("range"));
         historyPageShowsResources = saved.GetValueOrDefault("historypage") != HistoryPageAppsName;
         historyPagePeriodWanted = HistoryWindow.Parse(saved.GetValueOrDefault("historyperiod"));
+        foreach (var (id, automatic) in GraphUx.ParseScales(saved.GetValueOrDefault("scales"))) performanceScales[id] = automatic;
+        foreach (var (id, automatic) in GraphUx.ParseScales(saved.GetValueOrDefault("diskscales"))) diskTransferScales[id] = (automatic, 1_048_576d);
         if (SessionState.Numbers(saved.GetValueOrDefault("cpu")) is [int cpu and >= 0 and <= 2]) cpuMode = cpu;
         if (saved.GetValueOrDefault("top") == "1") windowPresenter.IsAlwaysOnTop = true;
         if (saved.GetValueOrDefault("tray") == "1") SetTrayEnabled(true);
@@ -292,6 +294,8 @@ public sealed partial class MainWindow
         historySettings.Save(values);
         values["historypage"] = historyPageShowsResources ? HistoryPageResourcesName : HistoryPageAppsName;
         values["historyperiod"] = historyPagePeriodWanted.ToString(CultureInfo.InvariantCulture);
+        values["scales"] = GraphUx.ScalesText(performanceScales);
+        values["diskscales"] = GraphUx.ScalesText(diskTransferScales.Select(pair => new KeyValuePair<string, bool>(pair.Key, pair.Value.Automatic)));
         if (servicesModel is { } services)
             values["services"] = FormattableString.Invariant($"{(int)services.Filter},{services.SortColumn},{(services.SortDescending ? 1 : 0)}");
         else if (savedServices is { Length: <= 32 } previous && !previous.AsSpan().ContainsAny('\r', '\n')) values["services"] = previous;
