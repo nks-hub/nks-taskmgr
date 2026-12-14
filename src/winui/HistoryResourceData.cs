@@ -208,6 +208,17 @@ internal sealed class HistoryCurve(bool withGaps)
     }
 }
 
+/// <summary>What the Prostředky page says instead of its content when the history on disk has nothing to show.</summary>
+internal static class HistoryResourcesNotice
+{
+    /// <summary>
+    /// One sentence for a launch that does not open the store, a store that is being opened or cannot be, and one that holds
+    /// nothing, with the reason when recording is off or failing; null when there is a history to draw.
+    /// </summary>
+    internal static string? Of(HistoryDiskState state) =>
+        state.Stage is HistoryDiskStage.Absent or HistoryDiskStage.Opening || !state.Readable || state.Info.Days == 0 || state.Info.Bytes == 0 ? state.Text() : null;
+}
+
 /// <summary>The geometry of a line and of the area under it.</summary>
 internal static class HistoryShape
 {
