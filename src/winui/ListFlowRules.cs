@@ -1,5 +1,21 @@
 namespace NksTaskMgr.WinUI;
 
+/// <summary>Keys the secondary windows share with the main one.</summary>
+internal static class WindowKeys
+{
+    /// <summary>Esc closes a window unless it is typed in a text box, where it belongs to the box.</summary>
+    internal static bool IsCloseKey(Windows.System.VirtualKey key, object? source) => key == Windows.System.VirtualKey.Escape && source is not Microsoft.UI.Xaml.Controls.TextBox;
+
+    internal static bool ControlDown => (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control) & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
+
+    /// <summary>Puts a text on the clipboard; another program that holds it for a moment must not end the application.</summary>
+    internal static void Copy(string text)
+    {
+        var package = new Windows.ApplicationModel.DataTransfer.DataPackage(); package.SetText(text);
+        try { Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package); } catch (System.Runtime.InteropServices.COMException) { }
+    }
+}
+
 /// <summary>What Delete ends on a row of Aplikace.</summary>
 internal static class GroupEnd
 {

@@ -16,6 +16,8 @@ public sealed partial class MainWindow
         var menu = new MenuFlyout();
         menu.Items.Add(ContextItem(Loc.T("Hledat otevřené objekty…"), "context-object-search", true, () => OpenObjectSearch()));
         menu.Items.Add(ContextItem(Loc.T("Najít proces podle okna"), "context-find-by-window", true, StartWindowFinder));
+        menu.Items.Add(ContextItem(Loc.T("Najít, co používá soubor…"), "context-find-file-users", true, () => OpenObjectSearch().ChooseFileUsers(false)));
+        menu.Items.Add(ContextItem(Loc.T("Najít, co používá složku…"), "context-find-folder-users", true, () => OpenObjectSearch().ChooseFileUsers(true)));
         return menu;
     }
 

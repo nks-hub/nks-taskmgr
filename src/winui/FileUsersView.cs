@@ -262,6 +262,9 @@ internal sealed partial class GlobalObjectSearchView
         closeHandle.IsEnabled = live && CloseHandle is not null && SelectedUser is { Handles.Length: > 0 };
     }
 
+    /// <summary>Asks for a file or a folder and searches for the processes that use it; the command of the main window's menu.</summary>
+    internal void ChooseFileUsers(bool folder) => _ = PickAsync(folder);
+
     private async Task PickAsync(bool folder)
     {
         if (picking || closed) return;

@@ -124,15 +124,28 @@ internal sealed partial class GlobalObjectSearchView : Window
             liveLinks = false; open.IsEnabled = false; operation?.Cancel(); cancel.IsEnabled = false; status.Text = Loc.T("Ruším hledání…");
         };
         list.SelectionChanged += (_, _) => { UpdateDetail(); UpdateAvailability(); };
-        open.Click += (_, _) => {
-            if (!liveLinks || dirty || list.SelectedItem is not GlobalObjectSearchResult row || !isCurrent(row.Owner) || !openOwner(row.Owner)) {
-                open.IsEnabled = false; status.Text = Loc.T("Historické pozorování: shodný aktuální proces není dostupný. Žádná akce nebyla provedena.");
-            }
+        open.Click += (_, _) => OpenSelectedOwner();
+        // Enter in a field starts the search, Enter or a double click on a result selects its process, Ctrl+C copies it, Esc closes the window.
+        foreach (var field in new[] { name, type })
+            field.KeyDown += (_, args) => { if (args.Key == Windows.System.VirtualKey.Enter && start.IsEnabled) { args.Handled = true; _ = SearchAsync(); } };
+        list.KeyDown += (_, args) => {
+            if (args.Key == Windows.System.VirtualKey.Enter) { args.Handled = true; OpenSelectedOwner(); }
+            else if (args.Key == Windows.System.VirtualKey.C && WindowKeys.ControlDown && list.SelectedItem is GlobalObjectSearchResult copied) { args.Handled = true; WindowKeys.Copy(copied.CopyText); }
         };
+        list.DoubleTapped += (_, _) => OpenSelectedOwner();
+        layout.KeyDown += (_, args) => { if (!args.Handled && WindowKeys.IsCloseKey(args.Key, args.OriginalSource)) Close(); };
         layout.SizeChanged += (_, _) => Resize(); availability.Tick += (_, _) => UpdateAvailability();
         SystemDialogs.Guard(this);
         Closed += (_, _) => { closed = true; availability.Stop(); lifetime.Cancel(); if (operation is { } active) active.Cancel(); else lifetime.Dispose(); };
         Content = layout; availability.Start(); UpdateAvailability(); Resize();
+    }
+
+    private void OpenSelectedOwner()
+    {
+        if (list.SelectedItem is null) return;
+        if (!liveLinks || dirty || list.SelectedItem is not GlobalObjectSearchResult row || !isCurrent(row.Owner) || !openOwner(row.Owner)) {
+            open.IsEnabled = false; status.Text = Loc.T("Historické pozorování: shodný aktuální proces není dostupný. Žádná akce nebyla provedena.");
+        }
     }
 
     private void QueryChanged()

@@ -33,6 +33,8 @@ public sealed class GlobalObjectSearchResult
         : Loc.F("Typ: {0}", GlobalObjectSearchText.State(Observation.TypeState));
     public string NameText => Observation.NameState != SampleState.Valid ? Loc.F("Název: {0}", GlobalObjectSearchText.State(Observation.NameState))
         : DisplayName.Length == 0 ? Loc.T("Bez názvu") : GlobalObjectSearchText.Flat(DisplayName, 200);
+    /// <summary>The result as one tab-separated line for the clipboard: the process, the handles, the type when it is an object, and the whole name.</summary>
+    internal string CopyText => User is not null ? string.Join('\t', OwnerText, HandleText, DisplayName) : string.Join('\t', OwnerText, HandleText, TypeText, DisplayName);
     public string ObjectText => User is not null ? DisplayName : GlobalObjectSearchText.Flat(TypeText, 80) + " · " + NameText;
 }
 
