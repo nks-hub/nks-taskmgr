@@ -39,6 +39,7 @@ Dates are release dates. Each release is on the [Releases page](https://github.c
 
 - The check box of a limit did not react to a screen reader.
 - The readout of a low graph was cut off at its right edge.
+- In English, the capacity and the response time of a disk and other values of the collectors had a decimal comma.
 
 ### Faster
 

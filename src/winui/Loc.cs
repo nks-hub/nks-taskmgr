@@ -44,7 +44,17 @@ internal static class Loc
         " · stáří ", "Neznámý stav ", "Upozornění 0x", "Virtuální · ", "Sběrnice PCI ", ", zařízení ", ", funkce "];
 
     /// <summary>Translates a fixed Czech value produced by the native collectors, or only its unit after a number.</summary>
-    internal static string Native(string value)
+    internal static string Native(string value) => Decimal(TranslateNative(value), Culture.NumberFormat.NumberDecimalSeparator);
+
+    /// <summary>The collectors write a decimal comma; a value that starts with such a number gets the separator of the UI language.</summary>
+    internal static string Decimal(string value, string separator)
+    {
+        int at = value.StartsWith('-') ? 1 : 0, start = at;
+        while (at < value.Length && char.IsAsciiDigit(value[at])) ++at;
+        return separator == "," || at == start || at + 1 >= value.Length || value[at] != ',' || !char.IsAsciiDigit(value[at + 1]) ? value : value[..at] + separator + value[(at + 1)..];
+    }
+
+    private static string TranslateNative(string value)
     {
         if (table.TryGetValue(value, out var translated)) return translated;
         foreach (var suffix in nativeSuffixes)

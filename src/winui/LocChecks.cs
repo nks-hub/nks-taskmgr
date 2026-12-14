@@ -21,6 +21,9 @@ public static partial class WinUiChecks
         foreach (var (key, value) in english.Table) CheckTranslation("en", key, value);
         const string untranslated = "{0} · {1}";
         Require(Loc.F(untranslated, 1, "a") == "1 · a", "Format without a translation changed its text.");
+        Require(Loc.Decimal("256,0 GiB", ".") == "256.0 GiB" && Loc.Decimal("-3,5 °C", ".") == "-3.5 °C" && Loc.Decimal("256,0 GiB", ",") == "256,0 GiB" && Loc.Decimal("7200 RPM", ".") == "7200 RPM"
+            && Loc.Decimal("SSE2, AVX", ".") == "SSE2, AVX" && Loc.Decimal("1, 2", ".") == "1, 2" && Loc.Decimal(",5", ".") == ",5" && Loc.Decimal("5,", ".") == "5," && Loc.Decimal("", ".").Length == 0,
+            "A number of the collectors was not written with the separator of the language, or other text changed.");
     }
 
     private static void CheckTranslation(string language, string key, string value)

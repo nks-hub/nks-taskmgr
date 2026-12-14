@@ -39,6 +39,7 @@ Data jsou data vydání. Každá verze je na [stránce vydání](https://github.
 
 - Zaškrtnutí prahu nereagovalo na čtečku obrazovky.
 - Bublina v nízkém grafu se u pravého okraje uřízla.
+- V angličtině měly kapacita a odezva disku a další měřené hodnoty desetinnou čárku.
 
 ### Rychlejší
 
