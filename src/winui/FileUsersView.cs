@@ -256,13 +256,10 @@ internal sealed partial class GlobalObjectSearchView
         if (picking || closed) return;
         picking = true; UpdateAvailability();
         try {
-            string? path;
-            if (folder) path = (await new FolderPicker(AppWindow.Id).PickSingleFolderAsync())?.Path;
-            else {
-                var picker = new FileOpenPicker(AppWindow.Id);
-                picker.FileTypeFilter.Add("*");
-                path = (await picker.PickSingleFileAsync())?.Path;
-            }
+            // The file picker of the Windows App SDK opens the chosen file to validate it, so it never returns a file that
+            // another process holds without sharing. The system dialog is asked not to validate; a folder has no such check.
+            string? path = folder ? (await new FolderPicker(AppWindow.Id).PickSingleFolderAsync())?.Path
+                : await FilePathDialog.PickFileAsync(Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id), Loc.T("Najít, co používá soubor"));
             if (!closed && path is { Length: > 0 }) FindFileUsers([path]);
         } catch (Exception error) {
             // The menu item that starts this awaits nothing else, so every failure of a picker ends here.

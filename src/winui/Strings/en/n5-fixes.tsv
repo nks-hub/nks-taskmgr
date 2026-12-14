@@ -2,3 +2,4 @@
 Restart Manager nestihl odpovědět ve svém časovém limitu. Soubory bez jeho odpovědi: {0}.	The Restart Manager did not answer within its time limit. Files without its answer: {0}.
 Objekt pod hodnotou handle teď nejde ověřit. Handle nebyl zavřen.	The object under the handle value cannot be verified right now. The handle was not closed.
 Pod hodnotou handle je teď jiný objekt než při hledání. Handle nebyl zavřen.	The handle value now refers to another object than the one the search found. The handle was not closed.
+systémový dialog vrátil chybu 0x{0}	the system dialog returned error 0x{0}

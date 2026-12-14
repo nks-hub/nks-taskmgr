@@ -11,7 +11,7 @@ internal static class FileUsersChecks
 
     internal static void Check()
     {
-        Merge(); Batches(); ManagerPhase(); Plan(); Watchdog(); Requests(); Answers(); Outcome(); CloseIdentity();
+        Merge(); Batches(); ManagerPhase(); Plan(); Watchdog(); Requests(); Answers(); Outcome(); CloseIdentity(); Dialog();
     }
 
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
@@ -233,6 +233,31 @@ internal static class FileUsersChecks
             && !found.SameObject(row with { Value = 0x44 }, Seen(path, print)) && !found.SameObject(row, Seen(path, print, value: 0x44))
             && !found.SameObject(row, Seen(path, print, "Section")) && !found.SameObject(row, Seen(path, print, typeState: SampleState.AccessDenied)),
             "A handle with another access, type or value, or an object whose type cannot be read, was taken for the one that was found.");
+    }
+
+    /// <summary>The options the file dialog is given and what its results turn into; the dialog itself cannot be shown in a check.</summary>
+    private static void Dialog()
+    {
+        const uint starts = FilePathDialog.PathMustExist | FilePathDialog.FileMustExist | FilePathDialog.NoChangeDirectory, hidden = 0x10000000;
+        uint wanted = FilePathDialog.NoValidate | FilePathDialog.ForceFileSystem | FilePathDialog.PathMustExist | FilePathDialog.DontAddToRecent | FilePathDialog.NoChangeDirectory;
+        Require(FilePathDialog.Options(starts) == wanted && FilePathDialog.Options(0) == wanted && FilePathDialog.Options(wanted) == wanted,
+            "The file dialog is not asked to return a file without validating it, or still insists that the file exists.");
+        Require(FilePathDialog.Options(uint.MaxValue) == (uint.MaxValue & ~(FilePathDialog.FileMustExist | FilePathDialog.AllowMultiSelect | FilePathDialog.PickFolders))
+            && FilePathDialog.Options(starts | hidden) == (wanted | hidden), "The file dialog lost an option it started with, or can return folders or several files.");
+
+        const string held = @"X:\data\held.txt";
+        const int denied = unchecked((int)0x80070005), invalid = unchecked((int)0x80070057);
+        Require(FilePathDialog.Choice(0, 0, 0, held) is { Path: held, Failed: false } && FilePathDialog.Choice(1, 1, 1, held) is { Path: held, Failed: false },
+            "A file chosen in the dialog was not returned.");
+        Require(FilePathDialog.Choice(FilePathDialog.Cancelled, 0, 0, null) is { Path: null, Failed: false }
+            && FilePathDialog.Choice(FilePathDialog.Cancelled, denied, denied, held) is { Path: null, Failed: false }, "Cancelling the file dialog is reported as a failure, or returns a path.");
+        Require(FilePathDialog.Choice(denied, 0, 0, held) is { Path: null, Failed: true } shown && shown.Error.Contains("80070005", StringComparison.Ordinal)
+            && FilePathDialog.Choice(0, FilePathDialog.Unexpected, 0, held) is { Path: null, Failed: true } taken && taken.Error.Contains("8000FFFF", StringComparison.Ordinal)
+            && FilePathDialog.Choice(0, 0, invalid, held) is { Path: null, Failed: true } named && named.Error.Contains("80070057", StringComparison.Ordinal),
+            "A failed call of the file dialog was not reported with its code, or a path was returned with it.");
+        Require(FilePathDialog.Choice(0, 0, 0, null) is { Path: null, Failed: true } && FilePathDialog.Choice(0, 0, 0, "") is { Path: null, Failed: true },
+            "A dialog that named no path was taken for a choice.");
+        Require(FilePathDialog.Failure(denied).Error == Loc.F("systémový dialog vrátil chybu 0x{0}", "80070005"), "The failure of the file dialog does not name its code.");
     }
 
     private static uint UInt(ReadOnlySpan<byte> bytes, int at) => BinaryPrimitives.ReadUInt32LittleEndian(bytes[at..]);
