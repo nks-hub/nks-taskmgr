@@ -1,5 +1,12 @@
 namespace NksTaskMgr.WinUI;
 
+/// <summary>The jump from a process to the items of Po spuštění that start its program.</summary>
+internal static class StartupJump
+{
+    /// <summary>The text for the search of Po spuštění: the file name of the image, which every command line of the item contains.</summary>
+    internal static string Query(string imagePath) => Path.GetFileName(imagePath.TrimEnd('\\', '/'));
+}
+
 /// <summary>The jump from a process to the services it hosts.</summary>
 internal static class ServiceJump
 {

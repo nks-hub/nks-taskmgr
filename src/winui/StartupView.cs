@@ -489,6 +489,14 @@ public sealed partial class MainWindow
 
     private string? SelectedStartupKey => SelectedStartup() is { } row ? row.Entry.Source + "|" + row.Entry.Name : null;
 
+    /// <summary>Opens Po spuštění on the items that start the file of a process; the search matches the command line, so the file name finds them.</summary>
+    private void ShowProcessInStartup(string imagePath)
+    {
+        string file = StartupJump.Query(imagePath);
+        ShowView(DesktopView.Startup);
+        SetNavigationSearchText(file); SetStartupQuery(file);
+    }
+
     private void ShowStartupPage(bool visible)
     {
         startupPage.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
@@ -878,7 +886,11 @@ public sealed partial class MainWindow
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(new MenuFlyoutItem { Text = Loc.T("Jednorázovou položku nelze vypnout"), IsEnabled = false });
         }
+        var running = StartupRunning(row);
         menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(ContextItem(Loc.T("Zobrazit v procesech"), "context-startup-process", running.Length > 0, () => {
+            if (StartupRunning(row) is [var pid, ..] && model.Processes.FirstOrDefault(process => process.Key.Pid == pid && model.IsCurrent(process)) is { } process) RevealProcess(process);
+        }));
         menu.Items.Add(ContextItem(Loc.T("Smazat položku…"), "context-startup-delete", BackupRules.StartupDeletable(row.Entry.Source, row.Policy) && startupRows.Contains(row),
             async () => await DeleteStartupAsync(row)));
         menu.Items.Add(ContextItem(Loc.T("Obnovit smazané…"), "context-startup-restore", true, async () => await RestoreDeletedAsync()));

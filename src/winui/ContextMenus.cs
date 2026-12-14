@@ -237,6 +237,9 @@ public sealed partial class MainWindow
                 if (!Current() || snapshot.Single is not { } row) return;
                 ShowProcessServices(row.Key.Pid);
             }),
+            ContextItem(Loc.T("Najít v položkách Po spuštění"), "context-process-startup", path is not null, () => {
+                if (Current() && path is not null) ShowProcessInStartup(path);
+            }),
             new MenuFlyoutSeparator(),
             ContextItem(Loc.T("Vlastnosti souboru"), "context-process-properties", path is not null, () => SHObjectProperties(windowHandle, 2, path!, null))
         };

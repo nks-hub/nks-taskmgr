@@ -8,6 +8,8 @@ internal static class ListFlowChecks
         ProcessReveal.Check();
         SearchTexts();
         ServiceJumps();
+        Require(StartupJump.Query(@"Q:\Fixture\Tool\viewer.exe") == "viewer.exe" && StartupJump.Query("viewer.exe") == "viewer.exe" && StartupJump.Query(@"Q:\Fixture\") == "Fixture",
+            "The jump to Po spuštění did not search by the file name of the program.");
     }
 
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
