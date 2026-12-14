@@ -550,6 +550,8 @@ int main(int argc, char** argv)
 {
     QueryPerformanceFrequency(reinterpret_cast<LARGE_INTEGER*>(&g_frequency));
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    // The tool must not be starved by the load it is measuring under.
+    SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
     if (!GraphicsCaptureSession::IsSupported()) { std::fprintf(stderr, "Windows.Graphics.Capture is not supported\n"); return 5; }
     Options options;
