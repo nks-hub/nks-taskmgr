@@ -10,7 +10,7 @@
 
 A Windows process and system monitor with a C#/WinUI 3 Native AOT interface and a C++20 core. The interface is available in Czech, English, German, Slovak and Polish.
 
-![Performance view with CPU graph and device list](docs/screenshots/performance.png)
+![Performance view with a time clicked in the CPU graph and the processes of that time below it](docs/screenshots/performance.png)
 
 ## Features
 
@@ -65,13 +65,13 @@ See [docs/building.md](docs/building.md) for all build, packaging and signing op
 
 ## Screenshots
 
-| Processes | Services |
+| Processes | History |
 | --- | --- |
-| ![Process table with search, columns and toolbar](docs/screenshots/processes.png) | ![Services with state filters and shared PID filter](docs/screenshots/services.png) |
-| **System** | **Startup** |
-| ![System view with CPU topology, memory and firmware](docs/screenshots/hardware.png) | ![Startup items with publisher signature and source key](docs/screenshots/startup.png) |
+| ![Process table sorted by memory, with the totals in the header](docs/screenshots/processes.png) | ![Processor load of the last three hours from the history on disk, with the busiest processes](docs/screenshots/history.png) |
+| **System** | **Services** |
+| ![System view with processor, memory, disks and graphics](docs/screenshots/hardware.png) | ![Services with state filters and shared PID filter](docs/screenshots/services.png) |
 
-Captured on a Windows 11 virtual machine under a standard account with the interface set to English. Service and device names come from Windows itself, which is Czech on that machine.
+Captured on a Windows 11 virtual machine under a standard account with the interface set to English. Service and device names come from Windows itself, which is Czech on that machine. The name of the computer is covered.
 
 ## Usage
 
