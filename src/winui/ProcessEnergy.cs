@@ -32,6 +32,7 @@ internal static class ProcessEnergy
         33 => Loc.T("Paměť grafické karty vyhrazená procesu, sečtená přes všechny adaptéry."),
         34 => Loc.T("Systémová paměť RAM, kterou proces používá pro grafiku, sečtená přes všechny adaptéry."),
         35 => Loc.T("Odhad, ne měření: vzorec Správce úloh Windows není zveřejněný. Skóre = vytížené logické procesory + I/O procesu (100 MiB/s = 0,5, víc se nepočítá) + využití GPU (100 % = 2). Pod 0,05 velmi nízká, pod 0,2 nízká, pod 0,5 střední, pod 1 vysoká, jinak velmi vysoká. Pomlčka: některý vstup chybí."),
+        ProcessColumns.ContextSwitches => Loc.T("Kolikrát za sekundu Windows přidělil procesor některému vláknu procesu. Zdroj: seznam procesů Windows; starší Windows než 11 24H2 hodnotu neuvádějí a buňka ukazuje „—“."),
         _ => Loc.T("Průměr skóre spotřeby energie za poslední dvě minuty, se stejnými úrovněmi. Vyplní se po půl minutě; historie se sbírá, jen když je sloupec zobrazený.")
     };
 
@@ -135,8 +136,15 @@ public sealed partial class ProcessRow
         33 => GpuDedicated < 0 ? "—" : Display.Number(GpuDedicated / 1048576, " MiB"),
         34 => GpuShared < 0 ? "—" : Display.Number(GpuShared / 1048576, " MiB"),
         35 => ProcessEnergy.LevelText(ProcessEnergy.Level(EnergyScore)),
+        ProcessColumns.ContextSwitches => Stale ? Loc.T("Zastaralé") : ContextSwitchRate is { } rate ? rate.ToString("N0", Loc.Culture) : "—",
         _ => ProcessEnergy.LevelText(ProcessEnergy.Level(EnergyTrendScore))
     };
 
-    internal double MeasuredSortValue(int id) => id switch { 33 => GpuDedicated, 34 => GpuShared, 35 => EnergyScore, 36 => EnergyTrendScore, _ => 0 };
+    internal double MeasuredSortValue(int id) => id switch {
+        33 => GpuDedicated, 34 => GpuShared, 35 => EnergyScore, 36 => EnergyTrendScore, ProcessColumns.ContextSwitches => ContextSwitchRate ?? -1, _ => 0
+    };
+
+    /// <summary>Context switches per second between the last two snapshots; null without the snapshot entry, on the first sample and after a counter that went backwards.</summary>
+    internal double? ContextSwitchRate => Extension.State == NksTaskMgr.Native.SampleState.Valid
+        && Extension.ContextSwitchesPerSecond.State == NksTaskMgr.Native.SampleState.Valid ? Extension.ContextSwitchesPerSecond.Value : null;
 }

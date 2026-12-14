@@ -146,8 +146,13 @@ public sealed class ProcessColumns
     internal static bool IsText(int id) => id is >= FirstQueried and <= 29 or FirstMeasured;
     /// <summary>The command line and the path are drawn in <see cref="UiTypography.Mono"/>; every other column keeps the interface font.</summary>
     internal static bool IsMono(int id) => id is 24 or 25;
-    /// <summary>The first column filled from the <see cref="ProcessGpu"/> reading and <see cref="ProcessEnergy"/>: GPU engine, GPU memory and the energy levels.</summary>
+    /// <summary>
+    /// The first column filled from the <see cref="ProcessGpu"/> reading and <see cref="ProcessEnergy"/>: GPU engine, GPU memory and the energy levels.
+    /// <see cref="ContextSwitches"/> follows them.
+    /// </summary>
     internal const int FirstMeasured = 32;
+    /// <summary>Context switches per second from the process entry of the system snapshot; a dash where Windows does not list them.</summary>
+    internal const int ContextSwitches = 37;
     /// <summary>Columns whose zero or missing value is drawn muted: all but the name, the identifiers (PID, session), the priority class and the text columns.</summary>
     internal static bool IsQuantity(int id) => id is not (0 or 1 or 14 or 19) && !IsText(id);
     // Offered in the Sloupce menu; optional ones stay hidden by default so the default window keeps its width.
@@ -168,7 +173,7 @@ public sealed class ProcessColumns
         new(30, Loc.T("Objekty GDI"), 100, 88, false), new(31, Loc.T("Objekty USER"), 108, 96, false),
         new(32, Loc.T("GPU engine"), 130, 100, false), new(33, Loc.T("Vyhrazená paměť GPU"), 150, 136, false),
         new(34, Loc.T("Sdílená paměť GPU"), 140, 124, false), new(35, Loc.T("Spotřeba energie"), 130, 116, false),
-        new(36, Loc.T("Trend spotřeby energie"), 170, 156, false)
+        new(36, Loc.T("Trend spotřeby energie"), 170, 156, false), new(ContextSwitches, Loc.T("Přepnutí kontextu/s"), 150, 136, false)
     ];
     private readonly int[] defaultOrder;
     private static readonly double[] TenColumnDefaults = [260, 70, 86, 120, 126, 108, 108, 104, 80, 100];
@@ -302,7 +307,7 @@ public sealed class ProcessColumns
         var parts = text.Split(';');
         var items = parts[0].Split(',');
         // A layout saved before newer columns existed lists fewer of them (ten before GPU, eleven before Paměť and the Details columns,
-        // 32 before the GPU engine, GPU memory and energy columns).
+        // 32 before the GPU engine, GPU memory and energy columns, 37 before the context switch column).
         if (items.Length < 10 || items.Length > columns.Count) return false;
         var parsed = new List<(int Id, double Width, bool Visible)>();
         foreach (string item in items) {

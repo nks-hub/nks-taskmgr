@@ -164,6 +164,21 @@ internal static class ProcessNetwork
     internal static void Check(MonitorModel model)
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        CheckValues();
+        const int switches = ProcessColumns.ContextSwitches;
+        var own = model.Processes.Single(row => row.Key.Pid == Environment.ProcessId);
+        bool listed = own.Extension.State == SampleState.Valid;
+        Require(Source == model.NetworkSource && DiskSource == model.DiskSource, "The tooltips name other sources than the rows show.");
+        Require(listed == (model.DiskSource == ProcessDiskSource.Snapshot) && listed == (own.ReadIo.Source == MetricSource.ProcessExtension)
+            && listed == (own.WriteIo.Source == MetricSource.ProcessExtension), "The read and write rates of the own process do not come from the source in use.");
+        Require(!listed || model.NetworkSource != ProcessNetworkSource.Handles, "Process handles were read for the network although the system snapshot lists it.");
+        Require(listed ? own.Extension.ContextSwitches > 0 : own.ExtraText(switches) == "—" && own.ExtraSortValue(switches) < 0,
+            "The context switches of the own process do not follow its snapshot entry.");
+    }
+
+    private static void CheckValues()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
         Require(Choose(true, true) == ProcessNetworkSource.Capture && Choose(true, false) == ProcessNetworkSource.Capture
             && Choose(false, true) == ProcessNetworkSource.Snapshot && Choose(false, false) == ProcessNetworkSource.Handles,
             "The network sources are not tried in the order capture, snapshot, handles.");
@@ -193,6 +208,25 @@ internal static class ProcessNetwork
         Require(pending.Read.State == SampleState.First && pending.Write.State == SampleState.Gap, "A storage rate that is not measured yet fell back to another counter.");
         var row = new ProcessRow(new ProcessKey(new(1, 2), 42, GenerationKind.SequenceNumber, 7));
         Require(row.Extension.State == SampleState.Unavailable && row.NetworkRate is null, "A new process row reads as measured by the snapshot.");
+        const int switches = ProcessColumns.ContextSwitches;
+        int notified = 0; row.PropertyChanged += (_, args) => { if (args.PropertyName == ProcessRow.ExtraColumnsProperty) ++notified; };
+        Require(!row.SetExtension(missing) && row.ContextSwitchRate is null && row.ExtraText(switches) == "—" && row.ExtraSortValue(switches) < 0,
+            "A process without a snapshot entry shows a context switch rate.");
+        var switching = entry; switching.ContextSwitchesPerSecond = Rate(1234.4);
+        Require(row.SetExtension(switching) && !row.SetExtension(switching) && row.ExtraText(switches) == 1234.ToString("N0", Loc.Culture)
+            && row.ExtraSortValue(switches) == 1234.4 && !QuietValue.Is(row.ExtraText(switches)), "A measured context switch rate was not shown or sorted.");
+        foreach (var state in new[] { SampleState.First, SampleState.Gap }) {
+            var waiting = switching; waiting.ContextSwitchesPerSecond = Rate(1234.4, state);
+            Require(row.SetExtension(waiting) && row.ExtraText(switches) == "—" && row.ExtraSortValue(switches) < 0,
+                "A context switch rate without two snapshots of one process was shown: " + state);
+        }
+        var resting = switching; resting.ContextSwitchesPerSecond = Rate(0);
+        Require(row.SetExtension(resting) && row.ExtraText(switches) == 0.ToString("N0", Loc.Culture) && row.ExtraSortValue(switches) == 0 && QuietValue.Is(row.ExtraText(switches)),
+            "An idle process does not show a measured context switch rate of zero.");
+        row.NotifyExtraColumns();
+        Require(notified == 1 && row.SetExtension(missing) && row.ExtraText(switches) == "—", "The context switch column was not refreshed, or kept a value after its entry was gone.");
+        Require(ProcessEnergy.Help(switches) != ProcessEnergy.Help(35) && ProcessEnergy.Help(switches) != ProcessEnergy.Help(36),
+            "The context switch column shows the help of an energy column.");
         var helps = new[] { ProcessNetworkSource.Capture, ProcessNetworkSource.Snapshot, ProcessNetworkSource.Handles }.Select(HelpOf).ToArray();
         Require(helps.Distinct().Count() == 3 && helps.All(text => text.StartsWith(Loc.T("Síťový provoz podle procesu."), StringComparison.Ordinal))
             && IoHelpOf(ProcessDiskSource.Snapshot) != IoHelpOf(ProcessDiskSource.IoCounters) && Help == HelpOf(Source) && IoHelp == IoHelpOf(DiskSource)
@@ -207,13 +241,8 @@ internal static class ProcessNetwork
             SetSources(other, disk); SetSources(other, disk);
             Require(raised == 1 && Source == other && Help == HelpOf(other), "A changed network source was not announced exactly once.");
         } finally { SourcesChanged -= Count; SetSources(network, disk); }
-        var own = model.Processes.Single(row => row.Key.Pid == Environment.ProcessId);
-        bool listed = own.Extension.State == SampleState.Valid;
-        Require(Source == model.NetworkSource && DiskSource == model.DiskSource, "The tooltips name other sources than the rows show.");
-        Require(listed == (model.DiskSource == ProcessDiskSource.Snapshot) && listed == (own.ReadIo.Source == MetricSource.ProcessExtension)
-            && listed == (own.WriteIo.Source == MetricSource.ProcessExtension), "The read and write rates of the own process do not come from the source in use.");
-        Require(!listed || model.NetworkSource != ProcessNetworkSource.Handles, "Process handles were read for the network although the system snapshot lists it.");
     }
+
     internal const int MaximumSamples = 8192;
     // Native drains 2 s after delivery and ETW flushes every 1 s; older windows no longer receive bytes.
     private const long CompleteAfterWindows = 5;

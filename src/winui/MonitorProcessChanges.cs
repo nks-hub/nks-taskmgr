@@ -98,11 +98,14 @@ public sealed partial class MonitorModel
             8 => current.Threads != source.Threads, 9 => current.Handles != source.Handles, _ => false
         });
         string oldName = current.Name;
-        bool extraSort = Mode != ProcessMode.Applications && sortColumn is >= ProcessColumns.FirstExtra and < ProcessColumns.FirstQueried;
+        bool extraSort = Mode != ProcessMode.Applications && sortColumn is >= ProcessColumns.FirstExtra and < ProcessColumns.FirstQueried or ProcessColumns.ContextSwitches;
         double sortBefore = extraSort ? current.ExtraSortValue(sortColumn) : 0;
-        current.Update(shown, ProcessVisualUpdates); current.SetCreatedTime(created); current.SetExtension(extension);
-        if (current.SetExtra(extra, known, source.Kernel100ns + source.User100ns, ProcessVisualUpdates) && extraSort)
-            order |= current.ExtraSortValue(sortColumn) != sortBefore;
+        // The entry is stored first, so every notification below already reads it.
+        bool switched = current.SetExtension(extension);
+        current.Update(shown, ProcessVisualUpdates); current.SetCreatedTime(created);
+        bool extraChanged = current.SetExtra(extra, known, source.Kernel100ns + source.User100ns, ProcessVisualUpdates);
+        if (switched && !extraChanged && ProcessVisualUpdates) current.NotifyExtraColumns();
+        if ((switched || extraChanged) && extraSort) order |= current.ExtraSortValue(sortColumn) != sortBefore;
         return order || !StringComparer.OrdinalIgnoreCase.Equals(oldName, current.Name) || Mode == ProcessMode.Active && active != Active(current);
     }
     private static bool Active(ProcessRow row) => row.Cpu.State == SampleState.Valid && row.Cpu.Value > 0

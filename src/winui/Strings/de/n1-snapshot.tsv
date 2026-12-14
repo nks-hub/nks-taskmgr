@@ -9,3 +9,5 @@ Zdroj: čítače I/O procesu.	Quelle: E/A-Zähler des Prozesses.
 Zdroj: záznam diskových událostí Windows (ETW).	Quelle: Windows-Aufzeichnung der Datenträgerereignisse (ETW).
 seznam procesů Windows	Prozessliste von Windows
 \nČtení a zápis procesu jsou bajty na discích a k jednotlivému disku se nepřiřazují. Síť je zvlášť: bez práv správce příjem a odeslání dohromady, se správcem zvlášť a zpožděná asi o 5 s. Úplnost původního sběru nelze potvrdit.	\nLese- und Schreibwerte des Prozesses sind Bytes auf Datenträgern und werden nicht nach Datenträger aufgeteilt. Netzwerk ist getrennt: ohne Administratorrechte Empfang und Senden zusammen, als Administrator getrennt und um etwa 5 s verzögert. Die Vollständigkeit der ursprünglichen Erfassung lässt sich nicht bestätigen.
+Přepnutí kontextu/s	Kontextwechsel/s
+Kolikrát za sekundu Windows přidělil procesor některému vláknu procesu. Zdroj: seznam procesů Windows; starší Windows než 11 24H2 hodnotu neuvádějí a buňka ukazuje „—“.	Wie oft pro Sekunde Windows einem Thread des Prozesses einen Prozessor zugeteilt hat. Quelle: Prozessliste von Windows; Windows-Versionen vor 11 24H2 führen den Wert nicht und die Zelle zeigt „—“.

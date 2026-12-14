@@ -147,7 +147,15 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     /// <summary>Counters of this generation from its entry in the system snapshot; <see cref="ProcessExtensionInfo.Missing"/> where Windows lists none.</summary>
     internal ProcessExtensionInfo Extension { get; private set; } = ProcessExtensionInfo.Missing;
 
-    internal void SetExtension(in ProcessExtensionInfo value) => Extension = value;
+    /// <summary>Stores the snapshot entry without a notification; true when the context switch rate, the one value of it with a column of its own, changed.</summary>
+    internal bool SetExtension(in ProcessExtensionInfo value)
+    {
+        bool changed = Extension.State != value.State || !SameMetric(Extension.ContextSwitchesPerSecond, value.ContextSwitchesPerSecond);
+        Extension = value;
+        return changed;
+    }
+
+    internal void NotifyExtraColumns() => Notify(ExtraColumnsProperty);
 
     internal bool SetQueried(ProcessFacts.Facts? facts, ProcessQueries.GuiObjects? gui, bool notify)
     {
