@@ -74,7 +74,74 @@ internal static class HistoryRange
             && Moment(noon - 86_400_000, noon, true) == Day(new DateTime(2031, 6, 9)) + " " + new DateTime(2031, 6, 9, 12, 0, 0).ToString("T", Loc.Culture)
             && Moment(noon + 43_200_000, noon, false).StartsWith(Day(new DateTime(2031, 6, 11)), StringComparison.Ordinal) && Day(new DateTime(2031, 6, 9)).Contains("2031", StringComparison.Ordinal),
             "A moment of another day lost its date, or one of today gained it.");
-        HistoryGrid.Check(); HistoryStored.Check(); HistoryJoin.Check(); HistoryGaps.Check(); HistoryMoment.Check();
+        HistoryGrid.Check(); HistoryStored.Check(); HistoryJoin.Check(); HistoryGaps.Check(); HistoryMoment.Check(); HistoryClock.Check();
+    }
+}
+
+/// <summary>
+/// What has to be added to the monotonic clock of the graphs to get the wall clock, and since when. The wall clock can be
+/// set while the application runs. The history on disk stamped every moment with the wall clock as it stood then, so a
+/// moment before the change is looked up by the offset that held before it, and a later one by the offset of now.
+/// </summary>
+internal sealed class HistoryClock
+{
+    /// <summary>The two clocks are read a moment apart; the offset counts as moved only beyond this.</summary>
+    internal const long ToleranceNs = 250_000_000;
+    private const int Kept = 8;
+    private readonly List<(long SinceNs, long OffsetNs)> steps = new(Kept);
+
+    /// <summary>The offset at the last reading, in nanoseconds; zero before the first one.</summary>
+    internal long OffsetNs => steps.Count > 0 ? steps[^1].OffsetNs : 0;
+
+    /// <summary>
+    /// Takes one reading of both clocks. An offset that moved holds from this reading on, so the readings have to follow
+    /// one another closely: a change is dated by the reading that first saw it. Only the newest changes are kept.
+    /// </summary>
+    internal void Observe(long monotonicNs, long wallMs)
+    {
+        long offset = wallMs * 1_000_000 - monotonicNs;
+        if (steps.Count > 0 && Math.Abs(offset - steps[^1].OffsetNs) <= ToleranceNs) return;
+        if (steps.Count == Kept) steps.RemoveAt(0);
+        steps.Add((monotonicNs, offset));
+    }
+
+    /// <summary>The offset that held at a moment: the one of the last change up to it, and the oldest one kept for anything earlier.</summary>
+    internal long OffsetAt(long monotonicNs)
+    {
+        for (int i = steps.Count - 1; i > 0; --i) if (steps[i].SinceNs <= monotonicNs) return steps[i].OffsetNs;
+        return steps.Count > 0 ? steps[0].OffsetNs : 0;
+    }
+
+    /// <summary>The wall clock, in milliseconds since 1970, as it stood at a moment of the monotonic clock.</summary>
+    internal long WallMsAt(long monotonicNs) => HistoryRange.FloorDivide(monotonicNs + OffsetAt(monotonicNs), 1_000_000);
+
+    internal static void Check()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        const long second = 1_000_000_000, start = 5_000 * second, wall = 1_900_000_000_000, hour = 3_600_000;
+        var clock = new HistoryClock();
+        Require(clock.OffsetNs == 0 && clock.WallMsAt(start) == 5_000_000, "A clock that was never read claims an offset.");
+        clock.Observe(start, wall);
+        long offset = clock.OffsetNs;
+        Require(offset == wall * 1_000_000 - start && clock.WallMsAt(start) == wall && clock.WallMsAt(start - 600 * second) == wall - 600_000
+            && clock.WallMsAt(start + 60 * second) == wall + 60_000 && clock.WallMsAt(-second) == wall - 5_001_000, "A moment was not named by the offset between the two clocks.");
+        clock.Observe(start + second, wall + 1200);
+        clock.Observe(start + 2 * second, wall + 1800);
+        Require(clock.OffsetNs == offset && clock.WallMsAt(start + second) == wall + 1000, "Two readings a moment apart moved the offset.");
+
+        // The wall clock is set ahead an hour: what was recorded before keeps the stamp of the old clock.
+        clock.Observe(start + 100 * second, wall + 100_000 + hour);
+        Require(clock.OffsetNs == offset + hour * 1_000_000 && clock.WallMsAt(start + 99 * second) == wall + 99_000 && clock.WallMsAt(start + 100 * second) == wall + 100_000 + hour
+            && clock.WallMsAt(start + 400 * second) == wall + 400_000 + hour && clock.WallMsAt(start - 300 * second) == wall - 300_000,
+            "A moment before the wall clock was set is not looked up by the clock of that moment, or a later one is.");
+        // And back by two hours: three stretches, each with its own clock.
+        clock.Observe(start + 200 * second, wall + 200_000 - hour);
+        Require(clock.WallMsAt(start + 50 * second) == wall + 50_000 && clock.WallMsAt(start + 150 * second) == wall + 150_000 + hour && clock.WallMsAt(start + 250 * second) == wall + 250_000 - hour,
+            "A second change of the wall clock lost the first.");
+        // Only the newest changes are kept; anything older is named by the oldest of them.
+        for (int i = 0; i < 20; ++i) clock.Observe(start + (300 + i) * second, wall + (300 + i) * 1000 + (i + 2) * 10 * hour);
+        Require(clock.WallMsAt(start + 319 * second) == wall + 319_000 + 210 * hour && clock.WallMsAt(start + 315 * second) == wall + 315_000 + 170 * hour
+            && clock.WallMsAt(start + 311 * second) == wall + 311_000 + 140 * hour && clock.WallMsAt(start) == wall + 140 * hour, "The changes of the wall clock are not bounded.");
     }
 }
 

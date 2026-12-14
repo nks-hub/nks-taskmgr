@@ -26,6 +26,7 @@ internal sealed class HistoryRanges
     private readonly Dictionary<HistorySeries, Line> lines = new(ReferenceEqualityComparer.Instance), joined = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<HistorySeriesKey> wanted = [];
     private readonly HistoryJoin join = new();
+    private readonly HistoryClock clock = new();
     private readonly long[] liveTimes = new long[HistorySeries.MaximumPoints];
     private readonly Metric[] liveValues = new Metric[HistorySeries.MaximumPoints];
     private readonly bool[] liveBreaks = new bool[HistorySeries.MaximumPoints];
@@ -42,6 +43,9 @@ internal sealed class HistoryRanges
 
     /// <summary>Tells under which identity the store keeps a series from memory; null for a series it does not record.</summary>
     internal Func<HistorySeries, HistorySeriesKey?> KeyOf { get; set; } = _ => null;
+
+    /// <summary>One reading of the monotonic clock of the graphs and of the wall clock in milliseconds since 1970; only a check replaces it.</summary>
+    internal Func<(long MonotonicNs, long WallMs)> Clocks { get; set; } = () => (NativeMonitor.MonotonicNowNs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
     internal long StepNs => grid.StepMs * 1_000_000;
 
@@ -168,18 +172,41 @@ internal sealed class HistoryRanges
     internal HistoryGapSegment? GapAt(HistorySeries? series, long timeNs, long reachNs) =>
         series is not null && joined.TryGetValue(series, out var line) ? HistoryGaps.At(line.Gaps, WallMs(timeNs), reachNs / 1_000_000) : null;
 
-    /// <summary>The wall clock, in milliseconds since 1970, at a moment of the monotonic clock of the graphs.</summary>
+    /// <summary>
+    /// The wall clock, in milliseconds since 1970, at a moment of a long window: by the offset of the last pass, the one
+    /// the picture on screen was drawn with, so that a moment read off the picture is the moment the picture shows.
+    /// </summary>
     internal long WallMs(long monotonicNs)
     {
         if (!offsetKnown) ReadOffset();
         return HistoryRange.FloorDivide(monotonicNs + offsetNs, 1_000_000);
     }
 
+    /// <summary>
+    /// Reads both clocks once. Called on every tick of the window, so that a wall clock that was set is noticed when it
+    /// happens and not at the next long window; the offset of the pass is left alone.
+    /// </summary>
+    internal void FollowClock()
+    {
+        var (monotonicNs, wallMs) = Clocks();
+        clock.Observe(monotonicNs, wallMs);
+    }
+
+    /// <summary>
+    /// The wall clock as it stood at a moment that a window drawn from memory shows, for a lookup in the history on disk:
+    /// the store stamped what it recorded then with that clock. The clocks are read anew for every lookup.
+    /// </summary>
+    internal long StampMs(long monotonicNs)
+    {
+        FollowClock();
+        return clock.WallMsAt(monotonicNs);
+    }
+
     private void ReadOffset()
     {
-        long offset = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() * 1_000_000 - NativeMonitor.MonotonicNowNs;
-        // The two clocks are read a moment apart. The offset stays until it has really moved, so samples keep their buckets.
-        if (!offsetKnown || Math.Abs(offset - offsetNs) > 250_000_000) { offsetNs = offset; offsetKnown = true; }
+        // The offset stays until it has really moved, so samples keep their buckets from one pass to the next.
+        FollowClock();
+        offsetNs = clock.OffsetNs; offsetKnown = true;
     }
 
     /// <summary>A moment of the monotonic clock as the axis and the readout name it; with seconds while a bucket is shorter than a minute.</summary>
@@ -259,6 +286,24 @@ internal sealed class HistoryRanges
             "An unchanged window was joined again, or the notice stayed with the chart of the pass before.");
         ranges.End();
         Require(!ranges.Poll(), "A window without a store asked for a read.");
+
+        // The wall clock is set ahead an hour while a window from memory is on screen. A lookup on disk names a moment by
+        // the clock that stood then; the long window keeps the offset of its picture until its next pass.
+        const long secondNs = 1_000_000_000, hourMs = 3_600_000;
+        long monotonic = 7_000 * secondNs, wall = 1_900_000_000_000;
+        var stepped = new HistoryRanges { Clocks = () => (monotonic, wall) };
+        stepped.Begin(10_800, 900, monotonic);
+        Require(stepped.WallMs(monotonic) == wall && stepped.StampMs(monotonic) == wall && stepped.StampMs(monotonic - 300 * secondNs) == wall - 300_000,
+            "A moment was not named by the clocks that were read.");
+        monotonic += 600 * secondNs; wall += 600_000 + hourMs;
+        stepped.FollowClock();
+        monotonic += 300 * secondNs; wall += 300_000;
+        Require(stepped.StampMs(monotonic) == wall && stepped.StampMs(monotonic - 120 * secondNs) == wall - 120_000, "A lookup after the wall clock was set used the offset from before.");
+        Require(stepped.StampMs(monotonic - 360 * secondNs) == wall - 360_000 - hourMs && stepped.StampMs(monotonic - 900 * secondNs) == wall - 900_000 - hourMs,
+            "A moment before the wall clock was set was not looked up by the clock of that moment.");
+        Require(stepped.WallMs(monotonic) == wall - hourMs, "The offset of a long window moved under its picture.");
+        stepped.Begin(10_800, 900, monotonic);
+        Require(stepped.WallMs(monotonic) == wall && stepped.WallMs(monotonic - 900 * secondNs) == wall - 900_000, "A pass over a long window did not take up the clock that was set.");
 
         string root = Path.Combine(Path.GetTempPath(), "nks-history-ranges-" + Environment.ProcessId + "-" + Environment.TickCount64);
         HistoryDisk? disk = null;

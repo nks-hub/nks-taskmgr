@@ -70,6 +70,7 @@ public sealed partial class MainWindow
     private void FollowHistory()
     {
         if (historyClosed || historyDisk is not { } disk) return;
+        historyRanges.FollowClock();
         if (disk.Opened is { } store && !ReferenceEquals(store, historyAttached)) {
             historyAttached = store;
             // A library without the store keeps its history in memory only.
@@ -163,9 +164,14 @@ public sealed partial class MainWindow
             window.Closed += (_, _) => { if (ReferenceEquals(historicalProcessesWindow, window)) historicalProcessesWindow = null; };
         } else if (source == HistoryMomentSource.Memory) historicalProcessesWindow.ShowSelection(selection, system);
         if (source == HistoryMomentSource.Disk) {
+            bool longRange = HistoryRange.IsLong(rangeSeconds);
             // A point of a long window stands for a whole bucket, so the frame may lie that far before the cursor.
-            long tolerance = Math.Max(60_000, HistoryRange.IsLong(rangeSeconds) ? historyRanges.StepNs / 1_000_000 : 0);
-            historicalProcessesWindow.ShowStored(historyDisk!, historyRanges.WallMs(start), historyRanges.WallMs(end), tolerance);
+            long tolerance = Math.Max(60_000, longRange ? historyRanges.StepNs / 1_000_000 : 0);
+            // A long window is drawn on the wall clock of its pass and read back by the same. A window from memory shows
+            // monotonic time, and the store stamped such a moment with the wall clock as it stood then.
+            long from = longRange ? historyRanges.WallMs(start) : historyRanges.StampMs(start);
+            long to = start == end ? from : longRange ? historyRanges.WallMs(end) : historyRanges.StampMs(end);
+            historicalProcessesWindow.ShowStored(historyDisk!, from, to, tolerance);
         }
         historicalProcessesWindow.Activate();
     }
