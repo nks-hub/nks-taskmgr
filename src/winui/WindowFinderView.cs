@@ -40,7 +40,6 @@ public sealed partial class MainWindow
         if (IsIconic(windowHandle)) ShowWindow(windowHandle, 9);
         Activate(); SetForegroundWindow(windowHandle);
         if (row is null) { Note(Loc.T("Proces tohoto okna už neběží nebo není v seznamu.")); return; }
-        if (model.HideSystem && ProcessVisibility.IsSystem(row)) model.SetHideSystem(false);
         RevealProcess(row);
         Note(Loc.F("Okno patří procesu {0} (PID {1}).", row.Name, row.PidText));
     }

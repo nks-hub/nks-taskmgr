@@ -817,6 +817,7 @@ public sealed partial class MainWindow : Window
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
             GraphUx.Check();
+            ListFlowChecks.Run();
             ThresholdChecks.Check(); QuickPanelPlacement.Check(); DesktopMonitor.Check();
             HardwareReading.Check(); PastConsumers.Check();
             ProcessPriorities.Check(); JitDebugger.Check(); BackupRules.Check(); SettingsTransfer.Check();

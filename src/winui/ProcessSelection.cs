@@ -19,14 +19,22 @@ public sealed partial class MainWindow
         if (model.Mode is ProcessMode.Tree or ProcessMode.Applications && row.HasChildren && model.IsCurrent(row)) model.Toggle(row);
     }
 
-    /// <summary>Opens Procesy with every process listed and selects the row; a parked selection from the last visit must not replace it.</summary>
+    /// <summary>
+    /// Opens Procesy and selects the row; a parked selection from the last visit must not replace it. The filters stay as the
+    /// user left them and are loosened (see <see cref="ProcessReveal"/>) only while the row is not listed.
+    /// </summary>
     private void RevealProcess(ProcessRow row)
     {
         CancelNavigationRestore();
-        processQuery = ""; model.SetQuery("");
-        if (model.Mode != ProcessMode.All) model.SetMode(ProcessMode.All);
         ShowView(DesktopView.Processes);
         CancelNavigationRestore();
+        bool system = model.HideSystem && ProcessVisibility.IsSystem(row);
+        bool loosened = ProcessReveal.Walk(() => model.VisibleProcesses.Contains(row), system, processQuery.Length > 0, model.Mode, step => {
+            if (step == RevealStep.ShowSystem) model.SetHideSystem(false);
+            else if (step == RevealStep.ClearSearch) { processQuery = ""; model.SetQuery(""); SetNavigationSearchText(""); }
+            else model.SetMode(ProcessMode.All);
+        }).Count > 0;
+        if (loosened) RefreshProcesses();
         pendingReveal = row;
         // A list shown for the first time drops a selection made before it loads, so it selects once loaded.
         if (processList.IsLoaded) ApplyPendingReveal();
