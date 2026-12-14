@@ -266,53 +266,77 @@ internal static partial class SingleInstance
 
     /// <summary>
     /// Asks the running instance of this executable to close and waits for it and the helpers it owns. Returns true when
-    /// none of them is left, also when nothing was running. A copy in another folder is left alone.
+    /// none of them is left, also when nothing was running. A copy in another folder is left alone. Returns false at once
+    /// when a copy runs that the request cannot reach: one with higher rights than this process, or one of another account.
     /// </summary>
     internal static bool RequestQuit(int waitMs = 15000)
     {
         if (Environment.ProcessPath is not { } own) return false;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var running = Copies(own, [Path.GetFileNameWithoutExtension(own)]);
+        var running = Copies(own, [Path.GetFileNameWithoutExtension(own)], out bool unknown);
         try {
             if (running.Count > 0) {
+                bool delivered = false;
                 // An elevated uninstaller also reaches the copy the same user runs without elevation.
-                foreach (bool admin in LaunchArguments.IsElevated() ? new[] { true, false } : new[] { false }) Signal(InstanceName(admin), CopyId(own));
+                foreach (bool admin in LaunchArguments.IsElevated() ? new[] { true, false } : new[] { false }) delivered |= Signal(InstanceName(admin), CopyId(own));
+                if (!delivered) return false;
             }
             if (!Ended(running, waitMs)) return false;
         } finally { foreach (var process in running) process.Dispose(); }
-        var helpers = Copies(own, OwnedHelpers);
-        try { return Ended(helpers, Math.Max(2000, waitMs - (int)clock.ElapsedMilliseconds)); }
+        var helpers = Copies(own, OwnedHelpers, out _);
+        try { return Ended(helpers, Math.Max(2000, waitMs - (int)clock.ElapsedMilliseconds)) && !unknown; }
         finally { foreach (var process in helpers) process.Dispose(); }
     }
 
-    private static void Signal(string name, ulong copy)
+    private static bool Signal(string name, ulong copy)
     {
         try {
-            if (!EventWaitHandle.TryOpenExisting(name, out var handle)) return;
+            if (!EventWaitHandle.TryOpenExisting(name, out var handle)) return false;
             using (handle) {
                 using (var request = MemoryMappedFile.OpenExisting(name + ".View")) WriteQuit(request, copy);
                 handle.Set();
+                return true;
             }
-        } catch (Exception error) when (error is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException) { }
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException) { return false; }
     }
 
-    // Processes of this session, other than this one, that run the named executables from the folder of <paramref name="own"/>.
-    private static List<System.Diagnostics.Process> Copies(string own, string[] names)
+    /// <summary>
+    /// Processes of this session, other than this one, that run the named executables from the folder of
+    /// <paramref name="own"/>. <paramref name="unknown"/> is set when a process of such a name does not show its path, so
+    /// it may be a copy from that folder.
+    /// </summary>
+    private static List<System.Diagnostics.Process> Copies(string own, string[] names, out bool unknown)
     {
         var found = new List<System.Diagnostics.Process>();
+        unknown = false;
         string folder = Path.GetDirectoryName(Path.GetFullPath(own)) ?? "";
         using var self = System.Diagnostics.Process.GetCurrentProcess();
         foreach (string name in names) {
             string expected = Path.Combine(folder, name + ".exe");
             foreach (var other in System.Diagnostics.Process.GetProcessesByName(name)) {
                 bool match = false;
-                try { match = other.Id != self.Id && other.SessionId == self.SessionId && string.Equals(other.MainModule?.FileName, expected, StringComparison.OrdinalIgnoreCase); }
-                // A process of another account or with higher rights does not show its path; it is not reachable by the signal either.
-                catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { }
+                try {
+                    if (other.Id != self.Id && other.SessionId == self.SessionId) {
+                        // The limited query also answers for a process with higher rights, which the module list does not.
+                        string? path = ImagePath((uint)other.Id);
+                        if (path is null) unknown = true;
+                        else match = string.Equals(path, expected, StringComparison.OrdinalIgnoreCase);
+                    }
+                } catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { unknown = true; }
                 if (match) found.Add(other); else other.Dispose();
             }
         }
         return found;
+    }
+
+    private static unsafe string? ImagePath(uint pid)
+    {
+        nint process = OpenProcess(QueryLimitedInformation, false, pid);
+        if (process == 0) return null;
+        try {
+            char[] buffer = new char[32768]; uint length = (uint)buffer.Length;
+            fixed (char* text = buffer) return QueryFullProcessImageName(process, 0, text, ref length) ? new string(buffer, 0, (int)length) : null;
+        } finally { CloseHandle(process); }
     }
 
     private static bool Ended(List<System.Diagnostics.Process> processes, int waitMs)
@@ -363,6 +387,18 @@ internal static partial class SingleInstance
     }
 
     private const string NamespaceName = "NksTaskMgr";
+    private const uint QueryLimitedInformation = 0x1000;
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool QueryFullProcessImageName(nint process, uint flags, char* path, ref uint length);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseHandle(nint handle);
     private const int WinBuiltinAdministratorsSid = 26, ErrorAlreadyExists = 183;
 
     [LibraryImport("kernel32.dll", EntryPoint = "CreateBoundaryDescriptorW", StringMarshalling = StringMarshalling.Utf16)]
