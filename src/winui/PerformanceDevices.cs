@@ -43,7 +43,7 @@ public sealed partial class MonitorModel
 public sealed partial class MainWindow
 {
     private ResourceRow? listedSelection;
-    private int shownDeviceCount = -1, hiddenDeviceCount = -1;
+    private int shownDeviceCount = -1, hiddenDeviceCount = -1, filteredDeviceCount = -1;
 
     /// <summary>
     /// Lets the user hide and reorder the tiles of the device list: from the tile menu, with Alt+Up and Alt+Down, and by
@@ -158,11 +158,13 @@ public sealed partial class MainWindow
     /// <summary>The header counts the listed tiles; its tooltip tells how many devices are hidden. Both change only with the counts.</summary>
     private void RefreshDeviceCount()
     {
-        int shown = model.ShownResources.Count, hidden = model.Devices.Hidden;
-        if (shown == shownDeviceCount && hidden == hiddenDeviceCount) return;
-        shownDeviceCount = shown; hiddenDeviceCount = hidden;
-        resourceCount.Text = Loc.F("{0} zařízení", shown);
-        string? note = hidden == 0 ? null : Loc.F("Skrytá zařízení: {0}. Vrátíte je z nabídky pravého tlačítka.", hidden);
+        int shown = model.ShownResources.Count, hidden = model.Devices.Hidden, filtered = 0;
+        foreach (var row in model.AllResources) if (!NetworkResourceFilter.Includes(row, model.NetworkFilters)) ++filtered;
+        if (shown == shownDeviceCount && hidden == hiddenDeviceCount && filtered == filteredDeviceCount) return;
+        shownDeviceCount = shown; hiddenDeviceCount = hidden; filteredDeviceCount = filtered;
+        resourceCount.Text = filtered == 0 ? Loc.F("{0} zařízení", shown) : Loc.F("{0} zařízení · {1} skryto filtrem", shown, filtered);
+        string? note = GraphUx.DeviceNote(hidden == 0 ? null : Loc.F("Skrytá zařízení: {0}. Vrátíte je z nabídky pravého tlačítka.", hidden),
+            filtered == 0 ? null : Loc.F("Filtr sítě skrývá odpojená nebo pomocná rozhraní: {0}. Zobrazíte je v nabídce pravého tlačítka.", filtered));
         SetToolTip(resourceCount, note);
         AutomationProperties.SetHelpText(resourceCount, note ?? "");
     }
