@@ -57,6 +57,7 @@ internal static unsafe partial class FilePathDialog
     /// </summary>
     internal static Task<string?> PickFileAsync(nint owner, string title)
     {
+        if (open is { IsAlive: true }) return Task.FromResult<string?>(null);
         var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() => {
             try {
@@ -66,9 +67,31 @@ internal static unsafe partial class FilePathDialog
         }) { IsBackground = true, Name = "File dialog" };
         // The dialog needs a single-threaded apartment, which a thread can only get before it starts.
         if (!thread.TrySetApartmentState(ApartmentState.STA)) return Task.FromException<string?>(new IOException(Failure(Unexpected).Error));
-        thread.Start();
+        open = thread; thread.Start();
         return done.Task;
     }
+
+    private static Thread? open;
+
+    /// <summary>
+    /// Cancels the dialog that is open over <paramref name="owner"/> and waits a moment for it to go. Run before the owner
+    /// closes: a dialog of another thread that loses its owner under its hands takes the application down with it.
+    /// </summary>
+    internal static void Cancel(nint owner)
+    {
+        if (open is not { IsAlive: true } thread) return;
+        const uint EnabledPopup = 6, Command = 0x111, CancelButton = 2;
+        nint dialog = GetWindow(owner, EnabledPopup);
+        if (dialog != 0 && dialog != owner) PostMessage(dialog, Command, (nint)CancelButton, 0);
+        thread.Join(2000);
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetWindow(nint window, uint command);
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessage(nint window, uint message, nint wide, nint data);
 
     private static FilePathChoice Show(nint owner, string title)
     {

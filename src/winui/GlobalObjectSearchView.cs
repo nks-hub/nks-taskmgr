@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         ToolTipService.SetToolTip(globalObjectSearchButton, Loc.T("Hledat otevřené objekty podle názvu nebo typu"));
         globalObjectSearchButton.Click += (_, _) => OpenObjectSearch();
         FileUsersDrop.Attach(root, paths => FindFileUsers(paths));
-        Closed += (_, _) => globalObjectSearch?.Close();
+        Closed += (_, _) => { if (globalObjectSearch is { } search) { FilePathDialog.Cancel(Microsoft.UI.Win32Interop.GetWindowFromWindowId(search.AppWindow.Id)); search.Close(); } };
     }
 
     private GlobalObjectSearchView OpenObjectSearch()

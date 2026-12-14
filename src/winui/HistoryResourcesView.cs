@@ -211,8 +211,9 @@ public sealed partial class MainWindow
             if (extend) window.ExtendTo((window.Pick?.CursorMs ?? window.EndMs) + direction * step); else window.MoveMoment(direction * step);
             historyPageHover = window.Pick?.CursorMs; RefreshHistoryResources();
         };
+        // The window is the selection then, so the selection itself goes and leaves the graph clear.
         graph.ZoomSelectionRequested += () => {
-            if (historyPageWindow is { Pick: { Point: false } stretch } window) { window.ZoomTo(stretch.StartMs, stretch.EndMs); RefreshHistoryResources(); }
+            if (historyPageWindow is { Pick: { Point: false } stretch } window) { window.ZoomTo(stretch.StartMs, stretch.EndMs); window.ClearPick(); RefreshHistoryResources(); }
         };
         graph.ClearSelectionRequested += () => { historyPageWindow?.ClearPick(); RefreshHistoryResources(); };
         graph.EscapePressed += () => { if (historyPageWindow?.Escape() == true) RefreshHistoryResources(); };
