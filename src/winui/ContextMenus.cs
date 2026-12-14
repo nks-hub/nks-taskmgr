@@ -166,7 +166,10 @@ public sealed partial class MainWindow
         // A menu opened by the pointer knows the cell under it; one opened from the keyboard has no cell.
         (ProcessRow Row, int Column)? cell = args.TryGetPosition(processTable.Header, out var point) && processTable.Columns.ColumnAt(point.X) is int column
             ? (slot.Row, column) : null;
-        ShowContextMenu(ProcessContextMenu(cell), processList, args);
+        long perfBegan = System.Diagnostics.Stopwatch.GetTimestamp();
+        var built = ProcessContextMenu(cell);
+        ShowContextMenu(built, processList, args);
+        PerfLog.Instance?.Source("ctx.handler", perfBegan);
     }
 
     /// <summary>Aplikace keeps the process selection in step with its own rows, so the process commands apply to the row under the pointer.</summary>
@@ -187,9 +190,11 @@ public sealed partial class MainWindow
     /// </summary>
     private MenuFlyout ProcessContextMenu((ProcessRow Row, int Column)? cell = null)
     {
+        long perfBegan = System.Diagnostics.Stopwatch.GetTimestamp();
         var snapshot = new ProcessContextSnapshot(processList);
         bool Current() => (view is DesktopView.Processes or DesktopView.Applications) && snapshot.Matches(model, processList);
-        bool ActionsAvailable() { RefreshProcessActions(); return Current() && processActionsButton.IsEnabled; }
+        long actionsTotal = 0;
+        bool ActionsAvailable() { long t = System.Diagnostics.Stopwatch.GetTimestamp(); RefreshProcessActions(); bool ok = Current() && processActionsButton.IsEnabled; actionsTotal += System.Diagnostics.Stopwatch.GetTimestamp() - t; return ok; }
         var menu = new MenuFlyout();
         var single = snapshot.Single;
         if (view == DesktopView.Applications && model.Applications.Selected is { Windows.Length: > 0 } application) {
@@ -206,6 +211,8 @@ public sealed partial class MainWindow
                 });
             if (command is ProcessActionCommand.Terminate or ProcessActionCommand.TerminateTree) menu.Items.Add(item); else control.Add(item);
         }
+        PerfLog.Instance?.Source("ctx.actions-items", perfBegan); PerfLog.Instance?.SourceTicks("ctx.actions-refresh", actionsTotal);
+        long perfStep = System.Diagnostics.Stopwatch.GetTimestamp();
         control.Add(new MenuFlyoutSeparator());
         control.Add(ContextItem(Loc.T("Vytvořit pravidlo pro tento program…"), "context-process-rule", single is not null && RuleSource(single), () => {
             if (Current() && snapshot.Single is { } row && RuleSource(row)) CreateRuleFor(row);
@@ -236,12 +243,17 @@ public sealed partial class MainWindow
         menu.Items.Add(ContextItem(Loc.T("Podrobnosti procesu…"), "context-process-details", single is not null && CanReadDetails(single), () => {
             if (Current() && snapshot.Single is { } row && CanReadDetails(row)) InvokeContextButton(processDetailsButton);
         }));
+        PerfLog.Instance?.Source("ctx.rule-shell-details", perfStep); perfStep = System.Diagnostics.Stopwatch.GetTimestamp();
         string? path = single is null ? null : ProcessIcons.ImagePath(single.Key);
+        PerfLog.Instance?.Source("ctx.imagepath", perfStep); perfStep = System.Diagnostics.Stopwatch.GetTimestamp();
         if (path is not null && !LocalFile(path)) path = null;
+        PerfLog.Instance?.Source("ctx.localfile", perfStep); perfStep = System.Diagnostics.Stopwatch.GetTimestamp();
         menu.Items.Add(ContextItem(Loc.T("Otevřít umístění souboru"), "context-process-location", path is not null, () => OpenFileLocation(path!)));
         menu.Items.Add(new MenuFlyoutSeparator());
         AddContextGroup(menu, Loc.T("Běh a priorita"), "context-process-control", control);
+        PerfLog.Instance?.Source("ctx.items-to-group", perfStep); perfStep = System.Diagnostics.Stopwatch.GetTimestamp();
         RefreshProcessDump();
+        PerfLog.Instance?.Source("ctx.dump", perfStep); perfStep = System.Diagnostics.Stopwatch.GetTimestamp();
         var explore = new List<MenuFlyoutItemBase> {
             ContextItem(Loc.T("Analyzovat řetězec čekání…"), "context-process-wait-chain", single is not null && !single.Ended, async () => {
                 if (Current() && snapshot.Single is { Ended: false } row) await AnalyzeWaitChainAsync(row);
@@ -281,7 +293,10 @@ public sealed partial class MainWindow
         copy.Items.Add(ContextItem("PID", "context-process-copy-pid", true, () => { if (Current()) CopyText(string.Join("\r\n", ActionSelection().Select(row => row.PidText))); }));
         copy.Items.Add(ContextItem(Loc.T("Cesta k souboru"), "context-process-copy-path", path is not null, () => CopyText(path!)));
         menu.Items.Add(copy);
+        PerfLog.Instance?.Source("ctx.explore-copy", perfStep); perfStep = System.Diagnostics.Stopwatch.GetTimestamp();
         AddLeakItems(menu, single, Current);
+        PerfLog.Instance?.Source("ctx.leak", perfStep);
+        PerfLog.Instance?.Source("ctx.build-total", perfBegan);
         return menu;
     }
 

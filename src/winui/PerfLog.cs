@@ -60,6 +60,12 @@ internal sealed class PerfLog
         return Instance = new PerfLog(target, LaunchArguments.Current.Contains("--perf-probe", StringComparer.Ordinal));
     }
 
+    /// <summary>Records a duration given in stopwatch ticks.</summary>
+    internal void SourceTicks(string name, long ticks)
+    {
+        lock (gate) pending.Append(CultureInfo.InvariantCulture, $"src,{Elapsed:F1},{name},{Ms(ticks):F2}\n");
+    }
+
     /// <summary>Records how long one round of a data source or one UI step took, from <paramref name="began"/> to now.</summary>
     internal void Source(string name, long began)
     {
