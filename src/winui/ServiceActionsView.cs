@@ -57,6 +57,7 @@ public sealed partial class MainWindow
     private readonly Button serviceActionsButton = Button(Loc.T("Akce"));
     private readonly ServiceActionsClient serviceActionsClient = new();
     private readonly Dictionary<ServiceAction, MenuFlyoutItem> serviceActionCommands = [];
+    private readonly List<(ServiceStartTypes.Choice Choice, ToggleMenuFlyoutItem Item)> serviceStartTypeItems = [];
     private CancellationTokenSource? serviceActionOperation;
     private ContentDialog? serviceActionDialog;
     private TaskCompletionSource<uint[]?>? serviceActionConfirmation;
@@ -79,6 +80,20 @@ public sealed partial class MainWindow
             item.Click += async (_, _) => await StartServiceActionAsync(action);
             serviceActionCommands.Add(action, item); menu.Items.Add(item);
         }
+        var startType = new MenuFlyoutSubItem { Text = Loc.T("Typ spouštění") };
+        AutomationProperties.SetAutomationId(startType, "service-start-type");
+        foreach (var choice in new[] { ServiceStartTypes.Choice.Automatic, ServiceStartTypes.Choice.AutomaticDelayed, ServiceStartTypes.Choice.Manual, ServiceStartTypes.Choice.Disabled }) {
+            var item = new ToggleMenuFlyoutItem { Text = ServiceStartTypes.Text(choice) };
+            AutomationProperties.SetAutomationId(item, "service-start-" + choice.ToString().ToLowerInvariant());
+            item.Click += async (_, _) => {
+                if (serviceList.SelectedItem is not ServiceRow row || !CanControlService(row)) return;
+                var now = ServiceStartTypes.Of(row.Config);
+                item.IsChecked = now == choice;
+                if (now is not null && now != choice) await SetServiceStartTypeAsync(row, choice);
+            };
+            serviceStartTypeItems.Add((choice, item)); startType.Items.Add(item);
+        }
+        menu.Items.Add(new MenuFlyoutSeparator()); menu.Items.Add(startType);
         serviceActionsButton.Flyout = menu;
         Closed += (_, _) => {
             serviceActionsClosed = true; serviceActionOperation?.Cancel(); serviceActionConfirmation?.TrySetResult(null);
@@ -95,6 +110,8 @@ public sealed partial class MainWindow
         var row = serviceList.SelectedItem as ServiceRow;
         bool available = !serviceActionBusy && !serviceActionsClient.IsBusy && row is not null && CanControlService(row);
         serviceActionsButton.IsEnabled = available && row!.State is 1 or 4 or 7;
+        var shownType = row is null ? null : ServiceStartTypes.Of(row.Config);
+        foreach (var (choice, item) in serviceStartTypeItems) { item.IsEnabled = available && shownType is not null && !serviceActionBusy; item.IsChecked = shownType == choice; }
         foreach (var (action, item) in serviceActionCommands) item.IsEnabled = available
             && (action == ServiceAction.Start ? row!.State == 1 : row!.State is 4 or 7);
         ToolTipService.SetToolTip(serviceActionsButton, serviceActionsClient.IsBusy ? Loc.T("Akce služeb nebo ukončování jejího pracovníka ještě probíhá.")
