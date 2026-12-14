@@ -626,7 +626,7 @@ public sealed partial class MainWindow : Window
             model.SetMeasuredColumns(gpuDetails, energy);
             ProcessGpu.Run(!minimized && !model.Paused && (view == DesktopView.Applications || processes && (gpuDetails || energy || Shown(10, 10))),
                 Math.Max(1000u, model.Interval), processes && Shown(33, 34));
-            ProcessQueries.Configure(Shown(ProcessColumns.FirstQueried, 29), Shown(30, 31), ProcessNames.Mode == ProcessNameMode.Description);
+            ProcessQueries.Configure(Shown(ProcessColumns.FirstQueried, 29), Shown(30, 31), ProcessNames.Mode == ProcessNameMode.Description || model.SearchReadsFacts);
             // Once-a-second texts (footer, service ages) follow wall time, not a tick count, because the tick period varies.
             long nowMs = Environment.TickCount64; secondTick = nowMs >= nextSecondTick;
             if (secondTick) nextSecondTick = nowMs + 1000;
@@ -636,7 +636,7 @@ public sealed partial class MainWindow : Window
             FollowDiskHealth();
             FollowHistory();
             MarkLiveCpuModel(cpuTick, false);
-            if (model.RefreshProcessNames() && view == DesktopView.Processes) RefreshProcesses();
+            if (model.RefreshProcessNames() && view is DesktopView.Processes or DesktopView.Applications) RefreshProcesses();
             processTable.SetHeld(model.Held);
             processTimeline.Observe(model);
             FollowProcessRules();
@@ -645,7 +645,7 @@ public sealed partial class MainWindow : Window
                 if (exportSnapshot.IsEnabled != canExport) exportSnapshot.IsEnabled = canExport;
                 RefreshApplicationInventory();
             }
-            TickServices(!minimized && view is DesktopView.Services or DesktopView.Connections);
+            TickServices(!minimized && (view is DesktopView.Services or DesktopView.Connections || FollowSearchSources()));
             // The settings page covers the view it was opened from, so that view is not on screen meanwhile.
             TickConnections(!minimized && view == DesktopView.Connections && !settingsOpen);
             if (changed && !minimized) {
@@ -803,6 +803,7 @@ public sealed partial class MainWindow : Window
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
             LayoutAudit.Check(root);
+            FindPackageChecks.Run();
             HistoryResourcesChecks.Check(); HistoryMemory.Check();
             ProcessRules.Check(); CheckRuleSources();
             ProcessLeaks.Check();

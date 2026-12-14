@@ -19,7 +19,17 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     /// <summary>Whole text of the Name cell: the description, when one is shown, then the file name, the state and the leak sign.</summary>
     internal string LabelText => ProcessNames.Label(Description, Name + StatusSuffix + LeakSign);
     /// <summary>Tooltip of the Name cell; with a description it starts with the untrimmed name, and a leak report ends it.</summary>
-    internal string NameTip => ProcessNames.Tip(Description, Name + StatusSuffix + LeakSign, Note) + (LeakText.Length > 0 ? "\n" + LeakText : "");
+    internal string NameTip => ProcessNames.Tip(Description, Name + StatusSuffix + LeakSign, Note) + (LeakText.Length > 0 ? "\n" + LeakText : "")
+        + (ProcessSearch.Reason(SearchMatch) is { Length: > 0 } reason ? "\n" + reason : "");
+    /// <summary>What the current search text matched this row by; <see cref="SearchHit.None"/> without a search.</summary>
+    internal SearchHit SearchMatch { get; private set; }
+    internal bool SetSearchHit(SearchHit hit, bool notify)
+    {
+        if (SearchMatch == hit) return false;
+        SearchMatch = hit;
+        if (notify) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Note)));
+        return true;
+    }
     /// <summary>Tells the bound cells that the name texts changed: the name mode was switched or the description arrived.</summary>
     internal void NotifyNameTexts()
     {

@@ -224,7 +224,7 @@ public sealed partial class MainWindow
 
     private void RefreshApplicationInventory()
     {
-        if (view == DesktopView.Applications && model.Mode == ProcessMode.Applications && !model.Paused && applicationRequest is null
+        if ((view == DesktopView.Applications && model.Mode == ProcessMode.Applications || WindowSearchWanted) && !model.Paused && applicationRequest is null
             && NativeMonitor.MonotonicNowNs >= nextApplicationRead && model.BootIdentity is { State: SampleState.Valid } boot && !boot.Identifier.IsEmpty) {
             var kind = model.Processes.Any(row => row.Key.Kind == GenerationKind.SequenceNumber) ? GenerationKind.SequenceNumber : GenerationKind.CreationTime;
             var cancellation = CancellationTokenSource.CreateLinkedTokenSource(applicationLifetime.Token); applicationRequest = cancellation;
@@ -237,7 +237,7 @@ public sealed partial class MainWindow
     {
         try {
             var snapshot = await processDetailsClient.ReadApplicationsAsync(boot, kind, request.Token);
-            if (!applicationsClosed && !request.IsCancellationRequested && model.Mode == ProcessMode.Applications && model.BootIdentity.Identifier == boot) {
+            if (!applicationsClosed && !request.IsCancellationRequested && (model.Mode == ProcessMode.Applications || WindowSearchWanted) && model.BootIdentity.Identifier == boot) {
                 model.ApplyApplications(snapshot);
                 if (pendingApplicationSelection is { } key && model.Applications.Containing(key) is { } group && model.Applications.Visible.Contains(group)) {
                     model.SelectApplication(group.Key);

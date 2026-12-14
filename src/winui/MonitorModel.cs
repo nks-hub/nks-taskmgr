@@ -374,15 +374,36 @@ public sealed partial class MonitorModel : IDisposable
         SyncShownResources();
     }
 
+    /// <summary>Names the services a process hosts, set by the window; the search reads them without a process-by-process query.</summary>
+    internal Func<uint, string>? HostedServices { get; set; }
+    private bool searchMarked;
+
+    /// <summary>A query of digits is a PID search until no process matches by name, description or PID; only then the path, services and windows are searched too.</summary>
+    private bool SearchWide(bool described) => query.Length > 0 && (!ProcessSearch.IsPidQuery(query)
+        || !processes.Values.Any(row => ProcessNames.Matches(described ? row.Description : "", row.Name, row.PidText, query)));
+
+    /// <summary>Filters the rows again after a source of the search (hosted services, window titles) arrived.</summary>
+    internal void RefilterSearch() { if (query.Length > 0) Rebuild(true); }
+
+    private bool SearchMatch(ProcessRow row, bool described, bool wide)
+    {
+        searchMarked = true;
+        var hit = Mode == ProcessMode.Applications && Applications.Selected?.CaptionMatches(query) == true ? SearchHit.Primary
+            : ProcessSearch.Match(query, described ? row.Description : "", row.Name, row.PidText, row.Queried?.Path,
+                wide ? HostedServices?.Invoke(row.Key.Pid) ?? "" : "", wide ? Applications.WindowTitles(row.Key) : "", wide);
+        row.SetSearchHit(hit, ProcessVisualUpdates);
+        return hit != SearchHit.None;
+    }
+
     private List<ProcessRow> Ordered()
     {
-        bool described = NamesDescribed;
+        bool described = NamesDescribed, wide = SearchWide(described);
+        if (query.Length == 0 && searchMarked) { foreach (var row in processes.Values) row.SetSearchHit(SearchHit.None, ProcessVisualUpdates); searchMarked = false; }
         IEnumerable<ProcessRow> result = processes.Values.Where(row =>
             (Mode != ProcessMode.Active || (row.Cpu.State == SampleState.Valid && row.Cpu.Value > 0)
                 || (row.ReadIo.State == SampleState.Valid && row.ReadIo.Value > 0) || (row.WriteIo.State == SampleState.Valid && row.WriteIo.Value > 0))
             && (Mode != ProcessMode.Applications || Applications.Contains(row))
-            && (query.Length == 0 || Mode == ProcessMode.Applications && Applications.Selected?.CaptionMatches(query) == true
-                || ProcessNames.Matches(described ? row.Description : "", row.Name, row.PidText, query)));
+            && (query.Length == 0 || SearchMatch(row, described, wide)));
         int column = sortColumn;
         Comparison<ProcessRow> comparison = column switch {
             1 => (a, b) => a.Key.Pid.CompareTo(b.Key.Pid),
@@ -412,7 +433,11 @@ public sealed partial class MonitorModel : IDisposable
         RefreshProcessBranchValues(explicitChange);
         if (explicitChange && NamesOrder) ProcessQueries.Hurry();
         if (held) return;
-        if (Mode == ProcessMode.Applications) Applications.Refresh(processes.Values, query);
+        if (Mode == ProcessMode.Applications) {
+            bool wide = SearchWide(false);
+            Applications.Refresh(processes.Values, query, query.Length == 0 ? null : row => ProcessSearch.Match(query, "", row.Name, row.PidText, row.Queried?.Path,
+                wide ? HostedServices?.Invoke(row.Key.Pid) ?? "" : "", wide ? Applications.WindowTitles(row.Key) : "", wide) != SearchHit.None);
+        }
         var rows = Ordered();
         if (Mode is ProcessMode.Tree or ProcessMode.Applications && query.Length == 0) rows = ProcessTree.Order(rows, collapsed);
         else foreach (var row in rows) row.SetTree(0, false, false);

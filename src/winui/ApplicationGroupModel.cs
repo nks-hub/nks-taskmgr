@@ -47,7 +47,15 @@ internal sealed partial class ApplicationGroupModel
     {
         if (snapshot.State != ProcessDetailsState.Ok) { Error = Loc.F("Inventář aplikací není dostupný: {0}", snapshot.State); return; }
         inventory = snapshot.Applications; partial = snapshot.PartialMetrics; receivedAt = NativeMonitor.MonotonicNowNs; Error = "";
+        titles.Clear();
+        foreach (var window in inventory) {
+            if (window.Title.Length == 0) continue;
+            titles[window.Owner] = titles.TryGetValue(window.Owner, out var known) ? known + "\n" + window.Title : window.Title;
+        }
     }
+    private readonly Dictionary<ProcessKey, string> titles = [];
+    /// <summary>Titles of the windows the last inventory ties to the process, one per line; empty when it names none.</summary>
+    internal string WindowTitles(ProcessKey owner) => titles.GetValueOrDefault(owner, "");
     internal void Failed(string error) => Error = error;
     internal void RefreshMetrics(bool held)
     {
@@ -57,7 +65,7 @@ internal sealed partial class ApplicationGroupModel
     internal ApplicationGroupRow? Containing(ProcessKey key) => groups.Values.FirstOrDefault(group => group.Contains(key));
     internal bool Contains(ProcessRow row) => Selected?.Contains(row.Key) == true;
 
-    internal void Refresh(IReadOnlyCollection<ProcessRow> processes, string query)
+    internal void Refresh(IReadOnlyCollection<ProcessRow> processes, string query, Func<ProcessRow, bool>? matches = null)
     {
         var byKey = processes.ToDictionary(row => row.Key);
         missingLinks = inventory.Any(window => !byKey.ContainsKey(window.Owner) || window.Host is { } host && !byKey.ContainsKey(host));
@@ -89,7 +97,8 @@ internal sealed partial class ApplicationGroupModel
         foreach (var row in processes) if (assigned.TryGetValue(row.Key, out var group) && group is not null) members[group.Key].Add(row);
         foreach (var (key, group) in groups) group.Update(byKey[key], windows[key], members[key].ToArray(), Partial);
         var visible = Ordered(groups.Values.Where(group => query.Length == 0 || group.CaptionMatches(query)
-            || group.Members.Any(row => row.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || row.PidText.Contains(query, StringComparison.Ordinal))));
+            || group.Members.Any(row => matches is not null ? matches(row)
+                : row.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || row.PidText.Contains(query, StringComparison.Ordinal))));
         if (selected is not { } selectedKey || !visible.Any(group => group.Key == selectedKey)) selected = visible.FirstOrDefault()?.Key;
         ApplyVisible(visible);
     }
