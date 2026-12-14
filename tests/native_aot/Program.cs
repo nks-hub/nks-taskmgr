@@ -9,6 +9,21 @@ internal static class Program
         if (!condition) throw new InvalidOperationException(message);
     }
 
+    /// <summary>A listed snapshot entry names the same process generation and has counted; an unlisted one carries no value at all.</summary>
+    private static bool ExtensionFits(in ProcessExtensionInfo entry, in ProcessInfo process)
+    {
+        bool listed = entry.State == SampleState.Valid;
+        ReadOnlySpan<Metric> rates = [entry.DiskReadBytesPerSecond, entry.DiskWriteBytesPerSecond, entry.NetworkBytesPerSecond, entry.ContextSwitchesPerSecond];
+        foreach (var rate in rates) {
+            if (rate.Source != MetricSource.ProcessExtension) return false;
+            if (listed ? rate.State is not (SampleState.Valid or SampleState.First or SampleState.Gap) || rate.Value < 0
+                : rate.State != SampleState.Unavailable || rate.Value != 0) return false;
+        }
+        return listed
+            ? entry.ContextSwitches > 0 && entry.SequenceNumber != 0 && (process.GenerationKind != GenerationKind.SequenceNumber || entry.SequenceNumber == process.Generation)
+            : entry.State == SampleState.Unavailable && (entry.DiskReadBytes | entry.DiskWriteBytes | entry.ContextSwitches | entry.NetworkBytes | entry.SequenceNumber) == 0;
+    }
+
     private static unsafe void Verify()
     {
         var registration = NativeReplacement.Read(@"C:\Nks Probe\NksTaskMgr.WinUI.exe");
@@ -43,7 +58,7 @@ internal static class Program
         string ownName = string.Empty;
         ulong generation = 0;
         BootIdentifier boot = default;
-        uint processCount = 0, logicalCount = 0, disks = 0, gpus = 0, networks = 0;
+        uint processCount = 0, logicalCount = 0, disks = 0, gpus = 0, networks = 0, snapshotEntries = 0;
         bool resourceStream = false;
         uint ownSession;
         using (var self = Process.GetCurrentProcess()) ownSession = (uint)self.SessionId;
@@ -70,14 +85,18 @@ internal static class Program
                             Require(process.GenerationKind is GenerationKind.CreationTime or GenerationKind.SequenceNumber && process.Generation != 0, "The native process identity was lost.");
                             ownName = process.Name.Copy(); generation = process.Generation;
                             retained ??= frame!.Clone();
-                            uint index = i; bool extra = false;
+                            uint index = i; bool extra = false, entry = false;
                             frame!.ReadProcessExtra(data => {
                                 if (data.ProcessCount != processCount) return;
                                 var own = data.Processes[index];
                                 extra = own.Pid == process.Pid && own.Generation == process.Generation && own.PrivateWorkingSetBytes > 0
                                     && own.PrivateWorkingSetBytes <= process.WorkingSetBytes && own.SessionId == ownSession;
+                                entry = data.Extensions != null && ExtensionFits(data.Extensions[index], process);
+                                snapshotEntries = 0;
+                                for (uint j = 0; entry && j < processCount; ++j) if (data.Extensions[j].State == SampleState.Valid) ++snapshotEntries;
                             });
                             Require(extra, "The managed process counters are not parallel to the processes.");
+                            Require(entry, "The managed snapshot entry of the own process is misaligned, or carries a value while unavailable.");
                         }
                     }
                     if ((view.Flags & FrameFlags.ResourceData) != 0) {
@@ -128,7 +147,7 @@ internal static class Program
                 sessions = data.SessionCount;
             });
             Require(sessions > 0, "AOT session data was missing.");
-            Console.WriteLine($"NativeAOT=True; processes={processCount}; logical={logicalCount}; disks={disks}; gpus={gpus}; networks={networks}; sessions={sessions}; retained=True");
+            Console.WriteLine($"NativeAOT=True; processes={processCount}; snapshotEntries={snapshotEntries}; logical={logicalCount}; disks={disks}; gpus={gpus}; networks={networks}; sessions={sessions}; retained=True");
         } finally { retained?.Dispose(); }
     }
 
