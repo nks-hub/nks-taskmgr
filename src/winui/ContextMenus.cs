@@ -122,6 +122,20 @@ public sealed partial class MainWindow
         return item;
     }
 
+    /// <summary>
+    /// Puts related commands of a context menu into one submenu, so that the menu itself stays short. A submenu whose commands
+    /// are all unavailable is unavailable as a whole, and one without commands is left out.
+    /// </summary>
+    private static void AddContextGroup(MenuFlyout menu, string text, string id, IEnumerable<MenuFlyoutItemBase> items)
+    {
+        var group = new MenuFlyoutSubItem { Text = text };
+        foreach (var item in items) group.Items.Add(item);
+        if (group.Items.Count == 0) return;
+        group.IsEnabled = group.Items.Any(item => item is not MenuFlyoutSeparator && item.IsEnabled);
+        AutomationProperties.SetAutomationId(group, id);
+        menu.Items.Add(group);
+    }
+
     private static void InvokeContextButton(Button button)
     {
         if (button.IsEnabled && button.Visibility == Visibility.Visible) new ButtonAutomationPeer(button).Invoke();
@@ -151,6 +165,9 @@ public sealed partial class MainWindow
         if (processList.SelectedItems.Count > 0) ShowContextMenu(ProcessContextMenu(), appsList, args);
     }
 
+    /// <summary>
+    /// The menu of a process row: ending it, its details and its file first, everything else in submenus by purpose.
+    /// </summary>
     private MenuFlyout ProcessContextMenu((ProcessRow Row, int Column)? cell = null)
     {
         var snapshot = new ProcessContextSnapshot(processList);
@@ -163,24 +180,17 @@ public sealed partial class MainWindow
             menu.Items.Add(ContextItem(Loc.T("Přepnout na"), "context-app-switch", true, () => SwitchToWindow(target)));
             menu.Items.Add(new MenuFlyoutSeparator());
         }
-        menu.Items.Add(ContextItem(Loc.T("Podrobnosti procesu…"), "context-process-details", single is not null && CanReadDetails(single), () => {
-            if (Current() && snapshot.Single is { } row && CanReadDetails(row)) InvokeContextButton(processDetailsButton);
-        }));
-        menu.Items.Add(ContextItem(Loc.T("Analyzovat řetězec čekání…"), "context-process-wait-chain", single is not null && !single.Ended, async () => {
-            if (Current() && snapshot.Single is { Ended: false } row) await AnalyzeWaitChainAsync(row);
-        }));
-        RefreshProcessDump();
-        menu.Items.Add(ContextItem(captureDumpCommand.Text, "context-process-dump", snapshot.Count == 1 && captureDumpCommand.IsEnabled,
-            async () => { if (Current()) { RefreshProcessDump(); if (captureDumpCommand.IsEnabled) await CreateProcessDumpAsync(); } }));
-        menu.Items.Add(new MenuFlyoutSeparator());
+        var control = new List<MenuFlyoutItemBase>();
         foreach (var command in MenuActions) {
             bool singleOnly = command is ProcessActionCommand.TerminateTree or ProcessActionCommand.Affinity or ProcessActionCommand.CpuSets;
-            menu.Items.Add(ContextItem(ActionTitle(command) + "…", "context-process-" + command.ToString().ToLowerInvariant(),
+            var item = ContextItem(ActionTitle(command) + "…", "context-process-" + command.ToString().ToLowerInvariant(),
                 ActionsAvailable() && (!singleOnly || snapshot.Count == 1), async () => {
                     if (ActionsAvailable() && (!singleOnly || snapshot.Count == 1)) await StartProcessActionAsync(command);
-                }));
+                });
+            if (command is ProcessActionCommand.Terminate or ProcessActionCommand.TerminateTree) menu.Items.Add(item); else control.Add(item);
         }
-        menu.Items.Add(ContextItem(Loc.T("Vytvořit pravidlo pro tento program…"), "context-process-rule", single is not null && RuleSource(single), () => {
+        control.Add(new MenuFlyoutSeparator());
+        control.Add(ContextItem(Loc.T("Vytvořit pravidlo pro tento program…"), "context-process-rule", single is not null && RuleSource(single), () => {
             if (Current() && snapshot.Single is { } row && RuleSource(row)) CreateRuleFor(row);
         }));
         // shortcut: an elevated copy would start the shell elevated, so the restart is offered only without elevation; use the Restart Manager when that is needed.
@@ -206,29 +216,45 @@ public sealed partial class MainWindow
                 ShellOpen(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"));
             }));
         menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(ContextItem(Loc.T("Podrobnosti procesu…"), "context-process-details", single is not null && CanReadDetails(single), () => {
+            if (Current() && snapshot.Single is { } row && CanReadDetails(row)) InvokeContextButton(processDetailsButton);
+        }));
         string? path = single is null ? null : ProcessIcons.ImagePath(single.Key);
         if (path is not null && !LocalFile(path)) path = null;
         menu.Items.Add(ContextItem(Loc.T("Otevřít umístění souboru"), "context-process-location", path is not null, () => OpenFileLocation(path!)));
-        menu.Items.Add(ContextItem(Loc.T("Vlastnosti souboru"), "context-process-properties", path is not null, () => SHObjectProperties(windowHandle, 2, path!, null)));
-        menu.Items.Add(ContextItem(Loc.T("Zobrazit služby procesu"), "context-process-services", single is not null, () => {
-            if (!Current() || snapshot.Single is not { } row) return;
-            ShowView(DesktopView.Services); search.Text = row.PidText;
-        }));
+        menu.Items.Add(new MenuFlyoutSeparator());
+        AddContextGroup(menu, Loc.T("Běh a priorita"), "context-process-control", control);
+        RefreshProcessDump();
+        var explore = new List<MenuFlyoutItemBase> {
+            ContextItem(Loc.T("Analyzovat řetězec čekání…"), "context-process-wait-chain", single is not null && !single.Ended, async () => {
+                if (Current() && snapshot.Single is { Ended: false } row) await AnalyzeWaitChainAsync(row);
+            }),
+            ContextItem(captureDumpCommand.Text, "context-process-dump", snapshot.Count == 1 && captureDumpCommand.IsEnabled,
+                async () => { if (Current()) { RefreshProcessDump(); if (captureDumpCommand.IsEnabled) await CreateProcessDumpAsync(); } }),
+            ContextItem(Loc.T("Zobrazit služby procesu"), "context-process-services", single is not null, () => {
+                if (!Current() || snapshot.Single is not { } row) return;
+                ShowView(DesktopView.Services); search.Text = row.PidText;
+            }),
+            new MenuFlyoutSeparator(),
+            ContextItem(Loc.T("Vlastnosti souboru"), "context-process-properties", path is not null, () => SHObjectProperties(windowHandle, 2, path!, null))
+        };
         // An elevated instance would start the browser elevated as well.
         if (!RunningElevated)
-            menu.Items.Add(ContextItem(Loc.T("Hledat online"), "context-process-online", single is not null,
+            explore.Add(ContextItem(Loc.T("Hledat online"), "context-process-online", single is not null,
                 () => ShellOpen("https://www.bing.com/search?q=" + Uri.EscapeDataString(single!.Name))));
+        AddContextGroup(menu, Loc.T("Prozkoumat"), "context-process-explore", explore);
         var copy = new MenuFlyoutSubItem { Text = Loc.T("Kopírovat") };
         AutomationProperties.SetAutomationId(copy, "context-process-copy");
+        if (cell is { } pointed) {
+            // The text is taken as it stood when the menu opened: the value the pointer was on.
+            string shown = pointed.Row.CellText(pointed.Column);
+            copy.Items.Add(ContextItem(Loc.F("Kopírovat „{0}“", processTable.Columns.Title(pointed.Column)), "context-copy-cell", shown.Length > 0, () => CopyText(shown)));
+            copy.Items.Add(new MenuFlyoutSeparator());
+        }
         copy.Items.Add(ContextItem(Loc.T("Řádek (Ctrl+C)"), "context-process-copy-row", true, () => { if (Current()) CopyText(ProcessRowsText(ActionSelection())); }));
         copy.Items.Add(ContextItem(Loc.T("Název"), "context-process-copy-name", true, () => { if (Current()) CopyText(string.Join("\r\n", ActionSelection().Select(row => row.Name))); }));
         copy.Items.Add(ContextItem("PID", "context-process-copy-pid", true, () => { if (Current()) CopyText(string.Join("\r\n", ActionSelection().Select(row => row.PidText))); }));
         copy.Items.Add(ContextItem(Loc.T("Cesta k souboru"), "context-process-copy-path", path is not null, () => CopyText(path!)));
-        if (cell is { } pointed) {
-            // The text is taken as it stood when the menu opened: the value the pointer was on.
-            string shown = pointed.Row.CellText(pointed.Column);
-            menu.Items.Add(ContextItem(Loc.F("Kopírovat „{0}“", processTable.Columns.Title(pointed.Column)), "context-copy-cell", shown.Length > 0, () => CopyText(shown)));
-        }
         menu.Items.Add(copy);
         AddLeakItems(menu, single, Current);
         return menu;
@@ -517,8 +543,14 @@ public sealed partial class MainWindow
         activeContextMenu?.Hide();
         var tile = ContextRow(resourceList, args) as ResourceRow;
         var menu = tile is null ? new MenuFlyout() : PerformanceContextMenu(tile);
-        AddDeviceItems(menu, tile);
-        AddNetworkItems(menu);
+        if (tile is null) { AddDeviceItems(menu, menu.Items, null); AddNetworkItems(menu.Items); }
+        else {
+            // Beside the commands of the resource itself the device list gets one submenu.
+            var list = new List<MenuFlyoutItemBase>();
+            AddDeviceItems(menu, list, tile); AddNetworkItems(list);
+            menu.Items.Add(new MenuFlyoutSeparator());
+            AddContextGroup(menu, Loc.T("Seznam zařízení"), "context-performance-devices", list);
+        }
         ShowContextMenu(menu, resourceList, args);
     }
 
@@ -531,10 +563,11 @@ public sealed partial class MainWindow
         ShowContextMenu(PerformanceContextMenu(resource), plot, args);
     }
 
+    /// <summary>The menu of a resource and its graphs: the time shown and pausing first, how it is drawn in a submenu.</summary>
     private MenuFlyout PerformanceContextMenu(ResourceRow resource)
     {
         bool Current() => ResourceContextCurrent(resource);
-        var menu = new MenuFlyout();
+        var menu = new MenuFlyout(); var display = new List<MenuFlyoutItemBase>();
         bool paused = model.Paused; uint refresh = model.Interval;
         menu.Items.Add(ContextItem(paused ? Loc.T("Pokračovat ve sběru") : Loc.T("Pozastavit sběr"), "context-performance-pause", pause.IsEnabled, () => {
             if (Current() && model.Paused == paused) InvokeContextButton(pause);
@@ -547,8 +580,6 @@ public sealed partial class MainWindow
             item.Click += (_, _) => { if (Current()) SetRefreshInterval(value); };
             speed.Items.Add(item);
         }
-        menu.Items.Add(speed);
-        menu.Items.Add(new MenuFlyoutSeparator());
         var range = new MenuFlyoutSubItem { Text = Loc.T("Časové okno") };
         foreach (int seconds in HistoryRange.Seconds) {
             var item = new ToggleMenuFlyoutItem { Text = HistoryRange.Name(seconds), IsChecked = rangeSeconds == seconds };
@@ -566,33 +597,34 @@ public sealed partial class MainWindow
                 item.Click += (_, _) => { if (Current()) { cpuMode = mode; RefreshPerformance(); } };
                 modes.Items.Add(item);
             }
-            menu.Items.Add(modes);
+            display.Add(modes);
             var kernel = new ToggleMenuFlyoutItem { Text = Loc.T("Zobrazit časy jádra"), IsChecked = showKernelTimes, IsEnabled = cpuMode == 0 };
             AutomationProperties.SetAutomationId(kernel, "context-performance-kernel");
             ToolTipService.SetToolTip(kernel, Loc.T("Druhá čára celkového grafu ukáže podíl času procesoru stráveného v jádře Windows."));
             kernel.Click += (_, _) => { if (Current()) { showKernelTimes = !showKernelTimes; RefreshPerformance(); } };
-            menu.Items.Add(kernel);
+            display.Add(kernel);
         }
         if (scaleChoice.Visibility == Visibility.Visible) {
             bool automatic = scaleChoice.IsChecked == true;
             var scale = new ToggleMenuFlyoutItem { Text = Loc.T("Automatické měřítko"), IsChecked = automatic, IsEnabled = scaleChoice.IsEnabled };
             AutomationProperties.SetAutomationId(scale, "context-performance-scale");
             scale.Click += (_, _) => { if (Current() && scaleChoice.IsEnabled) SetPerformanceAutomaticScale(!automatic); };
-            menu.Items.Add(scale);
+            display.Add(scale);
         }
         var timeline = performanceTimeline.State;
-        menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(ContextItem(Loc.T("Procesy ve vybraném čase…"), "context-performance-history", historicalProcessesButton.IsEnabled, () => {
             if (Current() && performanceTimeline.State == timeline) InvokeContextButton(historicalProcessesButton);
         }));
-        menu.Items.Add(ContextItem(Loc.T("Zrušit výběr času"), "context-performance-clear-time", timeline.CursorTimeNs is not null || timeline.RangeAnchorNs is not null, () => {
-            if (Current() && performanceTimeline.State == timeline) performanceTimeline.Clear();
-        }));
+        if (timeline.CursorTimeNs is not null || timeline.RangeAnchorNs is not null)
+            menu.Items.Add(ContextItem(Loc.T("Zrušit výběr času"), "context-performance-clear-time", true, () => {
+                if (Current() && performanceTimeline.State == timeline) performanceTimeline.Clear();
+            }));
         menu.Items.Add(new MenuFlyoutSeparator());
         var summary = new ToggleMenuFlyoutItem { Text = Loc.T("Souhrnné zobrazení"), IsChecked = compactView };
         AutomationProperties.SetAutomationId(summary, "context-performance-summary");
         summary.Click += (_, _) => SetCompactView(!compactView);
-        menu.Items.Add(summary);
+        display.Add(summary); display.Add(speed);
+        AddContextGroup(menu, Loc.T("Zobrazení"), "context-performance-display", display);
         menu.Items.Add(ContextItem(Loc.T("Kopírovat hodnoty"), "context-performance-copy", true, () => {
             if (!Current()) return;
             var text = new System.Text.StringBuilder(resourceTitle.Text).Append('\t').Append(resourceValue.Text);

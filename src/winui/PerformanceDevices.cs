@@ -122,17 +122,18 @@ public sealed partial class MainWindow
         : row.Description.Length == 0 ? row.Title : row.Title + " · " + row.Description;
 
     /// <summary>
-    /// Adds the commands that hide and reorder the tiles of the device list. Without a tile, on the empty part of the list or
-    /// its header, only the list of shown devices and the reset are offered.
+    /// Adds the commands that hide and reorder the tiles of the device list to <paramref name="items"/>, which end up in
+    /// <paramref name="menu"/> or in a submenu of it. Without a tile, on the empty part of the list or its header, only the
+    /// list of shown devices and the reset are offered.
     /// </summary>
-    private void AddDeviceItems(MenuFlyout menu, ResourceRow? tile)
+    private void AddDeviceItems(MenuFlyout menu, IList<MenuFlyoutItemBase> items, ResourceRow? tile)
     {
-        if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
+        if (items.Count > 0) items.Add(new MenuFlyoutSeparator());
         var devices = model.Devices;
         // The closing menu returns the focus to the tile it was opened on, and the list may have built that tile anew.
         void Refocus() { if (tile is not null) menu.Closed += (_, _) => { if (view == DesktopView.Performance) FocusViewList(false, FocusState.Programmatic); }; }
         if (tile is not null)
-            menu.Items.Add(ContextItem(Loc.T("Skrýt zařízení"), "context-resource-hide", devices.CanHide(tile), () => { SetDeviceHidden(tile, true); Refocus(); }));
+            items.Add(ContextItem(Loc.T("Skrýt zařízení"), "context-resource-hide", devices.CanHide(tile), () => { SetDeviceHidden(tile, true); Refocus(); }));
         var shown = new MenuFlyoutSubItem { Text = Loc.T("Zobrazená zařízení") };
         AutomationProperties.SetAutomationId(shown, "context-resource-shown");
         int number = 0;
@@ -143,14 +144,14 @@ public sealed partial class MainWindow
             item.Click += (_, _) => { SetDeviceHidden(row, !item.IsChecked); Refocus(); };
             shown.Items.Add(item);
         }
-        menu.Items.Add(shown);
+        items.Add(shown);
         if (tile is not null) {
             var up = ContextItem(Loc.T("Posunout nahoru"), "context-resource-up", devices.CanMove(tile, -1), () => ChangeDeviceList(() => devices.Move(tile, -1)));
             var down = ContextItem(Loc.T("Posunout dolů"), "context-resource-down", devices.CanMove(tile, 1), () => ChangeDeviceList(() => devices.Move(tile, 1)));
             up.KeyboardAcceleratorTextOverride = "Alt+↑"; down.KeyboardAcceleratorTextOverride = "Alt+↓";
-            menu.Items.Add(up); menu.Items.Add(down);
+            items.Add(up); items.Add(down);
         }
-        menu.Items.Add(ContextItem(Loc.T("Obnovit výchozí zobrazení a pořadí"), "context-resource-reset", !devices.Layout.IsDefault,
+        items.Add(ContextItem(Loc.T("Obnovit výchozí zobrazení a pořadí"), "context-resource-reset", !devices.Layout.IsDefault,
             () => { ChangeDeviceList(() => devices.Reset()); Refocus(); }));
     }
 

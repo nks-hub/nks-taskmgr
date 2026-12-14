@@ -12,21 +12,21 @@ public sealed partial class MainWindow
         model.SetNetworkFilters(NetworkViewPreference.Read());
         inventoryHeader.ContextRequested += (_, args) => {
             if (args.Handled || view != DesktopView.Performance) return;
-            var menu = new MenuFlyout(); AddDeviceItems(menu, null); AddNetworkItems(menu);
+            var menu = new MenuFlyout(); AddDeviceItems(menu, menu.Items, null); AddNetworkItems(menu.Items);
             ShowContextMenu(menu, inventoryHeader, args);
         };
     }
 
-    private void AddNetworkItems(MenuFlyout menu)
+    private void AddNetworkItems(IList<MenuFlyoutItemBase> items)
     {
-        if (menu.Items.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
+        if (items.Count > 0) items.Add(new MenuFlyoutSeparator());
         var disconnected = new ToggleMenuFlyoutItem { Text = Loc.T("Zobrazit odpojené adaptéry"), IsChecked = model.NetworkFilters.ShowDisconnected };
         AutomationProperties.SetAutomationId(disconnected, "context-network-disconnected");
         disconnected.Click += (_, _) => { if (view == DesktopView.Performance) ChangeNetworkFilters(model.NetworkFilters with { ShowDisconnected = disconnected.IsChecked }); };
         var auxiliary = new ToggleMenuFlyoutItem { Text = Loc.T("Zobrazit pomocná/virtuální rozhraní"), IsChecked = model.NetworkFilters.ShowAuxiliary };
         AutomationProperties.SetAutomationId(auxiliary, "context-network-auxiliary");
         auxiliary.Click += (_, _) => { if (view == DesktopView.Performance) ChangeNetworkFilters(model.NetworkFilters with { ShowAuxiliary = auxiliary.IsChecked }); };
-        menu.Items.Add(disconnected); menu.Items.Add(auxiliary);
+        items.Add(disconnected); items.Add(auxiliary);
     }
 
     private void ChangeNetworkFilters(NetworkFilterOptions value)

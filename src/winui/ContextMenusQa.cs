@@ -90,7 +90,7 @@ public sealed partial class MainWindow
             Require(ReferenceEquals(ContextListSelection.FromSource(resourceList, container, keyboard: false), target)
                 && ReferenceEquals(selectedResource, target) && ResourceContextCurrent(target),
                 "A pointer context request did not select its unselected resource before menu construction.");
-            menu = PerformanceContextMenu(target); AddNetworkItems(menu);
+            menu = PerformanceContextMenu(target); AddNetworkItems(menu.Items);
             activeContextMenu?.Hide(); activeContextMenu = menu;
             menu.ShowAt(container);
             await Task.Delay(100);
@@ -120,7 +120,7 @@ public sealed partial class MainWindow
         }
         void Toggle(string id)
         {
-            var menu = new MenuFlyout(); AddNetworkItems(menu);
+            var menu = new MenuFlyout(); AddNetworkItems(menu.Items);
             var item = menu.Items.OfType<ToggleMenuFlyoutItem>().Single(item => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(item) == id);
             new Microsoft.UI.Xaml.Automation.Peers.ToggleMenuFlyoutItemAutomationPeer(item).Toggle();
         }
