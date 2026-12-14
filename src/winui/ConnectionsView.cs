@@ -147,7 +147,7 @@ public sealed partial class MainWindow
             bool control = ShortcutModifier(VirtualKey.Control);
             if (args.Key == VirtualKey.Enter && !control) OpenConnectionProcess(line);
             else if (args.Key == VirtualKey.C && control) CopyText(line.RowText);
-            else if (args.Key == VirtualKey.Delete && !control) { if (ConnectionCloseObstacle(line) is null) _ = CloseConnectionAsync(line); }
+            else if (args.Key == VirtualKey.Delete && !control) { if (ConnectionCloseAnswer(line) is { } why) Note(why); else _ = CloseConnectionAsync(line); }
             else return;
             args.Handled = true;
         };
@@ -485,6 +485,35 @@ public sealed partial class MainWindow
     /// <summary>Why the row cannot be closed from here; null when the request can be sent.</summary>
     private string? ConnectionCloseObstacle(ConnectionLine line) => ConnectionTable.CloseObstacle(line.Entry) ?? ConnectionOwnerObstacle(line);
 
+    /// <summary>The services a shared host runs, each as a command that opens it in Služby; the hosted names are joined by ", ".</summary>
+    private void AddConnectionServiceItems(MenuFlyout menu, string services, Func<bool> current)
+    {
+        string[] names = services.Length == 0 ? [] : services.Split(", ", StringSplitOptions.RemoveEmptyEntries);
+        if (names.Length == 0) return;
+        if (names.Length == 1) { menu.Items.Add(ContextItem(Loc.F("Přejít na službu {0}", names[0]), "context-connection-service", true, () => { if (current()) OpenConnectionService(names[0]); })); return; }
+        var group = new MenuFlyoutSubItem { Text = Loc.T("Přejít na službu") };
+        AutomationProperties.SetAutomationId(group, "context-connection-service");
+        foreach (string name in names.Take(20)) group.Items.Add(ContextItem(name, "context-connection-service-" + name.ToLowerInvariant(), true, () => { if (current()) OpenConnectionService(name); }));
+        menu.Items.Add(group);
+    }
+
+    /// <summary>Opens a service in Služby with no filter or search in the way.</summary>
+    private void OpenConnectionService(string name)
+    {
+        if (servicesModel is null || servicesModel.Find(name) is null) { Note(Loc.T("Služba už v seznamu není.")); return; }
+        UpdateServices(() => { servicesModel.SetQuery(""); servicesModel.SetFilter(ServiceFilter.All); servicesModel.SetSharedHostsOnly(false); servicesModel.Select(name); });
+        ShowView(DesktopView.Services);
+        if (servicesModel.Selected is { } row) serviceList.ScrollIntoView(row);
+        FocusViewList(false, FocusState.Programmatic);
+    }
+
+    /// <summary>Why the row cannot be closed, as Delete and the menu word it; for a listening port it adds the way that does close it. Null when the request can be sent.</summary>
+    private string? ConnectionCloseAnswer(ConnectionLine line)
+    {
+        return GraphUx.CloseAnswer(ConnectionCloseObstacle(line), line.Entry.Protocol == ConnectionProtocol.Tcp && line.Entry.State == ConnectionEntry.Listen,
+            ConnectionProcessEndable(line), Loc.T("Naslouchající port se zavře ukončením procesu, který ho drží."));
+    }
+
     /// <summary>
     /// The commands of the row menu in their order, by automation id: closing for a connection Windows can close whose owner allows it,
     /// ending the process when the process actions may end it, going to the process while it is listed, and the copy commands, the
@@ -526,6 +555,11 @@ public sealed partial class MainWindow
         string local = line.LocalEnd, remote = line.RemoteEnd, row = line.RowText;
         string name = owner?.Name.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ') ?? "";
         bool copies = false;
+        // A close command that cannot run stays in the menu, dimmed, and says why.
+        if (ConnectionCloseAnswer(line) is { } closeObstacle) {
+            var dimmed = ContextItem(Loc.T("Zavřít spojení…"), "context-connection-close", false, () => { });
+            ToolTipService.SetToolTip(dimmed, closeObstacle); menu.Items.Add(dimmed);
+        }
         foreach (string id in ConnectionMenuIds(line.Entry, ConnectionOwnerObstacle(line) is null, ConnectionProcessEndable(line), owner is not null && model.IsCurrent(owner))) {
             if (!copies && id.StartsWith("context-connection-copy", StringComparison.Ordinal)) {
                 copies = true;
@@ -539,6 +573,7 @@ public sealed partial class MainWindow
                 "context-connection-copy-remote" => ContextItem(Loc.T("Kopírovat vzdálenou adresu"), id, true, () => CopyText(remote)),
                 _ => ContextItem(Loc.T("Kopírovat řádek"), id, true, () => CopyText(row))
             });
+            if (id == "context-connection-process") AddConnectionServiceItems(menu, line.Services, Current);
         }
         if (menu.Items[menu.Items.Count - 1] is MenuFlyoutItem last) last.KeyboardAcceleratorTextOverride = Loc.T("Ctrl+C");
         AddCsvItem(menu);
