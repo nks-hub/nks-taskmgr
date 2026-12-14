@@ -84,6 +84,19 @@ struct Child {
     }
 };
 
+// What Windows itself says about a process, read without the code under test.
+std::pair<std::uint32_t, std::uint32_t> windowsPriorities(HANDLE process)
+{
+    using Query = LONG(WINAPI*)(HANDLE, int, void*, ULONG, ULONG*);
+    const auto query = reinterpret_cast<Query>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationProcess")));
+    constexpr int processIoPriority = 33;
+    ULONG io = 0;
+    MEMORY_PRIORITY_INFORMATION memory{};
+    if (!query || query(process, processIoPriority, &io, sizeof(io), nullptr) < 0
+        || !GetProcessInformation(process, ProcessMemoryPriority, &memory, sizeof(memory))) throw std::runtime_error("Windows did not tell the priorities");
+    return {io, memory.MemoryPriority};
+}
+
 Result run(const Context& context, const Target& target, Command command, std::uint64_t argument)
 {
     Result result; result.target = target;
@@ -200,8 +213,10 @@ int parent()
 
     auto result = run(context, first.target, Command::query, 0);
     constexpr auto both = ioPriorityAvailable | memoryPriorityAvailable;
-    require(result.outcome == Outcome::inspected && (result.flags & both) == both && result.ioPriority == 2 && result.memoryPriority == 5,
-        "A new process does not report normal I/O and memory priority: " + describe(result) + " io " + std::to_string(result.ioPriority) + " memory " + std::to_string(result.memoryPriority));
+    // A child takes over the priorities of its parent, which a build service can have lowered.
+    const auto [io, memory] = windowsPriorities(first.process);
+    require(result.outcome == Outcome::inspected && (result.flags & both) == both && result.ioPriority == io && result.memoryPriority == memory,
+        "The priorities of a new process are not the ones Windows tells, I/O " + std::to_string(io) + " and memory " + std::to_string(memory) + ": " + describe(result) + " io " + std::to_string(result.ioPriority) + " memory " + std::to_string(result.memoryPriority));
 
     constexpr auto expected = identityVerified | aliveBefore | mayHaveApplied | effectConfirmed | aliveAfter;
     for (const std::uint64_t hint : {0ull, 1ull, 2ull}) {
