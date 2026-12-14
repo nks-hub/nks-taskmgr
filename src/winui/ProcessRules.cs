@@ -559,6 +559,18 @@ internal sealed class ProcessRuleStore(Func<RuleFile>? read, Func<string, bool>?
 
     internal bool Remove(int id) => Writable() && Replace(rules.Where(rule => rule.Id != id).ToList());
 
+    /// <summary>
+    /// Replaces the whole list with rules that were read and checked as a file's lines are, and saves the file at once. A rule whose condition
+    /// was in the list keeps its id and with it its counts. False when the file could not be read or written; the list then stays as it was.
+    /// </summary>
+    internal bool ReplaceAll(IEnumerable<ProcessRule> imported)
+    {
+        if (!Writable()) return false;
+        var next = new List<ProcessRule>();
+        foreach (var rule in imported) next.Add(rule with { Id = rules.Find(known => ProcessRules.SameCondition(known, rule))?.Id ?? nextId++ });
+        return Replace(next);
+    }
+
     /// <summary>Switches a rule; one that is switched on counts from this moment, like a new one.</summary>
     internal bool SetEnabled(int id, bool enabled) => Writable() && Replace(rules.Select(rule => rule.Id != id ? rule
         : rule with { Enabled = enabled, Since = enabled && !rule.Enabled ? now() : rule.Since }).ToList());

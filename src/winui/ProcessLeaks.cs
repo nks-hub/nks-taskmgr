@@ -745,6 +745,8 @@ internal static class LeakMutes
     }
 
     internal static int Count => Table.Count;
+    /// <summary>The lines of the list as they are in the file.</summary>
+    internal static string Text => Table.Serialize();
     internal static bool Contains(string? path, string name) => Table.Contains(path, name);
 
     /// <summary>Mutes a program and saves the list at once.</summary>
@@ -767,6 +769,14 @@ internal static class LeakMutes
         if (result != LeakMuteSave.Saved || target.Count == before || save(target.Serialize())) return result;
         target.Remove(path, name);
         return LeakMuteSave.Failed;
+    }
+
+    /// <summary>Replaces the list with another one that was read from a file's lines; false when the file could not be written, and the list then stays as it was.</summary>
+    internal static bool Replace(LeakMuteTable next)
+    {
+        if (SessionState.Enabled && !SettingsFile.Write(FilePath, next.Serialize())) return false;
+        table = next; unreadable = false; ++Revision;
+        return true;
     }
 
     /// <summary>Empties the list; false when the file could not be written, and the list then stays as it was.</summary>

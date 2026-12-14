@@ -88,7 +88,7 @@ internal static class SessionState
             && legacy.MinimumWidth == new ProcessColumns().MinimumWidth, "A default layout saved before the GPU column got wider than the new default.");
         var custom = new ProcessColumns();
         Require(custom.Restore("2:90:1,0:300:1,1:70:0,3:120:1,4:126:1,5:108:1,6:108:1,7:104:1,8:80:1,9:100:0")
-            && custom.Items.Select(column => column.Id).SequenceEqual([2, 0, 1, .. Enumerable.Range(3, 35)])
+            && custom.Items.Select(column => column.Id).SequenceEqual([2, 0, 1, .. Enumerable.Range(3, 37)])
             && custom.Items[0].Width == 90 && custom.Items[1].Width == 300 && custom.Items[2] is { Width: 66, Visible: false }
             && custom.Items[3].Width == 110 && custom.Items[4].Width == 118 && custom.Items[8] is { Id: 8, Visible: true } && custom.Items[9] is { Id: 9, Visible: false }
             && custom.Items[10] is { Id: 10, Visible: true, Width: 70 } && custom.Items[11] is { Id: 11, Visible: true, Width: 96 }

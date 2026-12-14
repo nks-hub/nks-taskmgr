@@ -62,3 +62,43 @@ Obnovit smazané…	Przywróć usunięte…
 Smazat položku…	Usuń element…
 soubor chybí	brak pliku
 Program, který položka spouští, už na disku není: {0}	Program uruchamiany przez ten element nie istnieje już na dysku: {0}
+Přenos nastavení	Przenoszenie ustawień
+Exportovat nastavení	Eksportuj ustawienia
+Volby nastavení, rozložení tabulek, pravidla a nehlášené programy do textového souboru.	Wybory z ustawień, układy tabel, reguły i programy, o których się nie informuje, w pliku tekstowym.
+Exportovat…	Eksportuj…
+Soubor neobsahuje historii, poznámky ani cesty z tohoto počítače, kromě cest v pravidlech.	Plik nie zawiera historii, notatek ani ścieżek z tego komputera, poza ścieżkami w regułach.
+Importovat nastavení	Importuj ustawienia
+Načte soubor nastavení. Před změnou uvidíte, co se změní.	Wczytuje plik ustawień. Przed zmianą zobaczysz, co się zmieni.
+Importovat…	Importuj…
+Současné nastavení se předtím uloží do složky záloh, ze které ho jde importovat zpět.	Bieżące ustawienia są wcześniej zapisywane w folderze kopii zapasowych, skąd można je zaimportować z powrotem.
+Sloupce tabulky procesů	Kolumny tabeli procesów
+Barevné zvýraznění v tabulce procesů	Kolorowe wyróżnienie w tabeli procesów
+Hodnoty v procentech v tabulce procesů	Wartości w procentach w tabeli procesów
+Sloupce stránky Po spuštění	Kolumny strony Autostart
+Soubor není soubor nastavení NKS Task Manageru.	Plik nie jest plikiem ustawień NKS Task Managera.
+Číslo verze v souboru nastavení je poškozené.	Numer wersji w pliku ustawień jest uszkodzony.
+Soubor nastavení nemá číslo verze.	Plik ustawień nie ma numeru wersji.
+Soubor nastavení je z novější verze, tato verze mu nerozumí.	Plik ustawień pochodzi z nowszej wersji, której ta wersja nie rozumie.
+zapnuto	włączone
+vypnuto	wyłączone
+Nastavení NKS Task Manageru	Ustawienia NKS Task Managera
+Nastavení uloženo do souboru {0}.	Ustawienia zapisano w pliku {0}.
+Nastavení se nepodařilo uložit: {0}	Nie udało się zapisać ustawień: {0}
+Soubor nastavení	Plik ustawień
+Soubor je větší než jakýkoli soubor nastavení.	Plik jest większy niż jakikolwiek plik ustawień.
+Soubor nejde přečíst: {0}	Nie można odczytać pliku: {0}
+Soubor nastavení se nepodařilo vybrat: {0}	Nie udało się wybrać pliku ustawień: {0}
+{0}: {1} → {2}	{0}: {1} → {2}
+… a dalších {0} voleb	… i jeszcze {0} opcji
+Změní se: {0}	Zmieni się: {0}
+Pravidla: nahradí se {0} pravidel {1} pravidly.	Reguły: {0} reguł zostanie zastąpionych {1} regułami.
+Nehlášené programy: nahradí se {0} programů {1} programy.	Programy, o których się nie informuje: {0} programów zostanie zastąpionych {1} programami.
+Soubor nic nemění.	Plik niczego nie zmienia.
+Přeskočeno kvůli neplatné hodnotě nebo neznámému řádku: {0}.	Pominięto z powodu nieprawidłowej wartości lub nieznanej linii: {0}.
+Po restartu aplikace se změní jazyk.	Język zmieni się po ponownym uruchomieniu aplikacji.
+Současné nastavení se předtím uloží do složky {0}.	Bieżące ustawienia są wcześniej zapisywane w folderze {0}.
+Importovat	Importuj
+Současné nastavení se nepodařilo uložit do složky záloh, nic se nezměnilo.	Nie udało się zapisać bieżących ustawień w folderze kopii zapasowych; nic nie zostało zmienione.
+Nastavení je načtené. Jazyk se změní po restartu aplikace.	Ustawienia zostały wczytane. Język zmieni się po ponownym uruchomieniu aplikacji.
+Nastavení je načtené.	Ustawienia zostały wczytane.
+Nastavení je načtené, ale {0} změn se nepodařilo provést.	Ustawienia zostały wczytane, ale nie udało się wprowadzić {0} zmian.

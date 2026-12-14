@@ -62,3 +62,43 @@ Obnovit smazané…	Obnoviť zmazané…
 Smazat položku…	Zmazať položku…
 soubor chybí	súbor chýba
 Program, který položka spouští, už na disku není: {0}	Program, ktorý položka spúšťa, už na disku nie je: {0}
+Přenos nastavení	Prenos nastavení
+Exportovat nastavení	Exportovať nastavenia
+Volby nastavení, rozložení tabulek, pravidla a nehlášené programy do textového souboru.	Voľby nastavení, rozloženie tabuliek, pravidlá a nehlásené programy do textového súboru.
+Exportovat…	Exportovať…
+Soubor neobsahuje historii, poznámky ani cesty z tohoto počítače, kromě cest v pravidlech.	Súbor neobsahuje históriu, poznámky ani cesty z tohto počítača, okrem ciest v pravidlách.
+Importovat nastavení	Importovať nastavenia
+Načte soubor nastavení. Před změnou uvidíte, co se změní.	Načíta súbor nastavení. Pred zmenou uvidíte, čo sa zmení.
+Importovat…	Importovať…
+Současné nastavení se předtím uloží do složky záloh, ze které ho jde importovat zpět.	Súčasné nastavenia sa predtým uložia do priečinka záloh, odkiaľ sa dajú importovať späť.
+Sloupce tabulky procesů	Stĺpce tabuľky procesov
+Barevné zvýraznění v tabulce procesů	Farebné zvýraznenie v tabuľke procesov
+Hodnoty v procentech v tabulce procesů	Hodnoty v percentách v tabuľke procesov
+Sloupce stránky Po spuštění	Stĺpce stránky Po spustení
+Soubor není soubor nastavení NKS Task Manageru.	Súbor nie je súbor nastavení NKS Task Managera.
+Číslo verze v souboru nastavení je poškozené.	Číslo verzie v súbore nastavení je poškodené.
+Soubor nastavení nemá číslo verze.	Súbor nastavení nemá číslo verzie.
+Soubor nastavení je z novější verze, tato verze mu nerozumí.	Súbor nastavení je z novšej verzie, táto verzia mu nerozumie.
+zapnuto	zapnuté
+vypnuto	vypnuté
+Nastavení NKS Task Manageru	Nastavenia NKS Task Managera
+Nastavení uloženo do souboru {0}.	Nastavenia sa uložili do súboru {0}.
+Nastavení se nepodařilo uložit: {0}	Nastavenia sa nepodarilo uložiť: {0}
+Soubor nastavení	Súbor nastavení
+Soubor je větší než jakýkoli soubor nastavení.	Súbor je väčší než akýkoľvek súbor nastavení.
+Soubor nejde přečíst: {0}	Súbor nejde prečítať: {0}
+Soubor nastavení se nepodařilo vybrat: {0}	Súbor nastavení sa nepodarilo vybrať: {0}
+{0}: {1} → {2}	{0}: {1} → {2}
+… a dalších {0} voleb	… a ďalších {0} volieb
+Změní se: {0}	Zmení sa: {0}
+Pravidla: nahradí se {0} pravidel {1} pravidly.	Pravidlá: nahradí sa {0} pravidiel {1} pravidlami.
+Nehlášené programy: nahradí se {0} programů {1} programy.	Nehlásené programy: nahradí sa {0} programov {1} programami.
+Soubor nic nemění.	Súbor nič nemení.
+Přeskočeno kvůli neplatné hodnotě nebo neznámému řádku: {0}.	Preskočené kvôli neplatnej hodnote alebo neznámemu riadku: {0}.
+Po restartu aplikace se změní jazyk.	Jazyk sa zmení po reštarte aplikácie.
+Současné nastavení se předtím uloží do složky {0}.	Súčasné nastavenia sa predtým uložia do priečinka {0}.
+Importovat	Importovať
+Současné nastavení se nepodařilo uložit do složky záloh, nic se nezměnilo.	Súčasné nastavenia sa nepodarilo uložiť do priečinka záloh, nič sa nezmenilo.
+Nastavení je načtené. Jazyk se změní po restartu aplikace.	Nastavenia sú načítané. Jazyk sa zmení po reštarte aplikácie.
+Nastavení je načtené.	Nastavenia sú načítané.
+Nastavení je načtené, ale {0} změn se nepodařilo provést.	Nastavenia sú načítané, ale {0} zmien sa nepodarilo vykonať.

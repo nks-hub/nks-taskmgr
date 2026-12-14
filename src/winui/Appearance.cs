@@ -282,5 +282,6 @@ public sealed partial class MainWindow
         settings.Add(new ButtonSetting("shortcuts", SettingSection.Keyboard, Loc.T("Klávesové zkratky"), Loc.T("Přehled otevře i klávesa F1."),
             Loc.T("Zobrazit"), () => _ = ShowShortcutsAsync()));
         RegisterHotkeySetting();
+        RegisterTransferSettings();
     }
 }

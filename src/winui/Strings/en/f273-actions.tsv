@@ -62,3 +62,43 @@ Obnovit smazané…	Restore deleted…
 Smazat položku…	Delete item…
 soubor chybí	file missing
 Program, který položka spouští, už na disku není: {0}	The program that the item starts is no longer on disk: {0}
+Přenos nastavení	Settings transfer
+Exportovat nastavení	Export settings
+Volby nastavení, rozložení tabulek, pravidla a nehlášené programy do textového souboru.	The choices of the settings, the table layouts, the rules and the programs that are not reported, in a text file.
+Exportovat…	Export…
+Soubor neobsahuje historii, poznámky ani cesty z tohoto počítače, kromě cest v pravidlech.	The file holds no history, no notes and no paths of this computer, except the paths in the rules.
+Importovat nastavení	Import settings
+Načte soubor nastavení. Před změnou uvidíte, co se změní.	Loads a settings file. You see what will change before it does.
+Importovat…	Import…
+Současné nastavení se předtím uloží do složky záloh, ze které ho jde importovat zpět.	The present settings are saved to the backup folder first, from where they can be imported back.
+Sloupce tabulky procesů	Columns of the process table
+Barevné zvýraznění v tabulce procesů	Colour highlighting in the process table
+Hodnoty v procentech v tabulce procesů	Values as percentages in the process table
+Sloupce stránky Po spuštění	Columns of the Startup page
+Soubor není soubor nastavení NKS Task Manageru.	The file is not a settings file of NKS Task Manager.
+Číslo verze v souboru nastavení je poškozené.	The version number in the settings file is damaged.
+Soubor nastavení nemá číslo verze.	The settings file has no version number.
+Soubor nastavení je z novější verze, tato verze mu nerozumí.	The settings file is from a newer version, which this version does not understand.
+zapnuto	on
+vypnuto	off
+Nastavení NKS Task Manageru	NKS Task Manager settings
+Nastavení uloženo do souboru {0}.	The settings were saved to the file {0}.
+Nastavení se nepodařilo uložit: {0}	The settings could not be saved: {0}
+Soubor nastavení	Settings file
+Soubor je větší než jakýkoli soubor nastavení.	The file is larger than any settings file.
+Soubor nejde přečíst: {0}	The file cannot be read: {0}
+Soubor nastavení se nepodařilo vybrat: {0}	The settings file could not be chosen: {0}
+{0}: {1} → {2}	{0}: {1} → {2}
+… a dalších {0} voleb	… and {0} more choices
+Změní se: {0}	Will change: {0}
+Pravidla: nahradí se {0} pravidel {1} pravidly.	Rules: {0} rules are replaced by {1} rules.
+Nehlášené programy: nahradí se {0} programů {1} programy.	Programs that are not reported: {0} programs are replaced by {1} programs.
+Soubor nic nemění.	The file changes nothing.
+Přeskočeno kvůli neplatné hodnotě nebo neznámému řádku: {0}.	Skipped because of an invalid value or an unknown line: {0}.
+Po restartu aplikace se změní jazyk.	The language changes after the application restarts.
+Současné nastavení se předtím uloží do složky {0}.	The present settings are saved to the folder {0} first.
+Importovat	Import
+Současné nastavení se nepodařilo uložit do složky záloh, nic se nezměnilo.	The present settings could not be saved to the backup folder; nothing was changed.
+Nastavení je načtené. Jazyk se změní po restartu aplikace.	The settings are loaded. The language changes after the application restarts.
+Nastavení je načtené.	The settings are loaded.
+Nastavení je načtené, ale {0} změn se nepodařilo provést.	The settings are loaded, but {0} changes could not be made.
