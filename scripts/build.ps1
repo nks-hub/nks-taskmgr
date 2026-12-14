@@ -27,6 +27,11 @@ if ($SentryDsn) {
     }
 }
 $projectRoot = Split-Path -Parent $PSScriptRoot
+if ($Test) {
+    # Seconds, and they stop a new include cycle or an uncovered file before the long build starts.
+    & (Join-Path $PSScriptRoot 'check-includes.ps1')
+    & (Join-Path $PSScriptRoot 'plan-checks.ps1') -Verify
+}
 . (Join-Path $PSScriptRoot 'sign.ps1') -SigningCertificateThumbprint $SigningCertificateThumbprint -SignTool $SignTool -TimestampServer $TimestampServer
 $signer = $null
 if ($SigningCertificateThumbprint) {
