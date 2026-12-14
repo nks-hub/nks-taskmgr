@@ -770,7 +770,7 @@ internal static class ConnectionChecks
             "A connection was packed into the request wrongly, or one without an end was accepted.");
         var key = new ProcessKey(new(1, 2), 100, GenerationKind.CreationTime, 7);
         var request = ProcessActionsProtocol.Request(new(ProcessActionCommand.CloseConnection, [new(key, 7)], argument, group));
-        Require(request.Length == 112 && BinaryPrimitives.ReadUInt16LittleEndian(request.AsSpan(4)) == 2 && BinaryPrimitives.ReadUInt16LittleEndian(request.AsSpan(6)) == 13
+        Require(request.Length == 112 && BinaryPrimitives.ReadUInt16LittleEndian(request.AsSpan(4)) == ProcessActionsProtocol.Version && BinaryPrimitives.ReadUInt16LittleEndian(request.AsSpan(6)) == 13
             && BinaryPrimitives.ReadUInt64LittleEndian(request.AsSpan(40)) == argument && BinaryPrimitives.ReadUInt32LittleEndian(request.AsSpan(48)) == group,
             "The request that closes a connection was encoded wrongly.");
         foreach (var broken in new ProcessActionsRequest[] { new(ProcessActionCommand.CloseConnection, [new(key, 7)], argument, 50000),
