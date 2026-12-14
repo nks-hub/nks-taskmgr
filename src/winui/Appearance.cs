@@ -139,8 +139,11 @@ public sealed partial class MainWindow
                 var text = Label(rows[i].Text, 12, 0x95a4ad); text.TextWrapping = TextWrapping.Wrap; Grid.SetRow(text, i); Grid.SetColumn(text, 1); grid.Children.Add(text);
             }
             AutomationProperties.SetAutomationId(grid, "shortcuts-list");
+            // A low window shows a part of the list; the rest is reached by scrolling, also with the arrow keys.
+            var scroll = new ScrollViewer { Content = grid, IsTabStop = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = Math.Max(120, root.ActualHeight - 200), Padding = new Thickness(0, 0, 14, 0) };
+            AutomationProperties.SetName(scroll, Loc.T("Klávesové zkratky"));
             // Only one ContentDialog can be open; with another one on screen the overview simply does not show.
-            try { await Appearance.Dialog(new ContentDialog { Title = Loc.T("Klávesové zkratky"), XamlRoot = root.XamlRoot, Content = grid, CloseButtonText = Loc.T("Zavřít") }).ShowAsync(); }
+            try { await Appearance.Dialog(new ContentDialog { Title = Loc.T("Klávesové zkratky"), XamlRoot = root.XamlRoot, Content = scroll, CloseButtonText = Loc.T("Zavřít") }).ShowAsync(); }
             catch (System.Runtime.InteropServices.COMException) { }
         } finally { shortcutsOpen = false; }
     }

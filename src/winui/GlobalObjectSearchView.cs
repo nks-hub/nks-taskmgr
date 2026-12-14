@@ -65,7 +65,7 @@ internal sealed partial class GlobalObjectSearchView : Window
     private readonly Grid layout = new() { Padding = new Thickness(12), RowSpacing = 6, Background = Display.Brush(0x171d21) };
     private readonly Grid body = new() { ColumnSpacing = 12, RowSpacing = 8 };
     private readonly TextBox name = new() { PlaceholderText = Loc.T("Část názvu nebo cesty, například C:\\složka\\soubor"), MaxLength = 1024, MinHeight = 32 };
-    private readonly TextBox type = new() { PlaceholderText = Loc.T("Například File, Event nebo Mutant"), MaxLength = 128, MinHeight = 32 };
+    private readonly TextBox type = new() { PlaceholderText = "File, Event, Mutant…", MaxLength = 128, MinHeight = 32 };
     private readonly Button start = Command(Loc.T("Spustit")), cancel = Command(Loc.T("Zrušit")), open = Command(Loc.T("Vybrat živý proces →"));
     private readonly TextBlock status = Label(Loc.T("Zadejte alespoň dva znaky do názvu nebo typu. Hledání se spouští tlačítkem.")), progress = Label(""), count = Label(Loc.F("{0} výsledků", 0));
     private readonly ListView list = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0) };

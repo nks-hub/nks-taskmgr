@@ -64,7 +64,7 @@ internal sealed partial class HistoryGraphView : Grid
     internal HistoryGraphView()
     {
         Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        IsTabStop = true; MinHeight = 80;
+        IsTabStop = true; MinHeight = 56;
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); ColumnDefinitions.Add(new ColumnDefinition());
         RowDefinitions.Add(new RowDefinition()); RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         for (int i = 0; i < 3; ++i) { var rule = new Line { Stroke = Display.Brush(0x2c363d), StrokeThickness = 1, IsHitTestVisible = false }; horizontal.Add(rule); plot.Children.Add(rule); }

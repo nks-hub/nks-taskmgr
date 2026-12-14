@@ -226,7 +226,6 @@ Handle je chráněný proti zavření.	The handle is protected from closing.
 Hledat otevřené objekty ve všech dostupných procesech	Find open objects in all available processes
 Hledat otevřené objekty podle názvu nebo typu	Find open objects by name or type
 Část názvu nebo cesty, například C:\\složka\\soubor	Part of a name or path, for example C:\\folder\\file
-Například File, Event nebo Mutant	For example File, Event or Mutant
 Spustit	Start
 Vybrat živý proces →	Select live process →
 Zadejte alespoň dva znaky do názvu nebo typu. Hledání se spouští tlačítkem.	Enter at least two characters in the name or type. The search starts with the button.

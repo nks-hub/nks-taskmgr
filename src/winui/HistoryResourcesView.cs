@@ -166,7 +166,7 @@ public sealed partial class MainWindow
 
         WireHistoryResources();
         // The graph and the table share what the rest of the page leaves; the graph goes down to a low strip of its own.
-        historyPageResources.SizeChanged += (_, args) => historyPageGraph.Height = Math.Clamp((args.NewSize.Height - 232 - (historyPageHint.Visibility == Visibility.Visible ? 24 : 0)) / 2, 80, 320);
+        historyPageResources.SizeChanged += (_, args) => historyPageGraph.Height = Math.Clamp((args.NewSize.Height - 232 - (historyPageHint.Visibility == Visibility.Visible ? 24 : 0)) / 2, 56, 320);
         return historyPageResources;
     }
 

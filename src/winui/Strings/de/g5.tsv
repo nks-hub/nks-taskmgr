@@ -226,7 +226,6 @@ Handle je chráněný proti zavření.	Das Handle ist gegen Schließen geschütz
 Hledat otevřené objekty ve všech dostupných procesech	Geöffnete Objekte in allen verfügbaren Prozessen suchen
 Hledat otevřené objekty podle názvu nebo typu	Geöffnete Objekte nach Name oder Typ suchen
 Část názvu nebo cesty, například C:\\složka\\soubor	Teil eines Namens oder Pfads, zum Beispiel C:\\Ordner\\Datei
-Například File, Event nebo Mutant	Zum Beispiel File, Event oder Mutant
 Spustit	Starten
 Vybrat živý proces →	Laufenden Prozess auswählen →
 Zadejte alespoň dva znaky do názvu nebo typu. Hledání se spouští tlačítkem.	Geben Sie mindestens zwei Zeichen in Name oder Typ ein. Die Suche startet über die Schaltfläche.
