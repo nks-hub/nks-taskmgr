@@ -373,10 +373,17 @@ public sealed partial class MainWindow
         if (ruleStore is not { } store || rulesClosed || shortcutsOpen || runTaskOpen || processActionBusy || serviceActionBusy || userActionBusy || replacementBusy) return;
         shortcutsOpen = true;
         try {
-            static TextBox Field(string header, string text, string id, string placeholder, int limit)
+            static TextBox Field(string header, string text, string id, string placeholder, int limit, bool monospace = false)
             {
                 // Two more than the stored text may have, for a path pasted in quotes.
                 var box = new TextBox { Header = header, Text = text, PlaceholderText = placeholder, MaxLength = limit + 2, FontFamily = UiTypography.Font, FontSize = 12 };
+                if (monospace) {
+                    // A header given as text is drawn in the font of what is typed; as an element it keeps the interface font.
+                    // The box carries the header as its name, so the element stays out of the automation tree.
+                    var title = new TextBlock { Text = header, FontFamily = UiTypography.Font, FontSize = 12, TextWrapping = TextWrapping.Wrap };
+                    AutomationProperties.SetAccessibilityView(title, AccessibilityView.Raw);
+                    box.FontFamily = UiTypography.Mono; box.Header = title;
+                }
                 AutomationProperties.SetAutomationId(box, id); AutomationProperties.SetName(box, header);
                 return box;
             }
@@ -389,8 +396,7 @@ public sealed partial class MainWindow
                 return box;
             }
             var program = Field(Loc.T("Program"), name, "rule-name", Loc.T("například program.exe"), ProcessRules.MaximumName);
-            var location = Field(Loc.T("Celá cesta k souboru (nepovinné)"), path, "rule-path", "", ProcessRules.MaximumPath);
-            location.FontFamily = UiTypography.Mono;
+            var location = Field(Loc.T("Celá cesta k souboru (nepovinné)"), path, "rule-path", "", ProcessRules.MaximumPath, monospace: true);
             var publisher = Field(Loc.T("Vydavatel podpisu (nepovinné)"), "", "rule-publisher", "", ProcessRules.MaximumPublisher);
             var priority = Pick(Loc.T("Priorita"), "rule-priority", [Loc.T("Neměnit"), .. ProcessRules.Priorities.Select(known => ProcessRules.PriorityText(known.Value))]);
             var efficiency = Pick(Loc.T("Režim efektivity"), "rule-efficiency", Loc.T("Neměnit"), Loc.T("Zapnout"), Loc.T("Vypnout"));
