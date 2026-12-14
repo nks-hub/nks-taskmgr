@@ -10,5 +10,6 @@ internal static class FindPackageChecks
         WindowFinder.Check();
         WindowCommands.Check();
         CsvExport.Check();
+        Display.CheckUnits();
     }
 }

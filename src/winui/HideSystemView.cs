@@ -34,8 +34,17 @@ public sealed partial class MainWindow
     /// <summary>Part of the status bar that says how many system processes the table leaves out.</summary>
     private string HiddenSystemNote() => view == DesktopView.Processes && model.HideSystem && model.HiddenSystemCount > 0 ? " · " + ProcessVisibility.Hidden(model.HiddenSystemCount) : "";
 
-    private void RestoreFindSession(IReadOnlyDictionary<string, string> saved) =>
+    private void RestoreFindSession(IReadOnlyDictionary<string, string> saved)
+    {
         model.SetHideSystem(ProcessVisibility.Parse(saved.GetValueOrDefault(ProcessVisibility.SessionKey)));
+        Display.SetUnits(Display.ParseSizes(saved.GetValueOrDefault(Display.SizeSessionKey)), Display.ParseNetwork(saved.GetValueOrDefault(Display.NetworkSessionKey)), false);
+        Display.UnitsChanged += ApplyUnits;
+        Closed += (_, _) => Display.UnitsChanged -= ApplyUnits;
+    }
 
-    private void SaveFindSession(Dictionary<string, string> values) => values[ProcessVisibility.SessionKey] = ProcessVisibility.Text(model.HideSystem);
+    private void SaveFindSession(Dictionary<string, string> values)
+    {
+        values[ProcessVisibility.SessionKey] = ProcessVisibility.Text(model.HideSystem);
+        values[Display.SizeSessionKey] = Display.SizeText(Display.Sizes); values[Display.NetworkSessionKey] = Display.NetworkText(Display.Network);
+    }
 }

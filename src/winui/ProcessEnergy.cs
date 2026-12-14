@@ -133,8 +133,8 @@ public sealed partial class ProcessRow
     /// <summary>Cell text of a column from <see cref="ProcessColumns.FirstMeasured"/> on: a dash when not measured.</summary>
     internal string MeasuredText(int id) => id switch {
         32 => GpuEngine ?? "—",
-        33 => GpuDedicated < 0 ? "—" : Display.Number(GpuDedicated / 1048576, " MiB"),
-        34 => GpuShared < 0 ? "—" : Display.Number(GpuShared / 1048576, " MiB"),
+        33 => GpuDedicated < 0 ? "—" : Display.Megabytes(GpuDedicated),
+        34 => GpuShared < 0 ? "—" : Display.Megabytes(GpuShared),
         35 => ProcessEnergy.LevelText(ProcessEnergy.Level(EnergyScore)),
         ProcessColumns.ContextSwitches => Stale ? Loc.T("Zastaralé") : ContextSwitchRate is { } rate ? rate.ToString("N0", Loc.Culture) : "—",
         _ => ProcessEnergy.LevelText(ProcessEnergy.Level(EnergyTrendScore))

@@ -105,7 +105,7 @@ internal static class HardwareInventory
 
     private static Dictionary<string, string>? Facts(HardwareSources sources, string group) => sources.Facts.GetValueOrDefault(group);
 
-    private static string Gib(double bytes) => Display.Number(bytes / 1073741824d, " GiB");
+    private static string Gib(double bytes) => Display.Number(bytes / Display.Giga, Display.GigaUnit);
 
     private static HardwareDevice[] Single(IReadOnlyList<HardwareFact> facts) => [new("", "", facts)];
 
@@ -133,7 +133,7 @@ internal static class HardwareInventory
         return Rows(MemoryRows, Facts(sources, "memory"), new() {
             ["Instalováno"] = !valid ? null : memory.InstalledBytes > 0 ? Gib(memory.InstalledBytes) : Loc.T("Windows nehlásí"),
             ["Rezervováno hardwarem"] = valid && memory.InstalledBytes > 0 && memory.InstalledBytes >= memory.PhysicalBytes
-                ? Display.Number((memory.InstalledBytes - memory.PhysicalBytes) / 1048576d, " MiB") : null
+                ? Display.Megabytes(memory.InstalledBytes - memory.PhysicalBytes) : null
         }, rest: true);
     }
 

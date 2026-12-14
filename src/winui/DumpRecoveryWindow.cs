@@ -66,7 +66,7 @@ internal sealed class DumpRecoveryWindow : Window
                 DumpRecoveryPhase.Intent => Loc.T("záměr před vytvořením souboru"), DumpRecoveryPhase.TempOpened => Loc.T("dočasný soubor vytvořen"), DumpRecoveryPhase.StartingHelper => Loc.T("spouštění pracovníka"),
                 DumpRecoveryPhase.WorkerReady => Loc.T("pracovník před odesláním požadavku"), _ => Loc.T("hotová data před publikací")
             }) + "\n" + Loc.F("Původní aplikace PID {0} · pracovník {1}", record.Creator.Pid, record.Helper?.Pid.ToString() ?? Loc.T("identita nebyla zapsaná"))
-            + "\n" + Loc.F("Zjištěná velikost: {0}", Display.Number(entry.Bytes / 1048576d, " MiB", 2))
+            + "\n" + Loc.F("Zjištěná velikost: {0}", Display.Megabytes(entry.Bytes, 2))
             + (record.Phase == DumpRecoveryPhase.Ready ? "\n" + Loc.F("Očekávaná velikost: {0} B", record.FileBytes) + "\n" + Loc.F("Zapsané SHA-256: {0}", record.Sha256) : "");
     }
     private void Commands()

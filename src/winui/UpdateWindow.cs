@@ -215,7 +215,7 @@ internal sealed partial class UpdateWindow : Window
         inventory = value;
         cleanupUncertain = false;
         packages.ItemsSource = value.Packages.Select(package => new ListViewItem { Tag = package,
-            Content = VersionLabel(package.Version) + " · " + Display.Number(package.Bytes / 1048576d, " MiB", 1)
+            Content = VersionLabel(package.Version) + " · " + Display.Megabytes(package.Bytes)
                 + " · " + (package.Flags.HasFlag(UpdatePackageFlags.Current) ? Loc.T("současná verze") : package.Flags.HasFlag(UpdatePackageFlags.Previous) ? Loc.T("předchozí verze") : Loc.T("připravený balíček")) }).ToArray();
         bool empty = value.Packages.Length == 0;
         packages.Visibility = empty ? Visibility.Collapsed : Visibility.Visible; emptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;

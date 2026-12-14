@@ -60,10 +60,10 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     public Thickness Indent => new(Depth * 14, 0, 0, 0);
     public string Note => Ended ? Loc.F("PID {0} · ukončeno", PidText) : Loc.F("PID {0} · {1} vláken", PidText, Threads);
     public string CpuText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Metric(Cpu, " %");
-    public string WorkingText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Number(WorkingBytes / 1048576d, " MiB", 0);
-    public string PrivateText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Number(PrivateBytes / 1048576d, " MiB", 0);
-    public string ReadText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Metric(ReadIo, " MiB/s", 1048576);
-    public string WriteText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Metric(WriteIo, " MiB/s", 1048576);
+    public string WorkingText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Number(WorkingBytes / Display.Mega, Display.MegaUnit, 0);
+    public string PrivateText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Number(PrivateBytes / Display.Mega, Display.MegaUnit, 0);
+    public string ReadText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Metric(ReadIo, Display.MegaRateUnit, Display.Mega);
+    public string WriteText => Ended ? "" : Stale ? Loc.T("Zastaralé") : Display.Metric(WriteIo, Display.MegaRateUnit, Display.Mega);
     public string ThreadsText => Ended ? "" : Threads.ToString("N0", Loc.Culture);
     public string HandlesText => Ended ? "" : Handles.ToString("N0", Loc.Culture);
     /// <summary>Busiest GPU engine of the process in percent, from <see cref="ProcessGpu"/>.</summary>
@@ -181,7 +181,7 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     internal string ExtraText(int id)
     {
         if (id == 11) return Ended ? "" : Stale ? Loc.T("Zastaralé") : !ExtraKnown ? "—"
-            : scale.Percent.Memory ? ProcessHeat.Share(Extra.PrivateWorkingSetBytes, scale.PhysicalBytes) : Display.Number(Extra.PrivateWorkingSetBytes / 1048576d, " MiB");
+            : scale.Percent.Memory ? ProcessHeat.Share(Extra.PrivateWorkingSetBytes, scale.PhysicalBytes) : Display.Number(Extra.PrivateWorkingSetBytes / Display.Mega, Display.MegaUnit);
         if (Ended) return "";
         if (id >= ProcessColumns.FirstMeasured) return MeasuredText(id);
         if (id == 12) return CpuTimeText(CpuTime100ns);
@@ -205,10 +205,10 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         var extra = Extra;
         return id switch {
             14 => extra.SessionId.ToString(CultureInfo.InvariantCulture),
-            15 => Display.Number(extra.PeakWorkingSetBytes / 1048576d, " MiB", 0),
+            15 => Display.Number(extra.PeakWorkingSetBytes / Display.Mega, Display.MegaUnit, 0),
             16 => extra.PageFaults.ToString("N0", Loc.Culture),
-            17 => Display.Number(extra.PagedPoolBytes / 1024d, " KiB", 0),
-            18 => Display.Number(extra.NonpagedPoolBytes / 1024d, " KiB", 0),
+            17 => Display.Number(extra.PagedPoolBytes / Display.Kilo, Display.KiloUnit, 0),
+            18 => Display.Number(extra.NonpagedPoolBytes / Display.Kilo, Display.KiloUnit, 0),
             19 => PriorityText(extra.BasePriority),
             20 => extra.ReadOperations.ToString("N0", Loc.Culture),
             21 => extra.WriteOperations.ToString("N0", Loc.Culture),

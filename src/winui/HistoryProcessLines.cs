@@ -107,9 +107,9 @@ public sealed partial class HistoryProcessLine
             point, physicalBytes, heatMap, Loc.T("Průměr za snímek"), HistoryRange.Duration((long)Math.Min(record.PresenceMs, long.MaxValue)), (int)record.Samples)
     {
         // What the cells sum up or leave out: private memory beside the working set, reading and writing apart.
-        string Part(string name, int metric, string unit, int decimals) => HistoryProcesses.Value(record, metrics, metric) is { } value ? "\n" + name + ": " + Display.Number(value / 1048576, unit, decimals) : "";
-        MemoryTip += Part(Loc.T("Soukromá paměť"), HistoryDisk.PrivateBytes, " MiB", 0);
-        DiskTip += Part(Loc.T("Čtení I/O"), HistoryDisk.Read, " MiB/s", 2) + Part(Loc.T("Zápis I/O"), HistoryDisk.Write, " MiB/s", 2);
+        string Part(string name, int metric, string unit, int decimals) => HistoryProcesses.Value(record, metrics, metric) is { } value ? "\n" + name + ": " + Display.Number(value / Display.Mega, unit, decimals) : "";
+        MemoryTip += Part(Loc.T("Soukromá paměť"), HistoryDisk.PrivateBytes, Display.MegaUnit, 0);
+        DiskTip += Part(Loc.T("Čtení I/O"), HistoryDisk.Read, Display.MegaRateUnit, 2) + Part(Loc.T("Zápis I/O"), HistoryDisk.Write, Display.MegaRateUnit, 2);
     }
 
     /// <summary>A process of the memory of the application: for a moment one sample, for a stretch its averages and highest samples.</summary>
@@ -126,14 +126,14 @@ public sealed partial class HistoryProcessLine
         CpuText = double.IsNaN(CpuValue) ? Missing : Display.Number(CpuValue, " %", 1);
         CpuTip = Tip(values.CpuPeak is { } cpuPeak ? Display.Number(cpuPeak, " %", 1) : null, !double.IsNaN(CpuValue));
         MemoryValue = values.Memory ?? double.NaN;
-        MemoryText = double.IsNaN(MemoryValue) ? Missing : Display.Number(MemoryValue / 1048576, " MiB", 0);
-        MemoryTip = Tip(values.MemoryPeak is { } memoryPeak ? Display.Number(memoryPeak / 1048576, " MiB", 0) : null, !double.IsNaN(MemoryValue));
+        MemoryText = double.IsNaN(MemoryValue) ? Missing : Display.Megabytes(MemoryValue, 0);
+        MemoryTip = Tip(values.MemoryPeak is { } memoryPeak ? Display.Megabytes(memoryPeak, 0) : null, !double.IsNaN(MemoryValue));
         DiskValue = values.Disk ?? double.NaN;
-        DiskText = double.IsNaN(DiskValue) ? Missing : Display.Number(DiskValue / 1048576, " MiB/s", 2);
-        DiskTip = Tip(values.DiskPeak is { } diskPeak ? (values.DiskPeakLowerBound ? "≥ " : "") + Display.Number(diskPeak / 1048576, " MiB/s", 2) : null, !double.IsNaN(DiskValue));
+        DiskText = double.IsNaN(DiskValue) ? Missing : Display.MegabytesPerSecond(DiskValue, 2);
+        DiskTip = Tip(values.DiskPeak is { } diskPeak ? (values.DiskPeakLowerBound ? "≥ " : "") + Display.MegabytesPerSecond(diskPeak, 2) : null, !double.IsNaN(DiskValue));
         NetworkValue = values.Network ?? double.NaN;
-        NetworkText = double.IsNaN(NetworkValue) ? Missing : Display.Number(NetworkValue / 125000, " Mb/s", 2);
-        NetworkTip = Tip(values.NetworkPeak is { } networkPeak ? Display.Number(networkPeak / 125000, " Mb/s", 2) : null, !double.IsNaN(NetworkValue));
+        NetworkText = double.IsNaN(NetworkValue) ? Missing : Display.NetworkFromBytes(NetworkValue, 2);
+        NetworkTip = Tip(values.NetworkPeak is { } networkPeak ? Display.NetworkFromBytes(networkPeak, 2) : null, !double.IsNaN(NetworkValue));
 
         CpuStep = Step(CpuValue, ProcessHeat.Percent); MemoryStep = physicalBytes > 0 ? Step(MemoryValue / (physicalBytes / 100d), ProcessHeat.Percent) : 0;
         DiskStep = Step(DiskValue / 1048576, ProcessHeat.Rate); NetworkStep = Step(NetworkValue / 125000, ProcessHeat.Rate);

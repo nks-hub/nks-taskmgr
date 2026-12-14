@@ -265,6 +265,7 @@ public sealed partial class MainWindow
         settings.Add(new ToggleSetting("process-panel", SettingSection.Processes, ProcessPanel.Title, ProcessPanel.Description,
             () => ProcessPanel.Enabled, on => ProcessPanel.Enabled = on));
         RegisterLeakSettings();
+        RegisterUnitSettings();
         RegisterRuleSettings();
         RegisterDiskHealthSettings();
         RegisterHistorySettings();

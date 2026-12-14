@@ -81,8 +81,8 @@ public sealed partial class MainWindow
         var rows = (network ? model.TopNetworkConsumers(owners) : perDisk is not null ? perDisk.Select(item => item.Row) : disk ? model.TopDiskConsumers() : model.TopConsumers(memory)).ToArray();
         Func<ProcessRow, string> value = network ? row => (owners is not null && ProcessSockets.Shared(row.Key.Pid) ? "≤ " : "") + (row.NetworkRate!.Value is { Split: true } rate
                 ? "↓ " + ProcessNetworkRate.Text(rate.ReceivedPerSecond) + "  ↑ " + ProcessNetworkRate.Text(rate.SentPerSecond) : "↕ " + ProcessNetworkRate.Text(row.NetworkRate.Value.PerSecond))
-            : perDisk is not null ? row => Display.Number(perDisk.First(item => ReferenceEquals(item.Row, row)).BytesPerSecond / 1048576, " MiB/s")
-            : disk ? row => Display.Number((row.ReadIo.Value + row.WriteIo.Value) / 1048576, " MiB/s")
+            : perDisk is not null ? row => Display.MegabytesPerSecond(perDisk.First(item => ReferenceEquals(item.Row, row)).BytesPerSecond)
+            : disk ? row => Display.MegabytesPerSecond(row.ReadIo.Value + row.WriteIo.Value)
             : memory ? row => row.WorkingText : row => row.CpuText;
         bool stacked = performanceDetailWidth < 720;
         if (consumerLayout != (stacked, rows.Length)) {

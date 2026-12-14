@@ -84,7 +84,7 @@ public sealed partial class MainWindow
             tile.Chart.Set(engine?.History, null, now, rangeSeconds, 100, 0xcc9bb6, autoScale: scaleChoice.IsChecked == true);
             AutomationProperties.SetName(tile.Chart, Loc.F("Využití GPU {0}: {1}", engine?.Name ?? Loc.T("nedostupné"), tile.Value.Text));
         }
-        string MemoryValue(Metric value, double capacity) => resource.Stale ? Loc.T("Zastaralé") : Display.Metric(value, "", 1073741824) + " / " + Display.Number(capacity / 1073741824, " GiB");
+        string MemoryValue(Metric value, double capacity) => resource.Stale ? Loc.T("Zastaralé") : Display.Metric(value, "", Display.Giga) + " / " + Display.Number(capacity / Display.Giga, Display.GigaUnit);
         gpuDedicatedLabel.Text = Loc.T("Vyhrazená paměť GPU") + "   " + MemoryValue(resource.Secondary, resource.Capacity);
         gpuSharedLabel.Text = Loc.T("Sdílená paměť GPU") + "   " + MemoryValue(resource.Tertiary, gpu.SharedCapacity);
         gpuDedicated.Configure(Loc.T("Vyhrazená paměť GPU"), ChartUnit.Bytes);

@@ -17,10 +17,10 @@ public static partial class Display
             SampleState.AccessDenied => Loc.T("Chybí oprávnění"), SampleState.Gap => Loc.T("Mezera"), _ => Loc.T("Měření nedostupné")
         };
     public static string Bytes(ulong value) => value switch {
-        >= 1UL << 40 => Number(value / 1099511627776d, " TiB", 2),
-        >= 1UL << 30 => Number(value / 1073741824d, " GiB", 2),
-        >= 1UL << 20 => Number(value / 1048576d, " MiB", 1),
-        >= 1UL << 10 => Number(value / 1024d, " KiB", 1),
+        _ when value >= Tera => Number(value / Tera, TeraUnit, 2),
+        _ when value >= Giga => Number(value / Giga, GigaUnit, 2),
+        _ when value >= Mega => Number(value / Mega, MegaUnit, 1),
+        _ when value >= Kilo => Number(value / Kilo, KiloUnit, 1),
         _ => value.ToString("N0", Loc.Culture) + " B"
     };
     /// <summary>Shows a native "3200 MHz" fact as "3,20 GHz"; any other text is returned unchanged.</summary>

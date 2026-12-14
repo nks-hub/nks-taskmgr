@@ -147,7 +147,7 @@ public sealed partial class MainWindow
         line.Set(expanded ? "⌄" : "›", $"{name} ({group.Members.Length}){hung}", "",
             cpu.Length == 0 ? "—" : partial(cpu.Length) + Display.Number(cpuValue, " %"),
             live.Length == 0 ? "—" : partial(live.Length) + Display.Bytes(working), MemoryTip(Loc.T("Pracovní sada všech procesů"), working, privateBytes),
-            diskKnown == 0 ? "—" : partial(diskKnown) + Display.Number(disk / 1048576, " MiB/s"),
+            diskKnown == 0 ? "—" : partial(diskKnown) + Display.MegabytesPerSecond(disk),
             traffic.NetworkText(live.Length, live.Length != group.Members.Length),
             name + " · " + group.Summary + NetworkTip(live) + (windows.Length > 0 ? "\n" + Loc.T("Okna:") + "\n" + windows : ""),
             $"{name}{hung}, {Plural(group.Members.Length, Loc.T("proces"), Loc.T("procesy"), Loc.T("procesů"))}, {(expanded ? Loc.T("rozbaleno") : Loc.T("sbaleno"))}");

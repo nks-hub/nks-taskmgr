@@ -280,7 +280,7 @@ public sealed partial class MainWindow
             session.Cpu.Text(session.Members, false, " %"),
             session.Working.Known == 0 ? Loc.T("Měření nedostupné") : (session.Working.Known != session.Members ? "≥ " : "") + Display.Bytes(session.Working.Value),
             MemoryTip(Loc.T("Pracovní sada"), session.Working.Value, session.Private.Value),
-            io.Sum.Text(session.Members, io.Count != session.Members, " MiB/s", 1048576), traffic.NetworkText(trafficMembers, trafficMembers != session.Members), tip,
+            io.Sum.Text(session.Members, io.Count != session.Members, Display.MegaRateUnit, Display.Mega), traffic.NetworkText(trafficMembers, trafficMembers != session.Members), tip,
             Loc.F("{0}, {1}, relace {2}, {3}, {4}", name, state, session.Id, Plural(session.Members, "proces", "procesy", "procesů"), expanded ? Loc.T("rozbaleno") : Loc.T("sbaleno")));
         line.SetSort(name, session.Cpu.SortValue, session.Working.SortValue, io.Sum.SortValue, traffic.SortValue);
         line.SetPicture(AccountPicture(session));

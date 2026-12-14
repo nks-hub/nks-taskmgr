@@ -88,8 +88,8 @@ public sealed partial class MainWindow
         bool measured = row.ReadIo.State == SampleState.Valid && row.WriteIo.State == SampleState.Valid;
         value = measured ? row.ReadIo.Value + row.WriteIo.Value : -1;
         return row.Ended || row.Stale ? row.ReadText
-            : measured ? Display.Number(value / 1048576, " MiB/s")
-            : Display.Metric(row.ReadIo.State != SampleState.Valid ? row.ReadIo : row.WriteIo, " MiB/s", 1048576);
+            : measured ? Display.MegabytesPerSecond(value)
+            : Display.Metric(row.ReadIo.State != SampleState.Valid ? row.ReadIo : row.WriteIo, Display.MegaRateUnit, Display.Mega);
     }
 }
 

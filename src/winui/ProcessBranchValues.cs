@@ -19,8 +19,8 @@ internal readonly record struct ProcessBranchMetric(double Value, int Known, boo
     internal string Text(int members, bool incomplete, string unit, double divisor = 1) => Overflow ? Loc.T("Přetečení součtu")
         : Known == 0 ? Loc.T("Měření nedostupné") : (Known != members || incomplete || Partial ? "≥ " : "") + Display.Number(Value / divisor, unit);
     /// <summary>TCP/UDP bytes per second in megabits like the native Task Manager; unavailable without a running ETW capture.</summary>
-    internal string NetworkText(int members, bool incomplete, string unit = " Mb/s", double divisor = 125000) =>
-        Known == 0 && !Overflow ? "—" : Text(members, incomplete, unit, divisor);
+    internal string NetworkText(int members, bool incomplete, string? unit = null, double divisor = 0) =>
+        Known == 0 && !Overflow ? "—" : Text(members, incomplete, unit ?? Display.ProcessNetworkUnit.Unit, divisor == 0 ? Display.ProcessNetworkUnit.Divisor : divisor);
 }
 
 internal readonly record struct ProcessBranchBytes(ulong Value, int Known, bool Overflow)
@@ -33,7 +33,7 @@ internal readonly record struct ProcessBranchBytes(ulong Value, int Known, bool 
     internal double SortValue => Known == 0 || Overflow ? double.NegativeInfinity : Value;
     /// <param name="percentOf">Bytes the value is shown as a percent of; zero shows the value itself.</param>
     internal string Text(int members, bool incomplete, double percentOf = 0) => Overflow ? Loc.T("Přetečení součtu") : Known == 0 ? Loc.T("Měření nedostupné")
-        : (Known != members || incomplete ? "≥ " : "") + (percentOf > 0 ? ProcessHeat.Share(Value, percentOf) : Display.Number(Value / 1048576d, " MiB", 0));
+        : (Known != members || incomplete ? "≥ " : "") + (percentOf > 0 ? ProcessHeat.Share(Value, percentOf) : Display.Number(Value / Display.Mega, Display.MegaUnit, 0));
 }
 
 internal readonly record struct ProcessBranchTotal(int Members, bool Incomplete, ProcessBranchMetric Cpu,
@@ -74,9 +74,9 @@ public sealed partial class ProcessRow
     // Percent modes of the Hodnoty prostředků menu change only these table texts; sorting and the other views keep the values.
     private ProcessValueScale scale;
     private double MemoryPercentOf => scale.Percent.Memory ? scale.PhysicalBytes : 0;
-    private (string Unit, double Divisor) ReadUnit => scale.Percent.Disk ? (" %", ProcessHeat.PercentOf(scale.ReadTotal)) : (" MiB/s", 1048576);
-    private (string Unit, double Divisor) WriteUnit => scale.Percent.Disk ? (" %", ProcessHeat.PercentOf(scale.WriteTotal)) : (" MiB/s", 1048576);
-    private (string Unit, double Divisor) NetworkUnit => scale.Percent.Network ? (" %", ProcessHeat.PercentOf(scale.NetworkTotal)) : (" Mb/s", 125000);
+    private (string Unit, double Divisor) ReadUnit => scale.Percent.Disk ? (" %", ProcessHeat.PercentOf(scale.ReadTotal)) : (Display.MegaRateUnit, Display.Mega);
+    private (string Unit, double Divisor) WriteUnit => scale.Percent.Disk ? (" %", ProcessHeat.PercentOf(scale.WriteTotal)) : (Display.MegaRateUnit, Display.Mega);
+    private (string Unit, double Divisor) NetworkUnit => scale.Percent.Network ? (" %", ProcessHeat.PercentOf(scale.NetworkTotal)) : Display.ProcessNetworkUnit;
     private string OwnMemoryText(ulong bytes, string text) => scale.Percent.Memory && !Ended && !Stale ? ProcessHeat.Share(bytes, scale.PhysicalBytes) : text;
 
     /// <summary>Sets what the percent texts and the memory heat steps are measured against.</summary>

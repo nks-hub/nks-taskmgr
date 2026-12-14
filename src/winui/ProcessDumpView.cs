@@ -131,7 +131,7 @@ public sealed partial class MainWindow
     private static string DumpResultText(ProcessDumpResult result)
     {
         if (result.State == ProcessDumpState.Captured && result.SavedPath is { } path) return Loc.F("Dump byl uložen.\n{0}", path)
-            + "\n" + (result.Architecture == ProcessArchitecture.X86 ? "x86 (WOW64)" : "x64") + " · " + Display.Number(result.FileBytes / 1048576d, " MiB", 1)
+            + "\n" + (result.Architecture == ProcessArchitecture.X86 ? "x86 (WOW64)" : "x64") + " · " + Display.Megabytes(result.FileBytes)
             + Loc.F("\nPříznaky zachycení: 0x{0}", result.CaptureFlags.ToString("X8")) + "\nSHA-256: " + result.Sha256
             + (result.RecoveryWarning is null ? "" : "\n" + result.RecoveryWarning);
         string message = result.State switch {

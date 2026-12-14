@@ -302,13 +302,7 @@ internal static class HistoryReadout
     /// <summary>A value in its unit; larger values move to the larger prefix that the scale of the axis calls for.</summary>
     internal static string Format(double value, ChartUnit unit, double scale)
     {
-        if (unit == ChartUnit.Percent) return Display.Number(value, " %", value % 1 == 0 ? 0 : 1);
-        double divisor = unit is ChartUnit.Bytes or ChartUnit.BytesPerSecond ? 1024 : 1000;
-        string[] suffixes = unit == ChartUnit.Bytes ? [" B", " KiB", " MiB", " GiB", " TiB"]
-            : unit == ChartUnit.BytesPerSecond ? [" B/s", " KiB/s", " MiB/s", " GiB/s", " TiB/s"] : [" bit/s", " kbit/s", " Mbit/s", " Gbit/s", " Tbit/s"];
-        int index = 0; double limit = scale;
-        while (limit >= divisor && index < suffixes.Length - 1) { limit /= divisor; value /= divisor; ++index; }
-        return Display.Number(value, suffixes[index]);
+        return Display.ChartValue(value, unit, scale);
     }
 
     /// <summary>

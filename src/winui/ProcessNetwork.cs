@@ -14,7 +14,7 @@ internal readonly record struct ProcessNetworkRate(double SentPerSecond, double 
 {
     internal double PerSecond => SentPerSecond + ReceivedPerSecond;
     /// <summary>Bytes per second in megabits like the native Task Manager.</summary>
-    internal static string Text(double bytesPerSecond) => Display.Number(bytesPerSecond / 125000, " Mb/s");
+    internal static string Text(double bytesPerSecond) => Display.NetworkFromBytes(bytesPerSecond);
     internal string Detail(string bound) => Split
         ? Loc.F("Síť: příjem {0} · odeslání {1}", bound + Text(ReceivedPerSecond), bound + Text(SentPerSecond))
         : Loc.F("Síť: {0} (příjem a odeslání dohromady)", bound + Text(PerSecond));

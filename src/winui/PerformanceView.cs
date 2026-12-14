@@ -31,7 +31,7 @@ public sealed partial class MainWindow
         resourceTitle.Text = resource.Title;
         resourceDescription.Text = resource.Kind == ResourceKind.Cpu ? model.CpuModel
             : resource.Kind == ResourceKind.Memory && model.Memory.State == SampleState.Valid
-                ? Loc.F("{0} GiB celkem", Display.Number(model.Memory.PhysicalBytes / 1073741824d, "")) : resource.Description;
+                ? Loc.F("{0} GiB celkem", Display.Number(model.Memory.PhysicalBytes / Display.Giga, "")) : resource.Description;
         var measurement = model.MeasurementFor(resource, false);
         if (resource.IsVirtualNetwork) resourceDescription.Text += " · " + Loc.T("virtuální síťové rozhraní");
         string context = MeasurementText.Describe(measurement, resource.Primary, resource.Stale);
@@ -43,9 +43,9 @@ public sealed partial class MainWindow
         resourceValue.FontSize = valid ? 18 : 12;
         resourceValue.Foreground = Display.Brush(color);
         bool network = resource.Kind == ResourceKind.Network;
-        resourceValue.Text = !valid ? resource.Value : network ? "↓ " + Display.Metric(resource.Primary, "", 1_000_000) + "  ↑ " + Display.Metric(resource.Secondary, "", 1_000_000)
-            : Display.Number(resource.Primary.Value / (resource.Kind == ResourceKind.Memory ? 1073741824d : 1), "");
-        resourceUnit.Text = valid ? resource.Kind == ResourceKind.Memory ? "GiB" : network ? "Mbit/s" : "%" : "";
+        resourceValue.Text = !valid ? resource.Value : network ? "↓ " + Display.Metric(resource.Primary, "", Display.ResourceNetworkUnit("").Divisor) + "  ↑ " + Display.Metric(resource.Secondary, "", Display.ResourceNetworkUnit("").Divisor)
+            : Display.Number(resource.Primary.Value / (resource.Kind == ResourceKind.Memory ? Display.Giga : 1), "");
+        resourceUnit.Text = valid ? resource.Kind == ResourceKind.Memory ? Display.GigaUnit.TrimStart() : network ? Display.ResourceNetworkUnit("Mbit/s").Unit.TrimStart() : "%" : "";
         void SelectChoice(ToggleButton button, bool selected) {
             button.IsChecked = selected; button.Background = selected ? choiceSelected : choiceIdle;
             button.Foreground = selected ? performanceInk : performanceMuted;
@@ -84,7 +84,7 @@ public sealed partial class MainWindow
         pageFile.Visibility = pageFileTitle.Visibility = memory ? Visibility.Visible : Visibility.Collapsed;
         if (memory) {
             pageFileTitle.Text = Loc.T("Stránkovací soubor") + "   " + (resource.Stale ? Loc.T("Zastaralé údaje") : model.Memory.PageFileState == SampleState.Valid
-                ? Display.Number(model.Memory.PageFileUsedBytes / 1073741824d, " / ") + Display.Number(model.Memory.PageFileBytes / 1073741824d, " GiB")
+                ? Display.Number(model.Memory.PageFileUsedBytes / Display.Giga, " / ") + Display.Number(model.Memory.PageFileBytes / Display.Giga, Display.GigaUnit)
                 : Display.Metric(new Metric { State = model.Memory.PageFileState }, string.Empty));
             pageFile.Configure(Loc.T("Použitý stránkovací soubor"), ChartUnit.Bytes);
             // Used swap is usually a few percent of the page file, so its graph always scales to what is used.
@@ -117,7 +117,7 @@ public sealed partial class MainWindow
             Fact(Loc.T("Popisovače"), model.Processes.Sum(row => (long)row.Handles).ToString());
             Fact(Loc.T("Doba provozu"), SystemFacts.Uptime());
         } else if (memory && model.Memory.State == SampleState.Valid) {
-            Fact(Loc.T("Dostupná paměť"), Display.Number(model.Memory.AvailableBytes / 1073741824d, " GiB"));
+            Fact(Loc.T("Dostupná paměť"), Display.Number(model.Memory.AvailableBytes / Display.Giga, Display.GigaUnit));
             var lists = model.Memory;
             string ListValue(ulong bytes) => lists.ListState == SampleState.Valid ? Display.Bytes(bytes) : Display.Metric(new Metric { State = lists.ListState }, string.Empty);
             Fact(Loc.T("Používáno"), ListValue(MemoryInUse(lists)));
@@ -126,11 +126,11 @@ public sealed partial class MainWindow
             Fact(Loc.T("Upraveno"), ListValue(lists.ModifiedBytes));
             Fact(Loc.T("Pohotovostní"), ListValue(lists.StandbyBytes));
             Fact(Loc.T("Volné"), ListValue(lists.FreeBytes));
-            Fact(Loc.T("Potvrzeno / limit"), Display.Number(model.Memory.CommittedBytes / 1073741824d, " / ") + Display.Number(model.Memory.CommitLimitBytes / 1073741824d, " GiB"));
-            Fact(Loc.T("Stránkovaný fond"), Display.Number(model.Memory.PagedPoolBytes / 1073741824d, " GiB"));
-            Fact(Loc.T("Nestránkovaný fond"), Display.Number(model.Memory.NonpagedPoolBytes / 1073741824d, " GiB"));
-            Fact(Loc.T("V mezipaměti"), Display.Number(model.Memory.CacheBytes / 1073741824d, " GiB"));
-            Fact(Loc.T("Maximum stránkovacího souboru"), model.Memory.PageFileState == SampleState.Valid ? Display.Number(model.Memory.PageFilePeakBytes / 1073741824d, " GiB")
+            Fact(Loc.T("Potvrzeno / limit"), Display.Number(model.Memory.CommittedBytes / Display.Giga, " / ") + Display.Number(model.Memory.CommitLimitBytes / Display.Giga, Display.GigaUnit));
+            Fact(Loc.T("Stránkovaný fond"), Display.Number(model.Memory.PagedPoolBytes / Display.Giga, Display.GigaUnit));
+            Fact(Loc.T("Nestránkovaný fond"), Display.Number(model.Memory.NonpagedPoolBytes / Display.Giga, Display.GigaUnit));
+            Fact(Loc.T("V mezipaměti"), Display.Number(model.Memory.CacheBytes / Display.Giga, Display.GigaUnit));
+            Fact(Loc.T("Maximum stránkovacího souboru"), model.Memory.PageFileState == SampleState.Valid ? Display.Number(model.Memory.PageFilePeakBytes / Display.Giga, Display.GigaUnit)
                 : Display.Metric(new Metric { State = model.Memory.PageFileState }, string.Empty));
         } else if (memory) {
             Fact(Loc.T("Dostupnost"), Display.Metric(new Metric { State = model.Memory.State }, string.Empty));
@@ -145,11 +145,11 @@ public sealed partial class MainWindow
                 Fact(Loc.T("Fyzické adaptéry od spuštění"), resource.Stale ? Loc.T("Zastaralé") : model.PhysicalNetworkTotals() is { State: SampleState.Valid } physical
                     ? "↓ " + Display.Bytes(physical.ReceivedBytes) + " · ↑ " + Display.Bytes(physical.SentBytes) : Loc.T("nedostupné"));
             } else if (resource.Kind == ResourceKind.Disk) {
-                Fact(Loc.T("Čtení / zápis"), resource.Stale ? Loc.T("Zastaralé") : Display.Metric(resource.Secondary, " / ", 1048576) + Display.Metric(resource.Tertiary, " MiB/s", 1048576));
+                Fact(Loc.T("Čtení / zápis"), resource.Stale ? Loc.T("Zastaralé") : Display.Metric(resource.Secondary, " / ", Display.Mega) + Display.Metric(resource.Tertiary, Display.MegaRateUnit, Display.Mega));
                 RefreshDiskFacts(resource, Fact);
             } else {
-                Fact(Loc.T("Kapacita VRAM"), Display.Number(resource.Capacity / 1073741824, " GiB"));
-                Fact(Loc.T("Limit sdílené paměti"), Display.Number(resource.Gpu!.SharedCapacity / 1073741824, " GiB"));
+                Fact(Loc.T("Kapacita VRAM"), Display.Number(resource.Capacity / Display.Giga, Display.GigaUnit));
+                Fact(Loc.T("Limit sdílené paměti"), Display.Number(resource.Gpu!.SharedCapacity / Display.Giga, Display.GigaUnit));
                 Fact(Loc.T("Enginy"), resource.Gpu.Engines.Count.ToString());
                 Fact(Loc.T("Teplota GPU"), resource.Stale ? Loc.T("Zastaralé") : GpuPower.Text(resource.HardwareFacts) ?? Display.Metric(resource.Gpu.Temperature, " °C"));
             }
@@ -161,7 +161,7 @@ public sealed partial class MainWindow
         if (cpu && CacheSizes(resource.HardwareFacts) is { } caches) Fact(Loc.T("Mezipaměť L1 / L2 / L3"), caches);
         if (resource.Kind == ResourceKind.Network && LinkSpeed(resource.HardwareFacts) is { } link) Fact(Loc.T("Rychlost linky"), link);
         if (memory && model.Memory.State == SampleState.Valid && model.Memory.InstalledBytes >= model.Memory.PhysicalBytes)
-            Fact(Loc.T("Rezervováno hardwarem"), Display.Number((model.Memory.InstalledBytes - model.Memory.PhysicalBytes) / 1048576d, " MiB"));
+            Fact(Loc.T("Rezervováno hardwarem"), Display.Megabytes(model.Memory.InstalledBytes - model.Memory.PhysicalBytes));
         ArrangePerformanceFacts();
         RefreshConsumers(cpu, memory, color, resource.Kind == ResourceKind.Disk, resource.Kind == ResourceKind.Network, resource);
         if (longRange) { historyRanges.End(); NoteHistoryNotice(); }

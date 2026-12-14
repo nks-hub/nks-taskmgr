@@ -28,3 +28,11 @@ Tento pohled nemá tabulku, kterou jde exportovat.	Diese Ansicht hat keine Tabel
 Uloženo do souboru {0}: {1} řádků	In {0} gespeichert: {1} Zeilen
 Soubor CSV se nepodařilo uložit: {0}	Die CSV-Datei konnte nicht gespeichert werden: {0}
 Název služby	Dienstname
+Jednotky velikosti	Größeneinheiten
+Paměť a data se ukazují po 1024 (MiB, GiB) nebo po 1000 (MB, GB).	Speicher und Daten werden in 1024er (MiB, GiB) oder 1000er Schritten (MB, GB) angezeigt.
+Dvojkové (MiB, GiB)	Binär (MiB, GiB)
+Desítkové (MB, GB)	Dezimal (MB, GB)
+Jednotky sítě	Netzwerkeinheiten
+Rychlost sítě se ukazuje v bitech (Mb/s) nebo v bajtech za sekundu.	Die Netzwerkgeschwindigkeit wird in Bit (Mb/s) oder in Byte pro Sekunde angezeigt.
+Bity (Mb/s)	Bit (Mb/s)
+Bajty (MiB/s nebo MB/s)	Byte (MiB/s oder MB/s)

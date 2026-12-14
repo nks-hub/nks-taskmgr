@@ -38,9 +38,9 @@ public sealed partial class MainWindow
             if (row.Stale || row.Secondary.State != SampleState.Valid || row.Tertiary.State != SampleState.Valid) continue;
             measured = true; read += Rate(row.Secondary); write += Rate(row.Tertiary);
         }
-        processTable.SetTotal(5, measured ? Display.Number(read / 1048576, " MiB/s") : "—");
-        processTable.SetTotal(6, measured ? Display.Number(write / 1048576, " MiB/s") : "—");
-        processTable.SetTotal(7, network is { Stale: false } ? Display.Number((Rate(network.Primary) + Rate(network.Secondary)) / 1_000_000, " Mb/s") : "—");
+        processTable.SetTotal(5, measured ? Display.MegabytesPerSecond(read) : "—");
+        processTable.SetTotal(6, measured ? Display.MegabytesPerSecond(write) : "—");
+        processTable.SetTotal(7, network is { Stale: false } ? Display.NetworkFromBits(Rate(network.Primary) + Rate(network.Secondary), " Mb/s") : "—");
         var gpu = model.Resources.Where(row => row.Kind == ResourceKind.Gpu && Valid(row)).MaxBy(row => row.Primary.Value);
         processTable.SetTotal(10, gpu is null ? "—" : Percent(gpu.Primary.Value));
     }

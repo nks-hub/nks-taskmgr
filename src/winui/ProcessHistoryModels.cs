@@ -52,9 +52,9 @@ public sealed partial class ProcessHistoryRow
     internal ProcessHistoryRow(ProcessHistorySample sample)
     {
         Sample = sample; NameText = sample.Name; PidText = sample.Key.Pid.ToString();
-        CpuText = Display.Metric(sample.Cpu, " %"); MemoryText = sample.MemoryState == SampleState.Valid ? Display.Number(sample.WorkingBytes / 1048576d, " MiB", 1) : ProcessHistoryText.State(sample.MemoryState);
+        CpuText = Display.Metric(sample.Cpu, " %"); MemoryText = sample.MemoryState == SampleState.Valid ? Display.Megabytes(sample.WorkingBytes) : ProcessHistoryText.State(sample.MemoryState);
         IoText = ProcessHistoryRanking.Score(sample, ProcessHistoryMetric.Io) is var io && double.IsFinite(io)
-            ? Display.Number(io / 1048576d, " MiB/s", 2) : Loc.T("I/O nedostupné");
+            ? Display.MegabytesPerSecond(io, 2) : Loc.T("I/O nedostupné");
         NetworkText = sample.Network is { } network ? (sample.NetworkPartial ? "≥ " : "") + ProcessNetworkRate.Text(network.PerSecond) : "—";
         TimeText = ProcessHistoryText.Time(sample.TimeNs, sample.WallTimeUnixNs);
     }
@@ -63,8 +63,8 @@ public sealed partial class ProcessHistoryRow
         Sample = summary.Last; Summary = summary; NameText = summary.Last.Name; PidText = summary.Last.Key.Pid.ToString();
         string Pair(ProcessHistoryMetric metric, double scale, string unit, int decimals) => double.IsNaN(summary.Peak(metric)) ? "–"
             : Display.Number(summary.Average(metric) / scale, "", decimals) + " / " + Display.Number(summary.Peak(metric) / scale, unit, decimals);
-        CpuText = Pair(ProcessHistoryMetric.Cpu, 1, " %", 1); MemoryText = Pair(ProcessHistoryMetric.Memory, 1048576, " MiB", 0);
-        IoText = Pair(ProcessHistoryMetric.Io, 1048576, " MiB/s", 2); NetworkText = Pair(ProcessHistoryMetric.Network, 125000, " Mb/s", 2); TimeText = summary.Samples + " / " + frames;
+        CpuText = Pair(ProcessHistoryMetric.Cpu, 1, " %", 1); MemoryText = Pair(ProcessHistoryMetric.Memory, Display.Mega, Display.MegaUnit, 0);
+        IoText = Pair(ProcessHistoryMetric.Io, Display.Mega, Display.MegaRateUnit, 2); NetworkText = Pair(ProcessHistoryMetric.Network, Display.ProcessNetworkUnit.Divisor, Display.ProcessNetworkUnit.Unit, 2); TimeText = summary.Samples + " / " + frames;
     }
     public string NameText { get; }
     public string PidText { get; }
