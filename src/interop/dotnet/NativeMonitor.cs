@@ -177,13 +177,24 @@ public struct ResourceInfo
     public double Capacity;
 }
 
+/// <summary>What a resource sample says about the reading of disk health and temperature.</summary>
+[Flags]
+public enum ResourceFlags : uint
+{
+    /// <summary>The sample was collected with the reading switched on.</summary>
+    DiskHealthRequested = 1,
+    /// <summary>The reading is off because an earlier query did not return or took the system down.</summary>
+    DiskHealthFailed = 2
+}
+
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
 public unsafe struct ResourceData
 {
     public long MeasuredAtNs;
     public uint DiskCountersAvailable, GpuCountersAvailable;
     public ResourceInfo* Resources;
-    public uint ResourceCount, Reserved;
+    public uint ResourceCount;
+    public ResourceFlags Flags;
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -288,6 +299,13 @@ public sealed class NativeMonitor : SafeHandleZeroOrMinusOneIsInvalid
     public void SetPaused(bool value) => Check(NativeMethods.SetPaused(this, value ? 1 : 0));
     public void SetInterval(uint milliseconds) => Check(NativeMethods.SetInterval(this, milliseconds));
     public void SetCpuSensors(bool value) => Check(NativeMethods.SetCpuSensors(this, value ? 1u : 0u));
+    /// <summary>
+    /// Switches the reading of disk health and temperature. Switching it off and on again also clears a recorded failure.
+    /// </summary>
+    /// <param name="read">Read health and temperature at all.</param>
+    /// <param name="unverifiedControllers">Also on storage controller drivers outside the verified list.</param>
+    public void SetDiskHealth(bool read, bool unverifiedControllers)
+        => Check(NativeMethods.SetDiskHealth(this, (read ? 1u : 0u) | (unverifiedControllers ? 2u : 0u)));
     public void SetBackground(bool value) => Check(NativeMethods.SetBackground(this, value ? 1u : 0u));
     public static long MonotonicNowNs => NativeMethods.MonotonicNowNs();
 
@@ -441,6 +459,8 @@ internal static partial class NativeMethods
     internal static partial NativeResult SetInterval(NativeMonitor monitor, uint intervalMs);
     [LibraryImport(Library, EntryPoint = "nks_monitor_set_cpu_sensors")]
     internal static partial NativeResult SetCpuSensors(NativeMonitor monitor, uint enabled);
+    [LibraryImport(Library, EntryPoint = "nks_monitor_set_disk_health")]
+    internal static partial NativeResult SetDiskHealth(NativeMonitor monitor, uint flags);
     [LibraryImport(Library, EntryPoint = "nks_monitor_set_background")]
     internal static partial NativeResult SetBackground(NativeMonitor monitor, uint background);
     [LibraryImport(Library, EntryPoint = "nks_monitor_read")]

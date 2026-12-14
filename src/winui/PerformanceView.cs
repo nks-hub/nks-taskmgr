@@ -147,7 +147,7 @@ public sealed partial class MainWindow
                 Fact(Loc.T("Kapacita VRAM"), Display.Number(resource.Capacity / 1073741824, " GiB"));
                 Fact(Loc.T("Limit sdílené paměti"), Display.Number(resource.Gpu!.SharedCapacity / 1073741824, " GiB"));
                 Fact(Loc.T("Enginy"), resource.Gpu.Engines.Count.ToString());
-                Fact(Loc.T("Teplota GPU"), resource.Stale ? Loc.T("Zastaralé") : Display.Metric(resource.Gpu.Temperature, " °C"));
+                Fact(Loc.T("Teplota GPU"), resource.Stale ? Loc.T("Zastaralé") : GpuPower.Text(resource.HardwareFacts) ?? Display.Metric(resource.Gpu.Temperature, " °C"));
             }
         }
         foreach (var fact in resource.HardwareFacts) {
@@ -209,7 +209,7 @@ public sealed partial class MainWindow
 
     // Raw Windows codes stay in the model for filtering; the two link directions become one fact.
     private static readonly HashSet<string> HiddenFacts = ["LUID rozhraní", "Stav rozhraní Windows", "Typ rozhraní Windows", "Typ tunelu Windows",
-        "Rychlost linky ↓", "Rychlost linky ↑", "Rychlost"];
+        "Rychlost linky ↓", "Rychlost linky ↑", "Rychlost", GpuPower.Fact];
 
     /// <summary>"640 KiB / 40 MiB / 32 MiB" from the native "Mezipaměť Ln" facts in KiB, or null when none is reported.</summary>
     internal static string? CacheSizes(IReadOnlyDictionary<string, string> facts)

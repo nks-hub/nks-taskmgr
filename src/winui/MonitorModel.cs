@@ -12,7 +12,7 @@ public sealed partial class MonitorModel : IDisposable
     internal static long StaleAfterNs { get; private set; } = 3_000_000_000;
     /// <summary>Samples further apart than this break the chart line.</summary>
     internal static long GapAfterNs { get; private set; } = 2_500_000_000;
-    private readonly NativeMonitor monitor = NativeMonitor.Open();
+    private readonly NativeMonitor monitor = OpenMonitor();
     private readonly Dictionary<ProcessKey, ProcessRow> processes = [];
     private readonly Dictionary<string, ResourceRow> resources = new(StringComparer.Ordinal);
     private readonly HashSet<ProcessKey> collapsed = [];
@@ -63,6 +63,30 @@ public sealed partial class MonitorModel : IDisposable
     internal bool ProcessTablesChanged { get; private set; }
 
     public void SetPaused(bool value) { monitor.SetPaused(value); Paused = value; }
+
+    /// <summary>What the newest resource sample says about the reading of disk health.</summary>
+    public ResourceFlags ResourceFlags { get; private set; }
+
+    /// <summary>
+    /// Opens the monitor paused and lets it run only after the disk health switches reached it, so its first sample
+    /// already follows them. A library without the switches reads disk health the way it always did.
+    /// </summary>
+    private static NativeMonitor OpenMonitor()
+    {
+        var monitor = NativeMonitor.Open(paused: true);
+        try {
+            try { monitor.SetDiskHealth(DiskHealth.Read, DiskHealth.Unverified); } catch (EntryPointNotFoundException) { }
+            monitor.SetPaused(false);
+            return monitor;
+        } catch { monitor.Dispose(); throw; }
+    }
+
+    /// <summary>Passes the disk health switches on; false when the library does not know them.</summary>
+    public bool SetDiskHealth(bool read, bool unverifiedControllers)
+    {
+        try { monitor.SetDiskHealth(read, unverifiedControllers); return true; }
+        catch (EntryPointNotFoundException) { return false; }
+    }
     internal void SetNetworkFilters(NetworkFilterOptions value)
     {
         if (NetworkFilters == value) return;
@@ -228,6 +252,7 @@ public sealed partial class MonitorModel : IDisposable
         }
         if ((view.Flags & FrameFlags.ResourceData) != 0) {
             ResourceTime = view.Resources.MeasuredAtNs;
+            ResourceFlags = view.Resources.Flags;
             currentResourceIds.Clear(); currentResourceIds.Add("cpu"); currentResourceIds.Add("memory");
             for (uint i = 0; i < view.Resources.ResourceCount; ++i) {
                 var source = view.Resources.Resources[i];

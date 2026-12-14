@@ -622,6 +622,7 @@ public sealed partial class MainWindow : Window
             SetLiveCpuState(cpuTick, minimized);
             MarkLiveCpuModel(cpuTick, true);
             bool changed = model.Tick(!minimized && view != DesktopView.Services);
+            FollowDiskHealth();
             MarkLiveCpuModel(cpuTick, false);
             if (model.RefreshProcessNames() && view == DesktopView.Processes) RefreshProcesses();
             processTable.SetHeld(model.Held);
@@ -788,6 +789,7 @@ public sealed partial class MainWindow : Window
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
             Autostart.Check(); GlobalHotkey.Check(); IdleMemory.Check();
             ProcessNetwork.Check(model);
+            DiskHealth.Check();
             RowNotes.Check();
             DeviceLayout.Check();
             ElevationBadge.Check();

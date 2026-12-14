@@ -15,6 +15,7 @@ internal sealed record SettingSection(string Key, string Title)
     internal static SettingSection Appearance { get; } = new("appearance", Loc.T("Vzhled"));
     internal static SettingSection Window { get; } = new("window", Loc.T("Okno"));
     internal static SettingSection Processes { get; } = new("processes", Loc.T("Procesy"));
+    internal static SettingSection Devices { get; } = new("devices", Loc.T("Zařízení"));
     internal static SettingSection Rights { get; } = new("rights", Loc.T("Oprávnění"));
     internal static SettingSection Keyboard { get; } = new("keyboard", Loc.T("Klávesnice"));
 }

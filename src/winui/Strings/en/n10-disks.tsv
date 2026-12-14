@@ -1,0 +1,23 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Číst zdraví a teplotu disků	Read disk health and temperature
+SMART a teplota disků ve Výkonu. Uspané disky se kvůli tomu nebudí.	SMART and disk temperature in Performance. Sleeping disks are not woken for it.
+Pevné disky se čtou jen po aktivitě, disky přes USB vůbec. Když dotaz selže, čtení se samo vypne.	Hard disks are read only after activity, disks over USB not at all. If a query fails, reading switches itself off.
+Číst zdraví disků i na neověřených řadičích	Read disk health on unverified controllers too
+Dotazy půjdou i na řadiče s jiným ovladačem než stornvme, storahci a atapi.	Queries also go to controllers with a driver other than stornvme, storahci and atapi.
+Některé ovladače řadičů na dotaz na zdraví disku reagují zamrznutím nebo pádem systému. Disky přes USB se nečtou ani tak.	Some controller drivers answer a disk health query by freezing or crashing the system. Disks over USB are still not read.
+Čtení se vypnulo po selhání dotazu na disk. Zapnutím ho obnovíte.	Reading switched off after a disk query failed. Switch it on to resume.
+Uspaný	Asleep
+Uspaná	Asleep
+Stav napájení nezjištěn	Power state unknown
+Čeká na aktivitu disku	Waiting for disk activity
+Nepodporováno přes USB	Not supported over USB
+Nepodporováno na tomto řadiči	Not supported on this controller
+Vypnuto v nastavení	Switched off in Settings
+Čtení vypnuto po selhání na tomto disku	Reading switched off after a failure on this disk
+Čtení vypnuto po selhání na jiném disku	Reading switched off after a failure on another disk
+Nastavení → Číst zdraví a teplotu disků	Settings → Read disk health and temperature
+30 s při aktivitě disku	30 s while the disk is active
+Ovladač řadiče	Controller driver
+Stáří údajů SMART	Age of SMART data
+Obnovení čtení	Resume reading
+Stav napájení	Power state

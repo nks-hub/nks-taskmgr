@@ -1,0 +1,23 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Číst zdraví a teplotu disků	Čítať zdravie a teplotu diskov
+SMART a teplota disků ve Výkonu. Uspané disky se kvůli tomu nebudí.	SMART a teplota diskov vo Výkone. Uspané disky sa kvôli tomu nebudia.
+Pevné disky se čtou jen po aktivitě, disky přes USB vůbec. Když dotaz selže, čtení se samo vypne.	Pevné disky sa čítajú len po aktivite, disky cez USB vôbec. Keď dopyt zlyhá, čítanie sa samo vypne.
+Číst zdraví disků i na neověřených řadičích	Čítať zdravie diskov aj na neoverených radičoch
+Dotazy půjdou i na řadiče s jiným ovladačem než stornvme, storahci a atapi.	Dopyty pôjdu aj na radiče s iným ovládačom než stornvme, storahci a atapi.
+Některé ovladače řadičů na dotaz na zdraví disku reagují zamrznutím nebo pádem systému. Disky přes USB se nečtou ani tak.	Niektoré ovládače radičov reagujú na dopyt na zdravie disku zamrznutím alebo pádom systému. Disky cez USB sa nečítajú ani tak.
+Čtení se vypnulo po selhání dotazu na disk. Zapnutím ho obnovíte.	Čítanie sa vyplo po zlyhaní dopytu na disk. Zapnutím ho obnovíte.
+Uspaný	Uspaný
+Uspaná	Uspaná
+Stav napájení nezjištěn	Stav napájania nezistený
+Čeká na aktivitu disku	Čaká na aktivitu disku
+Nepodporováno přes USB	Nepodporované cez USB
+Nepodporováno na tomto řadiči	Nepodporované na tomto radiči
+Vypnuto v nastavení	Vypnuté v nastaveniach
+Čtení vypnuto po selhání na tomto disku	Čítanie vypnuté po zlyhaní na tomto disku
+Čtení vypnuto po selhání na jiném disku	Čítanie vypnuté po zlyhaní na inom disku
+Nastavení → Číst zdraví a teplotu disků	Nastavenia → Čítať zdravie a teplotu diskov
+30 s při aktivitě disku	30 s pri aktivite disku
+Ovladač řadiče	Ovládač radiča
+Stáří údajů SMART	Vek údajov SMART
+Obnovení čtení	Obnovenie čítania
+Stav napájení	Stav napájania

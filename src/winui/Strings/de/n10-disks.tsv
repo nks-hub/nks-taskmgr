@@ -1,0 +1,23 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Číst zdraví a teplotu disků	Zustand und Temperatur der Datenträger lesen
+SMART a teplota disků ve Výkonu. Uspané disky se kvůli tomu nebudí.	SMART und Datenträgertemperatur unter Leistung. Schlafende Datenträger werden dafür nicht geweckt.
+Pevné disky se čtou jen po aktivitě, disky přes USB vůbec. Když dotaz selže, čtení se samo vypne.	Festplatten werden nur nach Aktivität gelesen, Datenträger über USB gar nicht. Schlägt eine Abfrage fehl, schaltet sich das Lesen selbst ab.
+Číst zdraví disků i na neověřených řadičích	Datenträgerzustand auch an nicht geprüften Controllern lesen
+Dotazy půjdou i na řadiče s jiným ovladačem než stornvme, storahci a atapi.	Abfragen gehen auch an Controller mit einem anderen Treiber als stornvme, storahci und atapi.
+Některé ovladače řadičů na dotaz na zdraví disku reagují zamrznutím nebo pádem systému. Disky přes USB se nečtou ani tak.	Manche Controllertreiber reagieren auf eine Zustandsabfrage mit Einfrieren oder Absturz des Systems. Datenträger über USB werden trotzdem nicht gelesen.
+Čtení se vypnulo po selhání dotazu na disk. Zapnutím ho obnovíte.	Das Lesen wurde nach einer fehlgeschlagenen Datenträgerabfrage abgeschaltet. Einschalten setzt es fort.
+Uspaný	Im Schlafmodus
+Uspaná	Im Schlafmodus
+Stav napájení nezjištěn	Energiezustand unbekannt
+Čeká na aktivitu disku	Wartet auf Datenträgeraktivität
+Nepodporováno přes USB	Über USB nicht unterstützt
+Nepodporováno na tomto řadiči	An diesem Controller nicht unterstützt
+Vypnuto v nastavení	In den Einstellungen abgeschaltet
+Čtení vypnuto po selhání na tomto disku	Lesen nach einem Fehler an diesem Datenträger abgeschaltet
+Čtení vypnuto po selhání na jiném disku	Lesen nach einem Fehler an einem anderen Datenträger abgeschaltet
+Nastavení → Číst zdraví a teplotu disků	Einstellungen → Zustand und Temperatur der Datenträger lesen
+30 s při aktivitě disku	30 s bei Datenträgeraktivität
+Ovladač řadiče	Controllertreiber
+Stáří údajů SMART	Alter der SMART-Daten
+Obnovení čtení	Lesen fortsetzen
+Stav napájení	Energiezustand

@@ -274,6 +274,7 @@ public sealed partial class MainWindow
         };
         values["name"] = ProcessNames.Text(ProcessNames.Mode);
         values[ProcessPanel.SessionKey] = ProcessPanel.Text(ProcessPanel.Enabled);
+        DiskHealth.Save(values);
         if (servicesModel is { } services)
             values["services"] = FormattableString.Invariant($"{(int)services.Filter},{services.SortColumn},{(services.SortDescending ? 1 : 0)}");
         else if (savedServices is { Length: <= 32 } previous && !previous.AsSpan().ContainsAny('\r', '\n')) values["services"] = previous;

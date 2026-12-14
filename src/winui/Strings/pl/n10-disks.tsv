@@ -1,0 +1,23 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Číst zdraví a teplotu disků	Odczytuj stan i temperaturę dysków
+SMART a teplota disků ve Výkonu. Uspané disky se kvůli tomu nebudí.	SMART i temperatura dysków w Wydajności. Uśpione dyski nie są z tego powodu wybudzane.
+Pevné disky se čtou jen po aktivitě, disky přes USB vůbec. Když dotaz selže, čtení se samo vypne.	Dyski twarde są odczytywane tylko po aktywności, dyski przez USB wcale. Gdy zapytanie się nie powiedzie, odczyt sam się wyłączy.
+Číst zdraví disků i na neověřených řadičích	Odczytuj stan dysków także na niezweryfikowanych kontrolerach
+Dotazy půjdou i na řadiče s jiným ovladačem než stornvme, storahci a atapi.	Zapytania trafią także do kontrolerów ze sterownikiem innym niż stornvme, storahci i atapi.
+Některé ovladače řadičů na dotaz na zdraví disku reagují zamrznutím nebo pádem systému. Disky přes USB se nečtou ani tak.	Niektóre sterowniki kontrolerów reagują na zapytanie o stan dysku zawieszeniem lub awarią systemu. Dyski przez USB nadal nie są odczytywane.
+Čtení se vypnulo po selhání dotazu na disk. Zapnutím ho obnovíte.	Odczyt wyłączył się po nieudanym zapytaniu do dysku. Włączenie go wznowi.
+Uspaný	Uśpiony
+Uspaná	Uśpiona
+Stav napájení nezjištěn	Stan zasilania nieznany
+Čeká na aktivitu disku	Czeka na aktywność dysku
+Nepodporováno přes USB	Nieobsługiwane przez USB
+Nepodporováno na tomto řadiči	Nieobsługiwane na tym kontrolerze
+Vypnuto v nastavení	Wyłączone w ustawieniach
+Čtení vypnuto po selhání na tomto disku	Odczyt wyłączony po awarii na tym dysku
+Čtení vypnuto po selhání na jiném disku	Odczyt wyłączony po awarii na innym dysku
+Nastavení → Číst zdraví a teplotu disků	Ustawienia → Odczytuj stan i temperaturę dysków
+30 s při aktivitě disku	30 s przy aktywności dysku
+Ovladač řadiče	Sterownik kontrolera
+Stáří údajů SMART	Wiek danych SMART
+Obnovení čtení	Wznowienie odczytu
+Stav napájení	Stan zasilania
