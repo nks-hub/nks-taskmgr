@@ -124,6 +124,28 @@ public sealed partial class MainWindow
         } finally { shortcutsOpen = false; }
     }
 
+    /// <summary>
+    /// Shows the processes of the chosen moment or stretch: from memory while memory still holds its start, otherwise from
+    /// the history on disk. Times are on the monotonic clock of the graphs.
+    /// </summary>
+    private void ShowHistoricalProcesses(long start, long end)
+    {
+        var selection = model.SelectProcessHistory(start, end);
+        bool disk = historyDisk?.State.Readable == true;
+        var source = HistoryMoment.Source(start, selection.RetainedFrames > 0, selection.FirstRetainedNs, MonitorModel.StaleAfterNs, disk);
+        string system = start == end || source == HistoryMomentSource.Disk ? "" : SystemSummary(start, end);
+        if (historicalProcessesWindow is null) {
+            var window = new HistoricalProcessesWindow(selection, system, processTimeline); historicalProcessesWindow = window;
+            window.Closed += (_, _) => { if (ReferenceEquals(historicalProcessesWindow, window)) historicalProcessesWindow = null; };
+        } else if (source == HistoryMomentSource.Memory) historicalProcessesWindow.ShowSelection(selection, system);
+        if (source == HistoryMomentSource.Disk) {
+            // A point of a long window stands for a whole bucket, so the frame may lie that far before the cursor.
+            long tolerance = Math.Max(60_000, HistoryRange.IsLong(rangeSeconds) ? historyRanges.StepNs / 1_000_000 : 0);
+            historicalProcessesWindow.ShowStored(historyDisk!, historyRanges.WallMs(start), historyRanges.WallMs(end), tolerance);
+        }
+        historicalProcessesWindow.Activate();
+    }
+
     /// <summary>Checks what joins the history on disk to the window: the samples of processes, the settings rows and the choices of the window of the graphs.</summary>
     private void CheckHistoryWiring()
     {
