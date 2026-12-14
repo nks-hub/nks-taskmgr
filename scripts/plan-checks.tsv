@@ -1,0 +1,90 @@
+# Which checks verify which files. The first row whose pattern matches a path wins; scripts/plan-checks.ps1 reads this table.
+# pattern: path from the repository root with / ; * is any text inside one folder name, ** any text across folders, ? one character.
+# native:  - | all (full ctest run through scripts/build.ps1 -Test) | a regular expression for ctest -R when fewer tests cover the file.
+# compile: - | yes (managed build of src/winui with warnings as errors)   strings: - | yes (scripts/check-strings.ps1)
+# vm:      - | all | comma list of pages to check in the virtual machine (processes, applications, performance, services, users, startup,
+#          hardware, apphistory, connections, settings)   installer: - | yes (the installer or the update flow is involved, scripts/test-upgrade.ps1)
+# note:    shown by the plan; with every check "-" it is the reason why nothing verifies the path.
+# A path that matches no row fails scripts/plan-checks.ps1 -Verify, and so does a row that matches no tracked path.
+src/winui/Strings/**	-	yes	yes	-	-	translations
+src/winui/*.csproj	-	yes	-	all	yes	
+src/winui/app.manifest	-	yes	-	all	yes	
+src/winui/Update*	-	yes	yes	settings	yes	update flow of the application
+src/winui/OnlineUpdate*	-	yes	yes	settings	yes	update flow of the application
+src/winui/TaskManagerReplacement*	-	yes	yes	settings	-	
+src/winui/ProcessEvents*	-	yes	yes	processes	-	
+src/winui/Process*	-	yes	yes	processes	-	
+src/winui/Application*	-	yes	yes	applications	-	
+src/winui/AppHistory*	-	yes	yes	apphistory	-	
+src/winui/Hardware*	-	yes	yes	hardware	-	
+src/winui/Service*	-	yes	yes	services	-	
+src/winui/Startup*	-	yes	yes	startup	-	
+src/winui/User*	-	yes	yes	users	-	
+src/winui/Connection*	-	yes	yes	connections	-	
+src/winui/Network*	-	yes	yes	connections	-	
+src/winui/Settings*	-	yes	yes	settings	-	
+src/winui/Threshold*	-	yes	yes	settings	-	
+src/winui/Units*	-	yes	yes	settings	-	
+src/winui/Appearance*	-	yes	yes	settings	-	
+src/winui/CrashLog*	-	yes	yes	settings	-	
+src/winui/CrashReport*	-	yes	yes	settings	-	
+src/winui/Performance*	-	yes	yes	performance	-	
+src/winui/Chart*	-	yes	yes	performance	-	
+src/winui/Gpu*	-	yes	yes	performance	-	
+src/winui/Disk*	-	yes	yes	performance	-	
+src/winui/CpuSensor*	-	yes	yes	performance	-	
+src/winui/Shared*	-	yes	yes	performance	-	
+src/winui/Resource*	-	yes	yes	performance	-	
+src/winui/History*	-	yes	yes	performance	-	
+src/winui/Monitor*	-	yes	yes	performance	-	
+src/winui/Graph*	-	yes	yes	performance	-	
+src/winui/Past*	-	yes	yes	performance	-	
+src/winui/**	-	yes	yes	all	-	
+src/interop/dotnet/**	all	yes	-	all	-	ABI bindings: the native tests and the managed build both have to pass
+src/interop/**	all	yes	-	-	-	C ABI: keep src/interop/dotnet in step
+src/winui_cpp/**	-	-	-	-	-	legacy C++ interface, built only by scripts/build-winui-cpp.ps1
+src/update_worker/**	update	-	-	-	yes	
+src/core/update_image.*	update	-	-	-	yes	
+src/icon_worker/**	icon-worker	-	-	-	-	
+src/dump_worker/**	all	-	-	-	-	
+src/app/**	all	-	-	-	-	
+src/ui/**	all	-	-	-	-	
+src/core/**	all	-	-	-	-	
+src/collectors/**	all	-	-	-	-	
+src/collector_worker/**	all	-	-	-	-	
+src/actions_worker/**	all	-	-	-	-	
+src/details_worker/**	all	-	-	-	-	
+src/service_actions_worker/**	all	-	-	-	-	
+src/elevation_broker/**	all	-	-	-	-	
+tests/native_aot/**	all	-	-	-	-	AOT probe: publish and run it by hand as described in docs/testing.md
+tests/traffic_abi/**	all	-	-	-	-	AOT probe: publish and run it by hand as described in docs/testing.md
+tests/script_gates_tests.ps1	script-gates	-	-	-	-	
+tests/**	all	-	-	-	-	
+scripts/check-strings.ps1	script-gates	-	yes	-	-	
+scripts/check-includes.ps1	script-gates	-	-	-	-	
+scripts/include-cycles.allowed	script-gates	-	-	-	-	
+scripts/plan-checks.*	script-gates	-	-	-	-	
+scripts/check-workflow.ps1	script-gates	-	-	-	-	
+scripts/build.ps1	all	-	-	-	-	
+scripts/package.ps1	-	-	-	-	yes	
+scripts/sign.ps1	-	-	-	-	yes	
+scripts/test-upgrade.ps1	-	-	-	-	yes	
+scripts/disposable-machine.ps1	-	-	-	-	-	needs a Hyper-V machine, run by hand
+scripts/build-winui-cpp.ps1	-	-	-	-	-	legacy C++ interface, run by hand
+benchmarks/collect_bench.cpp	all	-	-	-	-	built by scripts/build.ps1 -Benchmark
+benchmarks/**	-	-	-	-	-	manual measurement, run by hand
+installer/**	-	-	-	-	yes	
+.github/**	script-gates	-	-	-	-	the workflow is read by scripts/check-workflow.ps1
+CMakeLists.txt	all	-	-	-	-	
+CMakePresets.json	all	-	-	-	-	
+third_party/**	all	-	-	-	-	
+Directory.Build.props	all	yes	-	-	-	
+global.json	all	yes	-	-	-	
+assets/**	-	-	-	-	-	icons and pictures, look at them
+docs/**	-	-	-	-	-	documentation
+README.md	-	-	-	-	-	documentation
+CHANGELOG*.md	-	-	-	-	-	documentation
+TODO.md	-	-	-	-	-	documentation
+LICENSE	-	-	-	-	-	license text
+.gitattributes	-	-	-	-	-	repository settings
+.gitignore	-	-	-	-	-	repository settings
