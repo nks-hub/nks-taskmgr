@@ -369,7 +369,7 @@ Trial analyse(const std::vector<FrameRecord>& frames, LONGLONG start, int minPix
         if (frame.arrival >= start && frame.changed >= static_cast<std::uint32_t>(minPixels)) changed.push_back(&frame);
     if (changed.empty()) return trial;
     trial.firstMs = toMs(changed[0]->arrival - start);
-    trial.firstSystemMs = static_cast<double>(changed[0]->system100ns) / 10000.0 - offsetMs;
+    trial.firstSystemMs = static_cast<double>(changed[0]->system100ns) / 10000.0 - offsetMs - toMs(start);
     std::size_t last = 0;
     double gapSum = 0;
     for (std::size_t i = 1; i < changed.size(); ++i) {
@@ -460,9 +460,8 @@ int runSubjects(const Options& options, std::vector<Subject>& subjects, std::ofs
     Sleep(800);
     std::vector<std::pair<std::string, std::vector<Trial>>> results;
     for (auto& subject : subjects) results.push_back({subject.label, {}});
-    // The system relative time of a frame and the arrival time are both QPC based; the offset is measured once so that
-    // the two columns can be compared.
-    double offsetMs = 0;
+    // The system relative time of a frame is the compositor's QPC based time of the frame; first_system_ms is measured with it.
+    const double offsetMs = 0;
     for (int repeat = 0; repeat < options.repeats + options.warmup; ++repeat) {
         const bool warm = repeat < options.warmup;
         for (std::size_t index = 0; index < subjects.size(); ++index) {
@@ -483,10 +482,6 @@ int runSubjects(const Options& options, std::vector<Subject>& subjects, std::ofs
             }
             (void)began;
             const auto frames = watcher.frames();
-            if (repeat == 0 && index == 0 && !frames.empty()) {
-                const auto& sample = frames.back();
-                offsetMs = static_cast<double>(sample.system100ns) / 10000.0 - toMs(sample.arrival);
-            }
             const Trial trial = analyse(frames, start, options.minPixels, options.clusterMs, offsetMs);
             writeRow(csv, options, subject.label, repeat, warm, trial);
             if (!warm) results[index].second.push_back(trial);
