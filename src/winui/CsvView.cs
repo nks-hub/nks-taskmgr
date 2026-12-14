@@ -75,6 +75,8 @@ public sealed partial class MainWindow
 
     private CsvTable? CurrentCsv() => view switch {
         DesktopView.Processes => ProcessesCsv(),
+        DesktopView.Applications => ApplicationsCsv(),
+        DesktopView.Users => UsersCsv(),
         DesktopView.Services => ServicesCsv(),
         DesktopView.Connections => ConnectionsCsv(),
         DesktopView.Startup => StartupCsv(),
@@ -100,6 +102,26 @@ public sealed partial class MainWindow
             rows.Add(cells);
         }
         return new("processes", columns.Select(column => column.Title).ToArray(), rows);
+    }
+
+    /// <summary>The lines of Aplikace as they are listed now: applications, and what is unfolded under them, with their values.</summary>
+    private CsvTable ApplicationsCsv()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        var rows = appItems.Select(line => new[] { CsvExport.Text(line.Title), CsvExport.Text(line.IsGroup ? Loc.T("Aplikace") : line.Window is not null ? Loc.T("Okno") : Loc.T("Proces")),
+            line.Process is { } process ? CsvExport.Whole(process.Key.Pid, culture) : CsvExport.Text(""), CsvExport.Text(line.Cpu), CsvExport.Text(line.Memory),
+            CsvExport.Text(line.Disk), CsvExport.Text(line.Network), CsvExport.Text(line.Gpu) }).ToList();
+        return new("applications", [Loc.T("Aplikace"), Loc.T("Druh"), "PID", "CPU", Loc.T("Paměť"), Loc.T("Disk"), Loc.T("Síť"), "GPU"], rows);
+    }
+
+    /// <summary>The lines of Uživatelé as they are listed now: sessions, and the processes unfolded under them.</summary>
+    private CsvTable UsersCsv()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        var rows = userItems.Select(line => new[] { CsvExport.Text(line.Title), CsvExport.Text(line.Process is null ? Loc.T("Relace") : Loc.T("Proces")),
+            line.Group is uint session ? CsvExport.Whole(session, culture) : CsvExport.Text(""), line.Process is { } process ? CsvExport.Whole(process.Key.Pid, culture) : CsvExport.Text(""),
+            CsvExport.Text(line.State), CsvExport.Text(line.Cpu), CsvExport.Text(line.Memory), CsvExport.Text(line.Disk), CsvExport.Text(line.Network) }).ToList();
+        return new("users", [Loc.T("Uživatel"), Loc.T("Druh"), Loc.T("Relace"), "PID", Loc.T("Stav"), "CPU", Loc.T("Paměť"), Loc.T("Disk"), Loc.T("Síť")], rows);
     }
 
     private CsvTable? ServicesCsv()

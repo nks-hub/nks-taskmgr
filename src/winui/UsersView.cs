@@ -68,6 +68,7 @@ public sealed partial class MainWindow
         fullAccountName.Click += (_, _) => RefreshUsers();
         options.Items.Add(fullAccountName);
         options.Items.Add(ContextItem(Loc.T("Spravovat uživatelské účty"), "users-accounts", true, OpenUserAccounts));
+        AddCsvItem(options);
         usersOptions.Flyout = options;
         foreach (var button in new[] { disconnectUser, logoffUser, messageUser, usersOptions }) { button.Height = 28; actions.Children.Add(button); }
         Grid.SetColumn(actions, 1); toolbar.Children.Add(actions);
@@ -349,6 +350,7 @@ public sealed partial class MainWindow
         }
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(ContextItem(Loc.T("Spravovat uživatelské účty"), "context-user-accounts", true, OpenUserAccounts));
+        AddCsvItem(menu);
         ShowContextMenu(menu, owner, args);
     }
 
