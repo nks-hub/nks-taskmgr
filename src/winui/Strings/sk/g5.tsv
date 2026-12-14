@@ -33,7 +33,6 @@ Porovnat	Porovnať
 Podrobnosti	Podrobnosti
 Hledat objekty	Hľadať objekty
 Události	Udalosti
-Hledat službu, účet nebo PID	Hľadať službu, konto alebo PID
 {0} · {1} procesů · stáří {2}	{0} · {1} procesov · vek {2}
 Pozastaveno	Pozastavené
 Živá data	Živé dáta
@@ -223,7 +222,6 @@ Handle s touto hodnotou už v procesu není.	Popisovač s touto hodnotou už v p
 Pod hodnotou handle je jiný objekt, typ nebo přístup než při potvrzení.	Pod hodnotou popisovača je iný objekt, typ alebo prístup ako pri potvrdení.
 Objekt handle nelze ověřit.	Objekt popisovača nemožno overiť.
 Handle je chráněný proti zavření.	Popisovač je chránený proti zatvoreniu.
-Hledat otevřené objekty ve všech dostupných procesech	Hľadať otvorené objekty vo všetkých dostupných procesoch
 Hledat otevřené objekty podle názvu nebo typu	Hľadať otvorené objekty podľa názvu alebo typu
 Část názvu nebo cesty, například C:\\složka\\soubor	Časť názvu alebo cesty, napríklad C:\\priečinok\\súbor
 Spustit	Spustiť

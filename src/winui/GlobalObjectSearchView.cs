@@ -18,9 +18,9 @@ public sealed partial class MainWindow
     {
         globalObjectSearchButton.Width = 35; globalObjectSearchButton.Padding = new Thickness(0);
         globalObjectSearchButton.Content = UiIcon.Create("object-search", 0x95a4ad, 19);
-        AutomationProperties.SetName(globalObjectSearchButton, Loc.T("Hledat otevřené objekty ve všech dostupných procesech"));
+        AutomationProperties.SetName(globalObjectSearchButton, Loc.T("Hledat objekty: otevřené objekty, co používá soubor, proces podle okna"));
         AutomationProperties.SetAutomationId(globalObjectSearchButton, "global-object-search");
-        ToolTipService.SetToolTip(globalObjectSearchButton, Loc.T("Hledat otevřené objekty nebo najít proces podle okna"));
+        ToolTipService.SetToolTip(globalObjectSearchButton, Loc.T("Hledat objekty: otevřené objekty, co používá soubor, proces podle okna"));
         ConfigureWindowFinder();
         FileUsersDrop.Attach(root, paths => FindFileUsers(paths));
         Closed += (_, _) => globalObjectSearch?.Close();

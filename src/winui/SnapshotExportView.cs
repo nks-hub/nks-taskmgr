@@ -16,9 +16,9 @@ public sealed partial class MainWindow
     {
         exportSnapshot.Width = 35; exportSnapshot.Padding = new Thickness(0); exportSnapshot.IsEnabled = false;
         exportSnapshot.Content = UiIcon.Create("export", 0x95a4ad, 19);
-        AutomationProperties.SetName(exportSnapshot, Loc.T("Uložit snímek"));
+        AutomationProperties.SetName(exportSnapshot, Loc.T("Export: uložit snímek nebo tabulku jako CSV"));
         AutomationProperties.SetAutomationId(exportSnapshot, "snapshot-export");
-        ToolTipService.SetToolTip(exportSnapshot, Loc.T("Uložit snímek"));
+        ToolTipService.SetToolTip(exportSnapshot, Loc.T("Export: uložit snímek nebo tabulku jako CSV"));
         ConfigureCsvExport();
     }
 

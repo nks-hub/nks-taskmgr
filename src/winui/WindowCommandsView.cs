@@ -33,7 +33,8 @@ public sealed partial class MainWindow
     {
         if (key == Windows.System.VirtualKey.Enter && !control) SwitchToWindow(window);
         else if (key == Windows.System.VirtualKey.C && control && appsList.SelectedItem is GroupLine line) CopyText(line.Title);
-        else return key == Windows.System.VirtualKey.Delete && !control;
+        else if (key == Windows.System.VirtualKey.Delete && !control) Note(Loc.T("Delete ukončuje proces. Okno zavřete v jeho nabídce příkazem Zavřít okno."));
+        else return false;
         return true;
     }
 }

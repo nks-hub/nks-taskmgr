@@ -19,3 +19,8 @@ Dopad na spuštění měří Windows při přihlášení a smí ho číst jen sp
 Seznam relací Windows smí číst jen správce.	Only an administrator may read the list of Windows sessions.
 Soubor modulu není na místním disku nebo už neexistuje.	The module file is not on a local disk or no longer exists.
 Otevřít složku vybraného modulu	Open the folder of the selected module
+Hledat objekty: otevřené objekty, co používá soubor, proces podle okna	Find objects: open objects, what uses a file, a process by its window
+Události: spuštěné a ukončené procesy	Events: started and ended processes
+Export: uložit snímek nebo tabulku jako CSV	Export: save a snapshot or the table as CSV
+Hledat službu, účet, PID nebo poznámku	Search by service, account, PID or note
+Delete ukončuje proces. Okno zavřete v jeho nabídce příkazem Zavřít okno.	Delete ends the process. Close the window with Close window in its menu.

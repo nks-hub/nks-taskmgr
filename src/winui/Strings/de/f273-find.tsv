@@ -8,7 +8,6 @@ Skryje procesy relace 0 a systémových účtů. Součty v záhlaví zůstávaj�
 skryto systémových: {0}	Systemprozesse ausgeblendet: {0}
 Hledat otevřené objekty…	Offene Objekte suchen…
 Najít proces podle okna	Prozess über Fenster finden
-Hledat otevřené objekty nebo najít proces podle okna	Offene Objekte suchen oder einen Prozess über sein Fenster finden
 Hledání podle okna se nepodařilo spustit.	Die Fenstersuche konnte nicht gestartet werden.
 Klikněte na okno, jehož proces hledáte. Esc nebo pravé tlačítko hledání zruší.	Klicken Sie auf das Fenster, dessen Prozess Sie suchen. Esc oder die rechte Taste bricht ab.
 Proces tohoto okna už neběží nebo není v seznamu.	Der Prozess dieses Fensters wurde beendet oder ist nicht in der Liste.

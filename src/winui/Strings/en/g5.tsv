@@ -33,7 +33,6 @@ Porovnat	Compare
 Podrobnosti	Details
 Hledat objekty	Find objects
 Události	Events
-Hledat službu, účet nebo PID	Search by service, account or PID
 {0} · {1} procesů · stáří {2}	{0} · {1} processes · age {2}
 Pozastaveno	Paused
 Živá data	Live data
@@ -223,7 +222,6 @@ Handle s touto hodnotou už v procesu není.	A handle with this value is no long
 Pod hodnotou handle je jiný objekt, typ nebo přístup než při potvrzení.	The handle value now refers to a different object, type or access than at confirmation.
 Objekt handle nelze ověřit.	The handle object cannot be verified.
 Handle je chráněný proti zavření.	The handle is protected from closing.
-Hledat otevřené objekty ve všech dostupných procesech	Find open objects in all available processes
 Hledat otevřené objekty podle názvu nebo typu	Find open objects by name or type
 Část názvu nebo cesty, například C:\\složka\\soubor	Part of a name or path, for example C:\\folder\\file
 Spustit	Start

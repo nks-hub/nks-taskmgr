@@ -19,3 +19,8 @@ Dopad na spuštění měří Windows při přihlášení a smí ho číst jen sp
 Seznam relací Windows smí číst jen správce.	Zoznam relácií Windows smie čítať len správca.
 Soubor modulu není na místním disku nebo už neexistuje.	Súbor modulu nie je na lokálnom disku alebo už neexistuje.
 Otevřít složku vybraného modulu	Otvoriť priečinok vybraného modulu
+Hledat objekty: otevřené objekty, co používá soubor, proces podle okna	Hľadať objekty: otvorené objekty, čo používa súbor, proces podľa okna
+Události: spuštěné a ukončené procesy	Udalosti: spustené a ukončené procesy
+Export: uložit snímek nebo tabulku jako CSV	Export: uložiť snímku alebo tabuľku ako CSV
+Hledat službu, účet, PID nebo poznámku	Hľadať službu, konto, PID alebo poznámku
+Delete ukončuje proces. Okno zavřete v jeho nabídce příkazem Zavřít okno.	Delete ukončuje proces. Okno zavriete v jeho ponuke príkazom Zavrieť okno.

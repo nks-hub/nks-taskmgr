@@ -33,7 +33,6 @@ Porovnat	Porównaj
 Podrobnosti	Szczegóły
 Hledat objekty	Szukaj obiektów
 Události	Zdarzenia
-Hledat službu, účet nebo PID	Szukaj usługi, konta lub PID
 {0} · {1} procesů · stáří {2}	{0} · procesy: {1} · wiek {2}
 Pozastaveno	Wstrzymano
 Živá data	Dane na żywo
@@ -223,7 +222,6 @@ Handle s touto hodnotou už v procesu není.	Dojścia o tej wartości nie ma ju�
 Pod hodnotou handle je jiný objekt, typ nebo přístup než při potvrzení.	Wartość dojścia wskazuje inny obiekt, typ lub dostęp niż przy potwierdzeniu.
 Objekt handle nelze ověřit.	Nie można zweryfikować obiektu dojścia.
 Handle je chráněný proti zavření.	Dojście jest chronione przed zamknięciem.
-Hledat otevřené objekty ve všech dostupných procesech	Szukaj otwartych obiektów we wszystkich dostępnych procesach
 Hledat otevřené objekty podle názvu nebo typu	Szukaj otwartych obiektów według nazwy lub typu
 Část názvu nebo cesty, například C:\\složka\\soubor	Część nazwy lub ścieżki, na przykład C:\\folder\\plik
 Spustit	Uruchom

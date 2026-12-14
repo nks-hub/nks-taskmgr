@@ -19,9 +19,9 @@ public sealed partial class MainWindow
         if (RunningElevated) processCapture.Start();
         processEventsButton.Width = 35; processEventsButton.Padding = new Thickness(0);
         processEventsButton.Content = UiIcon.Create("events", 0x95a4ad, 19);
-        AutomationProperties.SetName(processEventsButton, Loc.T("Spuštěné a ukončené procesy"));
+        AutomationProperties.SetName(processEventsButton, Loc.T("Události: spuštěné a ukončené procesy"));
         AutomationProperties.SetAutomationId(processEventsButton, "process-events");
-        ToolTipService.SetToolTip(processEventsButton, Loc.T("Spuštěné a ukončené procesy"));
+        ToolTipService.SetToolTip(processEventsButton, Loc.T("Události: spuštěné a ukončené procesy"));
         processEventsButton.Click += (_, _) => {
             if (waitingForEventsStop || allowMainEventsClose) return;
             if (processEventsWindow is null) {
