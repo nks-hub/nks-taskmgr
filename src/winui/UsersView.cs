@@ -25,7 +25,7 @@ public sealed partial class MainWindow
     private readonly List<(Button Button, TextBlock Text)> userHeaders = [];
     private readonly TextBlock usersStatus = Label(Loc.T("Načítám relace…"), 11, 0x95a4ad);
     private readonly Button disconnectUser = Button(Loc.T("Odpojit")), logoffUser = Button(Loc.T("Odhlásit")), messageUser = Button(Loc.T("Zpráva…")),
-        usersOptions = Button("⋯");
+        usersOptions = Button("⋯"), usersElevate = Button(Loc.T("Spustit jako správce"));
     private readonly ToggleMenuFlyoutItem fullAccountName = new() { Text = Loc.T("Zobrazit celý název účtu") };
     private MenuFlyoutItem connectUser = new(), switchUser = new();
     private readonly HashSet<uint> expandedSessions = [];
@@ -70,7 +70,11 @@ public sealed partial class MainWindow
         options.Items.Add(ContextItem(Loc.T("Spravovat uživatelské účty"), "users-accounts", true, OpenUserAccounts));
         AddCsvItem(options);
         usersOptions.Flyout = options;
-        foreach (var button in new[] { disconnectUser, logoffUser, messageUser, usersOptions }) { button.Height = 28; actions.Children.Add(button); }
+        usersElevate.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetAutomationId(usersElevate, "users-elevate");
+        ToolTipService.SetToolTip(usersElevate, Loc.T("Seznam relací Windows smí číst jen správce."));
+        usersElevate.Click += async (_, _) => await OfferElevationFromViewAsync(Loc.T("Seznam relací Windows smí číst jen správce."));
+        foreach (var button in new[] { usersElevate, disconnectUser, logoffUser, messageUser, usersOptions }) { button.Height = 28; actions.Children.Add(button); }
         Grid.SetColumn(actions, 1); toolbar.Children.Add(actions);
         usersPage.Children.Add(toolbar);
 
@@ -192,6 +196,8 @@ public sealed partial class MainWindow
             SampleState.AccessDenied => Loc.T("Seznam relací Windows vyžaduje oprávnění; relace jsou odvozené jen z procesů."),
             _ => Loc.T("Seznam relací Windows je nedostupný; relace jsou odvozené jen z procesů.")
         } + (model.Stale ? Loc.T(" · údaje jsou zastaralé") : "");
+        var elevate = ElevationOffer.Needed(RunningElevated, model.SessionState != SampleState.AccessDenied) ? Visibility.Visible : Visibility.Collapsed;
+        if (usersElevate.Visibility != elevate) usersElevate.Visibility = elevate;
         UpdateGroupHeader(userHeaders, Loc.T("Uživatel"), userSortColumn, userSortDescending);
         var members = new Dictionary<uint, List<ProcessRow>>();
         var sessionNetwork = new Dictionary<uint, (ProcessBranchMetric Sum, int Count)>();

@@ -1,5 +1,11 @@
 namespace NksTaskMgr.WinUI;
 
+/// <summary>When a view offers to restart as an administrator because it cannot read what it shows.</summary>
+internal static class ElevationOffer
+{
+    internal static bool Needed(bool elevated, bool readable) => !elevated && !readable;
+}
+
 /// <summary>Keys the secondary windows share with the main one.</summary>
 internal static class WindowKeys
 {

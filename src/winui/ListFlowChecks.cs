@@ -10,6 +10,7 @@ internal static class ListFlowChecks
         ProcessReveal.Check();
         SearchTexts();
         ServiceJumps();
+        Require(ElevationOffer.Needed(false, false) && !ElevationOffer.Needed(true, false) && !ElevationOffer.Needed(false, true), "The restart as an administrator was offered for a view that reads its values.");
         Require(WindowKeys.IsCloseKey(Windows.System.VirtualKey.Escape, new object()) && !WindowKeys.IsCloseKey(Windows.System.VirtualKey.Escape, new Microsoft.UI.Xaml.Controls.TextBox())
             && !WindowKeys.IsCloseKey(Windows.System.VirtualKey.Enter, new object()), "Esc did not close a window from a list, or closed it from a text box.");
         Require(GroupEnd.UsesTree(true, 23) && GroupEnd.UsesTree(true, 2) && !GroupEnd.UsesTree(true, 1) && !GroupEnd.UsesTree(true, 0) && !GroupEnd.UsesTree(false, 23),

@@ -15,3 +15,5 @@ Najít, co používá složku…	Znajdź, co używa folderu…
 Sběr je pozastavený. Pokračujte tlačítkem Pokračovat (Ctrl+P).	Zbieranie jest wstrzymane. Użyj przycisku Kontynuuj (Ctrl+P).
 Druh	Rodzaj
 Relace	Sesja
+Dopad na spuštění měří Windows při přihlášení a smí ho číst jen správce.	Wpływ na uruchamianie mierzy system Windows przy logowaniu i tylko administrator może go odczytać.
+Seznam relací Windows smí číst jen správce.	Listę sesji systemu Windows może odczytać tylko administrator.

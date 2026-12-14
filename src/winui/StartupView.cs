@@ -262,7 +262,7 @@ internal static class StartupImpact
 public sealed partial class MainWindow
 {
     private readonly Button startupNav = Button(Loc.T("Spuštění")), startupReload = Button(Loc.T("Obnovit")), startupInfo = Button("ⓘ"),
-        startupToggle = Button(Loc.T("Vypnout")), startupOpen = Button(Loc.T("Otevřít umístění"));
+        startupToggle = Button(Loc.T("Vypnout")), startupOpen = Button(Loc.T("Otevřít umístění")), startupElevate = Button(Loc.T("Spustit jako správce"));
     private readonly Grid startupPage = new();
     private readonly ListView startupList = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0), BorderThickness = new Thickness(0) };
     private readonly TextBlock startupCount = Label("", 11, 0x95a4ad), startupStatus = Label("", 11, 0x95a4ad), startupEmpty = Label(Loc.T("Načítám položky po spuštění…"), 12, 0x95a4ad);
@@ -342,7 +342,11 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(startupInfo, Loc.T("Jak funguje zapnutí a vypnutí"));
         var infoText = Label(ToolTipService.GetToolTip(startupInfo) as string ?? "", 12, 0xe9eef0); infoText.TextWrapping = TextWrapping.Wrap; infoText.MaxWidth = 360;
         startupInfo.Flyout = new Flyout { Content = infoText };
-        foreach (var button in new[] { startupInfo, startupReload }) { button.Height = 28; commands.Children.Add(button); }
+        startupElevate.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetAutomationId(startupElevate, "startup-elevate");
+        ToolTipService.SetToolTip(startupElevate, Loc.T("Dopad na spuštění měří Windows při přihlášení a smí ho číst jen správce."));
+        startupElevate.Click += async (_, _) => await OfferElevationFromViewAsync(Loc.T("Dopad na spuštění měří Windows při přihlášení a smí ho číst jen správce."));
+        foreach (var button in new[] { startupElevate, startupInfo, startupReload }) { button.Height = 28; commands.Children.Add(button); }
         startupReload.Click += (_, _) => { startupPublishers.Clear(); _ = LoadStartupAsync(); };
         AutomationProperties.SetName(startupReload, Loc.T("Znovu načíst položky po spuštění"));
         Grid.SetColumn(commands, 1); toolbar.Children.Add(commands); startupPage.Children.Add(toolbar);
@@ -635,6 +639,7 @@ public sealed partial class MainWindow
             if (impact is not null && row.Entry.Target.Length > 0 && impact.TryGetValue(row.Entry.Target, out var usage)) row.Measured = usage;
         }
         startupImpactReadable = impact is not null;
+        startupElevate.Visibility = ElevationOffer.Needed(RunningElevated, startupImpactReadable) ? Visibility.Visible : Visibility.Collapsed;
         SortStartupRows();
         RenderStartup(selected);
         await VerifyStartupPublishersAsync(generation);

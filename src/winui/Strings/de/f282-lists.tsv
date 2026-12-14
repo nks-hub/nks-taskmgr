@@ -15,3 +15,5 @@ Najít, co používá složku…	Suchen, was einen Ordner verwendet…
 Sběr je pozastavený. Pokračujte tlačítkem Pokračovat (Ctrl+P).	Die Erfassung ist angehalten. Mit Fortsetzen (Strg+P) geht es weiter.
 Druh	Art
 Relace	Sitzung
+Dopad na spuštění měří Windows při přihlášení a smí ho číst jen správce.	Die Auswirkung auf den Start misst Windows bei der Anmeldung; nur ein Administrator darf sie lesen.
+Seznam relací Windows smí číst jen správce.	Die Liste der Windows-Sitzungen darf nur ein Administrator lesen.

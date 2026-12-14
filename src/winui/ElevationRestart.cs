@@ -51,6 +51,15 @@ public sealed partial class MainWindow
         catch (System.Runtime.InteropServices.COMException) { Note(reason); return false; }
     }
 
+    /// <summary>The button of a view whose values need an administrator: asks the same question as the status bar badge, without clashing with an open dialog.</summary>
+    private async Task OfferElevationFromViewAsync(string reason)
+    {
+        if (shortcutsOpen || runTaskOpen || processActionBusy || serviceActionBusy || userActionBusy || replacementBusy) return;
+        shortcutsOpen = true;
+        try { await OfferRestartElevatedAsync(reason); }
+        finally { shortcutsOpen = false; }
+    }
+
     private async Task ShowElevationFailureAsync(string message)
     {
         try {
