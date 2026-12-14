@@ -6,3 +6,10 @@ Bez systémových	Without system
 Skrýt systémové procesy	Hide system processes
 Skryje procesy relace 0 a systémových účtů. Součty v záhlaví zůstávají za celý systém.	Hides processes of session 0 and of system accounts. The totals in the header stay those of the whole system.
 skryto systémových: {0}	system processes hidden: {0}
+Hledat otevřené objekty…	Search open objects…
+Najít proces podle okna	Find process by window
+Hledat otevřené objekty nebo najít proces podle okna	Search open objects or find a process by its window
+Hledání podle okna se nepodařilo spustit.	The window finder could not be started.
+Klikněte na okno, jehož proces hledáte. Esc nebo pravé tlačítko hledání zruší.	Click the window whose process you want. Esc or the right button cancels.
+Proces tohoto okna už neběží nebo není v seznamu.	The process of this window has ended or is not in the list.
+Okno patří procesu {0} (PID {1}).	The window belongs to process {0} (PID {1}).

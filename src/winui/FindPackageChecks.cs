@@ -7,5 +7,6 @@ internal static class FindPackageChecks
     {
         ProcessSearch.Check();
         ProcessVisibility.Check();
+        WindowFinder.Check();
     }
 }
