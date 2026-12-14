@@ -27,4 +27,19 @@
       </Border>
     </Grid>
   </DataTemplate>
+  <DataTemplate x:Key="HistoryEvent" x:DataType="local:ProcessEventRow">
+    <Grid Height="28" ToolTipService.ToolTip="{x:Bind Tooltip}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="70"/><ColumnDefinition Width="80"/><ColumnDefinition Width="*" MinWidth="120"/><ColumnDefinition Width="60"/>
+        <ColumnDefinition Width="170"/><ColumnDefinition Width="90"/><ColumnDefinition Width="80"/>
+      </Grid.ColumnDefinitions>
+      <TextBlock Text="{x:Bind TimeText}" Margin="12,0,0,0" FontSize="12" FontFamily="{ThemeResource ContentControlThemeFontFamily}" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="1" Text="{x:Bind EventText}" FontSize="12" FontFamily="{ThemeResource ContentControlThemeFontFamily}" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="2" Text="{x:Bind NameText}" FontSize="12" FontFamily="{ThemeResource ContentControlThemeFontFamily}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <TextBlock Grid.Column="3" Text="{x:Bind PidText}" FontSize="12" FontFamily="{ThemeResource ContentControlThemeFontFamily}" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="4" Text="{x:Bind ParentText}" FontSize="12" FontFamily="{ThemeResource ContentControlThemeFontFamily}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <TextBlock Grid.Column="5" Text="{x:Bind DurationText}" FontSize="12" FontFamily="{ThemeResource ContentControlThemeFontFamily}" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="6" Text="{x:Bind ExitText}" FontSize="12" FontFamily="{ThemeResource ContentControlThemeFontFamily}" VerticalAlignment="Center"/>
+    </Grid>
+  </DataTemplate>
 </ResourceDictionary>

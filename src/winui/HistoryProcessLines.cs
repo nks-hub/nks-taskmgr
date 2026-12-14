@@ -4,7 +4,10 @@ using NksTaskMgr.Native;
 namespace NksTaskMgr.WinUI;
 
 /// <summary>What the store answered for one moment or stretch: the processes, ranked by one quantity for a stretch, and the gaps that explain an empty answer.</summary>
-internal sealed record HistoryProcessAnswer(HistoryScope Scope, int Rank, HistoryProcessResult? Result, HistoryGap[] Gaps, bool Failed);
+/// <param name="Rows">The processes from the memory of the application, when that answered; the store was not asked then.</param>
+/// <param name="Fallback">True when memory answers because the store had nothing for the stretch.</param>
+/// <param name="MemoryFrames">How many snapshots memory holds of the stretch.</param>
+internal sealed record HistoryProcessAnswer(HistoryScope Scope, int Rank, HistoryProcessResult? Result, HistoryGap[] Gaps, bool Failed, HistoryMemoryRow[]? Rows = null, bool Fallback = false, int MemoryFrames = 0);
 
 /// <summary>
 /// Reads the processes of the scope the page asks for, one read at a time on the history worker. A scope asked for while a read
@@ -87,6 +90,12 @@ internal sealed class HistoryProcessReader
     private (HistoryScope Scope, int Rank) pendingFor;
 }
 
+/// <summary>What a process did, in the units of the cells (percent, bytes, bytes per second); null where it was not measured.</summary>
+internal readonly record struct HistoryProcessValues(double? Cpu, double? CpuPeak, double? Memory, double? MemoryPeak, double? Disk, double? DiskPeak, double? Network, double? NetworkPeak, bool DiskPeakLowerBound = false);
+
+/// <summary>A process of the memory of the application, as the table of processes takes it in.</summary>
+internal sealed record HistoryMemoryRow(ProcessKey Key, string Name, HistoryProcessValues Values, int Samples);
+
 /// <summary>One row of the table of processes: a process of the history and what it did, written for its cells.</summary>
 public sealed partial class HistoryProcessLine
 {
@@ -94,43 +103,56 @@ public sealed partial class HistoryProcessLine
 
     /// <param name="physicalBytes">Installed memory, for the tint of the memory cell; 0 when it is not known.</param>
     internal HistoryProcessLine(HistoryProcessRecord record, ushort[] metrics, bool point, ulong physicalBytes, bool heatMap)
-    {
-        Record = record;
-        Key = new ProcessKey(record.Identity.Boot, record.Identity.Pid, record.Identity.Kind, record.Identity.Generation);
-        NameText = record.Name.Length > 0 ? record.Name : "PID " + record.Identity.Pid;
-        double? Average(int metric) => HistoryProcesses.Value(record, metrics, metric);
-        double? Peak(int metric) => HistoryProcesses.Value(record, metrics, metric, true);
-        string Tip(string? peak, bool measured) => !measured ? Loc.T("Nezaznamenáno") : point ? Loc.T("Průměr za snímek")
-            : Loc.F("Průměr za dobu, kdy byl proces zaznamenán. Nejvyšší vzorek: {0}", peak ?? Missing);
+        : this(new ProcessKey(record.Identity.Boot, record.Identity.Pid, record.Identity.Kind, record.Identity.Generation), record.Name, record.Identity.Pid, StoredValues(record, metrics),
+            point, physicalBytes, heatMap, Loc.T("Průměr za snímek"), HistoryRange.Duration((long)Math.Min(record.PresenceMs, long.MaxValue)), (int)record.Samples) { }
 
-        CpuValue = Average(HistoryDisk.Cpu) ?? double.NaN;
+    /// <summary>A process of the memory of the application: for a moment one sample, for a stretch its averages and highest samples.</summary>
+    internal HistoryProcessLine(HistoryMemoryRow row, bool point, ulong physicalBytes, bool heatMap)
+        : this(row.Key, row.Name, row.Key.Pid, row.Values, point, physicalBytes, heatMap, Loc.T("Hodnota jednoho vzorku z paměti"), null, row.Samples) { }
+
+    private HistoryProcessLine(ProcessKey key, string name, uint pid, HistoryProcessValues values, bool point, ulong physicalBytes, bool heatMap, string pointTip, string? presence, int samples)
+    {
+        Key = key;
+        NameText = name.Length > 0 ? name : "PID " + pid;
+        string Tip(string? peak, bool measured) => !measured ? Loc.T("Nezaznamenáno") : point ? pointTip
+            : Loc.F("Průměr za dobu, kdy byl proces zaznamenán. Nejvyšší vzorek: {0}", peak ?? Missing);
+        CpuValue = values.Cpu ?? double.NaN;
         CpuText = double.IsNaN(CpuValue) ? Missing : Display.Number(CpuValue, " %", 1);
-        CpuTip = Tip(Peak(HistoryDisk.Cpu) is { } cpuPeak ? Display.Number(cpuPeak, " %", 1) : null, !double.IsNaN(CpuValue));
-        MemoryValue = Average(HistoryDisk.WorkingSet) ?? double.NaN;
+        CpuTip = Tip(values.CpuPeak is { } cpuPeak ? Display.Number(cpuPeak, " %", 1) : null, !double.IsNaN(CpuValue));
+        MemoryValue = values.Memory ?? double.NaN;
         MemoryText = double.IsNaN(MemoryValue) ? Missing : Display.Number(MemoryValue / 1048576, " MiB", 0);
-        MemoryTip = Tip(Peak(HistoryDisk.WorkingSet) is { } memoryPeak ? Display.Number(memoryPeak / 1048576, " MiB", 0) : null, !double.IsNaN(MemoryValue));
-        // As in the Processes table, a sum of read and write needs both: a missing one must not pass for zero.
-        DiskValue = Average(HistoryDisk.Read) is { } read && Average(HistoryDisk.Write) is { } write ? read + write : double.NaN;
+        MemoryTip = Tip(values.MemoryPeak is { } memoryPeak ? Display.Number(memoryPeak / 1048576, " MiB", 0) : null, !double.IsNaN(MemoryValue));
+        DiskValue = values.Disk ?? double.NaN;
         DiskText = double.IsNaN(DiskValue) ? Missing : Display.Number(DiskValue / 1048576, " MiB/s", 2);
-        DiskTip = Tip(Peak(HistoryDisk.Read) is { } readPeak && Peak(HistoryDisk.Write) is { } writePeak
-            ? "≥ " + Display.Number(Math.Max(readPeak, writePeak) / 1048576, " MiB/s", 2) : null, !double.IsNaN(DiskValue));
-        NetworkValue = Average(HistoryDisk.Network) ?? double.NaN;
+        DiskTip = Tip(values.DiskPeak is { } diskPeak ? (values.DiskPeakLowerBound ? "≥ " : "") + Display.Number(diskPeak / 1048576, " MiB/s", 2) : null, !double.IsNaN(DiskValue));
+        NetworkValue = values.Network ?? double.NaN;
         NetworkText = double.IsNaN(NetworkValue) ? Missing : Display.Number(NetworkValue / 125000, " Mb/s", 2);
-        NetworkTip = Tip(Peak(HistoryDisk.Network) is { } networkPeak ? Display.Number(networkPeak / 125000, " Mb/s", 2) : null, !double.IsNaN(NetworkValue));
+        NetworkTip = Tip(values.NetworkPeak is { } networkPeak ? Display.Number(networkPeak / 125000, " Mb/s", 2) : null, !double.IsNaN(NetworkValue));
 
         CpuStep = Step(CpuValue, ProcessHeat.Percent); MemoryStep = physicalBytes > 0 ? Step(MemoryValue / (physicalBytes / 100d), ProcessHeat.Percent) : 0;
         DiskStep = Step(DiskValue / 1048576, ProcessHeat.Rate); NetworkStep = Step(NetworkValue / 125000, ProcessHeat.Rate);
         CpuHeat = heatMap ? ThemePalette.Heat(CpuStep) : null; MemoryHeat = heatMap ? ThemePalette.Heat(MemoryStep) : null;
         DiskHeat = heatMap ? ThemePalette.Heat(DiskStep) : null; NetworkHeat = heatMap ? ThemePalette.Heat(NetworkStep) : null;
         CpuInk = Ink(CpuText); MemoryInk = Ink(MemoryText); DiskInk = Ink(DiskText); NetworkInk = Ink(NetworkText);
-        Tooltip = record.Name + "\n" + Loc.F("Původní PID: {0}", record.Identity.Pid)
-            + "\n" + Loc.F("Přítomnost mezi zaznamenanými: {0} · vzorků {1}", HistoryRange.Duration((long)Math.Min(record.PresenceMs, long.MaxValue)), record.Samples);
+        Tooltip = name + "\n" + Loc.F("Původní PID: {0}", pid)
+            + (presence is null ? "" : "\n" + Loc.F("Přítomnost mezi zaznamenanými: {0} · vzorků {1}", presence, samples));
+    }
+
+    /// <summary>The averages and the highest samples of a stored process; read and write are stored apart, so the highest disk rate is a lower bound.</summary>
+    private static HistoryProcessValues StoredValues(HistoryProcessRecord record, ushort[] metrics)
+    {
+        double? Average(int metric) => HistoryProcesses.Value(record, metrics, metric);
+        double? Peak(int metric) => HistoryProcesses.Value(record, metrics, metric, true);
+        // As in the Processes table, a sum of read and write needs both: a missing one must not pass for zero.
+        double? disk = Average(HistoryDisk.Read) is { } read && Average(HistoryDisk.Write) is { } write ? read + write : null;
+        double? diskPeak = Peak(HistoryDisk.Read) is { } readPeak && Peak(HistoryDisk.Write) is { } writePeak ? Math.Max(readPeak, writePeak) : null;
+        return new(Average(HistoryDisk.Cpu), Peak(HistoryDisk.Cpu), Average(HistoryDisk.WorkingSet), Peak(HistoryDisk.WorkingSet), disk, diskPeak,
+            Average(HistoryDisk.Network), Peak(HistoryDisk.Network), true);
     }
 
     private static int Step(double value, double[] thresholds) => double.IsNaN(value) ? 0 : ProcessHeat.Step(value, thresholds);
     private static SolidColorBrush Ink(string text) => Display.Brush(text == Missing || QuietValue.Is(text) ? 0x95a4adu : 0xe9eef0u);
 
-    internal HistoryProcessRecord Record { get; }
     /// <summary>The identity of the process, which is also what its icon and a running process are looked up by.</summary>
     public ProcessKey Key { get; }
     public ProcessKey? IconKey => Key;
@@ -176,6 +198,13 @@ internal static class HistoryProcessLines
         return lines;
     }
 
+    internal static HistoryProcessLine[] Build(HistoryMemoryRow[] rows, bool point, ulong physicalBytes, bool heatMap)
+    {
+        var lines = new HistoryProcessLine[rows.Length];
+        for (int i = 0; i < lines.Length; ++i) lines[i] = new(rows[i], point, physicalBytes, heatMap);
+        return lines;
+    }
+
     /// <summary>The quantity that ranks a stretch for the column the table is ordered by.</summary>
     internal static int RankFor(int column) => column switch {
         ColumnMemory => HistoryProcessReader.RankMemory, ColumnDisk => HistoryProcessReader.RankDisk, ColumnNetwork => HistoryProcessReader.RankNetwork, _ => HistoryProcessReader.RankCpu
@@ -202,8 +231,13 @@ internal static class HistoryProcessLines
     }
 
     /// <summary>The title of the table: the time of a moment, or the two ends of a stretch.</summary>
-    internal static string Title(HistoryScope scope, long nowMs) => Loc.F("Procesy {0}", scope.Moment ? HistoryRange.Moment(scope.StartMs, nowMs, true)
-        : HistoryRange.Moment(scope.StartMs, nowMs, false) + " – " + HistoryRange.Moment(scope.EndMs, nowMs, false));
+    internal static string Title(HistoryScope scope, long nowMs) => Loc.F("Procesy {0}", RangeText(scope, nowMs));
+
+    /// <summary>The title over the list of starts and ends: the stretch they are listed for.</summary>
+    internal static string EventsTitle(HistoryScope scope, long nowMs) => Loc.F("Spuštěné a ukončené {0}", RangeText(scope, nowMs));
+
+    private static string RangeText(HistoryScope scope, long nowMs) => scope.Moment ? HistoryRange.Moment(scope.StartMs, nowMs, true)
+        : HistoryRange.Moment(scope.StartMs, nowMs, false) + " – " + HistoryRange.Moment(scope.EndMs, nowMs, false);
 
     /// <summary>
     /// The line under the table: where the rows come from, and why there are none. A store keeps only the most active processes
@@ -213,6 +247,9 @@ internal static class HistoryProcessLines
     {
         if (answer is null) return reading ? Loc.T("Čtu historii z disku…") : "";
         if (answer.Failed) return Loc.T("Historii z disku se nepodařilo přečíst.");
+        if (answer.Rows is not null)
+            return answer.MemoryFrames == 0 ? answer.Scope.Moment ? Loc.T("Žádný zachycený snímek") : Loc.T("V úseku nic není zaznamenáno")
+                : answer.Fallback ? Loc.T("V historii na disku pro tento úsek nic není. Zobrazená je část, kterou ještě drží paměť.") : Loc.T("Zdroj: paměť aplikace, jen posledních několik minut");
         string source = Loc.T("Zdroj: historie na disku, uložené jsou jen nejvytíženější procesy");
         if (answer.Result is { } result) return result.Truncated ? source + ". " + Loc.T("V úseku je víc procesů, než jeden dotaz pojme; pořadí není úplné.") : source;
         string reason = answer.Gaps.Length > 0 ? HistoryGaps.Reason(answer.Gaps[^1].Reason) : Loc.T("Bez záznamu");

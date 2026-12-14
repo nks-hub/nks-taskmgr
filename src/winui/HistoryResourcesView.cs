@@ -14,6 +14,9 @@ public sealed partial class MainWindow
     private const long HistoryClockEveryMs = 1000, HistoryChoicesEveryMs = 120_000, HistoryInfoEveryMs = 60_000;
     private readonly Button historyPageResourcesButton = Button(Loc.T("Prostředky")), historyPageAppsButton = Button(Loc.T("Aplikace"));
     private readonly Grid historyPageResources = new() { Visibility = Visibility.Collapsed };
+    private readonly StackPanel historyPageHint = new() { Orientation = Orientation.Horizontal, Spacing = 4, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 2) };
+    private readonly TextBlock historyPageHintText = Label("", 11, 0xe0b04a);
+    private readonly HyperlinkButton historyPageHintLink = new() { Content = Loc.T("Otevřít Nastavení → Historie"), FontSize = 11, FontFamily = UiTypography.Font, Padding = new Thickness(4, 0, 4, 0), MinHeight = 0 };
     private readonly Grid historyPageContent = new() { RowSpacing = 4 };
     private readonly StackPanel historyPageNotice = new() { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     private readonly TextBlock historyPageNoticeText = Label("", 13, 0xe9eef0);
@@ -23,11 +26,22 @@ public sealed partial class MainWindow
     private readonly TextBlock historyPageReadout = Label("", 13, 0xe9eef0), historyPageTitle = Label("", 14, 0xe9eef0), historyPageSource = Label("", 11, 0x95a4ad);
     private readonly HistoryGraphView historyPageGraph = new();
     private readonly HistoryStripView historyPageStrip = new();
-    private readonly Button historyPageNow = Button(Loc.T("Nyní")), historyPageClear = Button("✕"), historyPageMoment = Button(Loc.T("Okamžik")), historyPageStretch = Button(Loc.T("Rozsah")), historyPageGoTo = Button(Loc.T("Přejít na proces"));
+    private readonly Button historyPageNow = Button(Loc.T("Nyní")), historyPageClear = Button("✕"), historyPageMoment = Button(Loc.T("Okamžik")), historyPageStretch = Button(Loc.T("Rozsah")), historyPageEvents = Button(Loc.T("Spuštěné a ukončené")), historyPageGoTo = Button(Loc.T("Přejít na proces"));
     private readonly ListView historyPageList = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0), BorderThickness = new Thickness(0), IsTabStop = true };
     // Held for the window's lifetime: the compiled bindings of the row template live in this object.
     private readonly ProcessHistoryTemplates historyPageTemplates = new();
     private readonly List<Button> historyPageHeaders = [];
+    private readonly Grid historyPageEventHeader = new() { BorderBrush = Display.Brush(0x2c363d), BorderThickness = new Thickness(0, 0, 0, 1), Height = 26, Visibility = Visibility.Collapsed };
+    private readonly ListView historyPageEventList = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0), BorderThickness = new Thickness(0), IsTabStop = true, Visibility = Visibility.Collapsed };
+    private readonly Dictionary<(ProcessTimelineEntry, bool), ProcessEventRow> historyPageEventCache = [];
+    private (HistoryScope Scope, int Version, int Count)? historyPageEventsFor;
+    private readonly HistoryClock historyPageClock = new();
+    private readonly HistoryLive historyPageLive = new();
+    private HistorySeries? historyPageLiveFrom;
+    private NksTaskMgr.Native.HistorySeries[] historyPageDiskSeries = [];
+    private (HistoryProcessAnswer Answer, ProcessHistorySelection Selection, bool Fallback)? historyPageMemoryAnswer;
+    private (HistoryScope Scope, long TimeMs, ProcessHistorySelection Selection)? historyPageMemory;
+    private readonly Grid historyPageHeaderRow = new() { BorderBrush = Display.Brush(0x2c363d), BorderThickness = new Thickness(0, 0, 0, 1), Height = 26 };
     private readonly HistoryCurve historyPageCurve = new(true), historyPageStripCurve = new(false);
     private readonly HistoryProcessReader historyPageReader = new();
     private HistoryWindow? historyPageWindow;
@@ -84,17 +98,18 @@ public sealed partial class MainWindow
         ToolTipService.SetToolTip(historyPageClear, Loc.T("Zruší výběr, procesy se ukážou pro zobrazené okno"));
         titleSide.Children.Add(historyPageTitle); titleSide.Children.Add(historyPageClear);
         var commands = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var button in new[] { historyPageMoment, historyPageStretch, historyPageGoTo }) { button.Height = 26; commands.Children.Add(button); }
+        foreach (var button in new[] { historyPageMoment, historyPageStretch, historyPageEvents, historyPageGoTo }) { button.Height = 26; commands.Children.Add(button); }
         historyPageGoTo.Margin = new Thickness(8, 0, 0, 0); historyPageGoTo.IsEnabled = false;
-        AutomationProperties.SetAutomationId(historyPageMoment, "history-moment"); AutomationProperties.SetAutomationId(historyPageStretch, "history-stretch");
+        AutomationProperties.SetAutomationId(historyPageMoment, "history-moment"); AutomationProperties.SetAutomationId(historyPageStretch, "history-stretch"); AutomationProperties.SetAutomationId(historyPageEvents, "history-events");
         AutomationProperties.SetAutomationId(historyPageGoTo, "history-goto-process");
         ToolTipService.SetToolTip(historyPageMoment, Loc.T("Procesy jednoho okamžiku: průměr za jeden zaznamenaný snímek"));
         ToolTipService.SetToolTip(historyPageStretch, Loc.T("Procesy úseku: průměr za dobu, kdy byly zaznamenány"));
+        ToolTipService.SetToolTip(historyPageEvents, Loc.T("Procesy, které se v úseku spustily nebo skončily"));
         ToolTipService.SetToolTip(historyPageGoTo, Loc.T("Ukáže vybraný proces v Procesech, dokud ještě běží"));
         titleRow.Children.Add(titleSide); Grid.SetColumn(commands, 1); titleRow.Children.Add(commands);
         Grid.SetRow(titleRow, 3); historyPageContent.Children.Add(titleRow);
 
-        var header = new Grid { BorderBrush = Display.Brush(0x2c363d), BorderThickness = new Thickness(0, 0, 0, 1), Height = 26 };
+        var header = historyPageHeaderRow;
         foreach (var width in HistoryPageColumns) header.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         header.ColumnDefinitions[0].MinWidth = 140;
         for (int i = 0; i < HistoryPageColumns.Length; ++i) {
@@ -118,15 +133,36 @@ public sealed partial class MainWindow
         historyPageSource.TextWrapping = TextWrapping.NoWrap; AutomationProperties.SetAutomationId(historyPageSource, "history-source");
         Grid.SetRow(historyPageSource, 6); historyPageContent.Children.Add(historyPageSource);
 
+        // The starts and ends of processes take the place of the table of processes while the third choice of the switch is on.
+        foreach (var width in new[] { new GridLength(70), new GridLength(80), new GridLength(1, GridUnitType.Star), new GridLength(60), new GridLength(170), new GridLength(90), new GridLength(80) })
+            historyPageEventHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        historyPageEventHeader.ColumnDefinitions[2].MinWidth = 120;
+        string[] eventNames = [Loc.T("Čas"), Loc.T("Událost"), Loc.T("Proces"), "PID", Loc.T("Rodič"), Loc.T("Doba"), Loc.T("Kód")];
+        for (int i = 0; i < eventNames.Length; ++i) {
+            var label = Label(eventNames[i], 11, 0x95a4ad); label.VerticalAlignment = VerticalAlignment.Center; label.Margin = new Thickness(i == 0 ? 12 : 0, 0, 0, 0);
+            Grid.SetColumn(label, i); historyPageEventHeader.Children.Add(label);
+        }
+        Grid.SetRow(historyPageEventHeader, 4); historyPageContent.Children.Add(historyPageEventHeader);
+        historyPageEventList.ItemContainerStyle = style;
+        historyPageEventList.ItemTemplate = (DataTemplate)historyPageTemplates["HistoryEvent"];
+        AutomationProperties.SetName(historyPageEventList, Loc.T("Procesy spuštěné a ukončené ve vybraném úseku")); AutomationProperties.SetAutomationId(historyPageEventList, "history-events-list");
+        Grid.SetRow(historyPageEventList, 5); historyPageContent.Children.Add(historyPageEventList);
+
         historyPageNotice.Children.Add(historyPageNoticeText); historyPageNotice.Children.Add(historyPageSettingsLink);
         historyPageNoticeText.TextWrapping = TextWrapping.Wrap; historyPageNoticeText.TextAlignment = TextAlignment.Center; historyPageNoticeText.MaxWidth = 560;
         AutomationProperties.SetAutomationId(historyPageNoticeText, "history-notice"); AutomationProperties.SetAutomationId(historyPageSettingsLink, "history-settings-link");
         historyPageSettingsLink.Click += (_, _) => OpenHistorySettings();
+        historyPageResources.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); historyPageResources.RowDefinitions.Add(new RowDefinition());
+        historyPageHint.Children.Add(historyPageHintText); historyPageHint.Children.Add(historyPageHintLink);
+        AutomationProperties.SetAutomationId(historyPageHintText, "history-hint"); AutomationProperties.SetAutomationId(historyPageHintLink, "history-hint-link");
+        historyPageHintLink.Click += (_, _) => OpenHistorySettings();
+        historyPageResources.Children.Add(historyPageHint);
+        Grid.SetRow(historyPageContent, 1); Grid.SetRow(historyPageNotice, 1);
         historyPageResources.Children.Add(historyPageContent); historyPageResources.Children.Add(historyPageNotice);
 
         WireHistoryResources();
         // The graph gives way first: it keeps what the rest of the page does not need, down to a low strip of its own.
-        historyPageResources.SizeChanged += (_, args) => historyPageGraph.Height = Math.Clamp(args.NewSize.Height - 316, 80, 360);
+        historyPageResources.SizeChanged += (_, args) => historyPageGraph.Height = Math.Clamp(args.NewSize.Height - 316 - (historyPageHint.Visibility == Visibility.Visible ? 24 : 0), 80, 360);
         return historyPageResources;
     }
 
@@ -148,6 +184,7 @@ public sealed partial class MainWindow
         };
         historyPageNow.Click += (_, _) => { historyPageWindow?.GoNow(); RefreshHistoryResources(); };
         historyPageClear.Click += (_, _) => { historyPageWindow?.ClearPick(); RefreshHistoryResources(); };
+        historyPageEvents.Click += (_, _) => { historyPageWindow?.ChooseMode(HistoryScopeMode.Events); RefreshHistoryResources(); };
         historyPageMoment.Click += (_, _) => { historyPageWindow?.ChooseMode(HistoryScopeMode.Moment); RefreshHistoryResources(); };
         historyPageStretch.Click += (_, _) => { historyPageWindow?.ChooseMode(HistoryScopeMode.Stretch); RefreshHistoryResources(); };
         historyPageGoTo.Click += (_, _) => GoToHistoryProcess();
@@ -277,8 +314,10 @@ public sealed partial class MainWindow
     };
 
     /// <summary>
-    /// Draws the page again: the notice when there is no history to show, otherwise the graph, the strip and the processes for the
-    /// window as it stands. Asks the worker for what they lack and keeps what is on screen until it is in.
+    /// Draws the page again: the graph, the strip and the processes for the window as it stands. Asks the worker for what they
+    /// lack and keeps what is on screen until it is in. The history on disk is joined with what memory holds of the newest
+    /// minutes, and memory alone is drawn when the store cannot be read; the sentence about recording stands above the page then,
+    /// and replaces it only when memory has nothing either.
     /// </summary>
     private void RefreshHistoryResources()
     {
@@ -286,9 +325,11 @@ public sealed partial class MainWindow
         long now = HistoryNow();
         var disk = historyDisk;
         var state = disk?.State ?? HistoryDiskState.Absent;
-        if (HistoryResourcesNotice.Of(state) is { } sentence) {
+        bool memoryHas = model.AllResources.Any(device => device.History.Count > 0);
+        string? sentence = HistoryResourcesNotice.Of(state);
+        if (sentence is not null && !memoryHas) {
             if (historyPageNoticeText.Text != sentence) historyPageNoticeText.Text = sentence;
-            historyPageNotice.Visibility = Visibility.Visible; historyPageContent.Visibility = Visibility.Collapsed;
+            historyPageNotice.Visibility = Visibility.Visible; historyPageContent.Visibility = Visibility.Collapsed; historyPageHint.Visibility = Visibility.Collapsed;
             historyPageSettingsLink.Visibility = state.Stage == HistoryDiskStage.Absent ? Visibility.Collapsed : Visibility.Visible;
             historyPageReader.Stop();
             // A store that is still being opened, or whose state is old, is asked again so that the page notices when something is recorded.
@@ -296,15 +337,27 @@ public sealed partial class MainWindow
             return;
         }
         historyPageNotice.Visibility = Visibility.Collapsed; historyPageContent.Visibility = Visibility.Visible;
+        if (sentence is not null) {
+            if (historyPageHintText.Text != sentence) historyPageHintText.Text = sentence;
+            historyPageHintLink.Visibility = state.Stage == HistoryDiskStage.Absent ? Visibility.Collapsed : Visibility.Visible;
+        }
+        SetVisible(historyPageHint, sentence is not null);
+        bool diskUsable = disk is not null && state.Readable;
+        historyPageClock.Observe(NativeMonitor.MonotonicNowNs, now);
+        long offsetNs = historyPageClock.OffsetNs;
         var window = historyPageWindow ??= new HistoryWindow(now, HistoryWindow.DefaultPeriodSeconds * 1000L);
         if (Math.Abs(now - historyPageInfoAtMs) >= HistoryInfoEveryMs) { historyPageInfoAtMs = now; disk?.Refresh(); }
-        var periods = HistoryWindow.Periods(state.Info.FirstMs, now);
+        // The periods reach as far back as the oldest thing that is held, on disk or in memory.
+        long firstMs = diskUsable && state.Info.Days > 0 && state.Info.FirstMs > 0 ? state.Info.FirstMs : 0;
+        foreach (var device in model.AllResources)
+            if (device.History.Count > 0 && HistoryMemory.WallMs(device.History.FirstTime, offsetNs) is var held && (firstMs == 0 || held < firstMs)) firstMs = held;
+        var periods = HistoryWindow.Periods(firstMs, now);
         int effective = HistoryWindow.Resolve(historyPagePeriodWanted, periods);
         SetHistoryPeriods(periods, effective);
         if (effective * 1000L != window.PeriodMs) window.SetPeriod(effective * 1000L);
         if (now - historyPageClockMs >= HistoryClockEveryMs) { historyPageClockMs = now; window.Tick(now); }
         window.SnapMs = historyPageStrip.MsPerPixel * 3;
-        PollHistoryChoices(disk, window, now);
+        PollHistoryChoices(disk, window, now, diskUsable);
 
         var choice = historyPageChoice;
         var strip = historyPageStrip;
@@ -315,20 +368,45 @@ public sealed partial class MainWindow
             historyPageStripCurve.Want(choice.Key, HistoryGrid.For((int)(window.PeriodMs / 1000), stripWidth, now));
         } else { historyPageCurve.Want(null, default); historyPageStripCurve.Want(null, default); }
         historyPageCurve.Pump(disk, now); historyPageStripCurve.Pump(disk, now);
-        var picture = historyPageCurve.Picture(window.StartMs, window.EndMs, now);
-        var stripPicture = historyPageStripCurve.Picture(periodStart, now, now);
+        var liveSeries = choice is null ? null : model.LiveSeries(choice.Key);
+        FillHistoryLive(liveSeries, offsetNs);
+        bool memoryOnly = !diskUsable || historyPageCurve.Failed;
+        var live = liveSeries is null ? null : historyPageLive;
+        var picture = historyPageCurve.Picture(window.StartMs, window.EndMs, now, live, memoryOnly);
+        var stripPicture = historyPageStripCurve.Picture(periodStart, now, now, live, memoryOnly || historyPageStripCurve.Failed);
         historyPagePicture = picture;
 
         uint color = choice?.Color ?? 0x80c5c0;
         var unit = choice?.Unit ?? ChartUnit.Percent;
         historyPageScale = ScaleOf(choice, picture);
         historyPageGraph.Show(picture, unit, historyPageScale, color, window.Pick, now);
-        historyPageGraph.Notice(picture is not null ? "" : choice is null ? Loc.T("V tomto období není zaznamenáno nic k zobrazení") : historyPageCurve.Failed ? Loc.T("Historii z disku se nepodařilo přečíst.") : Loc.T("Čtu historii z disku…"));
+        historyPageGraph.Notice(picture is not null ? "" : choice is null || memoryOnly ? Loc.T("V tomto období není zaznamenáno nic k zobrazení") : historyPageCurve.Failed ? Loc.T("Historii z disku se nepodařilo přečíst.") : Loc.T("Čtu historii z disku…"));
         strip.Show(stripPicture, ScaleOf(choice, stripPicture), color, periodStart, now, window.StartMs, window.EndMs, now);
         historyPageSwatch.Background = Display.Brush(color);
         SetVisible(historyPageNow, !window.Following);
         UpdateHistoryReadout();
-        RefreshHistoryProcesses(disk, window, now);
+        RefreshHistoryProcesses(disk, window, now, offsetNs, diskUsable);
+    }
+
+    /// <summary>Copies the samples memory holds of the drawn quantity, again only when they changed.</summary>
+    private void FillHistoryLive(HistorySeries? series, long offsetNs)
+    {
+        var live = historyPageLive;
+        if (series is null) { live.Count = 0; historyPageLiveFrom = null; return; }
+        if (ReferenceEquals(historyPageLiveFrom, series) && live.Revision == series.Revision && live.OffsetNs == offsetNs) return;
+        live.Ensure(series.Count);
+        live.Count = series.CopyTo(live.Times, live.Values, live.Breaks);
+        live.Revision = series.Revision; live.OffsetNs = offsetNs; historyPageLiveFrom = series;
+    }
+
+    /// <summary>F5 on the page: reads again everything it shows, and keeps the picture until the new one is in.</summary>
+    private void RefreshHistoryPage()
+    {
+        historyPageCurve.Invalidate(); historyPageStripCurve.Invalidate(); historyPageReader.Reset();
+        historyPageMemory = null; historyPageMemoryAnswer = null; historyPageShown = null; historyPageLinesDirty = true; historyPageEventsFor = null;
+        historyPageSeriesAtMs = 0; historyPageInfoAtMs = 0;
+        historyDisk?.Refresh();
+        RefreshHistoryResources();
     }
 
     private static double ScaleOf(HistoryChoice? choice, HistoryPicture? picture)
@@ -339,23 +417,28 @@ public sealed partial class MainWindow
         return choice.Capacity > 0 && choice.Unit == ChartUnit.Bytes ? choice.Capacity : ChartView.ScaleMaximum(Math.Max(observed, 1), double.MaxValue);
     }
 
-    /// <summary>Asks the store which quantities it recorded in the period, again every two minutes, and takes the answer in when it is there.</summary>
-    private void PollHistoryChoices(HistoryDisk? disk, HistoryWindow window, long now)
+    /// <summary>
+    /// Makes the list of quantities from what the store recorded in the period and from the series memory holds, so that it is
+    /// complete without the store too. The store is asked again every two minutes.
+    /// </summary>
+    private void PollHistoryChoices(HistoryDisk? disk, HistoryWindow window, long now, bool diskUsable)
     {
+        bool changed = false;
         if (historyPageSeriesRead is { IsCompleted: true } done) {
             historyPageSeriesRead = null;
-            if (done.IsCompletedSuccessfully) {
-                var read = done.Result;
-                SetHistoryChoices(HistoryChoices.Build(read, id => model.AllResources.FirstOrDefault(device => device.Id == id) is { } found
-                    ? (found.Title, found.Kind, found.Kind == ResourceKind.Memory ? found.Capacity : 0) : null));
-            } else _ = done.Exception;
+            if (done.IsCompletedSuccessfully) { historyPageDiskSeries = done.Result; changed = true; } else _ = done.Exception;
         }
-        if (historyPageSeriesRead is not null || disk is null || !disk.State.Readable) return;
-        if (historyPageChoices.Length > 0 && Math.Abs(now - historyPageSeriesAtMs) < HistoryChoicesEveryMs) return;
-        if (historyPageChoices.Length == 0 && Math.Abs(now - historyPageSeriesAtMs) < 2000) return;
-        historyPageSeriesAtMs = now;
-        long from = window.PeriodStartMs, to = now + 1;
-        historyPageSeriesRead = disk.Run(store => store.QuerySeries(from, to));
+        if (historyPageSeriesRead is null && diskUsable && Math.Abs(now - historyPageSeriesAtMs) >= (historyPageChoices.Length > 0 ? HistoryChoicesEveryMs : 2000)) {
+            historyPageSeriesAtMs = now;
+            long from = window.PeriodStartMs, to = now + 1;
+            historyPageSeriesRead = disk!.Run(store => store.QuerySeries(from, to));
+        }
+        if (!diskUsable && (historyPageChoices.Length == 0 || Math.Abs(now - historyPageSeriesAtMs) >= HistoryChoicesEveryMs)) { historyPageSeriesAtMs = now; changed = true; }
+        if (!changed && historyPageChoices.Length > 0) return;
+        var all = new List<NksTaskMgr.Native.HistorySeries>(historyPageDiskSeries);
+        foreach (var key in model.LiveKeys) all.Add(new(key, ""));
+        SetHistoryChoices(HistoryChoices.Build(all, id => model.AllResources.FirstOrDefault(device => device.Id == id) is { } found
+            ? (found.Title, found.Kind, found.Kind == ResourceKind.Memory ? found.Capacity : 0) : null));
     }
 
     /// <summary>The line under the head: the value under the pointer or the newest one, or why there is none, with its time.</summary>
@@ -367,33 +450,99 @@ public sealed partial class MainWindow
         historyPageGraph.SetCursor(historyPageHover);
     }
 
-    private void RefreshHistoryProcesses(HistoryDisk? disk, HistoryWindow window, long now)
+    /// <summary>What memory holds of a scope; asked again for another scope, and every few seconds for one that follows the clock.</summary>
+    private ProcessHistorySelection MemorySelection(HistoryScope scope, long now, long offsetNs, bool following)
+    {
+        if (historyPageMemory is { } cached && HistoryProcessReader.Near(cached.Scope, scope, following) && cached.Scope.Mode == scope.Mode && Math.Abs(now - cached.TimeMs) < 5000) return cached.Selection;
+        var selection = model.SelectProcessHistory(HistoryMemory.MonotonicNs(scope.StartMs, offsetNs), HistoryMemory.MonotonicNs(scope.EndMs, offsetNs));
+        historyPageMemory = (scope, now, selection);
+        return selection;
+    }
+
+    private void RefreshHistoryProcesses(HistoryDisk? disk, HistoryWindow window, long now, long offsetNs, bool diskUsable)
     {
         var scope = window.Scope;
-        if (!historyPageDragging)
-            historyPageReader.Want(scope, Math.Max(60_000, historyPageCurve.Grid.StepMs), HistoryProcessLines.RankFor(historyPageSortColumn), window.Following);
-        historyPageReader.Pump(disk, now);
-        var answer = historyPageReader.Answer;
-        if (!ReferenceEquals(answer, historyPageShown) || historyPageLinesDirty) {
-            historyPageShown = answer; historyPageLinesDirty = false;
-            ulong physical = model.AllResources.FirstOrDefault(row => row.Kind == ResourceKind.Memory) is { Capacity: > 0 } memory ? (ulong)memory.Capacity : 0;
-            var built = answer?.Result is { } result ? HistoryProcessLines.Sort(HistoryProcessLines.Build(result, answer.Scope.Moment, physical, processTable.Columns.HeatMap), historyPageSortColumn, historyPageSortDescending) : [];
-            if (!SameHistoryLines(built, historyPageLines)) {
-                var selected = (historyPageList.SelectedItem as HistoryProcessLine)?.Key;
-                historyPageLines = built;
-                historyPageList.ItemsSource = built;
-                if (selected is { } key && Array.Find(built, line => line.Key == key) is { } same) historyPageList.SelectedItem = same;
+        bool events = scope.Mode == HistoryScopeMode.Events;
+        SetVisible(historyPageList, !events); SetVisible(historyPageHeaderRow, !events);
+        SetVisible(historyPageEventList, events); SetVisible(historyPageEventHeader, events);
+        HistoryProcessAnswer? answer = null;
+        string source;
+        if (events) {
+            historyPageReader.Stop();
+            source = ShowHistoryEvents(scope, window.Following);
+        } else {
+            answer = HistoryProcessesFor(disk, window, scope, now, offsetNs, diskUsable);
+            if (!ReferenceEquals(answer, historyPageShown) || historyPageLinesDirty) {
+                historyPageShown = answer; historyPageLinesDirty = false;
+                ulong physical = model.AllResources.FirstOrDefault(row => row.Kind == ResourceKind.Memory) is { Capacity: > 0 } memory ? (ulong)memory.Capacity : 0;
+                bool heat = processTable.Columns.HeatMap;
+                var made = answer is null ? [] : answer.Rows is { } rows ? HistoryProcessLines.Build(rows, answer.Scope.Moment, physical, heat)
+                    : answer.Result is { } result ? HistoryProcessLines.Build(result, answer.Scope.Moment, physical, heat) : [];
+                var built = HistoryProcessLines.Sort(made, historyPageSortColumn, historyPageSortDescending);
+                if (!SameHistoryLines(built, historyPageLines)) {
+                    var selected = (historyPageList.SelectedItem as HistoryProcessLine)?.Key;
+                    historyPageLines = built;
+                    historyPageList.ItemsSource = built;
+                    if (selected is { } key && Array.Find(built, line => line.Key == key) is { } same) historyPageList.SelectedItem = same;
+                }
             }
+            source = HistoryProcessLines.Source(answer, historyPageReader.Reading);
         }
-        string title = HistoryProcessLines.Title(answer?.Scope ?? scope, now);
+        string title = events ? HistoryProcessLines.EventsTitle(scope, now) : HistoryProcessLines.Title(answer?.Scope ?? scope, now);
         if (historyPageTitle.Text != title) historyPageTitle.Text = title;
-        string source = HistoryProcessLines.Source(answer, historyPageReader.Reading);
         if (historyPageSource.Text != source) historyPageSource.Text = source;
         SetVisible(historyPageClear, window.Pick is not null);
-        foreach (var (button, selected) in new[] { (historyPageMoment, scope.Moment), (historyPageStretch, !scope.Moment) }) {
+        foreach (var (button, selected) in new[] { (historyPageMoment, scope.Mode == HistoryScopeMode.Moment), (historyPageStretch, scope.Mode == HistoryScopeMode.Stretch), (historyPageEvents, events) }) {
             button.Background = selected ? choiceSelected : choiceIdle; button.Foreground = selected ? performanceInk : performanceMuted;
         }
         UpdateHistoryGoTo();
+    }
+
+    /// <summary>
+    /// The processes of a scope, from memory while it holds the start of it or when the store cannot be read, otherwise from the
+    /// store; and from memory when the store has nothing for it but memory has something.
+    /// </summary>
+    private HistoryProcessAnswer? HistoryProcessesFor(HistoryDisk? disk, HistoryWindow window, HistoryScope scope, long now, long offsetNs, bool diskUsable)
+    {
+        int rank = HistoryProcessLines.RankFor(historyPageSortColumn);
+        var selection = MemorySelection(scope, now, offsetNs, window.Following);
+        long memoryFirstMs = selection.RetainedFrames > 0 ? HistoryMemory.WallMs(selection.FirstRetainedNs, offsetNs) : 0;
+        if (HistoryMemory.Source(scope, selection.RetainedFrames, memoryFirstMs, diskUsable) == HistoryMomentSource.Memory) {
+            historyPageReader.Stop();
+            return MemoryAnswer(scope, selection, rank, false);
+        }
+        if (!historyPageDragging) historyPageReader.Want(scope, Math.Max(60_000, historyPageCurve.Grid.StepMs), rank, window.Following);
+        historyPageReader.Pump(disk, now);
+        var answer = historyPageReader.Answer;
+        if (answer is not null && !historyPageReader.Reading && (answer.Failed || answer.Result is null)
+            && HistoryMoment.Shown(false, selection.FrameCount) == HistoryMomentSource.Memory)
+            return MemoryAnswer(scope, selection, rank, !answer.Failed);
+        return answer;
+    }
+
+    private HistoryProcessAnswer MemoryAnswer(HistoryScope scope, ProcessHistorySelection selection, int rank, bool fallback)
+    {
+        if (historyPageMemoryAnswer is { } kept && ReferenceEquals(kept.Selection, selection) && kept.Fallback == fallback && kept.Answer.Scope == scope) return kept.Answer;
+        var answer = HistoryMemory.Answer(scope, selection, rank, fallback);
+        historyPageMemoryAnswer = (answer, selection, fallback);
+        return answer;
+    }
+
+    /// <summary>
+    /// Lists the processes that started and ended in the scope, from the timeline of the application, and returns the line under
+    /// the list: from when the timeline is available when the scope reaches before that, or that nothing happened in it.
+    /// </summary>
+    private string ShowHistoryEvents(HistoryScope scope, bool following)
+    {
+        int version = processTimeline.Version;
+        if (historyPageEventsFor is not { } shown || shown.Version != version || !HistoryProcessReader.Near(shown.Scope, scope, following)) {
+            var rows = HistoryEvents.Rows(processTimeline.Entries, scope.StartMs, scope.EndMs, historyPageEventCache);
+            historyPageEventList.ItemsSource = rows;
+            historyPageEventsFor = (scope, version, rows.Count);
+        }
+        int count = historyPageEventsFor!.Value.Count;
+        var coverage = HistoryEvents.Coverage(scope.StartMs, scope.EndMs, processTimeline.ObservingSince);
+        return coverage != HistoryEventCoverage.Inside ? HistoryEvents.Sentence(processTimeline.ObservingSince) : count == 0 ? Loc.T("V úseku se nespustil ani neukončil žádný proces.") : "";
     }
 
     private static bool SameHistoryLines(HistoryProcessLine[] a, HistoryProcessLine[] b)

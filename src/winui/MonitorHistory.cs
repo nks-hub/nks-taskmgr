@@ -13,6 +13,14 @@ public sealed partial class MonitorModel
     public string HistoryWarning => historyUnavailable ? Loc.T("Historie je nedostupná")
         : historyLost != 0 || historyErrors != 0 ? Loc.F("Historie: {0:N0} neuchovaných vzorků, {1:N0} chyb", historyLost, historyErrors) : "";
 
+    private readonly Dictionary<HistorySeriesKey, HistorySeries> liveByKey = [];
+
+    /// <summary>The samples that memory holds of a series the store records, by the identity the store keeps it under; null when memory has none.</summary>
+    internal HistorySeries? LiveSeries(HistorySeriesKey key) => liveByKey.GetValueOrDefault(key);
+
+    /// <summary>The identities of every series that memory holds, which are the quantities the page can draw without the store.</summary>
+    internal IEnumerable<HistorySeriesKey> LiveKeys => liveByKey.Keys;
+
     /// <summary>The identity under which the history on disk keeps a series the charts draw; null for a series that is not recorded.</summary>
     internal HistorySeriesKey? StoredKey(HistorySeries series) => storedKeys.TryGetValue(series, out var key) ? key : null;
 
@@ -45,6 +53,7 @@ public sealed partial class MonitorModel
                 definition.Name.Copy(), definition.Group, definition.Index, new HistorySeries());
             collectedSeries.Add(definition.Id, series);
             storedKeys[series.History] = new(series.Channel, series.Group, series.Index, series.Resource, series.Detail);
+            liveByKey[storedKeys[series.History]] = series.History;
             gapDiagnostics?.Define(definition.Id, series.Channel, series.Resource, series.Group, series.Index);
             collectedBindingsDirty = true;
         }

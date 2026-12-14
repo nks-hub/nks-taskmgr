@@ -203,7 +203,8 @@ public sealed partial class MainWindow : Window
             if (args.Key == VirtualKey.F1) { _ = ShowShortcutsAsync(); args.Handled = true; return; }
             if (args.Key == VirtualKey.Escape && compactView) { SetCompactView(false); args.Handled = true; return; }
             if (args.Key == VirtualKey.F5 && view is DesktopView.Startup or DesktopView.AppHistory) {
-                InvokeContextButton(view == DesktopView.Startup ? startupReload : appHistoryReload); args.Handled = true; return;
+                if (view == DesktopView.AppHistory && historyPageShowsResources) RefreshHistoryPage(); else InvokeContextButton(view == DesktopView.Startup ? startupReload : appHistoryReload);
+                args.Handled = true; return;
             }
             // The digit keys reach the first nine views of the sidebar.
             int viewIndex = args.Key - VirtualKey.Number1;
@@ -801,7 +802,7 @@ public sealed partial class MainWindow : Window
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
-            HistoryResourcesChecks.Check();
+            HistoryResourcesChecks.Check(); HistoryMemory.Check();
             ProcessRules.Check(); CheckRuleSources();
             ProcessLeaks.Check();
             FileUsersChecks.Check();

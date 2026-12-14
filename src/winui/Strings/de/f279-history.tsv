@@ -37,3 +37,12 @@ V tomto období není zaznamenáno nic k zobrazení	In diesem Zeitraum ist nicht
 Zobrazené okno v období. Šipky okno posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Angezeigtes Fenster im Zeitraum. Pfeile verschieben das Fenster, Umschalt mit Pfeil ändert den Anfang, Strg mit Pfeil das Ende.
 Rámeček je zobrazené okno: tažením se posouvá, za okraje se mění. Šipky ho posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Der Rahmen ist das angezeigte Fenster: Ziehen verschiebt es, an den Rändern ändert sich die Größe. Pfeile verschieben es, Umschalt mit Pfeil ändert den Anfang, Strg mit Pfeil das Ende.
 Okno: {0} – {1}	Fenster: {0} – {1}
+Hodnota jednoho vzorku z paměti	Wert eines Messwerts aus dem Speicher
+Spuštěné a ukončené procesy jsou k dispozici od {0}.	Gestartete und beendete Prozesse sind ab {0} verfügbar.
+Spuštěné a ukončené {0}	Gestartet und beendet {0}
+Zdroj: paměť aplikace, jen posledních několik minut	Quelle: Speicher der Anwendung, nur die letzten Minuten
+Spuštěné a ukončené	Gestartet und beendet
+Procesy, které se v úseku spustily nebo skončily	Prozesse, die im Bereich gestartet oder beendet wurden
+Doba	Dauer
+Kód	Code
+Procesy spuštěné a ukončené ve vybraném úseku	Im gewählten Bereich gestartete und beendete Prozesse

@@ -37,3 +37,12 @@ V tomto období není zaznamenáno nic k zobrazení	Nothing is recorded in this 
 Zobrazené okno v období. Šipky okno posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Shown window within the period. Arrows move the window, Shift with an arrow changes the start, Ctrl with an arrow the end.
 Rámeček je zobrazené okno: tažením se posouvá, za okraje se mění. Šipky ho posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	The frame is the shown window: drag it to move, drag its edges to resize. Arrows move it, Shift with an arrow changes the start, Ctrl with an arrow the end.
 Okno: {0} – {1}	Window: {0} – {1}
+Hodnota jednoho vzorku z paměti	Value of one sample from memory
+Spuštěné a ukončené procesy jsou k dispozici od {0}.	Started and ended processes are available from {0}.
+Spuštěné a ukončené {0}	Started and ended {0}
+Zdroj: paměť aplikace, jen posledních několik minut	Source: memory of the application, only the last few minutes
+Spuštěné a ukončené	Started and ended
+Procesy, které se v úseku spustily nebo skončily	Processes that started or ended in the range
+Doba	Duration
+Kód	Code
+Procesy spuštěné a ukončené ve vybraném úseku	Processes started and ended in the chosen range

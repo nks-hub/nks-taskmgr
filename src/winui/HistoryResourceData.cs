@@ -73,13 +73,16 @@ internal sealed class HistoryPoints(long stepMs, long[] times, double[] values, 
     internal bool BreakAt(int index) => breaks[index];
     internal bool Valid(int index) => states[index] == SampleState.Valid && double.IsFinite(values[index]);
 
-    /// <summary>Copies what a join produced, with its times turned from nanoseconds to milliseconds.</summary>
-    internal static HistoryPoints From(HistoryJoin join, long stepMs)
+    /// <summary>
+    /// Copies what a join produced, with its times turned from nanoseconds to milliseconds. A join that took samples from memory
+    /// has its times on the monotonic clock; <paramref name="offsetNs"/> is what turns them into the wall clock.
+    /// </summary>
+    internal static HistoryPoints From(HistoryJoin join, long stepMs, long offsetNs = 0)
     {
         int count = join.Count;
         var times = new long[count]; var values = new double[count]; var states = new SampleState[count]; var peaks = new double[count]; var breaks = new bool[count];
         for (int i = 0; i < count; ++i) {
-            times[i] = join.Times[i] / 1_000_000; values[i] = join.Values[i].Value; states[i] = join.Values[i].State; peaks[i] = join.Peaks[i]; breaks[i] = join.Breaks[i];
+            times[i] = HistoryRange.FloorDivide(join.Times[i] + offsetNs, 1_000_000); values[i] = join.Values[i].Value; states[i] = join.Values[i].State; peaks[i] = join.Peaks[i]; breaks[i] = join.Breaks[i];
         }
         return new(stepMs, times, values, states, peaks, breaks);
     }
@@ -107,6 +110,29 @@ internal sealed class HistoryPoints(long stepMs, long[] times, double[] values, 
     }
 }
 
+/// <summary>
+/// The samples that memory holds of one quantity, oldest first, on the monotonic clock of the graphs. They cover the newest
+/// minutes that the store has not written yet, and all there is when it is not readable.
+/// </summary>
+internal sealed class HistoryLive
+{
+    internal long[] Times = [];
+    internal Metric[] Values = [];
+    internal bool[] Breaks = [];
+    internal int Count;
+    /// <summary>Changes whenever the samples do, so that the points are joined again only then.</summary>
+    internal long Revision;
+    /// <summary>What turns a time of the monotonic clock into nanoseconds since 1970.</summary>
+    internal long OffsetNs;
+
+    /// <summary>Makes the arrays hold at least <paramref name="count"/> samples.</summary>
+    internal void Ensure(int count)
+    {
+        if (Times.Length >= count) return;
+        Times = new long[count]; Values = new Metric[count]; Breaks = new bool[count];
+    }
+}
+
 /// <summary>What the graph draws: the points, the gaps, and the window they are laid out in.</summary>
 internal sealed record HistoryPicture(HistoryPoints Points, HistoryGapSegment[] Gaps, long StartMs, long EndMs, long StepMs);
 
@@ -124,7 +150,7 @@ internal sealed class HistoryCurve(bool withGaps)
     private Task<Loaded>? pending;
     private HistoryPoints? points;
     private HistoryGapSegment[] segments = [];
-    private (long Revision, HistoryGrid Grid) pointsFor;
+    private (long Revision, HistoryGrid Grid, long LiveRevision, long Offset, bool MemoryOnly) pointsFor;
     private HistoryPicture? last;
     private long revision, loadedAtMs, gapsAtMs, failedAtMs;
     private int resets, pendingResets;
@@ -145,6 +171,12 @@ internal sealed class HistoryCurve(bool withGaps)
             key = wanted; stored = null; gaps = []; last = null; points = null; ++revision; loadedAtMs = 0; Failed = false;
         }
         grid = next;
+    }
+
+    /// <summary>Reads again what the window shows, as F5 asks; the picture drawn stays until the new one is in.</summary>
+    internal void Invalidate()
+    {
+        stored = null; gaps = []; points = null; ++revision; loadedAtMs = 0; Failed = false;
     }
 
     /// <summary>Forgets what was read, after the stored history was deleted; a read that is on its way is not taken in.</summary>
@@ -191,18 +223,23 @@ internal sealed class HistoryCurve(bool withGaps)
     }
 
     /// <summary>
-    /// The picture of the window [startMs, endMs). While the buckets that cover the grid are not in, the last picture drawn is
+    /// The picture of the window [startMs, endMs). The points join the buckets of the store with the samples memory holds, so that
+    /// the newest minutes, which are not written yet, are drawn too. With <paramref name="memoryOnly"/> (a store that cannot be read,
+    /// or a read that failed) memory alone is drawn. While the buckets that cover the grid are not in, the last picture drawn is
     /// returned unchanged, with the window it was drawn for; null before there is one.
     /// </summary>
-    internal HistoryPicture? Picture(long startMs, long endMs, long nowMs)
+    internal HistoryPicture? Picture(long startMs, long endMs, long nowMs, HistoryLive? live = null, bool memoryOnly = false)
     {
-        if (stored is null || !stored.Covers(grid)) return last;
-        if (points is null || pointsFor != (revision, grid)) {
-            join.Run(grid, stored, [], [], [], 0);
-            points = HistoryPoints.From(join, grid.StepMs);
+        if (!memoryOnly && (stored is null || !stored.Covers(grid))) return last;
+        if (memoryOnly && (live is null || key is null)) return last;
+        long liveRevision = live?.Revision ?? 0, offset = live?.OffsetNs ?? 0;
+        if (points is null || pointsFor != (revision, grid, liveRevision, offset, memoryOnly)) {
+            int count = live?.Count ?? 0;
+            join.Run(grid, memoryOnly ? null : stored, live is null ? [] : live.Times.AsSpan(0, count), live is null ? [] : live.Values.AsSpan(0, count), live is null ? [] : live.Breaks.AsSpan(0, count), offset);
+            points = HistoryPoints.From(join, grid.StepMs, offset);
             var marked = new List<HistoryGapSegment>();
-            if (withGaps) HistoryGaps.Segments(gaps, grid, join.Filled.AsSpan(0, grid.Count), nowMs, marked);
-            segments = [.. marked]; pointsFor = (revision, grid);
+            if (withGaps && !memoryOnly) HistoryGaps.Segments(gaps, grid, join.Filled.AsSpan(0, grid.Count), nowMs, marked);
+            segments = [.. marked]; pointsFor = (revision, grid, liveRevision, offset, memoryOnly);
         }
         return last = new HistoryPicture(points, segments, startMs, endMs, grid.StepMs);
     }

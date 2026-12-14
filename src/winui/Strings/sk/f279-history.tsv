@@ -37,3 +37,12 @@ V tomto období není zaznamenáno nic k zobrazení	V tomto období nie je zazna
 Zobrazené okno v období. Šipky okno posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Zobrazené okno v období. Šípky okno posúvajú, Shift so šípkou mení začiatok, Ctrl so šípkou koniec.
 Rámeček je zobrazené okno: tažením se posouvá, za okraje se mění. Šipky ho posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Rámček je zobrazené okno: ťahaním sa posúva, za okraje sa mení. Šípky ho posúvajú, Shift so šípkou mení začiatok, Ctrl so šípkou koniec.
 Okno: {0} – {1}	Okno: {0} – {1}
+Hodnota jednoho vzorku z paměti	Hodnota jednej vzorky z pamäte
+Spuštěné a ukončené procesy jsou k dispozici od {0}.	Spustené a ukončené procesy sú k dispozícii od {0}.
+Spuštěné a ukončené {0}	Spustené a ukončené {0}
+Zdroj: paměť aplikace, jen posledních několik minut	Zdroj: pamäť aplikácie, len posledných niekoľko minút
+Spuštěné a ukončené	Spustené a ukončené
+Procesy, které se v úseku spustily nebo skončily	Procesy, ktoré sa v úseku spustili alebo skončili
+Doba	Doba
+Kód	Kód
+Procesy spuštěné a ukončené ve vybraném úseku	Procesy spustené a ukončené vo vybranom úseku

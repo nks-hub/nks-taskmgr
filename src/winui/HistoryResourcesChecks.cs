@@ -65,6 +65,27 @@ internal static class HistoryResourcesChecks
             && HistoryShape.Build(points, grid.ToMs, grid.FromMs, 1000, 100, 100, false).Figures.Count == 0 && HistoryShape.Build(HistoryPoints.Empty, grid.FromMs, grid.ToMs, 1000, 100, 100, true).Figures.Count == 0
             && HistoryShape.Build(points, grid.FromMs + 4 * step, grid.FromMs + 6 * step, 1000, 100, 100, false).Figures.Count == 1, "A window that cannot be drawn, or a plot of no size, gave a shape.");
 
+        // Without the store the graph is drawn from the samples memory holds, on the wall clock; a changed sample is drawn again.
+        const long offsetNs = 123_000_000_000;
+        static HistoryLive Samples(long nowMs, double value, long offsetNs, long revision)
+        {
+            var samples = new HistoryLive { OffsetNs = offsetNs, Revision = revision, Count = 10 };
+            samples.Ensure(10);
+            for (int i = 0; i < 10; ++i) { samples.Times[i] = (nowMs - (10 - i) * 1000) * 1_000_000 - offsetNs; samples.Values[i] = new Metric { Value = value, State = SampleState.Valid }; }
+            return samples;
+        }
+        HistorySeriesKey liveKey = new(HistoryChannel.Primary, 0, 0, "check-live", "");
+        var memoryOnly = new HistoryCurve(true);
+        memoryOnly.Want(liveKey, HistoryGrid.For(600, 900, now));
+        var drawn = memoryOnly.Picture(now - 600_000, now, now, Samples(now, 42, offsetNs, 1), true);
+        Require(drawn is not null && drawn.Points.Count is >= 2 and <= 3 && drawn.Points.Valid(drawn.Points.Count - 1) && drawn.Points.ValueAt(drawn.Points.Count - 1) == 42 && drawn.Gaps.Length == 0
+            && Math.Abs(drawn.Points.TimeAt(drawn.Points.Count - 1) - (now - 1000)) <= 5000 && drawn.StartMs == now - 600_000, "Memory alone was not drawn on the wall clock when the store cannot be read.");
+        var changed = memoryOnly.Picture(now - 600_000, now, now, Samples(now, 43, offsetNs, 2), true);
+        Require(changed is not null && !ReferenceEquals(changed.Points, drawn!.Points) && changed.Points.ValueAt(changed.Points.Count - 1) == 43 && ReferenceEquals(memoryOnly.Picture(now - 600_000, now, now, Samples(now, 43, offsetNs, 2), true)!.Points, changed.Points),
+            "A changed sample was not drawn, or an unchanged one was joined again.");
+        Require(new HistoryCurve(true).Picture(now - 600_000, now, now, Samples(now, 1, offsetNs, 1), true) is null && memoryOnly.Picture(now - 600_000, now, now, null, true)!.Points.Count == changed!.Points.Count,
+            "A picture was drawn for no quantity, or the last picture was lost when memory had no samples.");
+
         // The sentences that stand in the place of the page.
         var open = new HistoryDiskState(HistoryDiskStage.Open, true, true, HistoryStoreErrorKind.None, 0, HistoryWriterState.Running, 0, 0, new() { Days = 2, Bytes = 5000, FirstMs = now, LastMs = now + 1 }, 0);
         Require(HistoryResourcesNotice.Of(open) is null && HistoryResourcesNotice.Of(HistoryDiskState.Absent) == HistoryDiskState.Absent.Text() && HistoryResourcesNotice.Of(HistoryDiskState.Absent with { Stage = HistoryDiskStage.Opening }) == Loc.T("Zjišťuji stav historie…")
@@ -113,6 +134,16 @@ internal static class HistoryResourcesChecks
             Require(SpinWait.SpinUntil(() => { curve.Pump(disk, now); return (first = curve.Picture(now - 3_600_000, now, now)) is not null; }, 10_000) && !curve.Failed, "The window was not read from the store.");
             Require(first!.Points.Count >= 1 && first.Points.Valid(first.Points.Count - 1) && first.Points.ValueAt(first.Points.Count - 1) == 77 && first.Points.PeakAt(first.Points.Count - 1) == 77
                 && first.Gaps.Any(gap => gap.Reason == HistoryGapReason.NoHistory) && first.StartMs == now - 3_600_000 && first.StepMs == grid.StepMs, "The window did not show the recorded value, or the time before the recording was not a gap.");
+            // The newest minutes are not on disk yet: samples of memory after the recorded frame join the points read from the store.
+            long later = now + 30_000, offset = 123_000_000_000;
+            var joined = new HistoryCurve(true);
+            joined.Want(key, HistoryGrid.For(3600, 900, later));
+            Require(SpinWait.SpinUntil(() => { joined.Pump(disk, now); return joined.Picture(later - 3_600_000, later, later, null) is not null; }, 10_000), "The window with a newer end was not read.");
+            var recent = new HistoryLive { OffsetNs = offset, Revision = 1, Count = 1 };
+            recent.Ensure(1); recent.Times[0] = (now + 20_000) * 1_000_000 - offset; recent.Values[0] = new Metric { Value = 5, State = SampleState.Valid };
+            var both = joined.Picture(later - 3_600_000, later, later, recent)!;
+            Require(both.Points.Count >= 2 && both.Points.Valid(both.Points.Count - 1) && both.Points.ValueAt(both.Points.Count - 1) == 5 && Math.Abs(both.Points.TimeAt(both.Points.Count - 1) - (now + 20_000)) <= 5000
+                && Enumerable.Range(0, both.Points.Count).Any(index => both.Points.ValueAt(index) == 77) && both.Points.BreakAt(both.Points.Count - 1), "Memory was not joined with the points of the store, or the sample that memory holds past the store was not drawn.");
             // A grid that the buckets read so far do not cover keeps the picture that is drawn, with its own window, until the new one is in.
             var longer = HistoryGrid.For(86_400, 900, now);
             curve.Want(key, longer);

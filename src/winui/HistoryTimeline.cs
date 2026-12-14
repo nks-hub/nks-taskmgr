@@ -37,7 +37,8 @@ internal readonly record struct HistoryPick(long AnchorMs, long CursorMs)
     internal bool Point => AnchorMs == CursorMs;
 }
 
-internal enum HistoryScopeMode { Moment, Stretch }
+/// <summary>What the table under the graph lists: the processes of a moment, of a stretch, or the processes that started and ended in a stretch.</summary>
+internal enum HistoryScopeMode { Moment, Stretch, Events }
 
 /// <summary>What the table of processes shows: one moment, or the averages over a stretch.</summary>
 internal readonly record struct HistoryScope(HistoryScopeMode Mode, long StartMs, long EndMs, bool Selected)
@@ -47,7 +48,8 @@ internal readonly record struct HistoryScope(HistoryScopeMode Mode, long StartMs
     /// <summary>
     /// A pinned moment is shown as a moment and a stretch as a stretch; the switch of the table can ask for the other. Without
     /// a selection the moment is the newest one of the visible window and the stretch is the whole window. A stretch asked
-    /// for while only a moment is pinned is the visible window, and a moment asked for while a stretch is selected is its end.
+    /// for while only a moment is pinned is the visible window, and a moment asked for while a stretch is selected is its end. The
+    /// starts and ends of processes are listed for the stretch, so they take the range a stretch takes.
     /// </summary>
     internal static HistoryScope Choose(HistoryPick? pick, long windowStartMs, long windowEndMs, HistoryScopeMode? wanted)
     {
@@ -298,7 +300,11 @@ internal sealed class HistoryWindow
             && HistoryScope.Choose(new HistoryPick(300, 300), 100, 900, null) == new HistoryScope(HistoryScopeMode.Moment, 300, 300, true)
             && HistoryScope.Choose(new HistoryPick(300, 300), 100, 900, HistoryScopeMode.Stretch) == new HistoryScope(HistoryScopeMode.Stretch, 100, 900, false)
             && HistoryScope.Choose(pick, 100, 900, null) == new HistoryScope(HistoryScopeMode.Stretch, 200, 500, true)
-            && HistoryScope.Choose(pick, 100, 900, HistoryScopeMode.Moment) == new HistoryScope(HistoryScopeMode.Moment, 200, 200, true),
+            && HistoryScope.Choose(pick, 100, 900, HistoryScopeMode.Moment) == new HistoryScope(HistoryScopeMode.Moment, 200, 200, true)
+            && HistoryScope.Choose(pick, 100, 900, HistoryScopeMode.Events) == new HistoryScope(HistoryScopeMode.Events, 200, 500, true)
+            && HistoryScope.Choose(null, 100, 900, HistoryScopeMode.Events) == new HistoryScope(HistoryScopeMode.Events, 100, 900, false)
+            && HistoryScope.Choose(new HistoryPick(300, 300), 100, 900, HistoryScopeMode.Events) == new HistoryScope(HistoryScopeMode.Events, 100, 900, false)
+            && !HistoryScope.Choose(null, 100, 900, HistoryScopeMode.Events).Moment,
             "The table of processes chose a moment or a stretch the selection does not give.");
 
         Require(Periods(0, now).SequenceEqual([3600]) && Periods(now - 5 * hour, now).SequenceEqual([3600, 10_800, 86_400]) && Periods(now - 3 * hour, now).SequenceEqual([3600, 10_800])
