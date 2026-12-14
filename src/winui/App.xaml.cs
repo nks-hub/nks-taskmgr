@@ -79,7 +79,13 @@ public partial class App : Application
     {
         var launch = LaunchArguments.Parse(LaunchArguments.Current);
         // A request to close the running copy ends here: it never elevates and never opens a window.
-        if (launch.Quit) Environment.Exit(SingleInstance.RequestQuit() ? 0 : 1);
+        if (launch.Quit) {
+            bool closed;
+            // Setup removes or replaces files on exit code 0. A request that failed before it could tell must not look
+            // like a damaged installation, which is what any other code than 1 means to Setup.
+            try { closed = SingleInstance.RequestQuit(); } catch (Exception) { closed = false; }
+            Environment.Exit(closed ? 0 : 1);
+        }
         bool shared = !launch.Independent;
         if (shared && ElevationPreference.TryRelaunch()) Environment.Exit(0);
         if (shared && !SingleInstance.TryBecomePrimary()) Environment.Exit(0);
