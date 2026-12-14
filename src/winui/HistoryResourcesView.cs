@@ -195,6 +195,14 @@ public sealed partial class MainWindow
         historyPageList.SelectionChanged += (_, _) => UpdateHistoryGoTo();
         historyPageList.DoubleTapped += (_, _) => GoToHistoryProcess();
         historyPageList.KeyDown += (_, args) => { if (args.Key == VirtualKey.Enter) { GoToHistoryProcess(); args.Handled = true; } };
+        // Ctrl+C copies the row of a list of Historie as tab-separated cells, as the lists of the other pages do.
+        void CopyKey(ListView list, Func<object?, string?> text) => list.KeyDown += (_, args) => {
+            if (args.Key != VirtualKey.C || !ShortcutModifier(VirtualKey.Control) || ShortcutModifier(VirtualKey.Menu) || text(list.SelectedItem) is not { } row) return;
+            CopyText(row); args.Handled = true;
+        };
+        CopyKey(historyPageList, item => item is HistoryProcessLine line ? string.Join('\t', line.NameText, line.PidText, line.CpuText, line.MemoryText, line.DiskText, line.NetworkText) : null);
+        CopyKey(historyPageEventList, item => item is ProcessEventRow row ? row.Line : null);
+        CopyKey(appHistoryList, item => item is AppHistoryRow row ? string.Join('\t', row.Name, row.Detail, row.CpuText, row.NetworkText, row.MeteredText) : null);
 
         var graph = historyPageGraph;
         graph.Hovered += time => { historyPageHover = time; UpdateHistoryReadout(); };
@@ -234,6 +242,7 @@ public sealed partial class MainWindow
     private void ApplyHistoryPage()
     {
         bool resources = historyPageShowsResources;
+        if (view == DesktopView.AppHistory) { search.Visibility = resources ? Visibility.Visible : Visibility.Collapsed; if (resources) SetNavigationSearchText(historyQuery); }
         historyPageResources.Visibility = resources ? Visibility.Visible : Visibility.Collapsed;
         appHistoryCard.Visibility = appHistoryInfo.Visibility = appHistoryCommands.Visibility = resources ? Visibility.Collapsed : Visibility.Visible;
         foreach (var (button, selected) in new[] { (historyPageResourcesButton, resources), (historyPageAppsButton, !resources) }) {
@@ -250,6 +259,16 @@ public sealed partial class MainWindow
     }
 
     private HistorySeriesKey? historyPageWanted;
+    private string historyQuery = "";
+
+    /// <summary>Filters the processes of the page, those of a moment or stretch and those that started or ended in it, by name or PID.</summary>
+    private void SetHistoryQuery(string text)
+    {
+        if (historyQuery == text) return;
+        historyQuery = text; historyPageLinesDirty = true; historyPageEventsFor = null;
+        RefreshHistoryResources();
+    }
+
 
     /// <summary>Makes the page open on the quantity of the graph a time was taken from, ranked by the same quantity, once the list holds it.</summary>
     private void WantHistoryGraph(ResourceRow resource)
@@ -515,7 +534,7 @@ public sealed partial class MainWindow
                 var made = answer is null ? [] : answer.Rows is { } rows ? HistoryProcessLines.Build(rows, answer.Scope.Moment, physical, heat)
                     : answer.Result is { } result ? HistoryProcessLines.Build(result, answer.Scope.Moment, physical, heat) : [];
                 LendHistoryIcons(made);
-                var built = HistoryProcessLines.Sort(made, historyPageSortColumn, historyPageSortDescending);
+                var built = GraphUx.FilterLines(HistoryProcessLines.Sort(made, historyPageSortColumn, historyPageSortDescending), historyQuery);
                 if (!SameHistoryLines(built, historyPageLines)) {
                     var selected = (historyPageList.SelectedItem as HistoryProcessLine)?.Key;
                     historyPageLines = built;
@@ -524,6 +543,7 @@ public sealed partial class MainWindow
                 }
             }
             source = HistoryProcessLines.Source(answer, historyPageReader.Reading);
+            if (historyQuery.Trim().Length > 0 && historyPageLines.Length == 0 && answer is not null) source = Loc.F("Hledání „{0}“ nic nenašlo.", historyQuery.Trim());
         }
         string title = events ? HistoryProcessLines.EventsTitle(scope, now) : HistoryProcessLines.Title(answer?.Scope ?? scope, now);
         if (historyPageTitle.Text != title) historyPageTitle.Text = title;
@@ -573,13 +593,14 @@ public sealed partial class MainWindow
     {
         int version = processTimeline.Version;
         if (historyPageEventsFor is not { } shown || shown.Version != version || !HistoryProcessReader.Near(shown.Scope, scope, following)) {
-            var rows = HistoryEvents.Rows(processTimeline.Entries, scope.StartMs, scope.EndMs, historyPageEventCache);
+            var rows = GraphUx.FilterEvents(HistoryEvents.Rows(processTimeline.Entries, scope.StartMs, scope.EndMs, historyPageEventCache), historyQuery);
             historyPageEventList.ItemsSource = rows;
             historyPageEventsFor = (scope, version, rows.Count);
         }
         int count = historyPageEventsFor!.Value.Count;
         var coverage = HistoryEvents.Coverage(scope.StartMs, scope.EndMs, processTimeline.ObservingSince);
-        return coverage != HistoryEventCoverage.Inside ? HistoryEvents.Sentence(processTimeline.ObservingSince) : count == 0 ? Loc.T("V úseku se nespustil ani neukončil žádný proces.") : "";
+        return coverage != HistoryEventCoverage.Inside ? HistoryEvents.Sentence(processTimeline.ObservingSince)
+            : count == 0 ? historyQuery.Trim().Length > 0 ? Loc.F("Hledání „{0}“ nic nenašlo.", historyQuery.Trim()) : Loc.T("V úseku se nespustil ani neukončil žádný proces.") : "";
     }
 
     /// <summary>Puts the new lines into the list row by row, so that a refresh keeps the place it was scrolled to.</summary>

@@ -113,7 +113,7 @@ public sealed partial class MainWindow
     {
         appHistoryPage.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         MarkNavigation(appHistoryNav, visible);
-        if (visible) ApplyHistoryPage(); else StopHistoryResources();
+        if (visible) { ApplyHistoryPage(); SetNavigationSearchText(historyQuery); } else StopHistoryResources();
     }
 
     /// <summary>

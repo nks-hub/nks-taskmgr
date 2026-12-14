@@ -19,6 +19,7 @@ internal static class TableState
         DesktopView.Services => Loc.T("Hledat službu, účet nebo PID"),
         DesktopView.Startup => Loc.T("Hledat název nebo poznámku"),
         DesktopView.Connections => Loc.T("Hledat proces, adresu nebo port"),
+        DesktopView.AppHistory => Loc.T("Hledat proces v záznamu nebo PID"),
         _ => null
     };
 
@@ -46,7 +47,7 @@ internal static class TableState
     internal static void Check()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
-        var filtering = new[] { DesktopView.Processes, DesktopView.Applications, DesktopView.Services, DesktopView.Startup, DesktopView.Connections };
+        var filtering = new[] { DesktopView.Processes, DesktopView.Applications, DesktopView.Services, DesktopView.Startup, DesktopView.Connections, DesktopView.AppHistory };
         foreach (var view in Enum.GetValues<DesktopView>())
             Require(SearchPlaceholder(view) is { Length: > 0 } == filtering.Contains(view), "A view without a searched table got a search placeholder, or a searched one got none: " + view);
         Require(filtering.Select(SearchPlaceholder).Distinct().Count() == filtering.Length, "Two searched views share one placeholder.");
