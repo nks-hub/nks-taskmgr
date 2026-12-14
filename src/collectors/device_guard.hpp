@@ -97,11 +97,12 @@ private:
     bool latest{}, since{}, active{};
 };
 
-enum class GpuTemperatureAction { query, asleep };
+enum class GpuTemperatureAction { query, asleep, powerUnknown };
 
-/// Only an adapter that Windows reports as powered down is left alone. One whose state Windows does not report is
-/// asked as before: nothing says that it sleeps, and its temperature would otherwise never be read.
-GpuTemperatureAction decideGpuTemperature(DevicePower power) noexcept;
+/// An adapter that Windows reports as powered down is left alone, and so is one whose device node is known but does
+/// not tell its state: it may sleep, and asking could power it up. An adapter without a device node (node false) is
+/// asked as before, because nothing can say that it sleeps and its temperature would otherwise never be read.
+GpuTemperatureAction decideGpuTemperature(DevicePower power, bool node) noexcept;
 
 /// The PnP instance id of a device node handle; empty when it cannot be read.
 std::wstring deviceInstanceId(unsigned long node);

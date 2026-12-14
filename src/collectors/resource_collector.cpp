@@ -250,9 +250,11 @@ void ResourceCollector::diskHealthRound(const ResourceOptions& options, bool all
                 state.decided = false;
             }
         }
-        // Transfers count once: a disk that is held back now is not asked later because of what it did before.
-        if (state.decided) state.activity.decided();
-        else diskHealthPending = true;
+        // Transfers count once: a disk that is held back now is not asked later because of what it did before. The
+        // power state comes from an inventory that may be a few seconds old, so a disk held back as asleep keeps them.
+        const bool stalePower = decision.action == DiskHealthAction::asleep || decision.action == DiskHealthAction::powerUnknown;
+        if (!state.decided) diskHealthPending = true;
+        else if (!stalePower) state.activity.decided();
         if (decision.action == DiskHealthAction::query) {
             state.reading = diskHealth(path, state.media != DiskMedia::solidState);
             if (healthGuard) healthGuard->end();
@@ -617,7 +619,8 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
                 const auto power = classifyDevicePower(instance == gpuInstances.end() ? std::nullopt
                     : deviceNodePowerState(instance->second), std::nullopt);
                 gpuPower[item.id] = power;
-                item.temperature = decideGpuTemperature(power) == GpuTemperatureAction::query ? gpuTemperature(gpuLuidValues.at(item.id))
+                const bool node = instance != gpuInstances.end() && !instance->second.empty();
+                item.temperature = decideGpuTemperature(power, node) == GpuTemperatureAction::query ? gpuTemperature(gpuLuidValues.at(item.id))
                     : Metric<double>{0, SampleState::unavailable, MetricSource::gpuAdapter};
                 item.measurements.temperature = measurementMetadata(MeasurementUnit::celsius, MeasurementNormalization::none,
                     MeasurementBasis::gauge, measurementTime(std::chrono::steady_clock::now()), item.measurements.temperature.observedAtNs);

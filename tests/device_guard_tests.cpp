@@ -49,11 +49,15 @@ void powerStates()
         "A handle that reports the device off was not asleep");
     require(classifyDevicePower(std::nullopt, true) == DevicePower::working && classifyDevicePower(0, true) == DevicePower::working,
         "A handle that reports the device on was not working");
-    require(nks::decideGpuTemperature(DevicePower::working) == nks::GpuTemperatureAction::query, "A powered adapter was not asked");
-    require(nks::decideGpuTemperature(DevicePower::asleep) == nks::GpuTemperatureAction::asleep, "A sleeping adapter was asked");
-    // Windows reports sleep only for adapters whose state it reports at all; the others keep their temperature.
-    require(nks::decideGpuTemperature(DevicePower::unknown) == nks::GpuTemperatureAction::query,
-        "An adapter whose power state Windows does not report lost its temperature");
+    require(nks::decideGpuTemperature(DevicePower::working, true) == nks::GpuTemperatureAction::query
+        && nks::decideGpuTemperature(DevicePower::working, false) == nks::GpuTemperatureAction::query, "A powered adapter was not asked");
+    require(nks::decideGpuTemperature(DevicePower::asleep, true) == nks::GpuTemperatureAction::asleep
+        && nks::decideGpuTemperature(DevicePower::asleep, false) == nks::GpuTemperatureAction::asleep, "A sleeping adapter was asked");
+    // An adapter without a device node cannot report sleep at all and keeps its temperature.
+    require(nks::decideGpuTemperature(DevicePower::unknown, false) == nks::GpuTemperatureAction::query,
+        "An adapter without a device node lost its temperature");
+    require(nks::decideGpuTemperature(DevicePower::unknown, true) == nks::GpuTemperatureAction::powerUnknown,
+        "An adapter whose device node does not tell its power state was asked");
 }
 
 void diskDecisions()

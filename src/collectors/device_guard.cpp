@@ -175,9 +175,10 @@ std::vector<HardwareFact> diskHealthShown(const DiskHealthDecision& decision, co
     return shown;
 }
 
-GpuTemperatureAction decideGpuTemperature(DevicePower power) noexcept
+GpuTemperatureAction decideGpuTemperature(DevicePower power, bool node) noexcept
 {
-    return power == DevicePower::asleep ? GpuTemperatureAction::asleep : GpuTemperatureAction::query;
+    if (power == DevicePower::asleep) return GpuTemperatureAction::asleep;
+    return power == DevicePower::unknown && node ? GpuTemperatureAction::powerUnknown : GpuTemperatureAction::query;
 }
 
 std::wstring deviceInstanceId(unsigned long node)
@@ -430,7 +431,10 @@ bool DiskHealthGuard::reset()
 void DiskHealthGuard::watch(std::stop_token stop)
 {
     using namespace std::chrono_literals;
-    constexpr auto slice = 200ms, frozen = 300ms;
+    constexpr auto slice = 200ms;
+    // A late look that still fits into the reserve is an overloaded computer and moves nothing: the round has to end
+    // before the helper is terminated. Only a longer standstill is one the query stood through as well.
+    constexpr auto frozen = answerReserve;
     std::unique_lock lock(mutex);
     while (!stop.stop_requested()) {
         if (!armed) {
