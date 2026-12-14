@@ -260,6 +260,7 @@ public sealed partial class MainWindow
             on => ProcessNames.Mode = on ? ProcessNameMode.Description : ProcessNameMode.File, true));
         settings.Add(new ToggleSetting("process-panel", SettingSection.Processes, ProcessPanel.Title, ProcessPanel.Description,
             () => ProcessPanel.Enabled, on => ProcessPanel.Enabled = on));
+        RegisterLeakSettings();
         RegisterDiskHealthSettings();
         RegisterHistorySettings();
         settings.Add(new ToggleSetting("always-elevated", SettingSection.Rights, Loc.T("Spouštět vždy jako správce"),

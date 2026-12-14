@@ -1,0 +1,26 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+ · roste	 · rośnie
+ · osiřelý	 · osierocony
+Popisovačů je {0}, víc než {1}.	Dojść jest {0}, więcej niż {1}.
+Popisovačů přibývá: z {0} na {1} za {2}.	Dojść przybywa: z {0} do {1} w {2}.
+Soukromá paměť roste: z {0} na {1} za {2}.	Pamięć prywatna rośnie: z {0} do {1} w {2}.
+Vláken přibývá: z {0} na {1} za {2}.	Wątków przybywa: z {0} do {1} w {2}.
+Objektů GDI přibývá: z {0} na {1} za {2}.	Obiektów GDI przybywa: z {0} do {1} w {2}.
+Objektů USER přibývá: z {0} na {1} za {2}.	Obiektów USER przybywa: z {0} do {1} w {2}.
+Potomků přibývá: z {0} na {1} za {2}.	Potomków przybywa: z {0} do {1} w {2}.
+Nadřazený proces skončil, {0} bez aktivity, stejných procesů je {1}.	Proces nadrzędny zakończył się, {0} bez aktywności, takich samych procesów jest {1}.
+Hlásit úniky v procesech	Zgłaszaj wycieki w procesach
+Označí proces, kterému dlouhodobě přibývají popisovače, paměť, vlákna, objekty nebo potomci.	Oznacza proces, któremu stale przybywa dojść, pamięci, wątków, obiektów lub potomków.
+Hodnotí posledních 60 minut, nejdřív po 10 minutách. Označí i nečinné procesy, které zůstaly po skončeném nadřazeném procesu. Důvod je v popisku názvu.	Ocenia ostatnie 60 minut, najwcześniej po 10 minutach. Oznacza też bezczynne procesy pozostałe po zakończonym procesie nadrzędnym. Powód jest w podpowiedzi nazwy.
+Žádný program není vyřazený.	Żaden program nie jest wykluczony.
+{0} program se nehlásí.	{0} program nie jest zgłaszany.
+{0} programy se nehlásí.	{0} programy nie są zgłaszane.
+{0} programů se nehlásí.	{0} programów nie jest zgłaszanych.
+Nehlášené programy	Niezgłaszane programy
+Programy vyřazené příkazem Nehlásit tento program.	Programy wykluczone poleceniem Nie zgłaszaj tego programu.
+Vymazat	Wyczyść
+Znovu se hlásí všechny programy.	Znowu zgłaszane są wszystkie programy.
+Seznam nehlášených programů se nepodařilo uložit.	Nie udało się zapisać listy niezgłaszanych programów.
+Nehlásit tento program	Nie zgłaszaj tego programu
+Program {0} se už nehlásí. Seznam vymažete v Nastavení.	Program {0} nie jest już zgłaszany. Listę wyczyścisz w Ustawieniach.
+Nehlásit lze nejvýše {0} programů.	Można wykluczyć najwyżej {0} programów.

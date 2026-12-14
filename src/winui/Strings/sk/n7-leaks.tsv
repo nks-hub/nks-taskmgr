@@ -1,0 +1,26 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+ · roste	 · rastie
+ · osiřelý	 · osirelý
+Popisovačů je {0}, víc než {1}.	Popisovačov je {0}, viac ako {1}.
+Popisovačů přibývá: z {0} na {1} za {2}.	Popisovačov pribúda: z {0} na {1} za {2}.
+Soukromá paměť roste: z {0} na {1} za {2}.	Súkromná pamäť rastie: z {0} na {1} za {2}.
+Vláken přibývá: z {0} na {1} za {2}.	Vlákien pribúda: z {0} na {1} za {2}.
+Objektů GDI přibývá: z {0} na {1} za {2}.	Objektov GDI pribúda: z {0} na {1} za {2}.
+Objektů USER přibývá: z {0} na {1} za {2}.	Objektov USER pribúda: z {0} na {1} za {2}.
+Potomků přibývá: z {0} na {1} za {2}.	Potomkov pribúda: z {0} na {1} za {2}.
+Nadřazený proces skončil, {0} bez aktivity, stejných procesů je {1}.	Nadradený proces skončil, {0} bez aktivity, rovnakých procesov je {1}.
+Hlásit úniky v procesech	Hlásiť úniky v procesoch
+Označí proces, kterému dlouhodobě přibývají popisovače, paměť, vlákna, objekty nebo potomci.	Označí proces, ktorému dlhodobo pribúdajú popisovače, pamäť, vlákna, objekty alebo potomkovia.
+Hodnotí posledních 60 minut, nejdřív po 10 minutách. Označí i nečinné procesy, které zůstaly po skončeném nadřazeném procesu. Důvod je v popisku názvu.	Hodnotí posledných 60 minút, najskôr po 10 minútach. Označí aj nečinné procesy, ktoré zostali po skončenom nadradenom procese. Dôvod je v popise názvu.
+Žádný program není vyřazený.	Žiadny program nie je vyradený.
+{0} program se nehlásí.	{0} program sa nehlási.
+{0} programy se nehlásí.	{0} programy sa nehlásia.
+{0} programů se nehlásí.	{0} programov sa nehlási.
+Nehlášené programy	Nehlásené programy
+Programy vyřazené příkazem Nehlásit tento program.	Programy vyradené príkazom Nehlásiť tento program.
+Vymazat	Vymazať
+Znovu se hlásí všechny programy.	Znova sa hlásia všetky programy.
+Seznam nehlášených programů se nepodařilo uložit.	Zoznam nehlásených programov sa nepodarilo uložiť.
+Nehlásit tento program	Nehlásiť tento program
+Program {0} se už nehlásí. Seznam vymažete v Nastavení.	Program {0} sa už nehlási. Zoznam vymažete v Nastaveniach.
+Nehlásit lze nejvýše {0} programů.	Nehlásiť možno najviac {0} programov.

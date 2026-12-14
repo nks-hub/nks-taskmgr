@@ -11,15 +11,15 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     public ProcessKey Key { get; }
     public string PidText { get; }
     public string Name { get; private set; } = string.Empty;
-    public string DisplayName => (HasChildren ? Collapsed ? "› " : "⌄ " : "") + Name + StatusSuffix;
-    /// <summary>Name, state and PID for screen readers; it changes together with <see cref="DisplayName"/>.</summary>
-    public string AccessibleName => ProcessNames.Accessible(Description, Name + StatusSuffix, PidText);
+    public string DisplayName => (HasChildren ? Collapsed ? "› " : "⌄ " : "") + Name + StatusSuffix + LeakSign;
+    /// <summary>Name, state, PID and the leak report for screen readers; it changes together with <see cref="DisplayName"/>.</summary>
+    public string AccessibleName => ProcessNames.Accessible(Description, Name + StatusSuffix, PidText) + (LeakText.Length > 0 ? ", " + LeakText : "");
     /// <summary>File description the Name cell shows before the file name; empty in file mode, until it is read and when the file has none.</summary>
     internal string Description => ProcessNames.Description(ProcessNames.Mode, Name, Queried?.Description);
-    /// <summary>Whole text of the Name cell: the description, when one is shown, then the file name and the state.</summary>
-    internal string LabelText => ProcessNames.Label(Description, Name + StatusSuffix);
-    /// <summary>Tooltip of the Name cell; with a description it starts with the untrimmed name.</summary>
-    internal string NameTip => ProcessNames.Tip(Description, Name + StatusSuffix, Note);
+    /// <summary>Whole text of the Name cell: the description, when one is shown, then the file name, the state and the leak sign.</summary>
+    internal string LabelText => ProcessNames.Label(Description, Name + StatusSuffix + LeakSign);
+    /// <summary>Tooltip of the Name cell; with a description it starts with the untrimmed name, and a leak report ends it.</summary>
+    internal string NameTip => ProcessNames.Tip(Description, Name + StatusSuffix + LeakSign, Note) + (LeakText.Length > 0 ? "\n" + LeakText : "");
     /// <summary>Tells the bound cells that the name texts changed: the name mode was switched or the description arrived.</summary>
     internal void NotifyNameTexts()
     {

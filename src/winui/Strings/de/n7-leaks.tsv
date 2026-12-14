@@ -1,0 +1,26 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+ · roste	 · wächst
+ · osiřelý	 · verwaist
+Popisovačů je {0}, víc než {1}.	{0} Handles, mehr als {1}.
+Popisovačů přibývá: z {0} na {1} za {2}.	Handles nehmen zu: von {0} auf {1} in {2}.
+Soukromá paměť roste: z {0} na {1} za {2}.	Privater Speicher wächst: von {0} auf {1} in {2}.
+Vláken přibývá: z {0} na {1} za {2}.	Threads nehmen zu: von {0} auf {1} in {2}.
+Objektů GDI přibývá: z {0} na {1} za {2}.	GDI-Objekte nehmen zu: von {0} auf {1} in {2}.
+Objektů USER přibývá: z {0} na {1} za {2}.	USER-Objekte nehmen zu: von {0} auf {1} in {2}.
+Potomků přibývá: z {0} na {1} za {2}.	Kindprozesse nehmen zu: von {0} auf {1} in {2}.
+Nadřazený proces skončil, {0} bez aktivity, stejných procesů je {1}.	Der übergeordnete Prozess ist beendet, {0} ohne Aktivität, {1} Prozesse desselben Programms.
+Hlásit úniky v procesech	Lecks in Prozessen melden
+Označí proces, kterému dlouhodobě přibývají popisovače, paměť, vlákna, objekty nebo potomci.	Markiert einen Prozess, bei dem Handles, Speicher, Threads, Objekte oder Kindprozesse dauerhaft zunehmen.
+Hodnotí posledních 60 minut, nejdřív po 10 minutách. Označí i nečinné procesy, které zůstaly po skončeném nadřazeném procesu. Důvod je v popisku názvu.	Bewertet die letzten 60 Minuten, frühestens nach 10 Minuten. Markiert auch untätige Prozesse, die ein beendeter übergeordneter Prozess zurückgelassen hat. Der Grund steht in der QuickInfo des Namens.
+Žádný program není vyřazený.	Kein Programm ist ausgenommen.
+{0} program se nehlásí.	{0} Programm wird nicht gemeldet.
+{0} programy se nehlásí.	{0} Programme werden nicht gemeldet.
+{0} programů se nehlásí.	{0} Programme werden nicht gemeldet.
+Nehlášené programy	Nicht gemeldete Programme
+Programy vyřazené příkazem Nehlásit tento program.	Programme, die mit dem Befehl „Dieses Programm nicht melden“ ausgenommen wurden.
+Vymazat	Leeren
+Znovu se hlásí všechny programy.	Alle Programme werden wieder gemeldet.
+Seznam nehlášených programů se nepodařilo uložit.	Die Liste der nicht gemeldeten Programme konnte nicht gespeichert werden.
+Nehlásit tento program	Dieses Programm nicht melden
+Program {0} se už nehlásí. Seznam vymažete v Nastavení.	Programm {0} wird nicht mehr gemeldet. Die Liste leeren Sie in den Einstellungen.
+Nehlásit lze nejvýše {0} programů.	Höchstens {0} Programme können ausgenommen werden.

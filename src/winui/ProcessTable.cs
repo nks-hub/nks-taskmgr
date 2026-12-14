@@ -464,8 +464,9 @@ public sealed partial class ProcessNameCell : Grid
     private readonly TextBlock name = new() { FontFamily = UiTypography.Font, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
         VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
     // The description and the file name are two runs of one line, so trimming drops the file name first and the description after it.
-    private readonly Microsoft.UI.Xaml.Documents.Run described = new(), file = new();
-    private bool fileMuted;
+    // The third run is the sign of a leak report, which has a colour of its own.
+    private readonly Microsoft.UI.Xaml.Documents.Run described = new(), file = new(), leak = new();
+    private bool fileMuted, leakTinted;
     private readonly ProcessIconView icon = new() { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
     private readonly RotateTransform rotation = new() { CenterX = 6, CenterY = 6 };
     private readonly Button branch = new() { Width = 14, Height = 24, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
@@ -485,14 +486,14 @@ public sealed partial class ProcessNameCell : Grid
     internal Button Branch => branch;
     internal ProcessIconView Icon => icon;
     internal TextBlock NameLabel => name;
-    /// <summary>Whole text of the label: the description, when one is shown, and the file name with its state.</summary>
-    internal string LabelText => described.Text + file.Text;
+    /// <summary>Whole text of the label: the description, when one is shown, the file name with its state and the leak sign.</summary>
+    internal string LabelText => described.Text + file.Text + leak.Text;
     /// <summary>Applies the name mode and the high contrast state again; the row calls it when the appearance changes.</summary>
     internal void RefreshLabel() { UpdateLabel(); UpdateNote(); }
 
     public ProcessNameCell()
     {
-        name.Inlines.Add(described); name.Inlines.Add(file);
+        name.Inlines.Add(described); name.Inlines.Add(file); name.Inlines.Add(leak);
         ColumnSpacing = 6; VerticalAlignment = VerticalAlignment.Center;
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
@@ -570,6 +571,13 @@ public sealed partial class ProcessNameCell : Grid
         if (fileMuted != muted) {
             fileMuted = muted;
             if (muted) file.Foreground = Display.Brush(0x95a4ad); else file.ClearValue(Microsoft.UI.Xaml.Documents.TextElement.ForegroundProperty);
+        }
+        string sign = row?.LeakSign ?? "";
+        if (leak.Text != sign) leak.Text = sign;
+        bool tinted = sign.Length > 0 && !Appearance.IsHighContrast;
+        if (leakTinted != tinted) {
+            leakTinted = tinted;
+            if (tinted) leak.Foreground = Display.Brush(0xedc08b); else leak.ClearValue(Microsoft.UI.Xaml.Documents.TextElement.ForegroundProperty);
         }
         // Only rows on screen ask for their description; the read itself runs off the UI thread.
         if (row is { Queried: null, Ended: false } && ProcessNames.Mode == ProcessNameMode.Description) ProcessQueries.Want(row.Key);

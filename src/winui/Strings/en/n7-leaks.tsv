@@ -1,0 +1,26 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+ · roste	 · growing
+ · osiřelý	 · orphaned
+Popisovačů je {0}, víc než {1}.	{0} handles, more than {1}.
+Popisovačů přibývá: z {0} na {1} za {2}.	Handles keep growing: from {0} to {1} in {2}.
+Soukromá paměť roste: z {0} na {1} za {2}.	Private memory keeps growing: from {0} to {1} in {2}.
+Vláken přibývá: z {0} na {1} za {2}.	Threads keep growing: from {0} to {1} in {2}.
+Objektů GDI přibývá: z {0} na {1} za {2}.	GDI objects keep growing: from {0} to {1} in {2}.
+Objektů USER přibývá: z {0} na {1} za {2}.	USER objects keep growing: from {0} to {1} in {2}.
+Potomků přibývá: z {0} na {1} za {2}.	Child processes keep piling up: from {0} to {1} in {2}.
+Nadřazený proces skončil, {0} bez aktivity, stejných procesů je {1}.	The parent process has ended, no activity for {0}, {1} processes of the same program.
+Hlásit úniky v procesech	Report leaks in processes
+Označí proces, kterému dlouhodobě přibývají popisovače, paměť, vlákna, objekty nebo potomci.	Marks a process whose handles, memory, threads, objects or child processes keep growing.
+Hodnotí posledních 60 minut, nejdřív po 10 minutách. Označí i nečinné procesy, které zůstaly po skončeném nadřazeném procesu. Důvod je v popisku názvu.	Judges the last 60 minutes, at the earliest after 10 minutes. It also marks idle processes left behind by a parent process that has ended. The reason is in the tooltip of the name.
+Žádný program není vyřazený.	No program is excluded.
+{0} program se nehlásí.	{0} program is not reported.
+{0} programy se nehlásí.	{0} programs are not reported.
+{0} programů se nehlásí.	{0} programs are not reported.
+Nehlášené programy	Unreported programs
+Programy vyřazené příkazem Nehlásit tento program.	Programs excluded with the command Do not report this program.
+Vymazat	Clear
+Znovu se hlásí všechny programy.	All programs are reported again.
+Seznam nehlášených programů se nepodařilo uložit.	The list of unreported programs could not be saved.
+Nehlásit tento program	Do not report this program
+Program {0} se už nehlásí. Seznam vymažete v Nastavení.	{0} is no longer reported. Clear the list in Settings.
+Nehlásit lze nejvýše {0} programů.	At most {0} programs can be excluded.

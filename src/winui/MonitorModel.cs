@@ -176,6 +176,7 @@ public sealed partial class MonitorModel : IDisposable
             changed = true;
         }
         CaptureProcessHistory();
+        WatchProcessLeaks(ProcessTime);
         foreach (var resource in resources.Values) {
             long measured = resource.Kind is ResourceKind.Cpu or ResourceKind.Memory ? ProcessTime : ResourceTime;
             if (resource.SetStale(!Paused && measured > 0 && now - measured > StaleAfterNs, visualUpdates && resourceViewVisible)) changed = true;

@@ -227,6 +227,7 @@ public sealed partial class MainWindow
             menu.Items.Add(ContextItem(Loc.F("Kopírovat „{0}“", processTable.Columns.Title(pointed.Column)), "context-copy-cell", shown.Length > 0, () => CopyText(shown)));
         }
         menu.Items.Add(copy);
+        AddLeakItems(menu, single, Current);
         return menu;
     }
 
