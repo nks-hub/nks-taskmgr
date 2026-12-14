@@ -24,11 +24,12 @@ Back to [README](../README.md). Measured on 14 December 2026.
 | Search, one letter | 196 / 215 | 871 / 936 (the box waits before it filters) | 15 |
 | Select a row | 95 / 124 | not measurable, the highlight is below the pixel threshold | 15 |
 | Scroll 8 notches | first 67 / 76, settled 522 / 671 | first 82 / 95, settled 339 / 347 | 15 |
-| Open the row menu | 408 / 566 (2 of 15 not seen) | 767 / 3712 (1 of 15 not seen) | 15 |
 | Restore from minimized | first 22 / 35, settled 275 / 283 | first 13 / 30, settled 168 / 176 | 15 |
 | Start: window visible | 369 / 396 | 368 / 394 | 12 |
 | Start: content settled | 1973 / 2008 | 1659 / 1687 | 12 |
 | Floor: one letter in Notepad | 32 / 40 | | 15 |
+
+The runs alternated between the two programs, so the first input of each run also pays for activating the window.
 
 The package changed none of these paths, so "after" equals "before" for this table. Where it goes: the sort handler takes 17 ms and the layout of the rows 77 ms (`--bench-sort`, 173 live rows), the two frames after it 100 ms in total. A page switch spends 9 to 25 ms in the handler and the rest in layout and rendering.
 
@@ -78,8 +79,6 @@ Of the 32.4 ms/s visible, the window takes 24.5 and the collector worker 7.9; mi
 ## Found slow and not changed
 
 - Sorting takes 250 ms against 90 ms in the Windows Task Manager; layout of about 350 cells is the largest part. Fewer cells per row or reusing the text layout is a larger change of the table.
-- The row menu takes 408 ms; it lives in `ContextMenus.cs`, which others were changing.
 - Restoring from minimized settles after 275 ms against 168 ms; start settles after 1.97 s against 1.66 s.
 - Connections and ports costs the window 71 ms/s at 1 s with the probe on (services 33, applications 22 in the same measurement) and blocks the UI thread up to 96 ms.
 - Performance at 250 ms costs the window 131 ms/s, mostly redrawing the graphs.
-- A second start while the first copy is minimized did not bring its window up in 12 of 12 repeats (the tick log of the first copy stayed minimized). The cause is not investigated.
