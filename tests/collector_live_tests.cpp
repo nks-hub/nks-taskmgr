@@ -871,7 +871,8 @@ bool loopbackTransferIsNotStorage()
 constexpr wchar_t writerFileVariable[] = L"NKS_STORAGE_WRITER_FILE";
 constexpr std::int64_t writerSize = 64 * mib;
 
-/// Child side of knownStorageWriteOfChild: writes the known amount between two events; the file goes away with its handle.
+/// Child side of knownStorageWriteOfChild: writes the known amount between two events, or nothing when the parent
+/// lets it leave at once; the file goes away with its handle.
 int storageWriter(int argc, char** argv)
 {
     if (argc != 6) return 2;
@@ -887,12 +888,19 @@ int storageWriter(int argc, char** argv)
     auto* buffer = static_cast<std::byte*>(VirtualAlloc(nullptr, chunk, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
     int result = buffer ? 0 : 5;
     if (buffer) std::memset(buffer, 0x5a, chunk);
-    if (!result && (!SetEvent(events[0]) || WaitForSingleObject(events[1], 30000) != WAIT_OBJECT_0)) result = 6;
-    for (std::int64_t done = 0; !result && done < writerSize; done += chunk) {
+    bool write = false;
+    if (!result) {
+        // On a Windows build whose counters cannot be checked the parent skips the write and signals "leave" right away.
+        const HANDLE next[2]{events[1], events[3]};
+        const DWORD signaled = SetEvent(events[0]) ? WaitForMultipleObjects(2, next, FALSE, 30000) : WAIT_FAILED;
+        if (signaled == WAIT_OBJECT_0) write = true;
+        else if (signaled != WAIT_OBJECT_0 + 1) result = 6;
+    }
+    for (std::int64_t done = 0; write && !result && done < writerSize; done += chunk) {
         DWORD moved = 0;
         if (!WriteFile(file, buffer, chunk, &moved, nullptr) || moved != chunk) result = 7;
     }
-    if (!result && (!SetEvent(events[2]) || WaitForSingleObject(events[3], 30000) != WAIT_OBJECT_0)) result = 8;
+    if (write && !result && (!SetEvent(events[2]) || WaitForSingleObject(events[3], 30000) != WAIT_OBJECT_0)) result = 8;
     CloseHandle(file);
     return result;
 }
