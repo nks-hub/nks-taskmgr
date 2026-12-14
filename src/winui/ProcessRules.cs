@@ -607,14 +607,19 @@ internal sealed record RuleHost(
 /// <see cref="ApplyNow"/>, also after the application starts again, while a program that started before the application
 /// did still gets the rules made before it.
 ///
-/// The lifetimes are kept in memory, so the session keeps the time of the last process frame a run looked at
-/// (<see cref="SeenUntil"/>). The next run leaves alone what started before it: those processes have had their turn, and
-/// what the user set by hand since then stays. A mark that lies in the future, of a rule or of the last run, was written
-/// by a clock that has been set back since and tells nothing; it is not used, and a process may get its rule once more.
-/// - The computer sleeps or the application is suspended before it ends: the mark is the last frame that was looked at.
+/// The lifetimes are kept in memory, so the session keeps a mark (<see cref="SeenUntil"/>): the time of the last process
+/// frame a run looked at, but never a time after the start of a process this run still owes its rule, be it one that
+/// waits in the queue, one on its way to the helper or one dropped when the window closed. The next run leaves alone what
+/// started before the mark: those processes have had their turn, and what the user set by hand since then stays. A
+/// process whose rule was cut off gets it in the next run, and so does everything that started after it; setting the same
+/// values twice changes nothing. A mark that lies in the future, of a rule or of the last run, was written by a clock
+/// that has been set back since and tells nothing; it is not used, and a process may get its rule once more.
+/// - The computer sleeps or the application is suspended before it ends: the mark saved last stays. It was taken with
+///   the queue of that moment, so it does not lie after a process that still waited then.
 /// - The session cannot be written, or the application ends without closing: the older mark stays, or none, and the next
-///   run gives the processes that started since then their rule again. Setting the same values twice changes nothing.
-/// - Nothing waits for the mark, so no time limit can end first.
+///   run gives the processes that started since then their rule again.
+/// - Nothing waits for the mark, so no time limit can end first. The helper may still carry out a request the closing
+///   window stopped waiting for; its process then gets the rule once more in the next run.
 ///
 /// The program name is compared on the UI thread; the path, the publisher and the requests to
 /// the actions helper are the work of one background task at a time, so nothing here waits on the UI thread. The helper
@@ -632,7 +637,9 @@ internal sealed record RuleHost(
 /// State and its lifetime: the lifetime last seen per PID lives until the PID is seen with another start, or until the
 /// table outgrows the process list by <see cref="LifetimeSlack"/> and the PIDs that no longer run are dropped. Counts live
 /// until their rule is removed or the application ends. A publisher is remembered per path for ten minutes. Queued
-/// processes leave the queue when they are handled or when the window closes.
+/// processes leave the queue when they are handled or when the window closes. The earliest start in the batch on its way
+/// is kept until the batch is finished, and the earliest start among the processes dropped without their rule until the
+/// application ends; both only hold the mark back.
 ///
 /// A copy that runs as administrator beside programs with standard rights reads rules from a file those programs can
 /// write. On its own it therefore changes only processes a standard copy could change as well; the rest is counted as
@@ -656,19 +663,34 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
     private ProcessRule[] rules = [];
     private long lastProcessTime;
     private ulong seenUntil, previousRun;
+    // The earliest start among the processes that wait for a rule on their own: in the batch on its way, and dropped for good.
+    private ulong flying = ulong.MaxValue, dropped = ulong.MaxValue;
     private bool pumping, disposed, countsChanged;
 
     /// <summary>
-    /// Ten seconds as file time: how far the mark stays behind a frame. A process that started that shortly before the
-    /// application ended may still have waited for its turn, so it rather gets its rule twice than never.
+    /// Ten seconds as file time: how far the mark stays behind a frame. A process that started that shortly before a
+    /// frame was taken may be missing from it, so it rather gets its rule twice than never.
     /// </summary>
     internal const ulong SeenMargin = 100_000_000;
 
     /// <summary>
-    /// The time up to which this run has looked at the processes, as a UTC file time; the mark of the last run until this
-    /// one has looked at a frame.
+    /// The mark this run leaves for the next one, as a UTC file time: the time up to which it has looked at the processes,
+    /// and no later than the start of the earliest process whose rule it has not finished. The mark of the last run until
+    /// this one has looked at a frame.
     /// </summary>
-    internal ulong SeenUntil => seenUntil != 0 ? seenUntil : Volatile.Read(ref previousRun);
+    internal ulong SeenUntil
+    {
+        get {
+            if (seenUntil == 0) return Volatile.Read(ref previousRun);
+            lock (sync) return Math.Min(seenUntil, Math.Min(Earliest(pending), Math.Min(flying, dropped)));
+        }
+    }
+
+    /// <summary>True while no task works on the queue.</summary>
+    internal bool Idle
+    {
+        get { lock (sync) return !pumping; }
+    }
 
     /// <summary>Takes the mark the last run of the application left in the session.</summary>
     internal void SetPreviousRun(ulong time) => Volatile.Write(ref previousRun, time);
@@ -743,9 +765,20 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
     {
         lock (sync) {
             if (disposed) return;
-            disposed = true; pending.Clear();
+            disposed = true;
+            // What waits never gets its rule in this run.
+            dropped = Math.Min(dropped, Earliest(pending));
+            pending.Clear();
         }
         closing.Cancel();
+    }
+
+    /// <summary>The earliest start among the processes that wait for a rule on their own. Apply now is the user's to repeat.</summary>
+    private static ulong Earliest(IEnumerable<Work> waiting)
+    {
+        ulong earliest = ulong.MaxValue;
+        foreach (var work in waiting) if (work.Forced == 0 && work.Created < earliest) earliest = work.Created;
+        return earliest;
     }
 
     private void See(in ProcessKey key, string name, ulong created)
@@ -753,6 +786,9 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
         if (lifetimes.TryGetValue(key.Pid, out var known) && (known.Created != 0 && known.Created == created || known.Key == key)) return;
         lifetimes[key.Pid] = new(key, created);
         if (names.Count == 0 || key.Pid is 0 or 4 || key.Pid == ownPid || !names.Contains(name)) return;
+        // What started before the mark of the last run had its turn then. It is not queued, so every process queued here
+        // is one this run owes a rule. A start that is not known goes on to be counted as not verifiable.
+        if (created != 0 && Earlier(created, Volatile.Read(ref previousRun))) return;
         Enqueue(new(key, created, name, 0));
     }
 
@@ -768,7 +804,10 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
         string? problem = work.Key.Boot.IsEmpty || work.Key.Kind is not (GenerationKind.CreationTime or GenerationKind.SequenceNumber)
             || work.Key.Generation == 0 || work.Created == 0 ? Loc.T("Identitu nelze ověřit.") : null;
         lock (sync) {
-            if (disposed) return;
+            if (disposed) {
+                if (problem is null && work.Forced == 0) dropped = Math.Min(dropped, work.Created);
+                return;
+            }
             if (problem is null && pending.Count < MaximumPending) { pending.Enqueue(work); return; }
         }
         // Which rule would have won is not known yet, so the most specific rule of the program carries the count.
@@ -796,9 +835,12 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
             while (true) {
                 batch.Clear();
                 lock (sync) {
+                    // The batch before this one is finished.
+                    flying = ulong.MaxValue;
                     while (!disposed && batch.Count < BatchTargets && pending.TryDequeue(out var work)) batch.Add(work);
                     // Decided under the lock that guards the queue, so a process queued right now starts the next task.
                     if (batch.Count == 0) { pumping = running = false; return; }
+                    flying = Earliest(batch);
                 }
                 await ApplyAsync(batch, closing.Token).ConfigureAwait(false);
                 Report();
@@ -806,7 +848,8 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
         } catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException) {
             // The window is closing; what was queued goes with it.
         } finally {
-            if (running) lock (sync) pumping = false;
+            // A batch that did not reach its end never gets its rules in this run.
+            if (running) lock (sync) { pumping = false; dropped = Math.Min(dropped, flying); flying = ulong.MaxValue; }
             Report();
         }
     }
@@ -841,7 +884,7 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
         if (ProcessRules.NeedsPublisher(candidates, path)) publisher = await PublisherAsync(work.Key, image!, path!, cancellation).ConfigureAwait(false);
         var (rule, verdict) = ProcessRules.Choose(candidates, path, publisher);
         if (rule is null || work.Forced != 0 && rule.Id != work.Forced) return null;
-        if (work.Forced == 0 && (Earlier(work.Created, rule.Since) || Earlier(work.Created, Volatile.Read(ref previousRun)))) return null;
+        if (work.Forced == 0 && Earlier(work.Created, rule.Since)) return null;
         bool? above = verdict == RuleVerdict.Chosen && work.Forced == 0 ? host.AboveStandardRights(work.Key) : false;
         if (above is null) return null;
         string? denied = verdict == RuleVerdict.PathUnreadable ? Loc.T("Windows nedovolil přečíst cestu k souboru procesu.")

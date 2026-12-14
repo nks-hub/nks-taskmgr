@@ -11,7 +11,7 @@ internal static partial class ProcessRules
     internal static void Check()
     {
         IReadOnlySet<string> own = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "nks-gui.exe", "nks-helper.exe" };
-        CheckForms(own); CheckChoice(); CheckFile(own); CheckDisk(own); CheckCopies(own); CheckEngine(own); CheckBackground(own);
+        CheckForms(own); CheckChoice(); CheckFile(own); CheckDisk(own); CheckCopies(own); CheckEngine(own); CheckBackground(own); CheckClosing(own);
     }
 
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
@@ -367,6 +367,66 @@ internal static partial class ProcessRules
             "The engine on its background task lost a process, sent one twice or did not report its counts.");
     }
 
+    /// <summary>
+    /// The window closes in the middle of a batch whose helper does not answer. The mark the run leaves for the next one
+    /// must not lie after the start of a process whose rule was cut off or still waited.
+    /// </summary>
+    private static void CheckClosing(IReadOnlySet<string> own)
+    {
+        const ulong last = 1_000_000_000, first = 2_000_000_000, taken = 9_000_000_000, now = 10_000_000_000, frame = taken - ProcessRuleEngine.SeenMargin;
+        static ProcessSeen Seen(int index, ulong created, string name = "demo.exe") => new(new(new(1, 2), (uint)(1000 + 4 * index), GenerationKind.CreationTime, created), 0, name, created);
+        static ProcessActionsBatch Applied(ProcessActionsRequest request) => new(request.Command, ProcessActionFrame.Results, 0,
+            [.. request.Targets.Select(target => new ProcessActionResult(target, target.Created100ns, ProcessActionOutcome.Applied, ProcessActionReason.None, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))],
+            DateTimeOffset.UnixEpoch) { Accepted = true };
+        static async Task<ProcessActionsBatch> Silent(ManualResetEventSlim asked, ProcessActionsRequest request, CancellationToken cancellation)
+        {
+            asked.Set();
+            await Task.Delay(Timeout.Infinite, cancellation).ConfigureAwait(false);
+            return Applied(request);
+        }
+        RuleHost Host(Func<ProcessActionsRequest, CancellationToken, Task<ProcessActionsBatch>> execute) => new(execute, key => (CheckPath, false),
+            (key, image, cancellation) => Task.FromResult(new RulePublisher(RulePublisherState.None, "")), key => false, () => own, () => 0, () => now);
+
+        // The first frame after a start finds a hundred processes of the program. One batch is on its way to the helper, the
+        // rest waits behind it; the one that started first is in the batch, then behind it. One more ran before the last run ended.
+        foreach (bool behind in new[] { false, true }) {
+            using var asked = new ManualResetEventSlim();
+            var engine = new ProcessRuleEngine(Host((request, cancellation) => Silent(asked, request, cancellation)), 4242);
+            engine.SetRules([Rule(1, "demo")]);
+            engine.SetPreviousRun(last);
+            var running = Enumerable.Range(0, 100).Select(index => Seen(index, first + (ulong)(behind ? 99 - index : index))).Append(Seen(100, last - 1)).ToArray();
+            engine.Observe(running, taken);
+            Require(asked.Wait(5000), "The engine did not send its first batch.");
+            ulong waiting = engine.SeenUntil;
+            engine.Dispose();
+            ulong closed = engine.SeenUntil;
+            Require(SpinWait.SpinUntil(() => engine.Idle, 5000), "The engine did not stop when the window closed.");
+            Require(waiting == first && closed == first && engine.SeenUntil == first && engine.Counts(1) == new RuleCounts(0, 0, 0, ""),
+                "The mark of a run lies after the start of a process whose rule was not finished: " + waiting + ", " + closed + ", " + engine.SeenUntil);
+            // The next run takes that mark: each of them gets its rule, and what the run before had looked at stays alone.
+            var sent = new List<uint>();
+            using var next = new ProcessRuleEngine(Host((request, cancellation) => { sent.AddRange(request.Targets.Select(target => target.Key.Pid)); return Task.FromResult(Applied(request)); }),
+                4242, background: false);
+            next.SetRules([Rule(1, "demo")]);
+            next.SetPreviousRun(closed);
+            next.Observe(running, taken + 1);
+            Require(sent.Count == 100 && sent.Distinct().Count() == 100 && !sent.Contains(1400) && next.Counts(1).Applied == 100 && next.SeenUntil == frame + 1,
+                "A process whose rule was cut off when the window closed did not get it in the next run, or a run that finished its work keeps its mark back.");
+        }
+
+        // Apply now is the user's to repeat, so a process it was cut off for does not hold the mark back. A process that is
+        // seen after the window closed gets no rule in this run and does.
+        using var pressed = new ManualResetEventSlim();
+        var manual = new ProcessRuleEngine(Host((request, cancellation) => Silent(pressed, request, cancellation)), 4242);
+        manual.SetRules([Rule(1, "demo")]);
+        manual.Observe([Seen(0, first, "other.exe")], taken);
+        Require(manual.ApplyNow(1, [Seen(1, first)]) == 1 && pressed.Wait(5000) && manual.SeenUntil == frame, "Apply now on its way holds the mark of the run back.");
+        manual.Dispose();
+        Require(SpinWait.SpinUntil(() => manual.Idle, 5000) && manual.SeenUntil == frame, "Apply now that was cut off holds the mark of the run back.");
+        manual.Observe([Seen(2, first + 7)], taken + 5);
+        Require(manual.SeenUntil == first + 7, "A process seen after the window closed does not hold the mark back.");
+    }
+
     private static void CheckEngine(IReadOnlySet<string> own)
     {
         static ProcessKey Key(uint pid, ulong created) => new(new(1, 2), pid, GenerationKind.CreationTime, created);
@@ -576,6 +636,9 @@ internal static partial class ProcessRules
         Require(kept == 7000 && requests is [{ Targets: [{ Key.Pid: 211 }, { Key.Pid: 212 }] }] && resumed.Counts(15) == new RuleCounts(2, 0, 0, "")
             && resumed.SeenUntil == 4 * ProcessRuleEngine.SeenMargin && resumed.ApplyNow(15, [Seen(210, 6999)]) == 1 && requests[^1].Targets is [{ Key.Pid: 210 }],
             "A process the last run had looked at got its rule again, one that started later did not, or the mark of this run is not kept behind its last frame.");
+        // A start that is not known cannot be told to lie before the mark; its process is counted like any that cannot be verified.
+        resumed.Observe([new ProcessSeen(new(new(1, 2), 213, GenerationKind.Missing, 0), 0, "demo.exe", 0)]);
+        Require(resumed.Counts(15) is { Applied: 3, Failed: 1 } && resumed.Counts(15).LastReason == Loc.T("Identitu nelze ověřit."), "A process without a known start was taken for one the last run had looked at.");
         // The session was not written, or its mark comes from a clock that was set back: the processes get their rule again.
         var unmarked = new ProcessRuleEngine(host, 4242, background: false);
         unmarked.SetRules([Rule(16, "demo")]);
