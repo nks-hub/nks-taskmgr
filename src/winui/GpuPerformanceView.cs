@@ -98,7 +98,7 @@ public sealed partial class MainWindow
         var previous = resourceList.SelectedItem;
         foreach (var resource in model.Resources) {
             resourceList.SelectedItem = resource; RefreshPerformance(); root.UpdateLayout(); CheckPerformanceViewport();
-            bool expected = resource.Kind is ResourceKind.Cpu or ResourceKind.Memory or ResourceKind.Disk or ResourceKind.Network;
+            bool expected = resource.Kind is ResourceKind.Cpu or ResourceKind.Memory or ResourceKind.Disk or ResourceKind.Network or ResourceKind.Gpu;
             if ((consumers.Visibility == Visibility.Visible) != expected || (!expected && consumers.Children.Count != 0))
                 throw new InvalidOperationException("CPU process cards were shown for an unrelated resource.");
             if (resource.Kind == ResourceKind.Network && (!consumerCaption.Text.StartsWith(Loc.T("Procesy podle sítě"), StringComparison.Ordinal)

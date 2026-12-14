@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using NksTaskMgr.Native;
 
 namespace NksTaskMgr.WinUI;
 
@@ -8,6 +9,7 @@ public sealed partial class MainWindow
 {
     private readonly Grid consumerCards = new() { ColumnSpacing = 10, RowSpacing = 3 };
     private readonly TextBlock consumerCaption = Label("", 11, 0x95a4ad);
+    private readonly HyperlinkButton consumerCaptionLink = new() { Padding = new Thickness(0), MinHeight = 0, MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly List<PerformanceConsumerCard> consumerItems = [];
     private (bool Stacked, int Count)? consumerLayout;
 
@@ -68,7 +70,7 @@ public sealed partial class MainWindow
         internal ProcessRow? Current(MonitorModel source) => boundRow is { } row && Key == row.Key && source.IsCurrent(row) ? row : null;
     }
 
-    private void RefreshConsumers(bool cpu, bool memory, uint color, bool disk = false, bool network = false, ResourceRow? resource = null)
+    private void RefreshConsumers(bool cpu, bool memory, uint color, bool disk = false, bool network = false, ResourceRow? resource = null, bool gpu = false)
     {
         // Sockets name the interface a process talks through; without them the list covers every interface.
         // Per-disk attribution exists only in the ETW capture; without it the list covers every disk.
@@ -77,9 +79,9 @@ public sealed partial class MainWindow
         var owners = network && resource is not null && ulong.TryParse(resource.Id.AsSpan(resource.Id.IndexOf(':') + 1), out ulong luid) ? ProcessSockets.Owners(luid) : null;
         var pinned = PinnedScope();
         if (pinned is null && pastConsumers is not null) { pastConsumers = null; pastConsumersReader.Stop(); }
-        var visibility = cpu || memory || disk || network ? Visibility.Visible : Visibility.Collapsed;
+        var visibility = cpu || memory || disk || network || gpu ? Visibility.Visible : Visibility.Collapsed;
         if (consumers.Visibility != visibility) consumers.Visibility = visibility;
-        if (!cpu && !memory && !disk && !network) {
+        if (!cpu && !memory && !disk && !network && !gpu) {
             if (consumers.Children.Count != 0) consumers.Children.Clear();
             RefreshTimelineSelection(pinned, "", null); return;
         }
@@ -90,22 +92,33 @@ public sealed partial class MainWindow
             }
         }
         if (consumers.Children.Count == 0) {
-            consumers.Children.Add(consumerCaption); consumers.Children.Add(consumerCards);
+            if (consumerCaptionLink.Content is null) {
+                consumerCaptionLink.Content = consumerCaption; consumerCaptionLink.Click += (_, _) => OpenConsumersInProcesses();
+                AutomationProperties.SetAutomationId(consumerCaptionLink, "performance-consumers-open");
+                AutomationProperties.SetName(consumerCaptionLink, Loc.T("Otevřít Procesy seřazené podle tohoto údaje"));
+            }
+            consumers.Children.Add(consumerCaptionLink); consumers.Children.Add(consumerCards);
         }
-        if (pinned is { } scope) { ShowPastConsumers(scope, memory ? HistoryProcessLines.ColumnMemory : disk ? HistoryProcessLines.ColumnDisk : network ? HistoryProcessLines.ColumnNetwork : HistoryProcessLines.ColumnCpu, color); return; }
+        if (pinned is { } scope) {
+            if (gpu) ShowPastGpu(scope); else ShowPastConsumers(scope, memory ? HistoryProcessLines.ColumnMemory : disk ? HistoryProcessLines.ColumnDisk : network ? HistoryProcessLines.ColumnNetwork : HistoryProcessLines.ColumnCpu, color);
+            return;
+        }
         RefreshTimelineSelection(null, "", null);
-        consumerCaption.Visibility = Visibility.Visible;
+        consumerCaptionLink.Visibility = Visibility.Visible;
         SetConsumerText(consumerCaption, network ? (owners is null ? Loc.T("Procesy podle sítě") : Loc.T("Procesy podle sítě na tomto rozhraní")) + (model.NetworkAvailable ? "" : " · " + Loc.T("čekám na první data"))
-            : disk ? perDisk is null ? Loc.T("Procesy podle I/O · všechny disky dohromady") : Loc.T("Procesy podle čtení a zápisu na tomto disku") : memory ? Loc.T("Procesy podle paměti") : Loc.T("Procesy podle CPU"));
+            : disk ? perDisk is null ? Loc.T("Procesy podle I/O · všechny disky dohromady") : Loc.T("Procesy podle čtení a zápisu na tomto disku") : memory ? Loc.T("Procesy podle paměti")
+            : gpu ? Loc.T("Procesy podle vyhrazené paměti GPU") + GpuConsumersNote() : Loc.T("Procesy podle CPU"));
         string captionHelp = network ? ProcessNetwork.Help + (owners is null ? "" : "\n" + Loc.T("K rozhraní patří proces, který má spojení TCP nebo UDP z jeho adresy. Proces, který má jen sokety na všech adresách, se řadí k rozhraní s výchozí trasou. Rychlost je za celý proces; ≤ znamená, že proces má spojení i přes jiné rozhraní.")) : disk ? perDisk is null ? ProcessNetwork.IoHelp + " " + Loc.T("Rozdělení po discích měří Windows jen pro aplikaci spuštěnou jako správce.")
                 : ProcessNetwork.DiskCaptureHelp
-            : memory ? Loc.T("Pracovní sada včetně sdílených stránek") : "";
-        if (ToolTipService.GetToolTip(consumerCaption) as string != captionHelp) ToolTipService.SetToolTip(consumerCaption, captionHelp.Length == 0 ? null : captionHelp);
-        var rows = (network ? model.TopNetworkConsumers(owners) : perDisk is not null ? perDisk.Select(item => item.Row) : disk ? model.TopDiskConsumers() : model.TopConsumers(memory)).ToArray();
+            : memory ? Loc.T("Pracovní sada včetně sdílených stránek") : gpu ? Loc.T("Vyhrazená paměť GPU každého procesu; u víc adaptérů součet všech.") : "";
+        captionHelp += (captionHelp.Length == 0 ? "" : "\n") + Loc.T("Klepnutím otevřete Procesy seřazené podle tohoto údaje.");
+        if (ToolTipService.GetToolTip(consumerCaption) as string != captionHelp) ToolTipService.SetToolTip(consumerCaption, captionHelp);
+        var rows = (network ? model.TopNetworkConsumers(owners) : perDisk is not null ? perDisk.Select(item => item.Row) : disk ? model.TopDiskConsumers() : gpu ? model.TopGpuConsumers() : model.TopConsumers(memory)).ToArray();
         Func<ProcessRow, string> value = network ? row => (owners is not null && ProcessSockets.Shared(row.Key.Pid) ? "≤ " : "") + (row.NetworkRate!.Value is { Split: true } rate
                 ? "↓ " + ProcessNetworkRate.Text(rate.ReceivedPerSecond) + "  ↑ " + ProcessNetworkRate.Text(rate.SentPerSecond) : "↕ " + ProcessNetworkRate.Text(row.NetworkRate.Value.PerSecond))
             : perDisk is not null ? row => Display.MegabytesPerSecond(perDisk.First(item => ReferenceEquals(item.Row, row)).BytesPerSecond)
             : disk ? row => Display.MegabytesPerSecond(row.ReadIo.Value + row.WriteIo.Value)
+            : gpu ? row => Display.Megabytes(row.GpuDedicated)
             : memory ? row => row.WorkingText : row => row.CpuText;
         ArrangeConsumers(rows.Length);
         for (int i = 0; i < consumerItems.Count; ++i) consumerItems[i].Update(i < rows.Length ? rows[i] : null, value, color);
@@ -126,13 +139,31 @@ public sealed partial class MainWindow
         // Recorded, but nothing used what the graph shows: that is an answer, not a missing record.
         string source = lines.Length == 0 && answer is { Failed: false } && (answer.Rows is { Length: > 0 } || answer.Result is not null) ? Loc.T("žádný aktivní proces") : HistoryProcessLines.Source(answer, answer is null);
         RefreshTimelineSelection(scope, caption, lines.Length > 0 ? "" : source);
-        consumerCaption.Visibility = Visibility.Collapsed;
+        consumerCaptionLink.Visibility = Visibility.Collapsed;
         if (ToolTipService.GetToolTip(timelineSelection) as string != source) ToolTipService.SetToolTip(timelineSelection, source);
         ArrangeConsumers(lines.Length);
         for (int i = 0; i < consumerItems.Count; ++i) {
             var line = i < lines.Length ? lines[i] : null;
             consumerItems[i].Update(line, line is null ? "" : PastConsumers.Text(line, column), line is not null && model.Processes.Any(row => row.Key == line.Key && !row.Ended), color);
         }
+    }
+
+    /// <summary>Why the cards of a GPU are empty, appended to their caption; nothing while they list processes.</summary>
+    private string GpuConsumersNote()
+    {
+        if (model.TopGpuConsumers().Any()) return "";
+        var reading = ProcessGpu.Latest;
+        return " · " + (ProcessGpu.Unavailable || reading is { Dedicated: null } ? Loc.T("měření není dostupné") : reading is null ? Loc.T("čekám na první data") : Loc.T("žádný aktivní proces"));
+    }
+
+    /// <summary>A pinned time over a GPU: the history keeps no memory of processes on a GPU, so there are no cards and the line says so.</summary>
+    private void ShowPastGpu(HistoryScope scope)
+    {
+        string reason = Loc.T("historie nezaznamenává paměť GPU po procesech");
+        RefreshTimelineSelection(scope, Loc.T("Procesy podle vyhrazené paměti GPU"), reason);
+        consumerCaptionLink.Visibility = Visibility.Collapsed;
+        ArrangeConsumers(0);
+        for (int i = 0; i < consumerItems.Count; ++i) consumerItems[i].Update((HistoryProcessLine?)null, "", false, 0);
     }
 
     private void ArrangeConsumers(int count)
@@ -157,6 +188,29 @@ public sealed partial class MainWindow
         if (card is { Past: true, Key: { } key }) { OpenPastConsumer(key); return; }
         if (card.Current(model) is not { } row) return;
         RevealProcess(row);
+    }
+
+    /// <summary>Opens Procesy with every process listed, ranked by the quantity of the cards; a hidden column of it is switched on and named in the status line.</summary>
+    private void OpenConsumersInProcesses()
+    {
+        if (selectedResource is not { } resource) return;
+        double read = 0, write = 0;
+        if (resource.Kind == ResourceKind.Disk)
+            foreach (var row in model.Processes) {
+                if (row.ReadIo.State == SampleState.Valid) read += row.ReadIo.Value;
+                if (row.WriteIo.State == SampleState.Valid) write += row.WriteIo.Value;
+            }
+        int id = GraphUx.ProcessColumn(resource.Kind, read, write);
+        if (id < 0) return;
+        bool switchedOn = !processTable.Columns.Items.First(column => column.Id == id).Visible;
+        CancelNavigationRestore();
+        processQuery = ""; model.SetQuery("");
+        if (model.HideSystem) model.SetHideSystem(false);
+        processTable.Columns.SetVisible(id, true);
+        model.RestoreProcessNavigation(ProcessMode.All, "", id, true, null);
+        ShowView(DesktopView.Processes);
+        CancelNavigationRestore();
+        if (switchedOn) Note(Loc.F("Zapnut sloupec „{0}“, procesy jsou seřazené podle něj.", processTable.Columns.Title(id)));
     }
 
     private static void SetConsumerText(TextBlock label, string text) { if (label.Text != text) label.Text = text; }

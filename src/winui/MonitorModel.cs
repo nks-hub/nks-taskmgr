@@ -140,6 +140,10 @@ public sealed partial class MonitorModel : IDisposable
     public IEnumerable<ProcessRow> TopNetworkConsumers(IReadOnlySet<uint>? owners = null) => processes.Values
         .Where(row => row.Key.Pid != 0 && !row.Ended && !row.Stale && row.NetworkRate is { PerSecond: > 0 } && owners?.Contains(row.Key.Pid) != false)
         .OrderByDescending(row => row.NetworkRate!.Value.PerSecond).Take(3);
+    /// <summary>Processes by dedicated GPU memory over all adapters; needs the GPU memory sampling, and leaves out a process that holds none.</summary>
+    public IEnumerable<ProcessRow> TopGpuConsumers() => processes.Values
+        .Where(row => row.Key.Pid != 0 && !row.Ended && !row.Stale && row.GpuDedicated > 0)
+        .OrderByDescending(row => row.GpuDedicated).Take(3);
     public IEnumerable<ProcessRow> TopConsumers(bool memory) => memory
         ? processes.Values.Where(row => row.Key.Pid != 0).OrderByDescending(row => row.WorkingBytes).Take(3)
         : processes.Values.Where(row => row.Key.Pid != 0 && row.Cpu.State == SampleState.Valid).OrderByDescending(row => row.Cpu.Value).Take(3);

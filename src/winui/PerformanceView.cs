@@ -41,7 +41,13 @@ public sealed partial class MainWindow
         if (AutomationProperties.GetHelpText(resourceDescription) != context) AutomationProperties.SetHelpText(resourceDescription, context);
         bool valid = !resource.Stale && resource.Primary.State == SampleState.Valid;
         resourceValue.FontSize = valid ? 18 : 12;
-        resourceValue.Foreground = Display.Brush(color);
+        var alert = resource.Kind switch {
+            ResourceKind.Cpu => thresholdTracker.Level(ThresholdReading.Cpu), ResourceKind.Memory => thresholdTracker.Level(ThresholdReading.Memory),
+            ResourceKind.Disk => thresholdTracker.Level(ThresholdReading.Disk),
+            ResourceKind.Gpu => (AlertLevel)Math.Max((int)thresholdTracker.Level(ThresholdReading.Gpu), (int)thresholdTracker.Level(ThresholdReading.GpuTemperature)),
+            _ => AlertLevel.Normal
+        };
+        resourceValue.Foreground = Display.Brush(GraphUx.AlertInk(alert, color));
         bool network = resource.Kind == ResourceKind.Network;
         resourceValue.Text = !valid ? resource.Value : network ? "↓ " + Display.Metric(resource.Primary, "", Display.ResourceNetworkUnit("").Divisor) + "  ↑ " + Display.Metric(resource.Secondary, "", Display.ResourceNetworkUnit("").Divisor)
             : Display.Number(resource.Primary.Value / (resource.Kind == ResourceKind.Memory ? Display.Giga : 1), "");
@@ -183,7 +189,7 @@ public sealed partial class MainWindow
     private long PerformanceNow => model.Paused ? Math.Max(model.ProcessTime, model.ResourceTime) : NativeMonitor.MonotonicNowNs;
 
     private void RefreshConsumersOf(ResourceRow resource) => RefreshConsumers(resource.Kind == ResourceKind.Cpu, resource.Kind == ResourceKind.Memory, Display.ResourceColor(resource.Kind),
-        resource.Kind == ResourceKind.Disk, resource.Kind == ResourceKind.Network, resource);
+        resource.Kind == ResourceKind.Disk, resource.Kind == ResourceKind.Network, resource, resource.Kind == ResourceKind.Gpu);
 
     /// <summary>The highest value of a series over the shown window, also where the window reaches back into the history on disk.</summary>
     private double RangeMaximum(HistorySeries history, long now, double minimum)
