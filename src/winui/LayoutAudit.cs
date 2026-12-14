@@ -424,6 +424,11 @@ internal static class LayoutAudit
     {
         if (App.SmokePath is null) return;
         var findings = Run(view, content);
+        // A window that was just resized or filled can need more than one pass; a real error is still there a second later.
+        for (int round = 0; round < 10 && findings.Any(finding => Grade(finding, LayoutExceptions.Table, Loc.Language, out _) == LayoutGrade.Error); ++round) {
+            await Task.Delay(100);
+            content.UpdateLayout(); findings = Run(view, content);
+        }
         // Reported once: a renderer that cannot be read fails the same way at every stop.
         if (smokePicture) smokePicture = await AddPictureAsync(findings, view, content);
         SmokeAdd(view, content, findings);
