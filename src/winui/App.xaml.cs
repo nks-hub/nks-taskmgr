@@ -21,22 +21,9 @@ public partial class App : Application
     internal static void Trace(string stage) { if ((SmokePath ?? EventsCheckPath ?? ActionsCheckPath ?? DumpCheckPath ?? ApplicationGroupsCheckPath ?? ProcessDetailsCheckPath) is { } path) File.AppendAllText(path, stage + Environment.NewLine); }
     private Window? window;
 
-    /// <summary>
-    /// Appends an unhandled UI-thread exception to a local, size-bounded log; nothing is sent anywhere.
-    /// Without it a release build without Sentry leaves only a minidump that lacks the managed exception.
-    /// </summary>
-    private static void RecordCrash(Exception error)
-    {
-        try {
-            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NksTaskMgr");
-            Directory.CreateDirectory(folder);
-            using var guard = SettingsFile.Hold(folder);
-            string path = Path.Combine(folder, "crash.log");
-            var info = new FileInfo(path);
-            if (info.Exists && info.Length > 256 * 1024) File.Move(path, path + ".1", true);
-            SettingsFile.Append(path, $"{DateTimeOffset.Now:O} {System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(App).Assembly)?.InformationalVersion} {error}{Environment.NewLine}{Environment.NewLine}");
-        } catch (Exception logError) when (logError is IOException or UnauthorizedAccessException) { }
-    }
+    /// <summary>Writes an unhandled UI-thread exception to the local log; nothing is sent anywhere. See <see cref="CrashLog"/>.</summary>
+    private static void RecordCrash(Exception error) => CrashLog.Record(error, CrashLog.DefaultFolder(), DateTimeOffset.Now,
+        System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(App).Assembly)?.InformationalVersion, CrashLog.Names.Current());
 
     public App()
     {

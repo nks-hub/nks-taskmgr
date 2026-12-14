@@ -285,5 +285,6 @@ public sealed partial class MainWindow
             Loc.T("Zobrazit"), () => _ = ShowShortcutsAsync()));
         RegisterHotkeySetting();
         RegisterTransferSettings();
+        RegisterReportSettings();
     }
 }

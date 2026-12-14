@@ -1,0 +1,7 @@
+# F277: the copied error report and its row in the settings.
+Hlášení chyb	Error reports
+Zkopírovat hlášení	Copy report
+Verze, sestavení Windows, jazyk a poslední chyby bez cest, účtů a příkazových řádků.	Version, Windows build, language and the latest errors, without paths, accounts and command lines.
+Zkopírovat	Copy
+Chyby se zapisují do souboru crash.log ve složce NksTaskMgr v místních datech uživatele. Nic se neodesílá.	Errors are written to crash.log in the NksTaskMgr folder of the user's local data. Nothing is sent.
+Hlášení se nepodařilo sestavit.	The report could not be built.
