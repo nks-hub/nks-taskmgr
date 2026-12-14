@@ -21,7 +21,7 @@ public sealed partial class MainWindow
         var elements = new List<FrameworkElement> {
             chartGrid, facts, performanceFacts, consumers, chart, processors, coreOverlay, pageFile, pageFileTitle, memoryComposition,
             plotToolbar, chartControls, cpuModes, resourceTitle, resourceDescription, resourceEyebrow, resourceValue, resourceUnit,
-            timelineSelection, historicalProcessesButton, diskTransferPanel, diskTransfers, gpuPanel, gpuEngines,
+            timelineSelection, historicalProcessesButton, timelineClearButton, diskTransferPanel, diskTransfers, gpuPanel, gpuEngines,
             gpuMemory, gpuDedicated, gpuShared
         };
         elements.AddRange(coreCharts.Values);

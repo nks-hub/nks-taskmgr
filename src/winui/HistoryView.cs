@@ -157,10 +157,16 @@ public sealed partial class MainWindow
     /// </summary>
     private void ShowHistoricalProcesses(long start, long end)
     {
+        var (from, to) = PinnedWall(start, end);
+        ShowHistoryResources(from, to);
+    }
+
+    /// <summary>The wall clock of a time pinned in the graphs, in milliseconds since 1970; see <see cref="ShowHistoricalProcesses"/>.</summary>
+    private (long From, long To) PinnedWall(long start, long end)
+    {
         bool longRange = HistoryRange.IsLong(rangeSeconds);
         long from = longRange ? historyRanges.WallMs(start) : historyRanges.StampMs(start);
-        long to = start == end ? from : longRange ? historyRanges.WallMs(end) : historyRanges.StampMs(end);
-        ShowHistoryResources(from, to);
+        return (from, start == end ? from : longRange ? historyRanges.WallMs(end) : historyRanges.StampMs(end));
     }
 
     /// <summary>Checks what joins the history on disk to the window: the samples of processes, the settings rows and the choices of the window of the graphs.</summary>

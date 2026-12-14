@@ -1,0 +1,5 @@
+# F283: the processes under a graph for the time pinned in it.
+Připnutý čas	Pinned time
+Vybraný úsek	Selected range
+Shift+klik nastaví druhou hranici úseku	Shift+click sets the other end of the range
+žádný aktivní proces	no active process

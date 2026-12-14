@@ -188,8 +188,7 @@ internal static class LayoutAudit
         return same * 1000 >= (long)colours.Length * 995;
     }
 
-    /// <summary>Renders the content of a window and reports when the picture has one colour; null when it shows something.</summary>
-    internal static async Task<LayoutFinding?> PictureAsync(string view, FrameworkElement content)
+    private static async Task<(RenderTargetBitmap Bitmap, byte[] Pixels)> RenderAsync(FrameworkElement content)
     {
         var bitmap = new RenderTargetBitmap();
         await bitmap.RenderAsync(content);
@@ -199,6 +198,28 @@ internal static class LayoutAudit
             using var reader = DataReader.FromBuffer(buffer);
             reader.ReadBytes(pixels);
         }
+        return (bitmap, pixels);
+    }
+
+    /// <summary>Writes what a window shows to a PNG file, for a person to look at; menus and dialogs above it are not part of it.</summary>
+    internal static async Task SavePictureAsync(string path, FrameworkElement content)
+    {
+        var (bitmap, pixels) = await RenderAsync(content);
+        using var stream = new InMemoryRandomAccessStream();
+        var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
+        encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied, (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96, 96, pixels);
+        await encoder.FlushAsync();
+        stream.Seek(0);
+        using var reader = new DataReader(stream);
+        await reader.LoadAsync((uint)stream.Size);
+        byte[] file = new byte[stream.Size]; reader.ReadBytes(file);
+        await File.WriteAllBytesAsync(path, file);
+    }
+
+    /// <summary>Renders the content of a window and reports when the picture has one colour; null when it shows something.</summary>
+    internal static async Task<LayoutFinding?> PictureAsync(string view, FrameworkElement content)
+    {
+        var (bitmap, pixels) = await RenderAsync(content);
         if (pixels.Length < 4) return new(view, "window", "picture", "", FindingKind.Failed, "the content of the window rendered to a picture without pixels");
         return BlankPicture(pixels, out double share)
             ? new(view, "window", "picture", "", FindingKind.Blank, string.Create(CultureInfo.InvariantCulture, $"{share:P1} of the {bitmap.PixelWidth}×{bitmap.PixelHeight} pixels have one colour"))

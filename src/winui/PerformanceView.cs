@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         bool resourceChanged = performanceScaleResource != resource.Id;
         SelectPerformanceScale(resource);
         if (resourceChanged && root.ActualWidth > 0) ResizePerformanceLayout(root.ActualWidth);
-        long now = model.Paused ? Math.Max(model.ProcessTime, model.ResourceTime) : NativeMonitor.MonotonicNowNs;
+        long now = PerformanceNow;
         bool longRange = HistoryRange.IsLong(rangeSeconds);
         if (longRange) historyRanges.Begin(rangeSeconds, performanceDetailWidth, now);
         uint color = Display.ResourceColor(resource.Kind);
@@ -175,9 +175,15 @@ public sealed partial class MainWindow
         if (memory && model.Memory.State == SampleState.Valid && model.Memory.InstalledBytes >= model.Memory.PhysicalBytes)
             Fact(Loc.T("Rezervováno hardwarem"), Display.Megabytes(model.Memory.InstalledBytes - model.Memory.PhysicalBytes));
         ArrangePerformanceFacts();
-        RefreshConsumers(cpu, memory, color, resource.Kind == ResourceKind.Disk, resource.Kind == ResourceKind.Network, resource);
+        RefreshConsumersOf(resource);
         if (longRange) { historyRanges.End(); NoteHistoryNotice(); }
     }
+
+    /// <summary>The right edge of the graphs: the present, or the last sample while the collection is paused.</summary>
+    private long PerformanceNow => model.Paused ? Math.Max(model.ProcessTime, model.ResourceTime) : NativeMonitor.MonotonicNowNs;
+
+    private void RefreshConsumersOf(ResourceRow resource) => RefreshConsumers(resource.Kind == ResourceKind.Cpu, resource.Kind == ResourceKind.Memory, Display.ResourceColor(resource.Kind),
+        resource.Kind == ResourceKind.Disk, resource.Kind == ResourceKind.Network, resource);
 
     /// <summary>The highest value of a series over the shown window, also where the window reaches back into the history on disk.</summary>
     private double RangeMaximum(HistorySeries history, long now, double minimum)
@@ -269,7 +275,7 @@ public sealed partial class MainWindow
         int preferred = keys.Length <= 4 ? 2 : keys.Length <= 8 ? 4 : 6;
         int columns = Math.Max(1, Math.Min(Math.Min(preferred, keys.Length), (int)(plotWidth / 112)));
         int rows = Math.Max(1, (keys.Length + columns - 1) / columns);
-        double coreHeight = Math.Clamp(performancePlotHeight / rows - 20, 52, 220);
+        double coreHeight = CorePlotHeight(performancePlotHeight, rows);
         string layout = cpuMode + ":" + columns + ":" + model.Cores.Signature + ":" + string.Join(',', keys.Select(key => key.Group + ":" + key.Index));
         if (layout != coreLayout) {
             coreLayout = layout; processors.Children.Clear(); processors.ColumnDefinitions.Clear(); processors.RowDefinitions.Clear(); coreCharts.Clear(); coreLabels.Clear();

@@ -257,9 +257,6 @@ Skutečné ukončení pracovníka aktualizací nelze ověřit.	Nie można zweryf
 Procesy v čase…	Procesy w czasie…
 Otevřít historické procesy pro vybraný čas nebo úsek	Otwórz procesy historyczne dla wybranego czasu lub zakresu
 Kliknutím do grafu připnete čas. Tažením nebo Shift+kliknutím vyberete úsek. Historický přehled je jen ke čtení.	Kliknięcie wykresu przypina czas. Przeciągnięcie lub Shift+kliknięcie wybiera zakres. Widok historyczny jest tylko do odczytu.
-Vybraný úsek {0} · historický pohled	Wybrany zakres {0} · widok historyczny
-První hranice úseku · Shift+klik nastaví druhou.	Pierwsza granica zakresu · Shift+kliknięcie ustawia drugą.
-Připnutý čas · historický pohled	Przypięty czas · widok historyczny
 Kliknutím vyberete čas · Shift vybere úsek.	Kliknij, aby wybrać czas · Shift wybiera zakres.
 Pracovník neověřil přijetí požadavku před výsledkem.	Proces pomocniczy nie potwierdził przyjęcia żądania przed wynikiem.
 Neplatná posloupnost plánů stromu.	Nieprawidłowa sekwencja planów drzewa.

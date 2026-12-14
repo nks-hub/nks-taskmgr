@@ -20,7 +20,8 @@ public sealed partial class MainWindow
     private readonly List<FrameworkElement> performanceFactCells = [];
     private readonly Dictionary<string, bool> performanceScales = [];
     private string? performanceScaleResource;
-    private double performanceDetailWidth, performancePlotHeight = 250;
+    // The height a graph has when there is room for it, the part of it that leaves room for everything else, and what comes out of the two.
+    private double performanceDetailWidth, performancePlotBase = 250, performancePlotScale = 1, performancePlotHeight = 250;
     private int performanceFactColumns;
     private readonly Microsoft.UI.Xaml.Media.SolidColorBrush flatPerformanceBackground = Display.Brush(0x171d21);
 
@@ -43,12 +44,15 @@ public sealed partial class MainWindow
         AutomationProperties.SetAutomationId(performanceDetailScroll, "performance-detail-scroll");
         AutomationProperties.SetAutomationId(performanceBody, "performance-detail-content");
         AutomationProperties.SetAutomationId(performanceFacts, "performance-facts");
+        // The body ends with its content, so that a change of its height says that the graphs have more room or less.
+        performanceBody.VerticalAlignment = VerticalAlignment.Top;
+        performanceDetailScroll.SizeChanged += (_, _) => FitPerformancePlots();
         performanceBody.SizeChanged += (_, args) => {
+            FitPerformancePlots();
             if (Math.Abs(args.NewSize.Width - args.PreviousSize.Width) < .1) return;
             ResizePerformanceDetail();
             if (performance) RefreshPerformance();
         };
-        performanceBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         performanceBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         performanceBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         performanceBody.RowSpacing = 12;
@@ -90,11 +94,12 @@ public sealed partial class MainWindow
         pageFile.Visibility = pageFileTitle.Visibility = Visibility.Collapsed;
         pageFileTitle.Margin = new Thickness(0, 12, 0, 5);
         content.Children.Add(BuildMemoryComposition()); content.Children.Add(pageFileTitle); content.Children.Add(pageFile);
+        // The processes stand right under the graph: they belong to the time that is pinned in it.
         content.Children.Add(BuildPerformanceTimeline());
+        consumers.Spacing = 3; consumers.Margin = new Thickness(0, 8, 0, 0); content.Children.Add(consumers);
         chartGrid.Children.Add(content);
         performanceBody.Children.Add(chartGrid);
         facts.Padding = new Thickness(0); facts.Spacing = 8; Grid.SetRow(facts, 1); performanceBody.Children.Add(facts);
-        consumers.Spacing = 5; Grid.SetRow(consumers, 2); performanceBody.Children.Add(consumers);
         AutomationProperties.SetName(inventory, Loc.T("Připojené a zobrazené prostředky s historií využití"));
         page.Children.Add(performancePage);
     }
@@ -154,18 +159,57 @@ public sealed partial class MainWindow
         Grid.SetColumnSpan(historicalProcessesButton, stackedHeading ? 2 : 1);
         historicalProcessesButton.HorizontalAlignment = stackedHeading ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         performanceTimelinePanel.RowSpacing = stackedHeading ? 4 : 0;
-        performancePlotHeight = Math.Clamp(root.ActualHeight * .31, 190, 290);
-        bool disk = selectedResource?.Kind == ResourceKind.Disk;
-        chart.Height = disk ? Math.Clamp(performancePlotHeight * .66, 140, 190) : performancePlotHeight;
-        coreOverlay.Height = performancePlotHeight;
-        diskTransfers.Height = Math.Clamp(performancePlotHeight * .59, 130, 170);
-        pageFile.Height = Math.Clamp(performancePlotHeight * .38, 90, 110);
+        performancePlotBase = Math.Clamp(root.ActualHeight * .31, 190, 290);
+        SizePerformancePlots();
         ArrangePerformanceFacts();
     }
 
+    private double MainPlotHeight => selectedResource?.Kind == ResourceKind.Disk ? Math.Clamp(performancePlotBase * .66, 140, 190) : performancePlotBase;
+    private double TransferPlotHeight => Math.Clamp(performancePlotBase * .59, 130, 170);
+    private double PageFilePlotHeight => Math.Clamp(performancePlotBase * .38, 90, 110);
+    private double EnginePlotHeight => Math.Clamp(performancePlotBase * .46, 100, 135);
+    private const double VideoMemoryPlotHeight = 94;
+
+    private void SizePerformancePlots()
+    {
+        double Scaled(double height) => Math.Round(height * performancePlotScale);
+        performancePlotHeight = Scaled(performancePlotBase);
+        chart.Height = Scaled(MainPlotHeight); coreOverlay.Height = performancePlotHeight;
+        diskTransfers.Height = Scaled(TransferPlotHeight); pageFile.Height = Scaled(PageFilePlotHeight);
+        gpuDedicated.Height = gpuShared.Height = Scaled(VideoMemoryPlotHeight);
+        foreach (var tile in gpuTiles) tile.Chart.Height = Scaled(EnginePlotHeight);
+    }
+
+    /// <summary>
+    /// Makes the graphs of the page as high as the rest of it leaves room for, down to six tenths of their height, so that the processes and
+    /// the facts are on screen without scrolling. What is not a graph does not depend on the result, so the answer is the same the second time.
+    /// </summary>
+    private void FitPerformancePlots()
+    {
+        double room = performanceDetailScroll.ViewportHeight, shown = 0, full = 0;
+        if (room <= 0 || performanceBody.DesiredSize.Height <= 0) return;
+        void Count(FrameworkElement plot, double height, int rows = 1)
+        {
+            if (!double.IsFinite(plot.Height) || !VisibleWithinPerformance(plot)) return;
+            shown += plot.Height * rows; full += height * rows;
+        }
+        Count(chart, MainPlotHeight); Count(coreOverlay, performancePlotBase); Count(diskTransfers, TransferPlotHeight); Count(pageFile, PageFilePlotHeight);
+        Count(gpuDedicated, VideoMemoryPlotHeight, gpuMemory.RowDefinitions.Count);
+        if (gpuTiles.Count > 0) Count(gpuTiles[0].Chart, EnginePlotHeight, gpuEngines.RowDefinitions.Count);
+        if (cpuMode == 1 && coreCharts.Count > 0 && processors.RowDefinitions.Count is > 0 and var lines) Count(coreCharts.Values.First(), CorePlotHeight(performancePlotBase, lines), lines);
+        if (full <= 0) return;
+        double scale = PlotScale(room, performanceBody.DesiredSize.Height - shown, full);
+        if (Math.Abs(scale - performancePlotScale) < .01) return;
+        performancePlotScale = scale; SizePerformancePlots();
+        if (cpuMode == 1 && performance && selectedResource?.Kind == ResourceKind.Cpu) RefreshProcessors(PerformanceNow);
+    }
+
+    internal static double PlotScale(double room, double rest, double full) => Math.Clamp((room - rest) / full, .6, 1);
+    internal static double CorePlotHeight(double height, int rows) => Math.Clamp(height / rows - 20, 52, 220);
+
     private void ArrangePerformanceFacts()
     {
-        int columns = Math.Clamp((int)(performanceDetailWidth / 165), 1, 4);
+        int columns = Math.Clamp((int)(performanceDetailWidth / 165), 1, 6);
         if (performanceFactColumns != columns) {
             performanceFactColumns = columns; performanceFacts.ColumnDefinitions.Clear();
             for (int i = 0; i < columns; ++i) performanceFacts.ColumnDefinitions.Add(new ColumnDefinition());

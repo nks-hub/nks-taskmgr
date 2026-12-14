@@ -257,9 +257,6 @@ Skutečné ukončení pracovníka aktualizací nelze ověřit.	Das tatsächliche
 Procesy v čase…	Prozesse im Zeitverlauf…
 Otevřít historické procesy pro vybraný čas nebo úsek	Historische Prozesse für die ausgewählte Zeit oder den Bereich öffnen
 Kliknutím do grafu připnete čas. Tažením nebo Shift+kliknutím vyberete úsek. Historický přehled je jen ke čtení.	Ein Klick ins Diagramm heftet einen Zeitpunkt an. Ziehen oder Umschalt+Klick wählt einen Bereich aus. Die historische Ansicht dient nur zur Anzeige.
-Vybraný úsek {0} · historický pohled	Ausgewählter Bereich {0} · historische Ansicht
-První hranice úseku · Shift+klik nastaví druhou.	Erste Bereichsgrenze · Umschalt+Klick setzt die zweite.
-Připnutý čas · historický pohled	Angeheftete Zeit · historische Ansicht
 Kliknutím vyberete čas · Shift vybere úsek.	Klicken wählt eine Zeit · Umschalt wählt einen Bereich.
 Pracovník neověřil přijetí požadavku před výsledkem.	Der Hilfsprozess hat die Annahme der Anforderung vor dem Ergebnis nicht bestätigt.
 Neplatná posloupnost plánů stromu.	Ungültige Abfolge von Plänen der Prozessstruktur.

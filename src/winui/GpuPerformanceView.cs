@@ -78,7 +78,7 @@ public sealed partial class MainWindow
         foreach (var tile in gpuTiles) {
             string? id = (tile.Choice.SelectedItem as ComboBoxItem)?.Tag as string;
             var engine = id is not null && gpu.Engines.TryGetValue(id, out var found) ? found : null;
-            tile.Chart.Height = Math.Clamp(performancePlotHeight * .46, 100, 135);
+            tile.Chart.Height = Math.Round(EnginePlotHeight * performancePlotScale);
             tile.Value.Text = resource.Stale ? Loc.T("Zastaralé") : engine is null ? Loc.T("Nedostupné") : Display.Metric(engine.Current, " %");
             tile.Chart.Configure(resource.Title + " · " + (engine?.Name ?? Loc.T("Engine")));
             tile.Chart.Set(engine?.History, null, now, rangeSeconds, 100, 0xcc9bb6, autoScale: scaleChoice.IsChecked == true);

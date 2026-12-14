@@ -257,9 +257,6 @@ Skutečné ukončení pracovníka aktualizací nelze ověřit.	The actual exit o
 Procesy v čase…	Processes over time…
 Otevřít historické procesy pro vybraný čas nebo úsek	Open historical processes for the selected time or range
 Kliknutím do grafu připnete čas. Tažením nebo Shift+kliknutím vyberete úsek. Historický přehled je jen ke čtení.	Click the graph to pin a time. Drag or Shift+click to select a range. The historical view is read-only.
-Vybraný úsek {0} · historický pohled	Selected range {0} · historical view
-První hranice úseku · Shift+klik nastaví druhou.	First range boundary · Shift+click sets the second.
-Připnutý čas · historický pohled	Pinned time · historical view
 Kliknutím vyberete čas · Shift vybere úsek.	Click to select a time · Shift selects a range.
 Pracovník neověřil přijetí požadavku před výsledkem.	The worker did not confirm accepting the request before the result.
 Neplatná posloupnost plánů stromu.	Invalid sequence of tree plans.

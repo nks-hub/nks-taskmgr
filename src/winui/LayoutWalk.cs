@@ -75,24 +75,34 @@ public sealed partial class MainWindow
     /// Audits what a stop shows and adds the findings to the report. A stop that cannot be reached or read is an error of the
     /// run, and the walk goes on with the next one.
     /// </summary>
-    private async Task AuditAsync(LayoutReport report, string size, string name, FrameworkElement content, Func<Task>? prepare = null, bool picture = true, int settle = 800)
+    private async Task AuditAsync(LayoutReport report, string size, string name, FrameworkElement content, Func<Task>? prepare = null, bool picture = true, int settle = 800, Func<LayoutFinding?>? extra = null)
     {
         try {
             if (prepare is not null) await prepare();
             await SettleAsync(content, settle);
             var findings = LayoutAudit.Run(name, content);
             if (picture) await LayoutAudit.AddPictureAsync(findings, name, content);
+            if (extra?.Invoke() is { } found) findings.Add(found);
+            if (App.LayoutPictures is { } folder) {
+                Directory.CreateDirectory(folder);
+                await LayoutAudit.SavePictureAsync(Path.Combine(folder, size + "-" + name.Replace('/', '-') + ".png"), content);
+            }
             report.Add(findings, size + ":" + LayoutAudit.SizeText(content));
         } catch (Exception error) {
             report.Fail(name, size, error.GetType().Name + ": " + error.Message);
         }
     }
 
-    private Task AuditViewAsync(LayoutReport report, string size, string name, Action show, Func<bool>? ready = null) =>
+    private Task AuditViewAsync(LayoutReport report, string size, string name, Action show, Func<bool>? ready = null, Func<LayoutFinding?>? extra = null) =>
         AuditAsync(report, size, name, root, async () => {
             show();
             if (ready is not null) await WaitUntilAsync(ready, 10000);
-        });
+        }, extra: extra);
+
+    /// <summary>In a window of the default size the processes and the facts of a device are on screen without scrolling.</summary>
+    private LayoutFinding? PerformanceOverflow(string label, string name) => label == "default" && performanceDetailScroll.ScrollableHeight > 1
+        ? new(name, "performance-detail-scroll", "ScrollViewer", "", FindingKind.Cut, string.Create(CultureInfo.InvariantCulture, $"{performanceDetailScroll.ScrollableHeight:0} px of the page need scrolling"))
+        : null;
 
     private async Task WalkViewsAsync(LayoutReport report, string label, bool small)
     {
@@ -141,14 +151,18 @@ public sealed partial class MainWindow
             counts[row.Kind] = counts.GetValueOrDefault(row.Kind) + 1;
             string name = "performance/" + row.Kind.ToString().ToLowerInvariant() + "-" + counts[row.Kind].ToString(CultureInfo.InvariantCulture);
             if (row.Kind != ResourceKind.Cpu) {
-                await AuditViewAsync(report, label, name, () => { ShowView(DesktopView.Performance); resourceList.SelectedItem = row; });
+                await AuditViewAsync(report, label, name, () => { ShowView(DesktopView.Performance); resourceList.SelectedItem = row; }, extra: () => PerformanceOverflow(label, name));
+                if (row.Kind == ResourceKind.Memory) {
+                    await AuditViewAsync(report, label, name + "/pinned", () => performanceTimeline.SetCursor(PerformanceNow - 10_000_000_000, true), extra: () => PerformanceOverflow(label, name + "/pinned"));
+                    performanceTimeline.Clear();
+                }
                 continue;
             }
             for (int mode = 0; mode < 3; ++mode) {
                 int chosen = mode;
                 await AuditViewAsync(report, label, name + "/" + chosen.ToString(CultureInfo.InvariantCulture), () => {
                     ShowView(DesktopView.Performance); resourceList.SelectedItem = row; cpuMode = chosen; RefreshPerformance();
-                });
+                }, extra: chosen == 1 ? null : () => PerformanceOverflow(label, name));
             }
             cpuMode = 0; RefreshPerformance();
         }

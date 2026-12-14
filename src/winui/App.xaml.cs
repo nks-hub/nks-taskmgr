@@ -12,6 +12,8 @@ public partial class App : Application
     internal static string? ApplicationGroupsCheckPath { get; } = LaunchArguments.Value(LaunchArguments.Current, "--check-applications=");
     internal static string? ProcessDetailsCheckPath { get; } = LaunchArguments.Value(LaunchArguments.Current, "--check-details=");
     internal static string? LayoutCheckPath { get; } = LaunchArguments.Value(LaunchArguments.Current, "--check-layout=");
+    /// <summary>The folder that gets a picture of every stop of the layout walk.</summary>
+    internal static string? LayoutPictures { get; } = LaunchArguments.Value(LaunchArguments.Current, "--check-layout-pictures=");
     /// <summary>The first unhandled UI exception of a layout walk, which ends the run with an error instead of stopping it.</summary>
     internal static string? LayoutUnhandledError { get; private set; }
     internal static bool ProcessDetailsUnhandledError { get; private set; }
