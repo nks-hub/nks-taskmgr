@@ -1,5 +1,6 @@
 #include <windows.h>
 #include "collectors/file_users.hpp"
+#include "collectors/process_collector.hpp"
 #include "collectors/process_identity.hpp"
 #include "details_worker/protocol.hpp"
 
@@ -19,6 +20,27 @@ namespace {
 using namespace nks::details;
 
 void require(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
+
+[[noreturn]] void fail(const std::string& message) { throw std::runtime_error(message); }
+
+/// A text for a failure message; anything outside printable ASCII is shown as a question mark.
+std::string plain(std::wstring_view text)
+{
+    std::string value;
+    for (const auto unit : text) value += unit >= 0x20 && unit < 0x7f ? static_cast<char>(unit) : '?';
+    return value;
+}
+
+const char* kindName(std::uint32_t kind)
+{
+    return kind == static_cast<std::uint32_t>(nks::GenerationKind::creationTime) ? "creation time"
+        : kind == static_cast<std::uint32_t>(nks::GenerationKind::sequenceNumber) ? "sequence number" : kind ? "unknown kind" : "missing kind";
+}
+
+std::string lifetime(std::uint32_t kind, std::uint64_t generation)
+{
+    return std::string(kindName(kind)) + " " + std::to_string(generation);
+}
 
 std::uint64_t handleValue(HANDLE handle) { return static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(handle)); }
 
@@ -143,17 +165,56 @@ struct Worker {
     bool exited(DWORD limitMs) { return WaitForSingleObject(process.value, limitMs) == WAIT_OBJECT_0; }
 };
 
+/// How the application knows this process, and the kind it asks the worker with.
 struct Identity {
     nks::ProcessIdentity own;
+    std::uint64_t created100ns{};
+    // The application asks every census for sequence numbers; the worker answers in the kind its system has.
+    nks::GenerationKind asked{nks::GenerationKind::sequenceNumber};
 };
 
+/// Takes the identity from a process snapshot, as the application does. A snapshot carries sequence numbers on
+/// Windows 11 24H2 and later and creation times before that. The query on a process handle answers with a sequence
+/// number on older systems too, so on its own it names a key the application never holds there.
 Identity ownIdentity()
 {
-    // The same preference as the application: sequence numbers where the system has them.
-    auto found = nks::queryProcessIdentity(GetCurrentProcess(), nks::GenerationKind::sequenceNumber);
-    if (found.state != nks::SampleState::valid) found = nks::queryProcessIdentity(GetCurrentProcess(), nks::GenerationKind::creationTime);
-    require(found.state == nks::SampleState::valid && !found.identity.boot.empty() && found.identity.pid == GetCurrentProcessId(), "Own identity unavailable");
-    return {found.identity};
+    nks::ProcessCollector collector(nks::ProcessIdentityPreference::sequenceNumberWhenSupported);
+    const auto snapshot = collector.collect();
+    const auto own = std::find_if(snapshot.processes.begin(), snapshot.processes.end(),
+        [](const auto& process) { return process.identity.pid == GetCurrentProcessId(); });
+    require(own != snapshot.processes.end(), "The process snapshot does not list this process");
+    const auto kind = own->identity.generationKind;
+    if (own->identity.boot.empty() || !own->identity.generation || !own->created100ns
+        || (kind != nks::GenerationKind::creationTime && kind != nks::GenerationKind::sequenceNumber))
+        fail("The process snapshot has no usable identity of this process: " + lifetime(static_cast<std::uint32_t>(kind), own->identity.generation)
+            + ", creation time " + std::to_string(own->created100ns));
+    const auto handle = nks::queryProcessIdentity(GetCurrentProcess(), kind);
+    if (handle.state != nks::SampleState::valid || handle.identity != own->identity)
+        fail("The snapshot and the process handle name different lifetimes: snapshot " + lifetime(static_cast<std::uint32_t>(kind), own->identity.generation)
+            + ", handle " + lifetime(static_cast<std::uint32_t>(handle.identity.generationKind), handle.identity.generation)
+            + " in state " + std::to_string(static_cast<int>(handle.state)));
+    return {own->identity, own->created100ns};
+}
+
+/// The same process as the worker names it when its census has no sequence numbers, which is every census of a
+/// system before Windows 11 24H2.
+Identity byCreationTime(const Identity& identity)
+{
+    return {{identity.own.boot, identity.own.pid, nks::GenerationKind::creationTime, identity.created100ns}, identity.created100ns,
+        nks::GenerationKind::creationTime};
+}
+
+/// Fails with the values that differ when a row does not name this process the way the application knows it.
+void requireOwnLifetime(const char* what, const Identity& identity, std::uint32_t kind, std::uint64_t generation, std::wstring_view name)
+{
+    const auto expected = selfPath().filename().wstring();
+    const bool sameName = name.size() >= expected.size() && CompareStringOrdinal(name.data() + name.size() - expected.size(),
+        static_cast<int>(expected.size()), expected.data(), static_cast<int>(expected.size()), TRUE) == CSTR_EQUAL;
+    if (kind == static_cast<std::uint32_t>(identity.own.generationKind) && generation == identity.own.generation && sameName) return;
+    fail(std::string(what) + ": the row has " + lifetime(kind, generation) + " and the name \"" + plain(name) + "\"; the application knows this process as "
+        + lifetime(static_cast<std::uint32_t>(identity.own.generationKind), identity.own.generation) + " with the creation time "
+        + std::to_string(identity.created100ns) + " and the name \"" + plain(expected) + "\"; the request asked for a census by "
+        + kindName(static_cast<std::uint32_t>(identity.asked)));
 }
 
 template<class T> void append(std::vector<std::byte>& bytes, const T& value)
@@ -174,7 +235,7 @@ std::vector<std::byte> framed(const Identity& identity, Command command, const s
     Request header;
     header.command = command; header.payloadBytes = static_cast<std::uint32_t>(payload.size()); header.requestId = 7;
     header.bootLow = identity.own.boot.low; header.bootHigh = identity.own.boot.high;
-    header.generationKind = static_cast<std::uint32_t>(identity.own.generationKind);
+    header.generationKind = static_cast<std::uint32_t>(identity.asked);
     std::vector<std::byte> bytes;
     append(bytes, header);
     bytes.insert(bytes.end(), payload.begin(), payload.end());
@@ -332,6 +393,36 @@ Scan scan(const Identity& identity, const std::vector<std::wstring>& targets, st
     }
 }
 
+bool endsWith(std::wstring_view value, std::wstring_view tail);
+const UserRow* rowOf(const Scan& found, std::uint32_t pid, std::uint64_t handle);
+
+/// The row of this process in a Restart Manager answer, which must name the lifetime the application knows.
+void requireManagerRow(const RestartAnswer& answer, const Identity& identity)
+{
+    const auto reported = std::find_if(answer.rows.begin(), answer.rows.end(), [](const auto& row) { return row.row.pid == GetCurrentProcessId(); });
+    if (reported == answer.rows.end())
+        fail("The Restart Manager did not report the process that holds the file: rows " + std::to_string(answer.rows.size()));
+    requireOwnLifetime("The Restart Manager row names another process lifetime", identity, reported->row.generationKind, reported->row.generation, reported->name);
+    if (reported->row.started100ns != identity.created100ns)
+        fail("The Restart Manager row has the start time " + std::to_string(reported->row.started100ns) + ", the process was created at "
+            + std::to_string(identity.created100ns));
+}
+
+/// The finding for a handle of this process on the held file, which must name the lifetime the application knows.
+const UserRow* requireHeldRow(const Scan& found, const Identity& identity, std::uint64_t handle)
+{
+    const auto row = rowOf(found, GetCurrentProcessId(), handle);
+    if (!found.finished || found.state != ResultState::ok || !row)
+        fail("The handle scan did not find the held file: finished " + std::to_string(found.finished) + ", state "
+            + std::to_string(static_cast<std::uint32_t>(found.state)) + ", rows " + std::to_string(found.rows.size()) + ", handles examined "
+            + std::to_string(found.last.handlesExamined) + ", unreadable handles " + std::to_string(found.last.handlesUnread) + ", unreadable processes "
+            + std::to_string(found.last.processesDenied));
+    requireOwnLifetime("The finding of the handle scan names another process lifetime", identity, row->row.generationKind, row->row.generation, row->name);
+    if (row->row.match != fileUserMatchPath || !endsWith(row->path, L"\\held.txt"))
+        fail("The finding of the handle scan is not the held file itself: match " + std::to_string(row->row.match) + ", path \"" + plain(row->path) + "\"");
+    return row;
+}
+
 bool endsWith(std::wstring_view value, std::wstring_view tail)
 {
     return value.size() >= tail.size()
@@ -449,6 +540,7 @@ void run()
     names();
     const auto identity = ownIdentity();
     const auto own = GetCurrentProcessId();
+    std::cout << "own identity in the snapshot: " << lifetime(static_cast<std::uint32_t>(identity.own.generationKind), identity.own.generation) << '\n';
     Folder folder;
     const auto held = folder.root / L"held.txt", link = folder.root / L"link.txt", absent = folder.root / L"absent.bin";
     const auto work = folder.root / L"work", busy = folder.root / L"busy.bin";
@@ -462,18 +554,19 @@ void run()
     const auto managerMs = GetTickCount64() - began;
     if (manager.state == ResultState::unsupported) std::cout << "Restart Manager: not available on this system, check skipped\n";
     else {
-        require(manager.state == ResultState::ok, "The Restart Manager refused a plain file");
-        const auto reported = std::find_if(manager.rows.begin(), manager.rows.end(), [&](const auto& row) { return row.row.pid == own; });
-        require(reported != manager.rows.end(), "The Restart Manager did not report the process that holds the file");
-        require(reported->row.generationKind == static_cast<std::uint32_t>(identity.own.generationKind) && reported->row.generation == identity.own.generation
-            && reported->row.started100ns != 0 && endsWith(reported->name, selfPath().filename().wstring()), "The Restart Manager row names another process lifetime");
+        if (manager.state != ResultState::ok)
+            fail("The Restart Manager refused a plain file: state " + std::to_string(static_cast<std::uint32_t>(manager.state)) + ", Windows error " + std::to_string(manager.error));
+        requireManagerRow(manager, identity);
+        // The census of a system without sequence numbers in its snapshot; asked for by its kind, it runs everywhere.
+        const auto older = byCreationTime(identity);
+        const auto plainCensus = restartManager(older, {held.wstring()});
+        require(plainCensus.state == ResultState::ok, "The Restart Manager refused a plain file for a census by creation time");
+        requireManagerRow(plainCensus, older);
     }
     auto found = scan(identity, {held.wstring()}, own, 8000);
     require(found.finished && found.state == ResultState::ok && found.skipped.empty(), "The scan of the own process did not finish");
-    auto row = rowOf(found, own, handleValue(file.value));
-    require(row && row->row.match == fileUserMatchPath && row->row.generationKind == static_cast<std::uint32_t>(identity.own.generationKind)
-        && row->row.generation == identity.own.generation && endsWith(row->path, L"\\held.txt") && endsWith(row->name, selfPath().filename().wstring()),
-        "The handle scan did not find the held file");
+    auto row = requireHeldRow(found, identity, handleValue(file.value));
+    requireHeldRow(scan(byCreationTime(identity), {held.wstring()}, own, 8000), byCreationTime(identity), handleValue(file.value));
     require(row->row.fingerprint.kind == static_cast<std::uint32_t>(FingerprintKind::file) || row->row.fingerprint == HandleFingerprint{},
         "The finding carries a fingerprint of another kind");
     require(found.rows.size() == 1 && found.last.processesDenied == 0 && found.last.targetsMissing == 0 && found.last.handlesExamined > 0,
