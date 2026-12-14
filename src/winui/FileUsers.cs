@@ -131,30 +131,63 @@ internal sealed record FileUsersPlan(string[] Roots, string[] Files, bool Capped
 internal static class FileUsersBatches
 {
     internal const int Size = 500, MaximumCalls = 200;
+    /// <summary>How long the Restart Manager may take of the two minutes a search has; the handle scan keeps the rest.</summary>
+    internal static readonly TimeSpan PhaseLimit = TimeSpan.FromSeconds(20);
 
     /// <summary>
     /// <paramref name="run"/> returns null for a failed group. Past <paramref name="maximumCalls"/> the remaining files count as
-    /// failed, which bounds the work when the function fails for everything.
+    /// failed, which bounds the work when the function fails for everything. Once <paramref name="limit"/> has ended nothing
+    /// more is asked either: the files without an answer count as failed and Limited says why.
     /// </summary>
-    internal static async Task<(List<T> Found, List<string> Failed, int Calls)> RunAsync<T>(IReadOnlyList<string> files, int size,
-        Func<string[], Task<IReadOnlyList<T>?>> run, CancellationToken cancellation, int maximumCalls = MaximumCalls)
+    internal static async Task<(List<T> Found, List<string> Failed, int Calls, bool Limited)> RunAsync<T>(IReadOnlyList<string> files, int size,
+        Func<string[], Task<IReadOnlyList<T>?>> run, CancellationToken cancellation, int maximumCalls = MaximumCalls, CancellationToken limit = default)
     {
-        var found = new List<T>(); var failed = new List<string>(); int calls = 0;
+        var found = new List<T>(); var failed = new List<string>(); int calls = 0; bool limited = false;
         var pending = new Stack<(int Start, int Count)>();
         for (int start = (files.Count - 1) / size * size; start >= 0 && files.Count > 0; start -= size) pending.Push((start, Math.Min(size, files.Count - start)));
         while (pending.TryPop(out var group)) {
             cancellation.ThrowIfCancellationRequested();
-            if (calls >= maximumCalls) { for (int i = 0; i < group.Count; ++i) failed.Add(files[group.Start + i]); continue; }
+            limited |= limit.IsCancellationRequested;
+            if (limited || calls >= maximumCalls) { for (int i = 0; i < group.Count; ++i) failed.Add(files[group.Start + i]); continue; }
             var batch = new string[group.Count];
             for (int i = 0; i < batch.Length; ++i) batch[i] = files[group.Start + i];
             ++calls;
             if (await run(batch).ConfigureAwait(false) is { } rows) { found.AddRange(rows); continue; }
+            // A group that the limit cut off was not refused, so halving it would ask for nothing.
+            if (limit.IsCancellationRequested) { limited = true; failed.AddRange(batch); continue; }
             if (group.Count == 1) { failed.Add(batch[0]); continue; }
             int half = group.Count / 2;
             // The first half is tried first, so results keep the order of the files.
             pending.Push((group.Start + half, group.Count - half)); pending.Push((group.Start, half));
         }
-        return (found, failed, calls);
+        return (found, failed, calls, limited);
+    }
+
+    /// <summary>
+    /// Runs the batches as one phase of a search, with a time limit of its own inside the limit of the search. A function
+    /// that is slow for every batch would otherwise spend the whole search: each failed batch is halved and asked again.
+    /// When <paramref name="limit"/> ends, the question in flight is cancelled through the token <paramref name="ask"/>
+    /// gets, nothing more is asked, and the phase returns with what was answered; the search goes on.
+    ///
+    /// The limit is a timer of the runtime that the caller starts with the phase, like the limit of the whole search:
+    /// - The computer sleeps in the middle: both timers run on the same clock, so whatever that clock does with the
+    ///   sleep, the phase ends no later than its limit says on it, and never after the search.
+    /// - This process is suspended: nothing is asked meanwhile. An answer that arrives after the limit has ended is
+    ///   kept, and the limit is looked at before every further batch, so none follows.
+    /// - An answer cannot be read (the worker ended, wrote something else, met its own deadline): <paramref name="ask"/>
+    ///   returns null for the batch and it is halved, as without a limit. The phase records nothing anywhere else.
+    /// - The limit of the search, or a cancel, ends first: that is thrown to the caller as a cancellation and is never
+    ///   turned into a result of the phase.
+    /// </summary>
+    internal static Task<(List<T> Found, List<string> Failed, int Calls, bool Limited)> RunPhaseAsync<T>(IReadOnlyList<string> files, int size,
+        Func<string[], CancellationToken, Task<IReadOnlyList<T>?>> ask, CancellationToken limit, CancellationToken search)
+    {
+        return RunAsync<T>(files, size, async batch => {
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(search, limit);
+            try { return await ask(batch, either.Token).ConfigureAwait(false); }
+            // Only the limit of the phase makes a batch without an answer; the limit of the search is the caller's to handle.
+            catch (OperationCanceledException) when (limit.IsCancellationRequested && !search.IsCancellationRequested) { return null; }
+        }, search, MaximumCalls, limit);
     }
 }
 
@@ -231,6 +264,8 @@ internal sealed record FileUsersOutcome
     internal int ManagerFiles { get; init; }
     internal int ManagerFailed { get; init; }
     internal int ManagerProcesses { get; init; }
+    /// <summary>True when the Restart Manager phase ended at its time limit with files it had not answered for.</summary>
+    internal bool ManagerLimited { get; init; }
     internal int ProcessesTotal { get; init; }
     internal int ProcessesDone { get; init; }
     internal int ProcessesDenied { get; init; }
@@ -258,7 +293,7 @@ internal sealed record FileUsersOutcome
     internal bool Complete
     {
         get {
-            if (Cancelled || TimeLimit || Error.Length > 0 || Plan.SkippedRoots > 0) return false;
+            if (Cancelled || TimeLimit || ManagerLimited || Error.Length > 0 || Plan.SkippedRoots > 0) return false;
             if (NothingToSearch) return true;
             bool handles = ScanFinished && ProcessesDenied == 0 && HandlesSkipped == 0 && HandlesUnread == 0 && !RowLimit && !CensusPartial && TargetsUnopened == 0;
             bool manager = !Plan.HasFolders && !Plan.Capped && ManagerFailed == 0 && ManagerFiles == Plan.Files.Length;
@@ -283,7 +318,8 @@ internal sealed record FileUsersOutcome
         if (CensusPartial) notes.Add(Loc.T("Některé vlastníky nebylo možné spolehlivě určit."));
         if (TargetsUnopened > 0) notes.Add(Loc.T("Cíl nešel otevřít, porovnává se jen jeho cesta."));
         if (Plan.Capped) notes.Add(Loc.F("Restart Manager dostal jen prvních {0} souborů; ve složce jich je víc.", Plan.Files.Length));
-        if (ManagerFailed > 0) notes.Add(Loc.F("Restart Manager neodpověděl pro {0} souborů.", ManagerFailed));
+        if (ManagerLimited) notes.Add(Loc.F("Restart Manager nestihl odpovědět ve svém časovém limitu. Soubory bez jeho odpovědi: {0}.", ManagerFailed));
+        else if (ManagerFailed > 0) notes.Add(Loc.F("Restart Manager neodpověděl pro {0} souborů.", ManagerFailed));
         if (Plan.UnreadFolders > 0) notes.Add(Loc.F("Podsložky, které nešly projít: {0}.", Plan.UnreadFolders));
         return [.. notes];
     }

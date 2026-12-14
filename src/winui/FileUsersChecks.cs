@@ -11,7 +11,7 @@ internal static class FileUsersChecks
 
     internal static void Check()
     {
-        Merge(); Batches(); Plan(); Watchdog(); Requests(); Answers(); Outcome();
+        Merge(); Batches(); ManagerPhase(); Plan(); Watchdog(); Requests(); Answers(); Outcome();
     }
 
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
@@ -62,18 +62,82 @@ internal static class FileUsersChecks
             sizes.Add(batch.Length);
             return Task.FromResult<IReadOnlyList<string>?>(batch.Any(refused.Contains) ? null : batch);
         }
-        var (found, failed, calls) = FileUsersBatches.RunAsync<string>(files, FileUsersBatches.Size, Run, CancellationToken.None).GetAwaiter().GetResult();
+        var (found, failed, calls, cut) = FileUsersBatches.RunAsync<string>(files, FileUsersBatches.Size, Run, CancellationToken.None).GetAwaiter().GetResult();
         Require(failed.SequenceEqual([files[3], files[700], files[701], files[1299]]), "Halving a failed batch did not single out exactly the refused files.");
         Require(found.SequenceEqual(files.Where(file => !refused.Contains(file))), "A refused file cost other files of its batch, or their order.");
-        Require(calls == sizes.Count && calls < 80 && sizes[0] == 500 && sizes.Max() == 500 && sizes.Count(size => size == 1) >= 4,
+        Require(calls == sizes.Count && calls < 80 && sizes[0] == 500 && sizes.Max() == 500 && sizes.Count(size => size == 1) >= 4 && !cut,
             "A failed batch was not halved down to single files in a bounded number of calls.");
         sizes.Clear();
-        var (none, all, limited) = FileUsersBatches.RunAsync<string>(files, FileUsersBatches.Size, batch => { sizes.Add(batch.Length); return Task.FromResult<IReadOnlyList<string>?>(null); },
+        var (none, all, limited, _) = FileUsersBatches.RunAsync<string>(files, FileUsersBatches.Size, batch => { sizes.Add(batch.Length); return Task.FromResult<IReadOnlyList<string>?>(null); },
             CancellationToken.None, 20).GetAwaiter().GetResult();
         Require(none.Count == 0 && all.Count == files.Length && limited == 20 && sizes.Count == 20 && all.Distinct().Count() == files.Length,
             "A function that fails for everything was called without a bound, or files were lost from the failed list.");
-        var (empty, nothing, zero) = FileUsersBatches.RunAsync<string>([], FileUsersBatches.Size, Run, CancellationToken.None).GetAwaiter().GetResult();
+        var (empty, nothing, zero, _) = FileUsersBatches.RunAsync<string>([], FileUsersBatches.Size, Run, CancellationToken.None).GetAwaiter().GetResult();
         Require(empty.Count == 0 && nothing.Count == 0 && zero == 0, "An empty list of files called the batch function.");
+    }
+
+    /// <summary>The time limit of the Restart Manager phase, with batch functions that are slow in the ways the limit has to survive.</summary>
+    private static void ManagerPhase()
+    {
+        var files = Enumerable.Range(0, 2000).Select(index => @"X:\data\file" + index + ".bin").ToArray();
+        static (List<string> Found, List<string> Failed, int Calls, bool Limited) Run(string[] files, Func<string[], CancellationToken, Task<IReadOnlyList<string>?>> ask,
+            CancellationToken limit, CancellationToken search = default)
+            => FileUsersBatches.RunPhaseAsync(files, FileUsersBatches.Size, ask, limit, search).GetAwaiter().GetResult();
+
+        // Every batch runs into its own deadline and is halved. Each call stands for 5 s, so the limit of 20 s ends in the fourth.
+        using (var limit = new CancellationTokenSource()) {
+            var sizes = new List<int>();
+            var slow = Run(files, (batch, _) => { sizes.Add(batch.Length); if (sizes.Count == 4) limit.Cancel(); return Task.FromResult<IReadOnlyList<string>?>(null); }, limit.Token);
+            Require(slow.Limited && slow.Calls == 4 && sizes.SequenceEqual([500, 250, 125, 62]) && slow.Found.Count == 0 && slow.Failed.SequenceEqual(files),
+                "A Restart Manager that is slow for every batch was asked past the limit of its phase, or files were lost from the failed list.");
+            var outcome = new FileUsersOutcome { Plan = new([@"X:\data"], files, false, true, 0, 0, 0), ManagerFiles = files.Length - slow.Failed.Count, ManagerFailed = slow.Failed.Count,
+                ManagerLimited = slow.Limited, ScanFinished = true, ProcessesTotal = 90, ProcessesDone = 90, Finished = true };
+            Require(!outcome.Complete && outcome.PartialNotes(true).SequenceEqual([Loc.F("Restart Manager nestihl odpovědět ve svém časovém limitu. Soubory bez jeho odpovědi: {0}.", 2000)])
+                && !(outcome with { ManagerLimited = false }).PartialNotes(true).Any(), "A Restart Manager phase that ended at its limit is not reported as partial with what it left out.");
+        }
+
+        // The question in flight ends with the limit: it sees the token and gives up, and its files are not asked again in halves.
+        using (var limit = new CancellationTokenSource()) {
+            int calls = 0;
+            var waiting = Run(files, async (batch, token) => {
+                if (++calls == 2) { limit.Cancel(); await Task.Delay(Timeout.Infinite, token); }
+                return batch;
+            }, limit.Token);
+            Require(waiting.Limited && waiting.Calls == 2 && waiting.Found.SequenceEqual(files.Take(500)) && waiting.Failed.SequenceEqual(files.Skip(500)),
+                "A question that was waiting when the limit ended kept the phase waiting, or lost the answers before it.");
+        }
+
+        // The computer slept, or the limit was over before the phase got to run: the limit is due at once and nothing is asked.
+        using (var limit = new CancellationTokenSource()) {
+            limit.Cancel();
+            var late = Run(files, (_, _) => throw new InvalidOperationException("asked after the limit"), limit.Token);
+            Require(late.Limited && late.Calls == 0 && late.Found.Count == 0 && late.Failed.SequenceEqual(files), "A phase whose limit had ended asked the Restart Manager.");
+        }
+
+        // This process was suspended while a question was out: its answer arrives after the limit and is kept, but none follows.
+        using (var limit = new CancellationTokenSource()) {
+            var resumed = Run(files, (batch, _) => { limit.Cancel(); return Task.FromResult<IReadOnlyList<string>?>(batch); }, limit.Token);
+            Require(resumed.Limited && resumed.Calls == 1 && resumed.Found.SequenceEqual(files.Take(500)) && resumed.Failed.SequenceEqual(files.Skip(500)),
+                "An answer that came after the limit was dropped, or another batch was asked after it.");
+        }
+
+        // An answer that cannot be read is a failed batch, with or without a limit; a limit that never ends changes nothing.
+        using (var limit = new CancellationTokenSource()) {
+            var refused = Run(files, (batch, _) => Task.FromResult<IReadOnlyList<string>?>(batch.Contains(files[700]) ? null : batch), limit.Token);
+            Require(!refused.Limited && refused.Failed.SequenceEqual([files[700]]) && refused.Found.Count == files.Length - 1,
+                "A batch whose answer could not be read was not halved inside the phase.");
+        }
+
+        // The limit of the whole search ends first: that is a cancellation for the caller, never a result of the phase.
+        using (var limit = new CancellationTokenSource())
+        using (var search = new CancellationTokenSource()) {
+            Require(Throws<OperationCanceledException>(() => Run(files, async (batch, token) => { search.Cancel(); await Task.Delay(Timeout.Infinite, token); return batch; }, limit.Token, search.Token))
+                && Throws<OperationCanceledException>(() => Run(files, (batch, _) => Task.FromResult<IReadOnlyList<string>?>(batch), limit.Token, search.Token)),
+                "The end of the whole search was taken for the end of the Restart Manager phase.");
+            limit.Cancel();
+            Require(Throws<OperationCanceledException>(() => Run(files, (batch, _) => Task.FromResult<IReadOnlyList<string>?>(batch), limit.Token, search.Token)),
+                "A search that had ended went on because the phase limit had ended too.");
+        }
     }
 
     private static void Plan()

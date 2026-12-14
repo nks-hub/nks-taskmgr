@@ -10,8 +10,10 @@ internal sealed record FileUsersUpdate(FileUser[] Changed, FileUsersOutcome Outc
 /// <summary>
 /// Finds the processes that use files or folders. The Restart Manager answers first and knows services and processes of
 /// other users; the handle scan follows and adds the handles, folders and working directories. Both run in the details worker.
+/// <paramref name="managerLimit"/> is the time the Restart Manager may take of the search; without one it is
+/// <see cref="FileUsersBatches.PhaseLimit"/>.
 /// </summary>
-internal sealed class FileUsersCoordinator(ProcessDetailsClient client)
+internal sealed class FileUsersCoordinator(ProcessDetailsClient client, TimeSpan? managerLimit = null)
 {
     private static readonly TimeSpan PublishEvery = TimeSpan.FromMilliseconds(200);
 
@@ -51,15 +53,17 @@ internal sealed class FileUsersCoordinator(ProcessDetailsClient client)
             if (!search.Outcome.NothingToSearch) {
                 var paths = GlobalObjectSearchPaths.Capture(token);
                 if (plan.Files.Length > 0) {
-                    var (found, failed, _) = await FileUsersBatches.RunAsync<RestartManagerProcess>(plan.Files, FileUsersBatches.Size, async batch => {
+                    // The Restart Manager gets a part of the budget only; whatever it does, the handle scan below has the rest.
+                    using var phase = new CancellationTokenSource(managerLimit ?? FileUsersBatches.PhaseLimit);
+                    var (found, failed, _, limited) = await FileUsersBatches.RunPhaseAsync<RestartManagerProcess>(plan.Files, FileUsersBatches.Size, async (batch, limit) => {
                         try {
-                            var answer = await client.ReadRestartManagerAsync(boot, batch, token).ConfigureAwait(false);
+                            var answer = await client.ReadRestartManagerAsync(boot, batch, limit).ConfigureAwait(false);
                             return answer.State == ProcessDetailsState.Ok ? answer.RestartManager : null;
                         } catch (Exception error) when (error is TimeoutException or IOException or InvalidDataException or ArgumentException) { return null; }
-                    }, token).ConfigureAwait(false);
+                    }, phase.Token, token).ConfigureAwait(false);
                     foreach (var process in found) search.Changed(search.Merge.Add(process));
                     search.Outcome = search.Outcome with { ManagerFiles = plan.Files.Length - failed.Count, ManagerFailed = failed.Count,
-                        ManagerProcesses = search.Merge.Users.Count };
+                        ManagerProcesses = search.Merge.Users.Count, ManagerLimited = limited };
                     await search.FlushAsync(token).ConfigureAwait(false);
                 }
                 await ScanAsync(boot, plan, paths, search, token).ConfigureAwait(false);
