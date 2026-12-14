@@ -91,7 +91,10 @@ internal static partial class ProcessDetailsProtocol
         return result with { RestartManager = rows };
     }
 
-    /// <summary>Reads one frame of a file users scan; a frame that reports a failure is the last one and carries no data.</summary>
+    /// <summary>
+    /// Reads one frame of a file users scan. The phase says finished in the last frame of a scan and in no other, so
+    /// a frame that disagrees with itself is refused. A frame that reports a failure is the last one and carries no data.
+    /// </summary>
     internal static FileUsersFrame ReadFileUsersFrame(ReadOnlySpan<byte> header, ReadOnlySpan<byte> payload, ReadOnlySpan<byte> request)
     {
         if (PayloadLength(header, request) != payload.Length) throw Invalid(Loc.T("Neúplný výsledek pracovníka."));

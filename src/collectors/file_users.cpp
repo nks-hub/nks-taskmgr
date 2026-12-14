@@ -268,6 +268,10 @@ struct Shared {
 };
 
 /// Sends the current position and the findings that fit one frame; with last set, as many frames as the findings need.
+///
+/// Only the frame that ends the scan says finished: the phase is set here and never kept where a beat could read it.
+/// A frame that leaves findings behind names the first of them as its position instead of the handle the scan has
+/// reached, so a reader that continues at the position of the last frame it read has every finding in front of it.
 bool sendFrames(Shared& shared, FileUsersSink& sink, bool last)
 {
     for (;;) {
@@ -283,11 +287,14 @@ bool sendFrames(Shared& shared, FileUsersSink& sink, bool last)
             rows.assign(std::make_move_iterator(shared.pending.begin()), std::make_move_iterator(end));
             shared.pending.erase(shared.pending.begin(), end);
             more = !shared.pending.empty();
+            if (more) { progress.positionPid = shared.pending.front().identity.pid; progress.positionHandle = shared.pending.front().handle; }
         }
+        const bool ending = last && !more;
+        if (ending) progress.phase = static_cast<std::uint32_t>(details::FileUsersPhase::finished);
         progress.helperMs = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now() - shared.began).count());
-        if (!sink.frame(progress, rows, last && !more)) return false;
-        if (!last || !more) return true;
+        if (!sink.frame(progress, rows, ending)) return false;
+        if (ending || !last) return true;
     }
 }
 
@@ -574,12 +581,11 @@ details::ResultState scanFileUsers(const ProcessDetailsRequest& request, FileUse
             ++shared.rows; shared.pending.push_back(std::move(row));
         }
     }
-    {
+    if (!limited) {
         std::scoped_lock guard(shared.lock);
-        auto& progress = shared.progress;
-        if (!limited) progress.processesDone = progress.processesTotal;
-        progress.phase = static_cast<std::uint32_t>(details::FileUsersPhase::finished);
+        shared.progress.processesDone = shared.progress.processesTotal;
     }
+    // The beats end before the frames that finish the scan, so nothing follows the frame that says so.
     if (!reporter.finish() || !sendFrames(shared, sink, true)) return details::ResultState::error;
     return details::ResultState::ok;
 }

@@ -11,6 +11,8 @@
 #include <cstring>
 #include <filesystem>
 #include <iostream>
+#include <mutex>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -363,6 +365,9 @@ Scan scan(const Identity& identity, const std::vector<std::wstring>& targets, st
                 }
                 require(offset == payload.size(), "A scan frame has trailing data");
                 require(progress.phase >= 1 && progress.phase <= 3 && progress.helperMs >= positionMs, "The progress of a scan went backwards");
+                // One meaning on both sides of the pipe: the reader takes a frame that says finished for the last one.
+                require((progress.phase == static_cast<std::uint32_t>(FileUsersPhase::finished)) == !(header.flags & moreFrames),
+                    "A frame says finished and is not the last one, or the last one does not say so");
                 // Within one worker the scan only moves forward through the processes and their handles.
                 require(!any || progress.positionPid > positionPid || (progress.positionPid == positionPid && progress.positionHandle >= positionHandle),
                     "The position of a scan went backwards");
@@ -372,7 +377,6 @@ Scan scan(const Identity& identity, const std::vector<std::wstring>& targets, st
                 any = true; positionPid = progress.positionPid; positionHandle = progress.positionHandle; positionMs = progress.helperMs;
                 result.last = progress;
                 if (!(header.flags & moreFrames)) {
-                    require(progress.phase == static_cast<std::uint32_t>(FileUsersPhase::finished), "The last frame is not marked finished");
                     require(worker.exited(5000), "The worker stayed after its last frame");
                     result.finished = true; return result;
                 }
@@ -490,18 +494,27 @@ void rejectedRequests(const Identity& identity, const std::wstring& file)
     require(answer(trailing) == ResultState::invalidRequest, "Data after the last path was accepted");
 }
 
-int hold()
+/// The file a holder opens many times. Its long name makes every finding large, so they outgrow one frame soon.
+std::wstring floodName() { return std::wstring(100, L'f') + L".bin"; }
+
+int hold(std::size_t opens, HANDLE ready)
 {
+    // The handles stay open until the process ends.
+    const auto name = floodName();
+    for (std::size_t i = 0; i < opens; ++i)
+        if (CreateFileW(name.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS,
+            FILE_ATTRIBUTE_NORMAL, nullptr) == INVALID_HANDLE_VALUE) return 2;
+    if (ready && !SetEvent(ready)) return 2;
     // The parent closes its end of the pipe when the test is over.
     char byte{}; DWORD read{};
     while (ReadFile(GetStdHandle(STD_INPUT_HANDLE), &byte, 1, &read, nullptr) && read) {}
     return 0;
 }
 
-/// A copy of this test that waits in a folder as its current directory.
+/// A copy of this test that waits in a folder as its current directory, with opens handles on the flood file there.
 struct Holder {
     Handle input, job, process;
-    explicit Holder(const std::filesystem::path& directory)
+    explicit Holder(const std::filesystem::path& directory, std::size_t opens = 0)
     {
         SECURITY_ATTRIBUTES security{sizeof(security), nullptr, TRUE};
         HANDLE childInput{}, ownInput{};
@@ -513,8 +526,11 @@ struct Holder {
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         require(job && SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)), "Holder job failed");
+        // The child inherits the event and sets it once its files are open.
+        Handle ready(CreateEventW(&security, TRUE, FALSE, nullptr));
+        require(static_cast<bool>(ready), "Holder event failed");
         const auto path = selfPath();
-        auto command = L"\"" + path.wstring() + L"\" --hold";
+        auto command = L"\"" + path.wstring() + L"\" --hold " + std::to_wstring(opens) + L" " + std::to_wstring(handleValue(ready.value));
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup); startup.dwFlags = STARTF_USESTDHANDLES; startup.hStdInput = childInput;
         PROCESS_INFORMATION created{};
@@ -524,10 +540,94 @@ struct Holder {
         Handle thread(created.hThread);
         if (!AssignProcessToJobObject(job.value, process.value)) { TerminateProcess(process.value, 1); require(false, "Holder job assignment failed"); }
         ResumeThread(thread.value);
+        const HANDLE either[]{ready.value, process.value};
+        require(WaitForMultipleObjects(2, either, FALSE, 20'000) == WAIT_OBJECT_0, "The holder did not open its files");
     }
     ~Holder() { input.reset(); if (process && WaitForSingleObject(process.value, 3000) != WAIT_OBJECT_0) { TerminateProcess(process.value, 1); WaitForSingleObject(process.value, 3000); } }
     std::uint32_t pid() const { return GetProcessId(process.value); }
 };
+
+/// Takes the frames of a scan that runs in this process. A frame of the reporter thread is held back like one written
+/// to a reader that is slow, so the findings made meanwhile wait in the scan until its end.
+class HeldSink final : public nks::FileUsersSink {
+public:
+    struct Frame {
+        bool caller{}, last{};
+        FileUsersProgress progress;
+        std::vector<std::pair<std::uint32_t, std::uint64_t>> rows;
+    };
+    explicit HeldSink(DWORD holdMs) : holdMs(holdMs) {}
+    bool frame(const FileUsersProgress& progress, std::span<const nks::FileUserFinding> rows, bool last) override
+    {
+        Frame taken{GetCurrentThreadId() == caller, last, progress, {}};
+        for (const auto& row : rows) taken.rows.emplace_back(row.identity.pid, row.handle);
+        const bool beat = !taken.caller;
+        { std::scoped_lock guard(lock); frames.push_back(std::move(taken)); }
+        if (beat) Sleep(holdMs);
+        return true;
+    }
+    std::vector<Frame> frames;
+private:
+    std::mutex lock;
+    const DWORD caller{GetCurrentThreadId()}, holdMs;
+};
+
+/// A scan ends with more findings waiting than one frame holds, as it does behind a reader that is slow. Every finding
+/// must arrive once and in the order of the scan, only the final frame may say that the scan is finished, and no frame
+/// may name a position behind a finding that a later frame brings: a reader continues at that position after a loss.
+void waitingFindings(const Identity& identity, const std::filesystem::path& root)
+{
+    constexpr std::size_t opens = 3600;
+    static_assert(opens < maximumFileUserRows);
+    const auto folder = root / L"flood";
+    require(std::filesystem::create_directory(folder), "The flood folder was not created");
+    {
+        Holder holder(folder, opens);
+        // The hold has to outlast the scan of the child; a machine too slow for the first one gets a longer one.
+        for (const DWORD holdMs : {1500u, 6000u}) {
+            HeldSink sink(holdMs);
+            nks::ProcessDetailsRequest request;
+            request.command = Command::fileUsers;
+            request.target = {identity.own.boot, 0, identity.asked, 0};
+            request.paths = {(folder / floodName()).wstring()};
+            request.fileUsers.targetCount = 1; request.fileUsers.scopePid = holder.pid();
+            nks::ProcessDetailsResult failure;
+            const auto state = nks::scanFileUsers(request, sink, failure);
+            if (state != ResultState::ok) fail("The scan in this process failed: state " + std::to_string(static_cast<std::uint32_t>(state))
+                + ", Windows error " + std::to_string(failure.win32Error));
+            const auto& frames = sink.frames;
+            require(frames.size() >= 2 && frames.front().caller && frames.front().rows.empty(), "The scan did not start with a frame of its own");
+            std::size_t rows = 0, flushed = 0, beats = 0;
+            std::pair<std::uint32_t, std::uint64_t> previous{}, position{};
+            for (std::size_t i = 0; i < frames.size(); ++i) {
+                const auto& frame = frames[i];
+                const bool finished = frame.progress.phase == static_cast<std::uint32_t>(FileUsersPhase::finished);
+                if (finished != frame.last || frame.last != (i + 1 == frames.size()))
+                    fail("Frame " + std::to_string(i + 1) + " of " + std::to_string(frames.size()) + " has the phase " + std::to_string(frame.progress.phase)
+                        + " and is" + (frame.last ? "" : " not") + " handed over as the last one, with " + std::to_string(frame.rows.size()) + " findings");
+                if (!frame.caller) ++beats;
+                else if (i && !frame.rows.empty()) ++flushed;
+                for (const auto& row : frame.rows) {
+                    if (row.first != holder.pid() || row <= previous) fail("Finding " + std::to_string(rows + 1) + " arrived twice or out of the order of the scan");
+                    if (row < position)
+                        fail("Frame " + std::to_string(i + 1) + " brings handle " + std::to_string(row.second) + " of process " + std::to_string(row.first)
+                            + " after an earlier frame named the position " + std::to_string(position.second) + " in process " + std::to_string(position.first));
+                    previous = row; ++rows;
+                }
+                position = std::max(position, std::pair{frame.progress.positionPid, frame.progress.positionHandle});
+            }
+            if (rows != opens) fail("The scan delivered " + std::to_string(rows) + " of " + std::to_string(opens) + " findings in " + std::to_string(frames.size()) + " frames");
+            require(frames.back().progress.processesDone == frames.back().progress.processesTotal, "The final frame does not count every process");
+            if (flushed >= 2) {
+                std::cout << "waiting findings: " << rows << " in " << frames.size() << " frames, " << flushed << " of them at the end of the scan, beats " << beats << '\n';
+                break;
+            }
+            if (holdMs == 6000u) fail("The findings never outgrew one frame at the end of the scan: frames " + std::to_string(frames.size()) + ", beats " + std::to_string(beats));
+        }
+    }
+    std::error_code ignored;
+    require(std::filesystem::remove_all(folder, ignored) != static_cast<std::uintmax_t>(-1), "The flood folder stayed in use after the child ended");
+}
 
 DWORD WINAPI waitForRange(void* file)
 {
@@ -622,6 +722,7 @@ void run()
         std::cout << "working directory: found in child " << holder.pid() << '\n';
     }
     require(std::filesystem::remove(work), "The work folder stayed in use after the child ended");
+    waitingFindings(identity, folder.root);
 
     // A handle busy with a blocked synchronous request never answers a question about its name. The scan must lose that
     // one handle only: the worker is ended, the next one continues behind it and the other findings stay.
@@ -697,7 +798,8 @@ void run()
 int wmain(int count, wchar_t** arguments)
 {
     try {
-        if (count == 2 && std::wstring_view(arguments[1]) == L"--hold") return hold();
+        if (count == 4 && std::wstring_view(arguments[1]) == L"--hold")
+            return hold(std::stoul(arguments[2]), reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(std::stoull(arguments[3]))));
         run();
         std::cout << "File users tests passed\n";
         return 0;

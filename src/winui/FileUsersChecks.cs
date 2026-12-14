@@ -224,8 +224,8 @@ internal static class FileUsersChecks
         const string name = "alpha.exe", path = @"\Device\Volume1\data\a.txt";
         Writer Progress(uint phase, uint flags = 0) => new Writer().UInt(phase).UInt(flags).UInt(500).UInt(90).ULong(0x40).ULong(1234)
             .UInt(41).UInt(7).UInt(900).UInt(3).UInt(12).UInt(5).UInt(1).UInt(2);
-        byte[] Frame(uint phase, uint match = 9, uint target = 0, uint print = 3, uint flags = 3) => Progress(phase, flags)
-            .UInt(100).UInt(2).ULong(7).ULong(0x40).UInt(0x120089).UInt(37).UInt(match).UInt(target).UInt((uint)name.Length).UInt((uint)path.Length)
+        byte[] Frame(uint phase, uint match = 9, uint target = 0, uint print = 3, uint flags = 3, ulong handle = 0x40) => Progress(phase, flags)
+            .UInt(100).UInt(2).ULong(7).ULong(handle).UInt(0x120089).UInt(37).UInt(match).UInt(target).UInt((uint)name.Length).UInt((uint)path.Length)
             .UInt(print).UInt(0).ULong(0xaabb).ULong(1).ULong(0).Text(name).Text(path).ToArray();
         var frame = Frame(2);
         var read = ProcessDetailsProtocol.ReadFileUsersFrame(Header(scan, 0, 1, 4, frame.Length), frame, scan);
@@ -239,6 +239,26 @@ internal static class FileUsersChecks
             "The last frame of a scan was not recognized.");
         Require(ProcessDetailsProtocol.ReadFileUsersFrame(Header(scan, 6, 0, 0, 0, 122), [], scan) is { State: ProcessDetailsState.LimitExceeded, Last: true, Error: 122 },
             "A scan that failed was not read as its last frame.");
+
+        // The end of a scan whose findings waited for a slow reader: they fill several frames, and only the final one says finished.
+        var ending = new MemoryStream();
+        foreach (var (phase, more, handle) in new[] { (2u, 4u, 0x40ul), (2u, 4u, 0x44ul), (3u, 0u, 0x48ul) }) {
+            var part = Frame(phase, handle: handle);
+            ending.Write(Header(scan, 0, 1, more, part.Length)); ending.Write(part);
+        }
+        ending.Position = 0;
+        var handles = new List<ulong>(); int frames = 0; bool finished = false;
+        while (!finished) {
+            var next = DetailsSession.ReadFrameAsync(ending, scan).GetAwaiter().GetResult();
+            ++frames; finished = next.Last;
+            Require(next.Last == (next.Phase == 3), "A frame that is not the last one says finished, or the last one does not.");
+            foreach (var row in next.Rows) handles.Add(row.Handle);
+        }
+        Require(frames == 3 && ending.Position == ending.Length && handles.SequenceEqual([0x40ul, 0x44ul, 0x48ul]),
+            "Findings that waited for the end of a scan were lost, or the scan ended before its final frame.");
+        Require(Throws<InvalidDataException>(() => ProcessDetailsProtocol.ReadFileUsersFrame(Header(scan, 0, 1, 4, frame.Length), Frame(3), scan))
+            && Throws<InvalidDataException>(() => ProcessDetailsProtocol.ReadFileUsersFrame(Header(scan, 0, 1, 0, frame.Length), Frame(1), scan)),
+            "A frame that says finished before the last one, or a last one that does not, was accepted.");
         Require(Throws<InvalidDataException>(() => ProcessDetailsProtocol.ReadFileUsersFrame(Header(scan, 0, 1, 0, frame.Length), frame, scan))
             && Throws<InvalidDataException>(() => ProcessDetailsProtocol.ReadFileUsersFrame(Header(scan, 0, 0, 4, last.Length), last, scan))
             && Throws<InvalidDataException>(() => ProcessDetailsProtocol.ReadFileUsersFrame(Header(scan, 0, 1, 4, frame.Length), Frame(2, 0), scan))

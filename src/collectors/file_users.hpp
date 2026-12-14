@@ -16,6 +16,8 @@ struct FileUserFinding {
 };
 
 /// Receives the frames of one scan. False means that nobody reads them any more and ends the scan.
+/// last is set for one frame only, the one that ends a scan without a failure, and that frame alone carries the
+/// finished phase. The position of a frame never lies behind a finding that has not been handed over yet.
 class FileUsersSink {
 public:
     virtual bool frame(const details::FileUsersProgress& progress, std::span<const FileUserFinding> rows, bool last) = 0;

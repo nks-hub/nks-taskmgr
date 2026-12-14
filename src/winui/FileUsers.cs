@@ -158,7 +158,11 @@ internal static class FileUsersBatches
     }
 }
 
-/// <summary>The handle a scan is examining: Pid 0 while the worker prepares, Handle 0 while it opens the process.</summary>
+/// <summary>
+/// The handle a scan is examining: Pid 0 while the worker prepares, Handle 0 while it opens the process. A frame that
+/// leaves findings for a later one names the first of them instead, so every finding in front of a position has
+/// arrived and a scan that continues there loses none.
+/// </summary>
 internal readonly record struct FileUsersPosition(uint Pid, ulong Handle)
 {
     internal const ulong WholeProcess = ulong.MaxValue;

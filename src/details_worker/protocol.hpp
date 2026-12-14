@@ -139,11 +139,13 @@ struct FileUsersRequest {
     std::uint64_t resumeHandle{};
 };
 
+// finished is the phase of the last frame only; a frame with moreFrames never carries it.
 enum class FileUsersPhase : std::uint32_t { preparing = 1, scanning = 2, finished = 3 };
 constexpr std::uint32_t fileUsersCensusPartial = 1, fileUsersRowLimit = 2, fileUsersTypeUnknown = 4;
 constexpr std::uint32_t fileUserMatchPath = 1, fileUserMatchFileId = 2, fileUserMatchUnder = 4, fileUserMatchWorkingDirectory = 8;
 
-// Starts the payload of every fileUsers frame. (positionPid, positionHandle) is the handle the scan is examining right now;
+// Starts the payload of every fileUsers frame. (positionPid, positionHandle) is the handle the scan is examining right now,
+// or the handle of the first finding that waits for a later frame: every finding in front of the position has been sent.
 // positionPid 0 means the scan is still preparing and positionHandle 0 that it is opening the process.
 struct FileUsersProgress {
     std::uint32_t phase{}, flags{};
