@@ -346,21 +346,34 @@ std::uint64_t readCurrentDirectoryHandle(HANDLE process) noexcept
         && offsetof(CURDIR, Handle) == 0x10 && sizeof(CURDIR) == 0x18);
     static_assert(offsetof(PEB32, ProcessParameters) == 0x10 && offsetof(RTL_USER_PROCESS_PARAMETERS32, CurrentDirectory) == 0x24
         && offsetof(CURDIR32, Handle) == 8 && sizeof(CURDIR32) == 12);
+    // The layout was checked on Windows 10 and 11 (builds 10240 to 26300); an older system is not asked.
+    static const bool known = [] {
+        RTL_OSVERSIONINFOW version{}; version.dwOSVersionInfoSize = sizeof(version);
+        return NT_SUCCESS(RtlGetVersion(&version)) && version.dwBuildNumber >= 10240;
+    }();
     ULONG_PTR wow64{};
-    if (!NT_SUCCESS(NtQueryInformationProcess(process, ProcessWow64Information, &wow64, sizeof(wow64), nullptr))) return 0;
+    if (!known || !NT_SUCCESS(NtQueryInformationProcess(process, ProcessWow64Information, &wow64, sizeof(wow64), nullptr))) return 0;
+    // The block starts with its own sizes; a current directory that lies outside the size it states is not read.
+    struct Sizes { ULONG maximumLength, length; };
     if (wow64) {
         // A 32-bit process changes its directory in its 32-bit parameters only.
-        ULONG parameters{}; CURDIR32 directory{};
+        constexpr std::size_t end = offsetof(RTL_USER_PROCESS_PARAMETERS32, CurrentDirectory) + sizeof(CURDIR32);
+        ULONG parameters{}; std::byte block[end]{};
         if (!readRemote(process, wow64 + offsetof(PEB32, ProcessParameters), &parameters, sizeof(parameters))
-            || !readRemote(process, std::uint64_t{parameters} + offsetof(RTL_USER_PROCESS_PARAMETERS32, CurrentDirectory), &directory, sizeof(directory))) return 0;
-        return directory.Handle;
+            || !readRemote(process, parameters, block, sizeof(block))) return 0;
+        Sizes sizes{}; CURDIR32 directory{};
+        std::memcpy(&sizes, block, sizeof(sizes)); std::memcpy(&directory, block + offsetof(RTL_USER_PROCESS_PARAMETERS32, CurrentDirectory), sizeof(directory));
+        return sizes.length >= end && sizes.length <= sizes.maximumLength ? directory.Handle : 0;
     }
+    constexpr std::size_t end = offsetof(RTL_USER_PROCESS_PARAMETERS, CurrentDirectory) + sizeof(CURDIR);
     PROCESS_BASIC_INFORMATION basic{}; ULONG used{};
-    std::uint64_t parameters{}; CURDIR directory{};
+    std::uint64_t parameters{}; std::byte block[end]{};
     if (!NT_SUCCESS(NtQueryInformationProcess(process, ProcessBasicInformation, &basic, sizeof(basic), &used)) || used != sizeof(basic)
         || !readRemote(process, reinterpret_cast<std::uintptr_t>(basic.PebBaseAddress) + offsetof(PEB, ProcessParameters), &parameters, sizeof(parameters))
-        || !readRemote(process, parameters + offsetof(RTL_USER_PROCESS_PARAMETERS, CurrentDirectory), &directory, sizeof(directory))) return 0;
-    return static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(directory.Handle));
+        || !readRemote(process, parameters, block, sizeof(block))) return 0;
+    Sizes sizes{}; CURDIR directory{};
+    std::memcpy(&sizes, block, sizeof(sizes)); std::memcpy(&directory, block + offsetof(RTL_USER_PROCESS_PARAMETERS, CurrentDirectory), sizeof(directory));
+    return sizes.length >= end && sizes.length <= sizes.maximumLength ? static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(directory.Handle)) : 0;
 }
 
 void readRestartManager(const ProcessDetailsRequest& request, ProcessDetailsResult& result)

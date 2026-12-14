@@ -47,7 +47,8 @@ std::uint32_t matchFileUserName(std::wstring_view name, std::wstring_view target
 std::wstring_view fileUserVolume(std::wstring_view name) noexcept;
 
 /// The handle a process keeps on its current directory, 0 when it cannot be read. The value comes from the process
-/// parameters, which are not a documented interface, so a caller trusts it only for a handle it found in the handle table.
+/// parameters, which are not a documented interface: it is read only on a known system and inside the size the block
+/// states, and a caller trusts it only for a handle it found in the handle table.
 std::uint64_t readCurrentDirectoryHandle(HANDLE process) noexcept;
 
 }
