@@ -562,7 +562,7 @@ public sealed partial class MainWindow : Window
         hardwarePage.Visibility = hardware ? Visibility.Visible : Visibility.Collapsed;
         search.Visibility = performance || hardware || appHistory && !historyPageShowsResources ? Visibility.Collapsed : Visibility.Visible;
         overviewScroll.Visibility = next == DesktopView.Processes ? Visibility.Visible : Visibility.Collapsed;
-        interval.Visibility = services || hardware || startup || appHistory || connections ? Visibility.Collapsed : Visibility.Visible;
+        interval.Visibility = services || hardware || startup || appHistory ? Visibility.Collapsed : Visibility.Visible;
         search.PlaceholderText = TableState.SearchPlaceholder(next) ?? "";
         SetNavigationSearchText(services ? servicesModel!.Query : processQuery);
         if (!services) model.SetQuery(processQuery);
