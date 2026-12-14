@@ -1,5 +1,18 @@
 namespace NksTaskMgr.WinUI;
 
+/// <summary>The choices of the rule dialog for a rule that is edited.</summary>
+internal static class RuleEditor
+{
+    /// <summary>Position of a priority in the list of the dialog, where 0 is "Neměnit".</summary>
+    internal static int PriorityIndex(uint priority) => priority == 0 ? 0 : Array.FindIndex(ProcessRules.Priorities, known => known.Value == priority) + 1;
+
+    /// <summary>Position of an efficiency choice in the list of the dialog, where 0 is "Neměnit".</summary>
+    internal static int EfficiencyIndex(RuleEfficiency mode) => mode switch { RuleEfficiency.On => 1, RuleEfficiency.Off => 2, _ => 0 };
+
+    /// <summary>The rule is applied to the running processes after saving when it comes from a process, the box is ticked and it was saved.</summary>
+    internal static bool ApplyAfterSave(bool fromProcess, bool ticked, bool saved) => fromProcess && ticked && saved;
+}
+
 /// <summary>The jump from a process to the items of Po spuštění that start its program.</summary>
 internal static class StartupJump
 {

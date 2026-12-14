@@ -560,6 +560,22 @@ internal sealed class ProcessRuleStore(Func<RuleFile>? read, Func<string, bool>?
     internal bool Remove(int id) => Writable() && Replace(rules.Where(rule => rule.Id != id).ToList());
 
     /// <summary>
+    /// Replaces the condition and the action of one rule and saves the file at once. The rule keeps its id, its counts and whether it is
+    /// switched on; a new condition counts from this moment like a new rule. The condition may equal the old one but no other rule's.
+    /// </summary>
+    internal RuleProblem Update(int id, ProcessRule changed)
+    {
+        if (!Writable()) return RuleProblem.Unsaved;
+        if (rules.Find(rule => rule.Id == id) is not { } old) return RuleProblem.Unsaved;
+        var others = rules.Where(rule => rule.Id != id).ToList();
+        var problem = ProcessRules.Problem(changed, others, ownNames());
+        if (problem != RuleProblem.None) return problem;
+        var next = rules.Select(rule => rule.Id != id ? rule
+            : changed with { Id = id, Enabled = old.Enabled, Since = ProcessRules.SameCondition(old, changed) ? old.Since : now() }).ToList();
+        return Replace(next) ? RuleProblem.None : RuleProblem.Unsaved;
+    }
+
+    /// <summary>
     /// Replaces the whole list with rules that were read and checked as a file's lines are, and saves the file at once. A rule whose condition
     /// was in the list keeps its id and with it its counts. False when the file could not be read or written; the list then stays as it was.
     /// </summary>

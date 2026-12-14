@@ -6,3 +6,8 @@ Systémové procesy jsou skryté (Bez systémových).	System processes are hidde
  · shoda ve službě	 · match in service
  · shoda v okně	 · match in window
 Najít v položkách Po spuštění	Find in Startup apps
+Použít i na běžící procesy	Apply to running processes too
+Použít pravidlo hned i na běžící procesy	Apply the rule to running processes right away
+Upravit pravidlo	Edit rule
+Upravit pravidlo: {0}	Edit rule: {0}
+Pravidlo je upravené.	The rule is changed.

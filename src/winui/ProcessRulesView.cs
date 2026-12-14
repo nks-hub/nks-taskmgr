@@ -238,7 +238,7 @@ public sealed partial class MainWindow
     {
         var line = new AutomationRegion(AutomationControlType.Group) { ColumnSpacing = 8, Padding = new Thickness(0, 4, 0, 4) };
         line.ColumnDefinitions.Add(new ColumnDefinition());
-        for (int i = 0; i < 3; ++i) line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        for (int i = 0; i < 4; ++i) line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var condition = new TextBlock { FontFamily = UiTypography.Font, FontSize = 12, Foreground = Display.Brush(0xe9eef0), TextTrimming = TextTrimming.CharacterEllipsis };
         condition.Inlines.Add(new Run { Text = rule.Name });
         if (rule.Path.Length > 0) { condition.Inlines.Add(new Run { Text = " · " }); condition.Inlines.Add(new Run { Text = rule.Path, FontFamily = UiTypography.Mono }); }
@@ -263,13 +263,21 @@ public sealed partial class MainWindow
             Width = 28, Height = 26, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), BorderThickness = new Thickness(0),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Foreground = Display.Brush(0x95a4ad), VerticalAlignment = VerticalAlignment.Center
         };
+        var edit = new Button {
+            Content = new Viewbox { Width = 13, Height = 13, Stretch = Stretch.Uniform, Child = new SymbolIcon(Symbol.Edit) },
+            Width = 28, Height = 26, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), BorderThickness = new Thickness(0),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Foreground = Display.Brush(0x95a4ad), VerticalAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetAutomationId(edit, "rule-edit"); AutomationProperties.SetName(edit, Loc.F("Upravit pravidlo: {0}", rule.Name));
+        ToolTipService.SetToolTip(edit, Loc.T("Upravit pravidlo"));
         AutomationProperties.SetAutomationId(remove, "rule-remove"); AutomationProperties.SetName(remove, Loc.F("Odebrat pravidlo: {0}", rule.Name));
         ToolTipService.SetToolTip(remove, Loc.T("Odebrat pravidlo"));
-        Grid.SetColumn(apply, 1); Grid.SetColumn(enabled, 2); Grid.SetColumn(remove, 3);
-        line.Children.Add(apply); line.Children.Add(enabled); line.Children.Add(remove);
+        Grid.SetColumn(apply, 1); Grid.SetColumn(enabled, 2); Grid.SetColumn(edit, 3); Grid.SetColumn(remove, 4);
+        line.Children.Add(apply); line.Children.Add(enabled); line.Children.Add(edit); line.Children.Add(remove);
 
         var view = new RuleLineView(rule, line, counts, enabled, apply, remove);
         apply.Click += (_, _) => ApplyRuleNow(view.Rule);
+        edit.Click += (_, _) => EditProcessRule(view.Rule.Name, view.Rule.Path, editing: view.Rule);
         enabled.Toggled += (_, _) => {
             // The comparison also stops the event raised when the switch is put back.
             if (ruleSwitching || ruleStore is not { } store || enabled.IsOn == view.Rule.Enabled) return;
@@ -314,7 +322,7 @@ public sealed partial class MainWindow
         string? path;
         try { path = ProcessIcons.ImagePath(row.Key); }
         catch (NativeMonitorException) { path = null; }
-        EditProcessRule(row.Name, path ?? "");
+        EditProcessRule(row.Name, path ?? "", fromProcess: true);
     }
 
     /// <summary>
@@ -368,7 +376,7 @@ public sealed partial class MainWindow
     /// overview while it is open. The rule is saved when the dialog is confirmed; what keeps it from being saved is said
     /// in the dialog, which then stays open.
     /// </summary>
-    private async void EditProcessRule(string name, string path)
+    private async void EditProcessRule(string name, string path, bool fromProcess = false, ProcessRule? editing = null)
     {
         if (ruleStore is not { } store || rulesClosed || shortcutsOpen || runTaskOpen || processActionBusy || serviceActionBusy || userActionBusy || replacementBusy) return;
         shortcutsOpen = true;
@@ -397,22 +405,27 @@ public sealed partial class MainWindow
             }
             var program = Field(Loc.T("Program"), name, "rule-name", Loc.T("například program.exe"), ProcessRules.MaximumName);
             var location = Field(Loc.T("Celá cesta k souboru (nepovinné)"), path, "rule-path", "", ProcessRules.MaximumPath, monospace: true);
-            var publisher = Field(Loc.T("Vydavatel podpisu (nepovinné)"), "", "rule-publisher", "", ProcessRules.MaximumPublisher);
+            var publisher = Field(Loc.T("Vydavatel podpisu (nepovinné)"), editing?.Publisher ?? "", "rule-publisher", "", ProcessRules.MaximumPublisher);
             var priority = Pick(Loc.T("Priorita"), "rule-priority", [Loc.T("Neměnit"), .. ProcessRules.Priorities.Select(known => ProcessRules.PriorityText(known.Value))]);
             var efficiency = Pick(Loc.T("Režim efektivity"), "rule-efficiency", Loc.T("Neměnit"), Loc.T("Zapnout"), Loc.T("Vypnout"));
             ToolTipService.SetToolTip(efficiency, Loc.T("Režim efektivity nastaví i nízkou prioritu; priorita zvolená v pravidle se nastaví po něm."));
-            var affinity = Field(Loc.T("Spřažení: procesory (nepovinné)"), "", "rule-affinity", Loc.T("například 0-3,6"), 200);
-            var sets = Field(Loc.T("CPU sets: procesory (nepovinné)"), "", "rule-cpu-sets", Loc.T("například 0-3 nebo 1:0-7 pro skupinu 1"), 400);
+            var affinity = Field(Loc.T("Spřažení: procesory (nepovinné)"), editing is { Affinity: not 0 } ? ProcessRules.ProcessorsText([new(0, editing.Affinity)]) : "", "rule-affinity", Loc.T("například 0-3,6"), 200);
+            var sets = Field(Loc.T("CPU sets: procesory (nepovinné)"), editing is { CpuSets.Length: > 0 } ? ProcessRules.ProcessorsText(editing.CpuSets) : "", "rule-cpu-sets", Loc.T("například 0-3 nebo 1:0-7 pro skupinu 1"), 400);
+            if (editing is not null) { priority.SelectedIndex = RuleEditor.PriorityIndex(editing.Priority); efficiency.SelectedIndex = RuleEditor.EfficiencyIndex(editing.Efficiency); }
+            var applyRunning = new CheckBox { Content = Loc.T("Použít i na běžící procesy"), IsChecked = true, FontSize = 12 };
+            AutomationProperties.SetAutomationId(applyRunning, "rule-apply-running"); AutomationProperties.SetName(applyRunning, Loc.T("Použít pravidlo hned i na běžící procesy"));
             var failure = ServiceActionText("", 0xe9eef0); failure.Visibility = Visibility.Collapsed;
             // A refusal speaks of the draft that was tried. It goes as soon as a field changes, and nothing is announced for that.
             void Withdraw() { if (failure.Visibility == Visibility.Visible) failure.Visibility = Visibility.Collapsed; }
             foreach (var box in new[] { program, location, publisher, affinity, sets }) box.TextChanged += (_, _) => Withdraw();
             foreach (var box in new[] { priority, efficiency }) box.SelectionChanged += (_, _) => Withdraw();
-            bool saved = false;
+            bool saved = false; ProcessRule? added = null;
             var body = new StackPanel { Spacing = 8, MinWidth = 380 };
-            foreach (FrameworkElement part in new FrameworkElement[] { program, location, publisher, priority, efficiency, affinity, sets, failure }) body.Children.Add(part);
+            foreach (FrameworkElement part in new FrameworkElement[] { program, location, publisher, priority, efficiency, affinity, sets }) body.Children.Add(part);
+            if (fromProcess) body.Children.Add(applyRunning);
+            body.Children.Add(failure);
             var dialog = Appearance.Dialog(new ContentDialog {
-                Title = Loc.T("Pravidlo pro program"), XamlRoot = root.XamlRoot, PrimaryButtonText = Loc.T("Uložit"), CloseButtonText = Loc.T("Zrušit"),
+                Title = editing is null ? Loc.T("Pravidlo pro program") : Loc.T("Upravit pravidlo"), XamlRoot = root.XamlRoot, PrimaryButtonText = Loc.T("Uložit"), CloseButtonText = Loc.T("Zrušit"),
                 DefaultButton = ContentDialogButton.Primary,
                 Content = new ScrollViewer { Content = body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                     MaxHeight = Math.Max(120, root.ActualHeight - 240), Padding = new Thickness(0, 0, 14, 0) }
@@ -429,7 +442,7 @@ public sealed partial class MainWindow
                     if (where.Trim() != path && ProcessRules.NormalizePath(where) is { Length: > 0 } typed && LocalFile(typed) && ProcessRules.FinalPath(typed) is { } final) where = final;
                     var rule = ProcessRules.Normalize(new(0, true, program.Text, where, publisher.Text, value, mode, cpus.Length > 0 ? cpus[0].Mask : 0, groups),
                         program.Text.Trim() != name, out problem);
-                    if (rule is not null) problem = store.Add(rule);
+                    if (rule is not null) { problem = editing is null ? store.Add(rule) : store.Update(editing.Id, rule); if (problem == RuleProblem.None) added = rule; }
                 }
                 if (problem == RuleProblem.None) { saved = true; return; }
                 failure.Text = RuleProblemText(problem); failure.Visibility = Visibility.Visible;
@@ -439,7 +452,12 @@ public sealed partial class MainWindow
             dialog.Opened += (_, _) => { if (name.Length == 0) program.Focus(FocusState.Programmatic); else priority.Focus(FocusState.Programmatic); };
             await dialog.ShowAsync();
             // The dialog may have been opened from the process list, where the new rule is not on screen.
-            if (saved && !rulesClosed) Note(Loc.T("Pravidlo je uložené. Na procesy, které už běží, ho použije Použít teď v Nastavení."));
+            if (saved && !rulesClosed) {
+                if (RuleEditor.ApplyAfterSave(fromProcess, applyRunning.IsChecked == true, saved) && added is not null
+                    && store.Rules.FirstOrDefault(known => ProcessRules.SameCondition(known, added)) is { } stored) ApplyRuleNow(stored);
+                else if (editing is not null) Note(Loc.T("Pravidlo je upravené."));
+                else Note(Loc.T("Pravidlo je uložené. Na procesy, které už běží, ho použije Použít teď v Nastavení."));
+            }
         } catch (Exception) {
             // Another dialog was already open, or the window is closing.
             if (!rulesClosed) Note(Loc.T("Pravidlo teď nelze vytvořit."));
