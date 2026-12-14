@@ -78,7 +78,8 @@ public sealed partial class MainWindow
     private async Task<string?> CloseFoundHandleAsync(ProcessKey key, FileUserHandle found)
     {
         if (CurrentObjectOwner(key) is not { } row) return Loc.T("Proces už neběží.");
-        return await OpenProcessDetailsAsync(row) is { } details ? await details.CloseFoundHandleAsync(found) : null;
+        return await OpenProcessDetailsAsync(row) is { } details ? await details.CloseFoundHandleAsync(found)
+            : Loc.T("Objekt pod hodnotou handle teď nejde ověřit. Handle nebyl zavřen.");
     }
 }
 
@@ -94,6 +95,9 @@ internal sealed partial class GlobalObjectSearchView
     private string[] targets = [];
     // fileUsersMode lasts from the start of a file users search until an object search replaces its rows.
     private bool fileUsersMode, picking, actionBusy;
+    // Why the last command on a result was refused. It stays in the status line through the updates of a running search
+    // and is dropped when the next command or the next search starts.
+    private string refusal = "";
 
     internal Func<ProcessKey, Task>? EndProcess { get; init; }
     internal Func<ProcessKey, FileUserHandle, Task<string?>>? CloseHandle { get; init; }
@@ -173,7 +177,7 @@ internal sealed partial class GlobalObjectSearchView
         }
         if (getBoot() is not { } boot) { status.Text = Loc.T("Identitu spuštění Windows zatím nelze ověřit. Počkejte na sběr dat a zkuste to znovu."); return; }
         using var current = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token); operation = current;
-        targets = [.. roots]; fileUsersMode = true;
+        targets = [.. roots]; fileUsersMode = true; refusal = "";
         results.Clear(); userRows.Clear(); lastProgress = null; dirty = false; liveLinks = true; detail.Text = Loc.T("Vyberte výsledek ze seznamu.");
         count.Text = Loc.F("{0} výsledků", 0); progress.Text = ""; ShowPartialNote([]);
         status.Text = Loc.F("Hledám, co používá {0}…", FileUsersText.Target(targets));
@@ -217,7 +221,7 @@ internal sealed partial class GlobalObjectSearchView
             } else { userRows.Add(user.Key, results.Count); results.Add(row); }
         }
         var outcome = update.Outcome;
-        status.Text = FileUsersText.Status(outcome, results.Count, targets);
+        status.Text = FileUsersText.Status(outcome, results.Count, targets) + (refusal.Length > 0 ? " " + refusal : "");
         progress.Text = FileUsersText.Progress(outcome);
         if (outcome.Finished) ShowPartialNote(outcome.PartialNotes(MainWindow.RunningElevated));
         if (outcome.Cancelled) liveLinks = false;
@@ -257,7 +261,7 @@ internal sealed partial class GlobalObjectSearchView
         picking = true; UpdateAvailability();
         try {
             // The file picker of the Windows App SDK opens the chosen file to validate it, so it never returns a file that
-            // another process holds without sharing. The system dialog is asked not to validate; a folder has no such check.
+            // another process holds without sharing. The system dialog is asked not to validate.
             string? path = folder ? (await new FolderPicker(AppWindow.Id).PickSingleFolderAsync())?.Path
                 : await FilePathDialog.PickFileAsync(Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id), Loc.T("Najít, co používá soubor"));
             if (!closed && path is { Length: > 0 }) FindFileUsers([path]);
@@ -271,7 +275,7 @@ internal sealed partial class GlobalObjectSearchView
     private async void RunAction(Func<Task> action)
     {
         if (actionBusy || closed) return;
-        actionBusy = true; UpdateAvailability();
+        actionBusy = true; refusal = ""; UpdateAvailability();
         try { await action(); }
         catch (Exception error) {
             if (!closed) status.Text = Loc.F("Akci se nepodařilo provést: {0}", error.Message);
@@ -308,7 +312,8 @@ internal sealed partial class GlobalObjectSearchView
     /// <summary>Hands a finding to the close command; when the command refuses it, the reason is said here, next to the finding.</summary>
     private async Task CloseFoundAsync(Func<ProcessKey, FileUserHandle, Task<string?>> close, ProcessKey key, FileUserHandle found)
     {
-        if (await close(key, found) is { Length: > 0 } refusal && !closed) status.Text = refusal;
+        if (await close(key, found) is not { Length: > 0 } reason || closed) return;
+        refusal = reason; status.Text = reason;
     }
 
     private void ShowUserMenu(ContextRequestedEventArgs args)
