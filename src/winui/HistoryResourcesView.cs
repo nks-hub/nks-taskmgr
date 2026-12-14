@@ -249,6 +249,27 @@ public sealed partial class MainWindow
         ApplyHistoryPage();
     }
 
+    private HistorySeriesKey? historyPageWanted;
+
+    /// <summary>Makes the page open on the quantity of the graph a time was taken from, ranked by the same quantity, once the list holds it.</summary>
+    private void WantHistoryGraph(ResourceRow resource)
+    {
+        historyPageWanted = model.StoredKey(resource.History);
+        historyPageSortColumn = GraphUx.ColumnFor(resource.Kind); historyPageSortDescending = true; historyPageLinesDirty = true;
+        UpdateHistoryHeaders();
+        ApplyWantedHistoryChoice();
+    }
+
+    private void ApplyWantedHistoryChoice()
+    {
+        if (historyPageWanted is not { } key || historyPageChoices.Length == 0) return;
+        historyPageWanted = null;
+        int index = GraphUx.ChoiceIndex(historyPageChoices, key);
+        if (index < 0 || historyPageChoices[index] == historyPageChoice) return;
+        historyPageChoice = historyPageChoices[index]; historyPagePicture = null; historyPageHover = null;
+        historyPageBuilding = true; historyPageMetric.SelectedIndex = index; historyPageBuilding = false;
+    }
+
     private void ActivateHistoryResources()
     {
         long now = HistoryNow();
@@ -363,6 +384,7 @@ public sealed partial class MainWindow
         if (Math.Abs(now - historyPageClockMs) >= HistoryClockEveryMs) { historyPageClockMs = now; window.Tick(now); }
         window.SnapMs = historyPageStrip.MsPerPixel * 3;
         PollHistoryChoices(disk, window, now, diskUsable);
+        ApplyWantedHistoryChoice();
 
         var choice = historyPageChoice;
         var strip = historyPageStrip;

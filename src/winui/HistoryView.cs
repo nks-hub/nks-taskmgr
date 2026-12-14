@@ -158,6 +158,7 @@ public sealed partial class MainWindow
     private void ShowHistoricalProcesses(long start, long end)
     {
         var (from, to) = PinnedWall(start, end);
+        if (selectedResource is { } resource) WantHistoryGraph(resource);
         ShowHistoryResources(from, to);
     }
 
