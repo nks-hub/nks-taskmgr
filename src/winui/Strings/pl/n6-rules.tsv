@@ -18,6 +18,7 @@ Pravidla platí, jen když aplikace běží, proto zapněte i „{0}“.	Reguły
 Pravidla platí, jen když aplikace běží.	Reguły działają tylko wtedy, gdy aplikacja jest uruchomiona.
 Přidat pravidlo…	Dodaj regułę…
 Pravidlo se použije jednou na každý proces programu spuštěný po vytvoření nebo zapnutí pravidla. Na procesy, které běžely už předtím, ho použije tlačítko Použít teď.	Reguła jest stosowana raz do każdego procesu programu uruchomionego po utworzeniu lub włączeniu reguły. Do procesów, które działały już wcześniej, zastosuje ją przycisk Zastosuj teraz.
+Soubor pravidel teď nejde přečíst, změny se proto neuloží.	Pliku reguł nie można teraz odczytać, dlatego zmiany nie zostaną zapisane.
 Soubor pravidel nejde přečíst, proto se pravidla nenačetla a nová se neuloží.	Nie można odczytać pliku reguł, dlatego reguły nie zostały wczytane, a nowe nie zostaną zapisane.
 Poškozené řádky souboru pravidel, které se nenačetly: {0}	Uszkodzone wiersze pliku reguł, które nie zostały wczytane: {0}
 Zatím žádné pravidlo.	Nie ma jeszcze żadnej reguły.

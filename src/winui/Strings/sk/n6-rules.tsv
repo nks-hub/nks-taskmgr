@@ -18,6 +18,7 @@ Pravidla platí, jen když aplikace běží, proto zapněte i „{0}“.	Pravidl
 Pravidla platí, jen když aplikace běží.	Pravidlá platia, len keď aplikácia beží.
 Přidat pravidlo…	Pridať pravidlo…
 Pravidlo se použije jednou na každý proces programu spuštěný po vytvoření nebo zapnutí pravidla. Na procesy, které běžely už předtím, ho použije tlačítko Použít teď.	Pravidlo sa použije raz na každý proces programu spustený po vytvorení alebo zapnutí pravidla. Na procesy, ktoré bežali už predtým, ho použije tlačidlo Použiť teraz.
+Soubor pravidel teď nejde přečíst, změny se proto neuloží.	Súbor pravidiel sa teraz nedá prečítať, zmeny sa preto neuložia.
 Soubor pravidel nejde přečíst, proto se pravidla nenačetla a nová se neuloží.	Súbor pravidiel sa nedá prečítať, preto sa pravidlá nenačítali a nové sa neuložia.
 Poškozené řádky souboru pravidel, které se nenačetly: {0}	Poškodené riadky súboru pravidiel, ktoré sa nenačítali: {0}
 Zatím žádné pravidlo.	Zatiaľ žiadne pravidlo.

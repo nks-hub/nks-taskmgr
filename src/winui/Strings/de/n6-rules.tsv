@@ -18,6 +18,7 @@ Pravidla platí, jen když aplikace běží, proto zapněte i „{0}“.	Regeln 
 Pravidla platí, jen když aplikace běží.	Regeln gelten nur, solange die Anwendung läuft.
 Přidat pravidlo…	Regel hinzufügen…
 Pravidlo se použije jednou na každý proces programu spuštěný po vytvoření nebo zapnutí pravidla. Na procesy, které běžely už předtím, ho použije tlačítko Použít teď.	Eine Regel wird einmal auf jeden Prozess des Programms angewendet, der nach dem Anlegen oder Einschalten der Regel startet. Auf Prozesse, die damals schon liefen, wendet sie die Schaltfläche „Jetzt anwenden“ an.
+Soubor pravidel teď nejde přečíst, změny se proto neuloží.	Die Regeldatei kann gerade nicht gelesen werden; Änderungen werden daher nicht gespeichert.
 Soubor pravidel nejde přečíst, proto se pravidla nenačetla a nová se neuloží.	Die Regeldatei kann nicht gelesen werden; die Regeln wurden daher nicht geladen und neue werden nicht gespeichert.
 Poškozené řádky souboru pravidel, které se nenačetly: {0}	Beschädigte Zeilen der Regeldatei, die nicht geladen wurden: {0}
 Zatím žádné pravidlo.	Noch keine Regel.

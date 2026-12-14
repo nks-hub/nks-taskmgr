@@ -257,6 +257,7 @@ public sealed partial class MainWindow
         minimizeOnUse = saved.GetValueOrDefault("minimize") == "1";
         SetStartupColumns(StartupColumnsFrom(saved.GetValueOrDefault("startup")));
         RestoreConnections(saved.GetValueOrDefault("connections"));
+        RestoreRuleSession(saved.GetValueOrDefault(ProcessRules.SessionKey));
         return SessionState.StartView(saved);
     }
 
@@ -291,6 +292,7 @@ public sealed partial class MainWindow
             values["sort"] = FormattableString.Invariant($"{parked?.SortColumn ?? model.SortColumn},{((parked?.Descending ?? model.SortDescending) ? 1 : 0)}");
         if (sessionBounds is { } bounds) values["window"] = FormattableString.Invariant($"{bounds.X},{bounds.Y},{bounds.Width},{bounds.Height}");
         values["closetray"] = closeToTray ? "1" : "0"; values["hotkey"] = hotkeyChoice.Text;
+        SaveRuleSession(values);
         SessionState.Save(values);
     }
 }

@@ -32,7 +32,9 @@ public sealed partial class MainWindow
     private StackPanel? ruleLinesHost;
     private TextBlock? ruleNote;
     private Button? ruleAdd;
-    private bool rulesClosed, ruleSwitching;
+    private Func<RuleFile>? ruleFileRead;
+    private long ruleRetryAt;
+    private bool rulesClosed, ruleSwitching, ruleReading;
 
     private static string RuleUnsaved => Loc.T("Pravidla se nepodařilo uložit.");
 
@@ -51,8 +53,7 @@ public sealed partial class MainWindow
             (request, cancellation) => ExecuteRuleRequestAsync(request, cancellation),
             key => { string? path = ProcessIcons.ImagePath(key, out bool gone); return (path, gone); },
             (key, path, cancellation) => ReadRulePublisherAsync(key, path, cancellation),
-            // Medium is the integrity level of programs with standard rights; a level that cannot be read is treated as higher.
-            key => ruleRestricted.Value && ProcessFacts.ReadIntegrity(key) is not (>= 0 and <= 0x2000),
+            key => RuleAboveStandard(key),
             () => own.Value, () => Environment.TickCount64, () => (ulong)DateTime.UtcNow.ToFileTimeUtc()), (uint)Environment.ProcessId);
         ruleStore = store; ruleEngine = engine;
         // The engine and the file read report from other threads, which must not ask the window for its queue.
@@ -77,18 +78,57 @@ public sealed partial class MainWindow
         });
         // The file and the names of the application's own programs are read off the UI thread. No process is looked at before
         // that, so the rules see every running process for the first time.
-        if (stored)
-            _ = Task.Run(() => { _ = own.Value; return ProcessRuleStore.ReadFile(file); }).ContinueWith(task => queue.TryEnqueue(() => {
-                if (!rulesClosed) store.Load(task.IsCompletedSuccessfully ? task.Result : new([], true));
-            }), TaskScheduler.Default);
-        else store.Load(new([], false));
+        if (stored) {
+            ruleFileRead = () => { _ = own.Value; return ProcessRuleStore.ReadFile(file); };
+            ReadRuleFile();
+        } else store.Load(new([], false));
         Closed += (_, _) => { rulesClosed = true; engine.Dispose(); ruleActionsClient.Dispose(); };
     }
 
-    /// <summary>Runs on every tick; the engine looks at the process list only when a new process frame arrived.</summary>
+    /// <summary>Reads the rules file on another thread and hands the result to the store on this one.</summary>
+    private void ReadRuleFile()
+    {
+        if (ruleStore is not { } store || ruleFileRead is not { } read || ruleReading) return;
+        ruleReading = true; ruleRetryAt = Environment.TickCount64 + 30_000;
+        var queue = DispatcherQueue;
+        _ = Task.Run(read).ContinueWith(task => queue.TryEnqueue(() => {
+            ruleReading = false;
+            if (!rulesClosed) store.Load(task.IsCompletedSuccessfully ? task.Result : new([], true));
+        }), TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// Runs on every tick. The engine looks at the process list only when a new process frame arrived, and not before the
+    /// rules were read. A file that another program held is read again twice a minute.
+    /// </summary>
     private void FollowProcessRules()
     {
-        if (ruleStore is { Loaded: true } && ruleEngine is { } engine) engine.Observe(model);
+        if (ruleStore is not { } store || ruleEngine is not { } engine) return;
+        if (store.Loaded) engine.Observe(model);
+        if (store.Unreadable && !ruleReading && Environment.TickCount64 >= ruleRetryAt) ReadRuleFile();
+    }
+
+    /// <summary>Hands the engine the time up to which the last run of the application looked at the processes.</summary>
+    private void RestoreRuleSession(string? seen) => ruleEngine?.SetPreviousRun(ProcessRules.ParseSeen(seen));
+
+    private void SaveRuleSession(Dictionary<string, string> values)
+    {
+        if (ruleEngine is { SeenUntil: > 0 and var seen }) values[ProcessRules.SessionKey] = ProcessRules.SeenText(seen);
+    }
+
+    /// <summary>
+    /// True for a process an elevated copy leaves to Apply now: one above medium integrity, the level of programs with
+    /// standard rights, or one whose level cannot be read. Null for a process that is gone.
+    /// </summary>
+    private static bool? RuleAboveStandard(ProcessKey key)
+    {
+        if (!ruleRestricted.Value) return false;
+        int level = ProcessFacts.ReadIntegrity(key);
+        if (level >= 0) return level > 0x2000;
+        try {
+            ProcessIcons.ImagePath(key, out bool gone);
+            return gone ? null : true;
+        } catch (NativeMonitorException) { return true; }
     }
 
     /// <summary>
@@ -101,18 +141,27 @@ public sealed partial class MainWindow
         return await ruleActionsClient.ExecuteAsync(request, cancellation).ConfigureAwait(false);
     }
 
+    /// <summary>What a signature check says about the publisher of a file; only an answer about a signature counts as one.</summary>
+    internal static RulePublisher RulePublisherOf(ProcessDetailsSnapshot result) => result.State == ProcessDetailsState.Ok && result.Signature is { } signature
+        ? signature.State switch {
+            ModuleSignatureState.Valid => new(RulePublisherState.Verified, signature.Publisher),
+            ModuleSignatureState.Unsigned or ModuleSignatureState.Untrusted => new(RulePublisherState.None, ""),
+            _ => new(RulePublisherState.Unverifiable, "")
+        } : new(RulePublisherState.Unverifiable, "");
+
+    /// <summary>
+    /// Asks the details helper who signed a file. Its client is shared with the user's windows and refuses a request while
+    /// four of theirs wait, which passes in a moment, so a refused read is tried twice more.
+    /// </summary>
     private async Task<RulePublisher> ReadRulePublisherAsync(ProcessKey key, string path, CancellationToken cancellation)
     {
-        try {
-            var result = await processDetailsClient.ReadFileSignatureAsync(key.Boot, path, cancellation).ConfigureAwait(false);
-            if (result.State == ProcessDetailsState.Ok && result.Signature is { } signature)
-                return signature.State switch {
-                    ModuleSignatureState.Valid => new(RulePublisherState.Verified, signature.Publisher),
-                    ModuleSignatureState.Unsigned or ModuleSignatureState.Untrusted => new(RulePublisherState.None, ""),
-                    _ => new(RulePublisherState.Unverifiable, "")
-                };
-        } catch (Exception error) when (error is IOException or TimeoutException or InvalidDataException or ArgumentException or ObjectDisposedException) { }
-        return new(RulePublisherState.Unverifiable, "");
+        for (int attempt = 0; ; ++attempt) {
+            try { return RulePublisherOf(await processDetailsClient.ReadFileSignatureAsync(key.Boot, path, cancellation).ConfigureAwait(false)); }
+            catch (IOException) when (attempt < 2) { await Task.Delay(250, cancellation).ConfigureAwait(false); }
+            catch (Exception error) when (error is IOException or TimeoutException or InvalidDataException or ArgumentException or ObjectDisposedException) {
+                return new(RulePublisherState.Unverifiable, "");
+            }
+        }
     }
 
     /// <summary>Builds the list under the row. The page builds its rows again when a setting is added, so the list is new each time.</summary>
@@ -155,7 +204,8 @@ public sealed partial class MainWindow
                 SetEnabled(line.Apply, rules[i].Enabled);
             }
         } finally { ruleSwitching = false; }
-        string text = store.Unreadable ? Loc.T("Soubor pravidel nejde přečíst, proto se pravidla nenačetla a nová se neuloží.")
+        string text = store.Unreadable ? store.Loaded ? Loc.T("Soubor pravidel teď nejde přečíst, změny se proto neuloží.")
+                : Loc.T("Soubor pravidel nejde přečíst, proto se pravidla nenačetla a nová se neuloží.")
             : store.Skipped > 0 ? Loc.F("Poškozené řádky souboru pravidel, které se nenačetly: {0}", store.Skipped)
             : rules.Count == 0 && store.Loaded ? Loc.T("Zatím žádné pravidlo.") : "";
         if (note.Text != text) note.Text = text;
@@ -226,6 +276,7 @@ public sealed partial class MainWindow
             // The line is gone; once the new lines are laid out the focus goes to the rule that took its place, or to the button that adds one.
             DispatcherQueue.TryEnqueue(() => {
                 if (rulesClosed) return;
+                ruleLinesHost?.UpdateLayout();
                 if (at >= 0 && ruleLines.Count > 0) ruleLines[Math.Min(at, ruleLines.Count - 1)].Remove.Focus(FocusState.Programmatic);
                 else ruleAdd?.Focus(FocusState.Programmatic);
             });
@@ -255,6 +306,38 @@ public sealed partial class MainWindow
         try { path = ProcessIcons.ImagePath(row.Key); }
         catch (NativeMonitorException) { path = null; }
         EditProcessRule(row.Name, path ?? "");
+    }
+
+    /// <summary>
+    /// Checks on this process alone what the rules read from Windows and from the helpers: the image path with its answer
+    /// that a process is gone, the names of the application's own programs and the words of a signature check.
+    /// </summary>
+    private void CheckRuleSources()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId).Key;
+        string image = Path.GetFileName(Environment.ProcessPath ?? "");
+        Require(ProcessIcons.ImagePath(own, out bool gone) is { } path && !gone && string.Equals(Path.GetFileName(path), image, StringComparison.OrdinalIgnoreCase),
+            "The image path of a running process was not read, or the process was told to be gone.");
+        Require(ProcessIcons.ImagePath(own with { Generation = own.Generation + 1 }, out gone) is null && gone, "A PID that another process generation has was not told to be gone.");
+        Require(ProcessIcons.ImagePath(own with { Pid = 0xfffffffc }, out gone) is null && gone, "A PID without a process was not told to be gone.");
+        var names = ProcessRules.ReadOwnNames();
+        Require(image.Length > 0 && names.Contains(image.ToUpperInvariant())
+            && (!File.Exists(Path.Combine(AppContext.BaseDirectory, "nks-actions-worker.exe")) || names.Contains("nks-actions-worker.exe")),
+            "The application's own programs are not among the names the rules keep away from.");
+        Require(ruleRestricted.Value ? RunningElevated : RuleAboveStandard(own) == false, "A copy with standard rights holds its rules back, or a restricted copy is not elevated.");
+
+        static ProcessDetailsSnapshot Answer(ProcessDetailsState state, ModuleSignatureState? signature, string publisher = "") => new(ProcessDetailsCommand.FileSignature, state, 0, 0,
+            ProcessArchitecture.Unknown, false, [], [], signature is { } known ? new(known, ModuleSignatureSource.Embedded, 0, @"C:\Apps\Demo\demo.exe", publisher) : null, DateTimeOffset.UnixEpoch);
+        Require(RulePublisherOf(Answer(ProcessDetailsState.Ok, ModuleSignatureState.Valid, "Demo Works")) == new RulePublisher(RulePublisherState.Verified, "Demo Works")
+            && RulePublisherOf(Answer(ProcessDetailsState.Ok, ModuleSignatureState.Unsigned)) == new RulePublisher(RulePublisherState.None, "")
+            && RulePublisherOf(Answer(ProcessDetailsState.Ok, ModuleSignatureState.Untrusted, "Demo Works")) == new RulePublisher(RulePublisherState.None, "")
+            && RulePublisherOf(Answer(ProcessDetailsState.Ok, ModuleSignatureState.Unavailable)).State == RulePublisherState.Unverifiable
+            && RulePublisherOf(Answer(ProcessDetailsState.Ok, null)).State == RulePublisherState.Unverifiable
+            && RulePublisherOf(Answer(ProcessDetailsState.Unsupported, ModuleSignatureState.Valid, "Demo Works")).State == RulePublisherState.Unverifiable
+            && RulePublisherOf(Answer(ProcessDetailsState.AccessDenied, null)).State == RulePublisherState.Unverifiable,
+            "A signature check was taken for a publisher it does not name, or an untrusted signature counted as one.");
+        App.Trace($"Rule sources passed: {names.Count} own programs, restricted={ruleRestricted.Value}");
     }
 
     private static string RuleProblemText(RuleProblem problem) => problem switch {
@@ -321,7 +404,12 @@ public sealed partial class MainWindow
                 if (cpus is not null && groups is not null) {
                     uint value = priority.SelectedIndex > 0 ? ProcessRules.Priorities[priority.SelectedIndex - 1].Value : 0;
                     var mode = efficiency.SelectedIndex switch { 1 => RuleEfficiency.On, 2 => RuleEfficiency.Off, _ => RuleEfficiency.Keep };
-                    var rule = ProcessRules.Normalize(new(0, true, program.Text, location.Text, publisher.Text, value, mode, cpus.Length > 0 ? cpus[0].Mask : 0, groups), true, out problem);
+                    // A path typed by hand is stored the way Windows resolves the file, which is the form a process reports;
+                    // the path the menu filled in has it already. A name the menu filled in is taken as it is as well.
+                    string where = location.Text;
+                    if (where.Trim() != path && ProcessRules.NormalizePath(where) is { Length: > 0 } typed && LocalFile(typed) && ProcessRules.FinalPath(typed) is { } final) where = final;
+                    var rule = ProcessRules.Normalize(new(0, true, program.Text, where, publisher.Text, value, mode, cpus.Length > 0 ? cpus[0].Mask : 0, groups),
+                        program.Text.Trim() != name, out problem);
                     if (rule is not null) problem = store.Add(rule);
                 }
                 if (problem == RuleProblem.None) { saved = true; return; }

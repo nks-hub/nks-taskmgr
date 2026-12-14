@@ -48,6 +48,8 @@ internal static partial class ProcessRules
     /// <summary>More than the limits above can produce; a larger file is not one this application wrote.</summary>
     internal const long MaximumFileBytes = 256 * 1024;
     internal const string FileName = "rules.txt";
+    /// <summary>Session key of the time up to which the last run of the application saw the processes, see <see cref="ProcessRuleEngine"/>.</summary>
+    internal const string SessionKey = "rulesseen";
     private const string Header = "# NKS Task Manager process rules";
     private static readonly char[] ListSeparators = [',', ';', ' '];
 
@@ -68,6 +70,11 @@ internal static partial class ProcessRules
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         return names;
     }
+
+    internal static string SeenText(ulong time) => time.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Reads the session value of <see cref="SessionKey"/>; a missing or damaged one is no mark at all.</summary>
+    internal static ulong ParseSeen(string? text) => ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out ulong time) ? time : 0;
 
     private static bool HasControl(string text)
     {
@@ -156,11 +163,31 @@ internal static partial class ProcessRules
     internal static RuleProblem Problem(ProcessRule rule, IReadOnlyList<ProcessRule> existing, IReadOnlySet<string> ownNames)
     {
         if (ownNames.Contains(rule.Name)) return RuleProblem.Own;
-        foreach (var other in existing)
-            if (string.Equals(other.Name, rule.Name, StringComparison.OrdinalIgnoreCase) && string.Equals(other.Path, rule.Path, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(other.Publisher, rule.Publisher, StringComparison.OrdinalIgnoreCase)) return RuleProblem.Duplicate;
+        foreach (var other in existing) if (SameCondition(other, rule)) return RuleProblem.Duplicate;
         return existing.Count >= MaximumRules ? RuleProblem.Full : RuleProblem.None;
     }
+
+    internal static bool SameCondition(ProcessRule first, ProcessRule second) => string.Equals(first.Name, second.Name, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(first.Path, second.Path, StringComparison.OrdinalIgnoreCase) && string.Equals(first.Publisher, second.Publisher, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The path Windows gives the file that a typed path leads to, through substituted drives, links and another letter
+    /// case. That is the form the image path of a process has, so the two can be compared. Null when the file cannot be opened.
+    /// </summary>
+    internal static unsafe string? FinalPath(string path)
+    {
+        try {
+            using var file = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            char[] text = new char[32768];
+            fixed (char* buffer = text) {
+                uint length = GetFinalPathNameByHandle(file, buffer, (uint)text.Length, 0);
+                return length > 0 && length < text.Length ? NormalizePath(new string(buffer, 0, (int)length)) : null;
+            }
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW")]
+    private static unsafe partial uint GetFinalPathNameByHandle(SafeFileHandle file, char* name, uint length, uint flags);
 
     /// <summary>
     /// Reads a list of logical processors such as "0-3,6". With <paramref name="groups"/> an entry may name its processor
@@ -376,7 +403,7 @@ internal static partial class ProcessRules
 
 /// <summary>
 /// The user's rules and their file beside the session file: one rule per line. A line that is not a rule is skipped and the
-/// others are kept. Like the session, QA and diagnostic launches neither read nor write the file; their owner passes a
+/// others are kept. The file is read again before every change, so a change made by another copy of the application is kept. Like the session, QA and diagnostic launches neither read nor write the file; their owner passes a
 /// reader of nothing and a writer that does nothing. A change that cannot be saved is taken back, so the list never shows
 /// what the next start would not. A rule that is added or switched on is marked with the time of <paramref name="now"/>, a
 /// UTC file time. UI thread only, except <see cref="ReadFile"/>.
@@ -389,7 +416,9 @@ internal sealed class ProcessRuleStore(Func<RuleFile> read, Func<string, bool> w
     internal IReadOnlyList<ProcessRule> Rules => rules;
     /// <summary>Lines of the file that were not rules; they leave the file with the next saved change.</summary>
     internal int Skipped { get; private set; }
+    /// <summary>True once the file was read, or found missing.</summary>
     internal bool Loaded { get; private set; }
+    /// <summary>True while the last read failed. The rules of the last good read stay at work and no change is saved.</summary>
     internal bool Unreadable { get; private set; }
     internal event Action? Changed;
 
@@ -418,14 +447,28 @@ internal sealed class ProcessRuleStore(Func<RuleFile> read, Func<string, bool> w
         return new([], true);
     }
 
-    /// <summary>Takes the lines read at start. A list the user already changed is not replaced by a read that finished late.</summary>
+    /// <summary>
+    /// Takes a read made off the UI thread, at start or after one that failed. A read that finishes after the list was
+    /// already read is dropped: the user may have changed the list meanwhile.
+    /// </summary>
     internal void Load(RuleFile file)
     {
-        if (Loaded && !Unreadable) return;
-        // A list without lines needs no look at the application's own programs, which costs a read of its folder.
-        var (parsed, skipped) = file.Lines.Length == 0 ? ([], 0) : ProcessRules.Parse(file.Lines, ownNames());
-        for (int i = 0; i < parsed.Count; ++i) parsed[i] = parsed[i] with { Id = nextId++ };
-        rules = parsed; Skipped = skipped; Unreadable = file.Unreadable; Loaded = true;
+        if (!Loaded || Unreadable) Take(file);
+    }
+
+    private void Take(RuleFile file)
+    {
+        Unreadable = file.Unreadable;
+        if (!file.Unreadable) {
+            // A list without lines needs no look at the application's own programs, which costs a read of its folder.
+            var (parsed, skipped) = file.Lines.Length == 0 ? ([], 0) : ProcessRules.Parse(file.Lines, ownNames());
+            // A rule that was in the list before keeps its id, and with it its counts.
+            for (int i = 0; i < parsed.Count; ++i) {
+                var rule = parsed[i];
+                parsed[i] = rule with { Id = rules.Find(known => ProcessRules.SameCondition(known, rule))?.Id ?? nextId++ };
+            }
+            rules = parsed; Skipped = skipped; Loaded = true;
+        }
         Changed?.Invoke();
     }
 
@@ -444,10 +487,11 @@ internal sealed class ProcessRuleStore(Func<RuleFile> read, Func<string, bool> w
     internal bool SetEnabled(int id, bool enabled) => Writable() && Replace(rules.Select(rule => rule.Id != id ? rule
         : rule with { Enabled = enabled, Since = enabled && !rule.Enabled ? now() : rule.Since }).ToList());
 
-    // The file may only have been held by another program at the first read; saving over one that still cannot be read would lose its rules.
+    // Every change starts from the file as it is now: another copy of the application may have changed it, and saving over
+    // a file that cannot be read would lose its rules.
     private bool Writable()
     {
-        if (!Loaded || Unreadable) { Unreadable = false; Loaded = false; Load(read()); }
+        Take(read());
         return !Unreadable;
     }
 
@@ -464,7 +508,9 @@ internal sealed class ProcessRuleStore(Func<RuleFile> read, Func<string, bool> w
 /// <param name="Execute">Sends one request to the actions helper.</param>
 /// <param name="ImagePath">Resolved image path of the exact process, and whether the process is gone.</param>
 /// <param name="Publisher">Who signed the file at the path of the process.</param>
-/// <param name="AboveStandardRights">True for a process this copy must not change on its own, see <see cref="ProcessRuleEngine"/>.</param>
+/// <param name="AboveStandardRights">
+/// True for a process this copy must not change on its own, see <see cref="ProcessRuleEngine"/>; null for one that is gone.
+/// </param>
 /// <param name="OwnNames">File names of the application's own programs, which no rule may reach.</param>
 /// <param name="Clock">Milliseconds that keep counting through sleep.</param>
 /// <param name="Now">The time of day as a UTC file time, the scale of a process start.</param>
@@ -472,7 +518,7 @@ internal sealed record RuleHost(
     Func<ProcessActionsRequest, CancellationToken, Task<ProcessActionsBatch>> Execute,
     Func<ProcessKey, (string? Path, bool Gone)> ImagePath,
     Func<ProcessKey, string, CancellationToken, Task<RulePublisher>> Publisher,
-    Func<ProcessKey, bool> AboveStandardRights,
+    Func<ProcessKey, bool?> AboveStandardRights,
     Func<IReadOnlySet<string>> OwnNames,
     Func<long> Clock,
     Func<ulong> Now);
@@ -482,8 +528,16 @@ internal sealed record RuleHost(
 /// against the rules that are on at that moment. On its own a rule reaches only a process that started after the rule was
 /// created or last switched on (<see cref="ProcessRule.Since"/>): the processes that ran at that moment are left to
 /// <see cref="ApplyNow"/>, also after the application starts again, while a program that started before the application
-/// did still gets the rules made before it. A mark that lies in the future was written by a clock that has been set back
-/// since and cannot tell the two apart; such a rule reaches every process seen for the first time.
+/// did still gets the rules made before it.
+///
+/// The lifetimes are kept in memory, so the session keeps the time of the last process frame a run looked at
+/// (<see cref="SeenUntil"/>). The next run leaves alone what started before it: those processes have had their turn, and
+/// what the user set by hand since then stays. A mark that lies in the future, of a rule or of the last run, was written
+/// by a clock that has been set back since and tells nothing; it is not used, and a process may get its rule once more.
+/// - The computer sleeps or the application is suspended before it ends: the mark is the last frame that was looked at.
+/// - The session cannot be written, or the application ends without closing: the older mark stays, or none, and the next
+///   run gives the processes that started since then their rule again. Setting the same values twice changes nothing.
+/// - Nothing waits for the mark, so no time limit can end first.
 ///
 /// The program name is compared on the UI thread; the path, the publisher and the requests to
 /// the actions helper are the work of one background task at a time, so nothing here waits on the UI thread. The helper
@@ -524,7 +578,23 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
     private readonly Dictionary<string, (RulePublisher Publisher, long Until)> publishers = new(StringComparer.OrdinalIgnoreCase);
     private ProcessRule[] rules = [];
     private long lastProcessTime;
+    private ulong seenUntil, previousRun;
     private bool pumping, disposed, countsChanged;
+
+    /// <summary>
+    /// Ten seconds as file time: how far the mark stays behind a frame. A process that started that shortly before the
+    /// application ended may still have waited for its turn, so it rather gets its rule twice than never.
+    /// </summary>
+    internal const ulong SeenMargin = 100_000_000;
+
+    /// <summary>
+    /// The time up to which this run has looked at the processes, as a UTC file time; the mark of the last run until this
+    /// one has looked at a frame.
+    /// </summary>
+    internal ulong SeenUntil => seenUntil != 0 ? seenUntil : Volatile.Read(ref previousRun);
+
+    /// <summary>Takes the mark the last run of the application left in the session.</summary>
+    internal void SetPreviousRun(ulong time) => Volatile.Write(ref previousRun, time);
 
     /// <summary>Raised after counts changed, on the background task or on the thread that fed the engine.</summary>
     internal event Action? Changed;
@@ -560,16 +630,21 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
         foreach (var row in model.Processes) See(row.Key, row.Name, row.Created100ns);
         // Runs only after thousands of PIDs have come and gone.
         if (lifetimes.Count > model.Processes.Count + LifetimeSlack) Forget(model.Processes.Select(row => row.Key.Pid));
+        // The frame carries the time it was taken at in nanoseconds since 1970; file time counts from 1601.
+        Mark(model.ProcessWallTimeUnixNs > 0 ? (ulong)(model.ProcessWallTimeUnixNs / 100) + 116_444_736_000_000_000 : host.Now());
         Pump(); Report();
     }
 
-    /// <summary>Feeds one snapshot of the process list.</summary>
-    internal void Observe(IReadOnlyCollection<ProcessSeen> seen)
+    /// <summary>Feeds one snapshot of the process list, taken at the given UTC file time.</summary>
+    internal void Observe(IReadOnlyCollection<ProcessSeen> seen, ulong taken = 0)
     {
         foreach (var item in seen) See(item.Key, item.Name, item.Created100ns);
         if (lifetimes.Count > seen.Count + LifetimeSlack) Forget(seen.Select(item => item.Key.Pid));
+        if (taken != 0) Mark(taken);
         Pump(); Report();
     }
+
+    private void Mark(ulong taken) => seenUntil = taken > SeenMargin ? taken - SeenMargin : 0;
 
     /// <summary>
     /// Queues the rule for the processes of its program that run now and returns how many there are. The usual choice still
@@ -689,14 +764,18 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
         if (ProcessRules.NeedsPublisher(candidates, path)) publisher = await PublisherAsync(work.Key, image!, path!, cancellation).ConfigureAwait(false);
         var (rule, verdict) = ProcessRules.Choose(candidates, path, publisher);
         if (rule is null || work.Forced != 0 && rule.Id != work.Forced) return null;
-        if (work.Forced == 0 && work.Created < rule.Since && rule.Since <= host.Now()) return null;
+        if (work.Forced == 0 && (Earlier(work.Created, rule.Since) || Earlier(work.Created, Volatile.Read(ref previousRun)))) return null;
+        bool? above = verdict == RuleVerdict.Chosen && work.Forced == 0 ? host.AboveStandardRights(work.Key) : false;
+        if (above is null) return null;
         string? denied = verdict == RuleVerdict.PathUnreadable ? Loc.T("Windows nedovolil přečíst cestu k souboru procesu.")
-            : verdict == RuleVerdict.Chosen && work.Forced == 0 && host.AboveStandardRights(work.Key)
-                ? Loc.T("Proces má vyšší práva než běžné programy, pravidlo na něj použije jen tlačítko Použít teď.") : null;
+            : above == true ? Loc.T("Proces má vyšší práva než běžné programy, pravidlo na něj použije jen tlačítko Použít teď.") : null;
         if (denied is not null) Count(rule.Id, RuleOutcome.Denied, denied);
         else if (verdict == RuleVerdict.PublisherUnverifiable) Count(rule.Id, RuleOutcome.Failed, Loc.T("Podpis souboru se nepodařilo ověřit."));
         return verdict == RuleVerdict.Chosen && denied is null ? rule : null;
     }
+
+    /// <summary>True for a process that started before a mark. A mark in the future tells nothing.</summary>
+    private bool Earlier(ulong created, ulong mark) => created < mark && mark <= host.Now();
 
     private async Task<RulePublisher> PublisherAsync(ProcessKey key, string image, string path, CancellationToken cancellation)
     {

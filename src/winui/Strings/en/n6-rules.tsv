@@ -18,6 +18,7 @@ Pravidla platí, jen když aplikace běží, proto zapněte i „{0}“.	Rules w
 Pravidla platí, jen když aplikace běží.	Rules work only while the application runs.
 Přidat pravidlo…	Add a rule…
 Pravidlo se použije jednou na každý proces programu spuštěný po vytvoření nebo zapnutí pravidla. Na procesy, které běžely už předtím, ho použije tlačítko Použít teď.	A rule is applied once to each process of the program that starts after the rule was created or switched on. The Apply now button applies it to processes that were already running then.
+Soubor pravidel teď nejde přečíst, změny se proto neuloží.	The rules file cannot be read right now, so changes will not be saved.
 Soubor pravidel nejde přečíst, proto se pravidla nenačetla a nová se neuloží.	The rules file cannot be read, so the rules were not loaded and new ones will not be saved.
 Poškozené řádky souboru pravidel, které se nenačetly: {0}	Damaged lines of the rules file that were not loaded: {0}
 Zatím žádné pravidlo.	No rule yet.

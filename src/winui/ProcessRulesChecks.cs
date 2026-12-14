@@ -11,7 +11,7 @@ internal static partial class ProcessRules
     internal static void Check()
     {
         IReadOnlySet<string> own = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "nks-gui.exe", "nks-helper.exe" };
-        CheckForms(own); CheckChoice(); CheckFile(own); CheckEngine(own);
+        CheckForms(own); CheckChoice(); CheckFile(own); CheckDisk(own); CheckEngine(own); CheckBackground(own);
     }
 
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
@@ -140,41 +140,105 @@ internal static partial class ProcessRules
             && Encoding.UTF8.GetByteCount(largestFile) <= MaximumFileBytes && Parse(largestFile.Split(Environment.NewLine), own) is { Skipped: 0, Rules.Count: MaximumRules },
             "The largest list of rules does not fit the limits of its file.");
 
-        string? disk = null; bool writable = true, readable = true; int writes = 0, changes = 0; ulong time = 500;
-        var store = new ProcessRuleStore(() => new(readable && disk is not null ? disk.Split(Environment.NewLine) : [], !readable),
-            text => { ++writes; if (writable) disk = text; return writable; }, () => own, () => time);
+        string disk = string.Join(Environment.NewLine, good, "garbage", ""); bool writable = true, readable = true; int writes = 0, changes = 0; ulong time = 500;
+        string[] Lines() => disk.Split(Environment.NewLine);
+        var store = new ProcessRuleStore(() => new(readable ? Lines() : [], !readable), text => { ++writes; if (writable) disk = text; return writable; }, () => own, () => time);
         store.Changed += () => ++changes;
-        store.Load(new([good, "garbage"], false));
+        store.Load(new(Lines(), false));
         // A read that finishes late must not replace the list.
         store.Load(new([], false));
-        Require(store.Loaded && store.Rules is [{ Name: "demo.exe", Id: > 0 }] && store.Skipped == 1 && changes == 1 && writes == 0, "The lines read at start did not become the list.");
+        Require(store.Loaded && !store.Unreadable && store.Rules is [{ Name: "demo.exe", Id: > 0 }] && store.Skipped == 1 && changes == 1 && writes == 0,
+            "The lines read at start did not become the list.");
         int first = store.Rules[0].Id;
-        Require(store.Add(Rule(0, "other")) == RuleProblem.None && store.Rules is [{ Since: 0 }, { Since: 500 }] && store.Rules[1].Id != first && store.Skipped == 0 && disk == Serialize(store.Rules) && changes == 2
-            && store.Add(Rule(0, "OTHER.exe")) == RuleProblem.Duplicate && store.Add(Rule(0, "nks-helper.exe")) == RuleProblem.Own && writes == 1 && store.Rules.Count == 2,
-            "A new rule was not saved at once, or one that may not join the list was.");
+        Require(store.Add(Rule(0, "other")) == RuleProblem.None && store.Rules is [{ Since: 0 }, { Since: 500 }] && store.Rules[0].Id == first && store.Rules[1].Id != first && store.Skipped == 0
+            && disk == Serialize(store.Rules) && changes > 1 && store.Add(Rule(0, "OTHER.exe")) == RuleProblem.Duplicate && store.Add(Rule(0, "nks-helper.exe")) == RuleProblem.Own
+            && writes == 1 && store.Rules.Count == 2, "A new rule was not saved at once, or one that may not join the list was.");
         int second = store.Rules[1].Id;
         writable = false;
-        Require(store.Add(Rule(0, "third")) == RuleProblem.Unsaved && !store.SetEnabled(first, false) && !store.Remove(second) && store.Rules.Count == 2
-            && store.Rules.All(rule => rule.Enabled) && disk == Serialize(store.Rules) && changes == 2, "A change that could not be saved stayed in the list.");
+        Require(store.Add(Rule(0, "third")) == RuleProblem.Unsaved && !store.SetEnabled(first, false) && !store.Remove(second) && store.Rules is [{ Enabled: true }, { Enabled: true }]
+            && store.Rules[1].Id == second && disk == Serialize(store.Rules), "A change that could not be saved stayed in the list.");
         writable = true;
         Require(store.SetEnabled(first, false) && store.Rules[0] is { Enabled: false } switched && switched.Id == first && store.Remove(second)
-            && Parse(disk!.Split(Environment.NewLine), own).Rules is [{ Enabled: false, Name: "demo.exe", Since: 0 }] && changes == 4, "Switching or removing a rule did not reach the file.");
+            && Parse(Lines(), own).Rules is [{ Enabled: false, Name: "demo.exe", Since: 0 }], "Switching or removing a rule did not reach the file.");
         time = 700;
         bool on = store.SetEnabled(first, true);
         time = 800;
         Require(on && store.Rules[0] is { Enabled: true, Since: 700 } && store.SetEnabled(first, true) && store.Rules[0].Since == 700
-            && Parse(disk!.Split(Environment.NewLine), own).Rules is [{ Enabled: true, Since: 700 }], "A rule that is switched on does not count from that moment, or one that was on already does.");
+            && Parse(Lines(), own).Rules is [{ Enabled: true, Since: 700 }], "A rule that is switched on does not count from that moment, or one that was on already does.");
+        // Another copy of the application switched the first rule off and added one meanwhile; a change here starts from its file.
+        disk = Serialize([store.Rules[0] with { Enabled = false }, Rule(0, "foreign") with { Since = 900 }]);
+        Require(store.Add(Rule(0, "mine")) == RuleProblem.None
+            && store.Rules is [{ Name: "demo.exe", Enabled: false }, { Name: "foreign.exe", Since: 900 }, { Name: "mine.exe", Since: 800 }] && store.Rules[0].Id == first
+            && store.Rules.Select(rule => rule.Id).Distinct().Count() == 3 && disk == Serialize(store.Rules),
+            "A change overwrote what another copy of the application had saved, or a rule lost its id.");
         for (int i = store.Rules.Count; i < MaximumRules; ++i) Require(store.Add(Rule(0, "p" + i)) == RuleProblem.None, "A rule within the limit was refused.");
         Require(store.Add(Rule(0, "last")) == RuleProblem.Full && store.Rules.Count == MaximumRules, "The list took more rules than it may hold.");
 
-        string? other = "kept";
-        var locked = new ProcessRuleStore(() => new([], !readable), text => { other = text; return true; }, () => own, () => time);
+        string other = "kept";
+        var locked = new ProcessRuleStore(() => new(readable ? other.Split(Environment.NewLine) : [], !readable), text => { other = text; return true; }, () => own, () => time);
         readable = false; locked.Load(new([], true));
-        Require(locked.Unreadable && locked.Add(Rule(0, "demo")) == RuleProblem.Unsaved && !locked.Remove(1) && locked.Rules.Count == 0 && other == "kept",
+        Require(locked.Unreadable && !locked.Loaded && locked.Add(Rule(0, "demo")) == RuleProblem.Unsaved && !locked.Remove(1) && locked.Rules.Count == 0 && other == "kept",
             "A file that could not be read was replaced.");
         readable = true;
-        Require(locked.Add(Rule(0, "demo")) == RuleProblem.None && !locked.Unreadable && locked.Rules.Count == 1 && other == Serialize(locked.Rules),
+        Require(locked.Add(Rule(0, "demo")) == RuleProblem.None && !locked.Unreadable && locked.Loaded && locked.Rules.Count == 1 && other == Serialize(locked.Rules),
             "A file that can be read again still blocks the rules.");
+        // A file that another program holds for a moment refuses the change and leaves the rules at work.
+        readable = false;
+        Require(locked.Add(Rule(0, "second")) == RuleProblem.Unsaved && locked.Unreadable && locked.Loaded && locked.Rules is [{ Name: "demo.exe" }],
+            "A file that could not be read for a moment took the rules at work away.");
+        readable = true;
+        locked.Load(new(other.Split(Environment.NewLine), false));
+        Require(!locked.Unreadable && locked.Rules is [{ Name: "demo.exe" }], "A later read did not bring the rules back.");
+
+        Require(ParseSeen(SeenText(133_000_000_000_000_000)) == 133_000_000_000_000_000 && SeenText(7) == "7" && ParseSeen(null) == 0 && ParseSeen("") == 0 && ParseSeen("-1") == 0
+            && ParseSeen("1x") == 0 && ParseSeen(" 5") == 0, "The time the last run looked at the processes did not survive the session, or a damaged one was taken.");
+    }
+
+    /// <summary>The reader of the file and the resolver of a typed path, on a folder of their own under the temporary one.</summary>
+    private static void CheckDisk(IReadOnlySet<string> own)
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "nks-rules-check-" + Environment.ProcessId + "-" + Environment.TickCount64);
+        Directory.CreateDirectory(folder);
+        try {
+            string file = Path.Combine(folder, FileName);
+            Require(ProcessRuleStore.ReadFile(file) is { Unreadable: false, Lines.Length: 0 }, "A missing rules file is not an empty list.");
+            var listed = new[] { Rule(0, "demo"), Rule(0, "", CheckPath, "Žluťoučký kůň") };
+            File.WriteAllText(file, "# note\r\n" + Line(listed[0]) + "\n\n" + Line(listed[1]), new UTF8Encoding(true));
+            var read = ProcessRuleStore.ReadFile(file);
+            Require(!read.Unreadable && read.Lines is ["# note", _, "", _] && Parse(read.Lines, own) is { Skipped: 0, Rules: [{ Name: "demo.exe" }, { Publisher: "Žluťoučký kůň" }] },
+                "A file with a byte order mark and mixed line ends was not read.");
+            using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Require(ProcessRuleStore.ReadFile(file) is { Unreadable: true, Lines.Length: 0 }, "A file that another program holds was read as an empty list.");
+            File.WriteAllText(file, new string('#', (int)MaximumFileBytes + 1));
+            Require(ProcessRuleStore.ReadFile(file) is { Unreadable: true }, "A file over the limit was read.");
+            File.WriteAllText(Path.Combine(folder, "Demo.exe"), "");
+            Require(FinalPath(Path.Combine(folder.ToUpperInvariant(), "DEMO.EXE")) is { } final && final.EndsWith(@"\Demo.exe", StringComparison.Ordinal) && NormalizePath(final) == final
+                && FinalPath(Path.Combine(folder, "missing.exe")) is null, "A typed path was not resolved to the name Windows gives its file.");
+        } finally { Directory.Delete(folder, true); }
+    }
+
+    /// <summary>The engine with its own background task, as the application runs it: frames arrive while requests are on their way.</summary>
+    private static void CheckBackground(IReadOnlySet<string> own)
+    {
+        int sent = 0;
+        using var done = new ManualResetEventSlim();
+        var host = new RuleHost(async (request, cancellation) => {
+            await Task.Yield();
+            Interlocked.Add(ref sent, request.Targets.Length);
+            return new ProcessActionsBatch(request.Command, ProcessActionFrame.Results, 0,
+                [.. request.Targets.Select(target => new ProcessActionResult(target, target.Created100ns, ProcessActionOutcome.Applied, ProcessActionReason.None, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))],
+                DateTimeOffset.UnixEpoch) { Accepted = true };
+        }, key => (CheckPath, false), (key, image, cancellation) => Task.FromResult(new RulePublisher(RulePublisherState.None, "")), key => false, () => own, () => 0, () => 1_000_000);
+        using var engine = new ProcessRuleEngine(host, 4242);
+        engine.SetRules([Rule(1, "demo")]);
+        engine.Changed += () => { if (engine.Counts(1).Applied == 300) done.Set(); };
+        var running = new List<ProcessSeen>();
+        for (int frame = 0; frame < 3; ++frame) {
+            for (int i = 0; i < 100; ++i) running.Add(new(new(new(1, 2), (uint)(1000 + 4 * running.Count), GenerationKind.CreationTime, 7), 0, "demo.exe", 7));
+            engine.Observe(running);
+        }
+        Require(done.Wait(5000) && engine.Counts(1) == new RuleCounts(300, 0, 0, "") && Volatile.Read(ref sent) == 300,
+            "The engine on its background task lost a process, sent one twice or did not report its counts.");
     }
 
     private static void CheckEngine(IReadOnlySet<string> own)
@@ -200,14 +264,15 @@ internal static partial class ProcessRules
 
         var requests = new List<ProcessActionsRequest>();
         var images = new Dictionary<uint, string?>();
-        var gone = new HashSet<uint>(); var above = new HashSet<uint>();
+        var gone = new HashSet<uint>(); var above = new HashSet<uint>(); var vanished = new HashSet<uint>();
         var answers = new Dictionary<uint, (ProcessActionOutcome Outcome, ProcessActionReason Reason, uint Error)>();
-        Exception? fault = null; bool rejected = false; ulong today = 1_000_000;
+        Exception? fault = null; bool rejected = false; ulong today = 1_000_000; Action? during = null;
         var signer = new RulePublisher(RulePublisherState.Verified, "Demo Works"); int signatureReads = 0; long clock = 1000;
         var cpus = new ProcessCpuSetsSnapshot(true, new string('A', 64), [Cpu(256, 0, 0), Cpu(257, 0, 1), Cpu(258, 0, 2), Cpu(259, 0, 3)], []);
         Task<ProcessActionsBatch> Execute(ProcessActionsRequest request, CancellationToken cancellation)
         {
             requests.Add(request);
+            var hook = during; during = null; hook?.Invoke();
             if (fault is not null) throw fault;
             if (rejected) return Task.FromResult(new ProcessActionsBatch(request.Command, ProcessActionFrame.Rejected, 87, [], DateTimeOffset.UnixEpoch));
             bool query = request.Command is ProcessActionCommand.Query or ProcessActionCommand.QueryCpuSets, sets = request.Command is ProcessActionCommand.QueryCpuSets or ProcessActionCommand.CpuSets;
@@ -219,7 +284,8 @@ internal static partial class ProcessRules
                 Accepted = true, CpuSets = sets ? cpus : null });
         }
         (string? Path, bool Gone) Image(ProcessKey key) => gone.Contains(key.Pid) ? (null, true) : (images.GetValueOrDefault(key.Pid, CheckPath), false);
-        var host = new RuleHost(Execute, Image, (key, image, cancellation) => { ++signatureReads; return Task.FromResult(signer); }, key => above.Contains(key.Pid), () => own, () => clock, () => today);
+        var host = new RuleHost(Execute, Image, (key, image, cancellation) => { ++signatureReads; return Task.FromResult(signer); }, key => vanished.Contains(key.Pid) ? null : above.Contains(key.Pid),
+            () => own, () => clock, () => today);
         var engine = new ProcessRuleEngine(host, 4242, background: false);
         int reports = 0; engine.Changed += () => ++reports;
         var none = new RuleCounts(0, 0, 0, "");
@@ -337,13 +403,13 @@ internal static partial class ProcessRules
 
         // An elevated copy on its own leaves alone what a copy with standard rights could not change; Apply now is the user's own word.
         engine.SetRules([named]);
-        images[158] = null; above.Add(160);
+        images[158] = null; above.Add(160); vanished.Add(162);
         sent = requests.Count;
-        engine.Observe([Seen(158), Seen(160), Seen(161)]);
+        engine.Observe([Seen(158), Seen(160), Seen(161), Seen(162)]);
         Require(requests.Count == sent + 1 && requests[^1].Targets is [{ Key.Pid: 158 }, { Key.Pid: 161 }] && engine.Counts(10) is { Applied: 4, Denied: 1 }
             && engine.Counts(10).LastReason == Loc.T("Proces má vyšší práva než běžné programy, pravidlo na něj použije jen tlačítko Použít teď.")
             && engine.ApplyNow(10, [Seen(160)]) == 1 && requests[^1].Targets is [{ Key.Pid: 160 }] && engine.Counts(10).Applied == 5,
-            "An elevated copy changed a process above standard rights on its own, or Apply now could not.");
+            "An elevated copy changed a process above standard rights on its own, counted one that ended, or Apply now could not reach one.");
 
         engine.SetRules([named with { Enabled = false }]);
         sent = requests.Count;
@@ -351,6 +417,12 @@ internal static partial class ProcessRules
         Require(requests.Count == sent && engine.ApplyNow(10, [Seen(170)]) == 0 && engine.Counts(10).Applied == 5, "A rule that is off was applied, or lost its counts.");
         engine.SetRules([]);
         Require(engine.Counts(10) == none, "A removed rule kept its counts.");
+        // The user removes the rule while its request is on its way.
+        engine.SetRules([named]);
+        during = () => engine.SetRules([]);
+        sent = requests.Count;
+        engine.Observe([Seen(171)]);
+        Require(requests.Count == sent + 1 && engine.Counts(10) == none, "A rule removed during its request left counts behind.");
 
         // On its own a rule reaches only what started after it was made or switched on, also in the first frame after a start.
         var marked = Rule(14, "demo") with { Since = 5000 };
@@ -367,6 +439,24 @@ internal static partial class ProcessRules
         fresh.Observe([Seen(203, 3000)]);
         today = 1_000_000;
         Require(requests[^1].Targets is [{ Key.Pid: 203 }] && fresh.Counts(14).Applied == 4, "A rule marked by a clock that was set back reaches no process.");
+
+        // What the last run of the application looked at has had its turn. What started later, while it did not run, gets its rule.
+        var resumed = new ProcessRuleEngine(host, 4242, background: false);
+        resumed.SetRules([Rule(15, "demo")]);
+        resumed.SetPreviousRun(7000);
+        requests.Clear();
+        ulong kept = resumed.SeenUntil;
+        resumed.Observe([Seen(210, 6999), Seen(211, 7000), Seen(212, 9000)], 5 * ProcessRuleEngine.SeenMargin);
+        Require(kept == 7000 && requests is [{ Targets: [{ Key.Pid: 211 }, { Key.Pid: 212 }] }] && resumed.Counts(15) == new RuleCounts(2, 0, 0, "")
+            && resumed.SeenUntil == 4 * ProcessRuleEngine.SeenMargin && resumed.ApplyNow(15, [Seen(210, 6999)]) == 1 && requests[^1].Targets is [{ Key.Pid: 210 }],
+            "A process the last run had looked at got its rule again, one that started later did not, or the mark of this run is not kept behind its last frame.");
+        // The session was not written, or its mark comes from a clock that was set back: the processes get their rule again.
+        var unmarked = new ProcessRuleEngine(host, 4242, background: false);
+        unmarked.SetRules([Rule(16, "demo")]);
+        unmarked.SetPreviousRun(2 * today);
+        requests.Clear();
+        unmarked.Observe([Seen(220, 6999)]);
+        Require(requests is [{ Targets: [{ Key.Pid: 220 }] }] && unmarked.SeenUntil == 2 * today, "A mark of the last run that lies in the future kept a rule from a process.");
 
         var flood = new ProcessRuleEngine(host, 4242, background: false);
         flood.SetRules([idle]);
