@@ -19,7 +19,7 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(exportSnapshot, Loc.T("Uložit snímek"));
         AutomationProperties.SetAutomationId(exportSnapshot, "snapshot-export");
         ToolTipService.SetToolTip(exportSnapshot, Loc.T("Uložit snímek"));
-        exportSnapshot.Click += async (_, _) => await ExportSnapshotAsync();
+        ConfigureCsvExport();
     }
 
     private async Task ExportSnapshotAsync()

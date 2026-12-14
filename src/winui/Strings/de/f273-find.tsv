@@ -20,3 +20,11 @@ Zavřít okno	Fenster schließen
 Okno bylo požádáno o zavření. Proces tím nekončí.	Das Fenster wurde zum Schließen aufgefordert. Der Prozess wird dadurch nicht beendet.
 Okno patří procesu s vyššími právy, příkaz mu nelze poslat.	Das Fenster gehört zu einem Prozess mit höheren Rechten; der Befehl kann nicht gesendet werden.
 Příkaz se nepodařilo poslat oknu.	Der Befehl konnte nicht an das Fenster gesendet werden.
+Ctrl+Shift+E	Strg+Umschalt+E
+Exportovat zobrazenou tabulku jako CSV	Die angezeigte Tabelle als CSV exportieren
+Uložit snímek…	Momentaufnahme speichern…
+Exportovat zobrazené jako CSV…	Angezeigte als CSV exportieren…
+Tento pohled nemá tabulku, kterou jde exportovat.	Diese Ansicht hat keine Tabelle, die exportiert werden kann.
+Uloženo do souboru {0}: {1} řádků	In {0} gespeichert: {1} Zeilen
+Soubor CSV se nepodařilo uložit: {0}	Die CSV-Datei konnte nicht gespeichert werden: {0}
+Název služby	Dienstname

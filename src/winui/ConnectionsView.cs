@@ -541,6 +541,7 @@ public sealed partial class MainWindow
             });
         }
         if (menu.Items[menu.Items.Count - 1] is MenuFlyoutItem last) last.KeyboardAcceleratorTextOverride = Loc.T("Ctrl+C");
+        AddCsvItem(menu);
         ShowContextMenu(menu, connectionsList, args);
     }
 

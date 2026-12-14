@@ -9,5 +9,6 @@ internal static class FindPackageChecks
         ProcessVisibility.Check();
         WindowFinder.Check();
         WindowCommands.Check();
+        CsvExport.Check();
     }
 }

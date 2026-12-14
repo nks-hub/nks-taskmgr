@@ -121,6 +121,7 @@ public sealed partial class MainWindow
                 (Loc.T("Delete"), Loc.T("Ukončit vybraný proces")),
                 (Loc.T("Enter"), Loc.T("Podrobnosti vybraného procesu")),
                 (Loc.T("Ctrl+C"), Loc.T("Zkopírovat vybrané řádky")),
+                (Loc.T("Ctrl+Shift+E"), Loc.T("Exportovat zobrazenou tabulku jako CSV")),
                 ("← →", Loc.T("Sbalit nebo rozbalit skupinu či větev")),
                 (Loc.T("Shift+F10"), Loc.T("Nabídka vybraného řádku")),
                 ("A … Z", Loc.T("Skočit v seznamu na řádek, který začíná psaným textem")),

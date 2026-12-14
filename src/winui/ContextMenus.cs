@@ -531,6 +531,7 @@ public sealed partial class MainWindow
         menu.Items.Add(ContextItem(Loc.T("Kopírovat název"), "context-service-copy", true, () => CopyText(row.Name)));
         menu.Items.Add(ContextItem(Loc.T("Otevřít Služby Windows"), "context-service-console", true, () => OpenSystemTool("mmc.exe", "\"" + Path.Combine(Environment.SystemDirectory, "services.msc") + "\"")));
         AddRowNoteItems(menu, "service", RowNotes.ServiceKey(row.Name), row.Title, () => ServiceNoteChanged(row.Name));
+        AddCsvItem(menu);
         ShowContextMenu(menu, serviceList, args);
     }
 

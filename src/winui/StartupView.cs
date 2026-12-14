@@ -867,6 +867,7 @@ public sealed partial class MainWindow
             menu.Items.Add(ContextItem(Loc.T("Hledat online"), "context-startup-online", true, () => ShellOpen("https://www.bing.com/search?q="
                 + Uri.EscapeDataString(row.Entry.Target.Length > 0 ? row.Title + " " + Path.GetFileName(row.Entry.Target) : row.Title))));
         AddRowNoteItems(menu, "startup", row.NoteKey, row.Title, () => StartupNoteChanged(row));
+        AddCsvItem(menu);
         ShowContextMenu(menu, startupList, args);
     }
 

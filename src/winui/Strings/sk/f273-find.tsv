@@ -20,3 +20,11 @@ Zavřít okno	Zavrieť okno
 Okno bylo požádáno o zavření. Proces tím nekončí.	Okno bolo požiadané o zatvorenie. Proces tým nekončí.
 Okno patří procesu s vyššími právy, příkaz mu nelze poslat.	Okno patrí procesu s vyššími právami, príkaz mu nemožno poslať.
 Příkaz se nepodařilo poslat oknu.	Príkaz sa nepodarilo poslať oknu.
+Ctrl+Shift+E	Ctrl+Shift+E
+Exportovat zobrazenou tabulku jako CSV	Exportovať zobrazenú tabuľku ako CSV
+Uložit snímek…	Uložiť snímku…
+Exportovat zobrazené jako CSV…	Exportovať zobrazené ako CSV…
+Tento pohled nemá tabulku, kterou jde exportovat.	Tento pohľad nemá tabuľku, ktorú možno exportovať.
+Uloženo do souboru {0}: {1} řádků	Uložené do súboru {0}: {1} riadkov
+Soubor CSV se nepodařilo uložit: {0}	Súbor CSV sa nepodarilo uložiť: {0}
+Název služby	Názov služby
