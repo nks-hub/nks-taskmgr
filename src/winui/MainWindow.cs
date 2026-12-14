@@ -529,6 +529,7 @@ public sealed partial class MainWindow : Window
     private void ShowView(bool value) => ShowView(value ? DesktopView.Performance : DesktopView.Processes);
     private void ShowView(DesktopView next)
     {
+        long perfBegan = System.Diagnostics.Stopwatch.GetTimestamp();
         HideSettings();
         pendingReveal = null;
         if (compactView && next != DesktopView.Performance) SetCompactView(false);
@@ -583,6 +584,7 @@ public sealed partial class MainWindow : Window
         processTable.SetSort(model.SortColumn, model.SortDescending);
         ResumeProcessNavigation();
         UpdateSearchState(false);
+        PerfLog.Instance?.Source("ui.showview." + next, perfBegan);
     }
 
     private void Resize()
