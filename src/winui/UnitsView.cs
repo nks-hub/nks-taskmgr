@@ -1,14 +1,14 @@
 namespace NksTaskMgr.WinUI;
 
-/// <summary>The unit settings of the section Procesy and what a change of them refreshes.</summary>
+/// <summary>The unit settings of the section Vzhled and what a change of them refreshes.</summary>
 public sealed partial class MainWindow
 {
     private void RegisterUnitSettings()
     {
-        settings.Add(new ChoiceSetting("size-units", SettingSection.Processes, Loc.T("Jednotky velikosti"), Loc.T("Paměť a data se ukazují po 1024 (MiB, GiB) nebo po 1000 (MB, GB)."),
+        settings.Add(new ChoiceSetting("size-units", SettingSection.Appearance, Loc.T("Jednotky velikosti"), Loc.T("Paměť a data se ukazují po 1024 (MiB, GiB) nebo po 1000 (MB, GB)."),
             [new("binary", Loc.T("Dvojkové (MiB, GiB)")), new("decimal", Loc.T("Desítkové (MB, GB)"))],
             () => Display.SizeText(Display.Sizes), id => Display.SetUnits(Display.ParseSizes(id), Display.Network), "binary") { AutomationId = "setting-size-units" });
-        settings.Add(new ChoiceSetting("network-units", SettingSection.Processes, Loc.T("Jednotky sítě"), Loc.T("Rychlost sítě se ukazuje v bitech (Mb/s) nebo v bajtech za sekundu."),
+        settings.Add(new ChoiceSetting("network-units", SettingSection.Appearance, Loc.T("Jednotky sítě"), Loc.T("Rychlost sítě se ukazuje v bitech (Mb/s) nebo v bajtech za sekundu."),
             [new("bits", Loc.T("Bity (Mb/s)")), new("bytes", Loc.T("Bajty (MiB/s nebo MB/s)"))],
             () => Display.NetworkText(Display.Network), id => Display.SetUnits(Display.Sizes, Display.ParseNetwork(id)), "bits") { AutomationId = "setting-network-units" });
     }
