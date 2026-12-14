@@ -13,3 +13,10 @@ Hledání podle okna se nepodařilo spustit.	Die Fenstersuche konnte nicht gesta
 Klikněte na okno, jehož proces hledáte. Esc nebo pravé tlačítko hledání zruší.	Klicken Sie auf das Fenster, dessen Prozess Sie suchen. Esc oder die rechte Taste bricht ab.
 Proces tohoto okna už neběží nebo není v seznamu.	Der Prozess dieses Fensters wurde beendet oder ist nicht in der Liste.
 Okno patří procesu {0} (PID {1}).	Das Fenster gehört zum Prozess {0} (PID {1}).
+Okno aplikace. Pravé tlačítko nabídne přepnutí, minimalizaci, maximalizaci a zavření.	Fenster der Anwendung. Die rechte Maustaste bietet Wechseln, Minimieren, Maximieren und Schließen an.
+Minimalizovat	Minimieren
+Maximalizovat	Maximieren
+Zavřít okno	Fenster schließen
+Okno bylo požádáno o zavření. Proces tím nekončí.	Das Fenster wurde zum Schließen aufgefordert. Der Prozess wird dadurch nicht beendet.
+Okno patří procesu s vyššími právy, příkaz mu nelze poslat.	Das Fenster gehört zu einem Prozess mit höheren Rechten; der Befehl kann nicht gesendet werden.
+Příkaz se nepodařilo poslat oknu.	Der Befehl konnte nicht an das Fenster gesendet werden.

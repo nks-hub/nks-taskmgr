@@ -13,16 +13,18 @@ namespace NksTaskMgr.WinUI;
 /// <summary>One row of a grouped table: a group (user session, application) with totals, or one of its processes with own values.</summary>
 public sealed partial class GroupLine : INotifyPropertyChanged
 {
-    internal GroupLine(object group, ProcessRow? process, ProcessRow? icon)
+    internal GroupLine(object group, ProcessRow? process, ProcessRow? icon, ProcessApplicationInfo? window = null)
     {
-        Group = group; Process = process; IconRow = icon;
+        Group = group; Process = process; IconRow = icon; Window = window;
     }
 
     internal object Group { get; }
     internal ProcessRow? Process { get; }
     /// <summary>The <see cref="ProcessRow.Revision"/> this line was last formatted from.</summary>
     internal long RowRevision { get; set; } = -1;
-    internal bool IsGroup => Process is null;
+    /// <summary>The window of an application this line stands for; null for a group and for a process line.</summary>
+    internal ProcessApplicationInfo? Window { get; }
+    internal bool IsGroup => Process is null && Window is null;
     internal Action<GroupLine>? Toggle { get; set; }
     public ProcessRow? IconRow { get; }
     public Visibility ProcessIconVisibility => IconRow is null ? Visibility.Collapsed : Visibility.Visible;

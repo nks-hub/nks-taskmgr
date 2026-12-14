@@ -162,6 +162,7 @@ public sealed partial class MainWindow
         var line = args.TryGetPosition(appsList, out _) ? LineFrom(args.OriginalSource) : appsList.SelectedItem as GroupLine;
         if (line is null || !appItems.Contains(line)) return;
         if (!ReferenceEquals(appsList.SelectedItem, line)) appsList.SelectedItem = line;
+        if (line.Window is { } window) { ShowContextMenu(WindowContextMenu(window), appsList, args); return; }
         if (processList.SelectedItems.Count > 0) ShowContextMenu(ProcessContextMenu(), appsList, args);
     }
 
@@ -390,6 +391,7 @@ public sealed partial class MainWindow
     {
         if (args.Handled || ShortcutModifier(Windows.System.VirtualKey.Menu)) return;
         bool control = ShortcutModifier(Windows.System.VirtualKey.Control);
+        if (ReferenceEquals(sender, appsList) && appsList.SelectedItem is GroupLine { Window: { } line } && WindowLineKey(line, args.Key, control)) { args.Handled = true; return; }
         if (args.Key == Windows.System.VirtualKey.Delete && !control) {
             RefreshProcessActions();
             if (processActionsButton.IsEnabled) _ = StartProcessActionAsync(ProcessActionCommand.Terminate);

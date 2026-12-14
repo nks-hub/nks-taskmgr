@@ -19,6 +19,8 @@ public sealed partial class MainWindow
     private readonly HashSet<ProcessKey> expandedApps = [];
     private readonly Dictionary<ProcessKey, GroupLine> appGroupItems = [];
     private readonly Dictionary<ProcessKey, GroupLine> appProcessItems = [];
+    private readonly Dictionary<ulong, GroupLine> appWindowItems = [];
+    private ulong selectedAppWindow;
     private Grid appsHeader = new();
     private int appSortColumn;
     private bool appSortDescending, updatingAppSelection;
@@ -47,11 +49,12 @@ public sealed partial class MainWindow
         };
         appsList.SelectionChanged += (_, _) => {
             if (updatingAppSelection || appsList.SelectedItem is not GroupLine { Group: ProcessKey key } line) return;
+            selectedAppWindow = line.Window?.Window ?? 0;
             SelectApplicationLine(key, line.Process);
         };
         appsList.DoubleTapped += (_, args) => {
             if (LineFrom(args.OriginalSource) is not { } line) return;
-            if (line.IsGroup) ToggleAppGroup(line); else InvokeContextButton(processDetailsButton);
+            if (line.IsGroup) ToggleAppGroup(line); else if (line.Window is { } window) SwitchToWindow(window); else InvokeContextButton(processDetailsButton);
         };
         appsList.PreviewKeyDown += (_, args) => {
             if (args.Key is not (VirtualKey.Left or VirtualKey.Right) || appsList.SelectedItem is not GroupLine { IsGroup: true, Group: ProcessKey key }) return;
@@ -87,11 +90,15 @@ public sealed partial class MainWindow
         var lines = groups.Select(AppGroupLine).ToList();
         lines.Sort((a, b) => GroupLine.Compare(a, b, appSortColumn, appSortDescending));
         var wanted = new List<GroupLine>();
-        var liveGroups = new HashSet<ProcessKey>(); var liveProcesses = new HashSet<ProcessKey>();
+        var liveGroups = new HashSet<ProcessKey>(); var liveProcesses = new HashSet<ProcessKey>(); var liveWindows = new HashSet<ulong>();
         foreach (var line in lines) {
             wanted.Add(line);
             var key = (ProcessKey)line.Group; liveGroups.Add(key);
             if (!expandedApps.Contains(key) || groups.FirstOrDefault(group => group.Key == key) is not { } application) continue;
+            if (application.Windows.Length > 1)
+                foreach (var window in application.Windows.OrderBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase).ThenBy(item => item.Window)) {
+                    liveWindows.Add(window.Window); wanted.Add(AppWindowLine(application, window));
+                }
             // Processes nest under their parent; siblings keep name and PID order so the live values do not reshuffle the rows.
             var members = application.Members.Where(row => !row.Ended).OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(row => row.Key.Pid).ToArray();
             foreach (var (row, depth) in ProcessTree.Nested(members)) {
@@ -101,13 +108,16 @@ public sealed partial class MainWindow
         }
         foreach (var key in appGroupItems.Keys.Where(key => !liveGroups.Contains(key)).ToArray()) appGroupItems.Remove(key);
         foreach (var key in appProcessItems.Keys.Where(key => !liveProcesses.Contains(key)).ToArray()) appProcessItems.Remove(key);
+        foreach (var key in appWindowItems.Keys.Where(key => !liveWindows.Contains(key)).ToArray()) appWindowItems.Remove(key);
+        if (selectedAppWindow != 0 && !liveWindows.Contains(selectedAppWindow)) selectedAppWindow = 0;
         expandedApps.RemoveWhere(key => !liveGroups.Contains(key));
         updatingAppSelection = true;
         try {
             appItems.Sync(wanted);
             GroupLine? selection = null;
             if (SelectedProcess is { } selected && model.Applications.Selected is { } current) {
-                selection = appProcessItems.TryGetValue(selected.Key, out var processLine) && wanted.Contains(processLine) ? processLine
+                selection = selectedAppWindow != 0 && appWindowItems.TryGetValue(selectedAppWindow, out var windowLine) && wanted.Contains(windowLine) ? windowLine
+                    : appProcessItems.TryGetValue(selected.Key, out var processLine) && wanted.Contains(processLine) ? processLine
                     : appGroupItems.GetValueOrDefault(current.Key);
             }
             if (!ReferenceEquals(appsList.SelectedItem, selection)) appsList.SelectedItem = selection;
@@ -150,6 +160,17 @@ public sealed partial class MainWindow
     [System.Runtime.InteropServices.LibraryImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static partial bool IsHungAppWindow(nint window);
+
+    /// <summary>The line of one window of an expanded application: its title, and "Neodpovídá" when Windows marks it as hung.</summary>
+    private GroupLine AppWindowLine(ApplicationGroupRow group, ProcessApplicationInfo window)
+    {
+        if (!appWindowItems.TryGetValue(window.Window, out var line) || !Equals(line.Group, group.Key) || !ReferenceEquals(line.IconRow, group.IconRow))
+            appWindowItems[window.Window] = line = new GroupLine(group.Key, null, group.IconRow, window);
+        string title = WindowCommands.Label(GlobalObjectSearchText.Flat(window.Title, 120), WindowCommands.Hung(window));
+        line.Set("", title, "", "", "", "", "", "", title + "\n" + Loc.T("Okno aplikace. Pravé tlačítko nabídne přepnutí, minimalizaci, maximalizaci a zavření."), title);
+        line.SetSort(title, -1, -1, -1, -1); line.SetGpu("", -1);
+        return line;
+    }
 
     private GroupLine AppProcessLine(ProcessKey group, ProcessRow row)
     {

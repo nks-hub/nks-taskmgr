@@ -13,3 +13,10 @@ Hledání podle okna se nepodařilo spustit.	The window finder could not be star
 Klikněte na okno, jehož proces hledáte. Esc nebo pravé tlačítko hledání zruší.	Click the window whose process you want. Esc or the right button cancels.
 Proces tohoto okna už neběží nebo není v seznamu.	The process of this window has ended or is not in the list.
 Okno patří procesu {0} (PID {1}).	The window belongs to process {0} (PID {1}).
+Okno aplikace. Pravé tlačítko nabídne přepnutí, minimalizaci, maximalizaci a zavření.	Window of the application. The right button offers switching, minimizing, maximizing and closing.
+Minimalizovat	Minimize
+Maximalizovat	Maximize
+Zavřít okno	Close window
+Okno bylo požádáno o zavření. Proces tím nekončí.	The window was asked to close. This does not end the process.
+Okno patří procesu s vyššími právy, příkaz mu nelze poslat.	The window belongs to a process with higher rights; the command cannot be sent to it.
+Příkaz se nepodařilo poslat oknu.	The command could not be sent to the window.

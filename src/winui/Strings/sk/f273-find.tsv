@@ -13,3 +13,10 @@ Hledání podle okna se nepodařilo spustit.	Hľadanie podľa okna sa nepodarilo
 Klikněte na okno, jehož proces hledáte. Esc nebo pravé tlačítko hledání zruší.	Kliknite na okno, ktorého proces hľadáte. Esc alebo pravé tlačidlo hľadanie zruší.
 Proces tohoto okna už neběží nebo není v seznamu.	Proces tohto okna už nebeží alebo nie je v zozname.
 Okno patří procesu {0} (PID {1}).	Okno patrí procesu {0} (PID {1}).
+Okno aplikace. Pravé tlačítko nabídne přepnutí, minimalizaci, maximalizaci a zavření.	Okno aplikácie. Pravé tlačidlo ponúka prepnutie, minimalizáciu, maximalizáciu a zatvorenie.
+Minimalizovat	Minimalizovať
+Maximalizovat	Maximalizovať
+Zavřít okno	Zavrieť okno
+Okno bylo požádáno o zavření. Proces tím nekončí.	Okno bolo požiadané o zatvorenie. Proces tým nekončí.
+Okno patří procesu s vyššími právy, příkaz mu nelze poslat.	Okno patrí procesu s vyššími právami, príkaz mu nemožno poslať.
+Příkaz se nepodařilo poslat oknu.	Príkaz sa nepodarilo poslať oknu.
