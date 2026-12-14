@@ -181,8 +181,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Makes the graphs of the page as high as the rest of it leaves room for, down to six tenths of their height, so that the processes and
-    /// the facts are on screen without scrolling. What is not a graph does not depend on the result, so the answer is the same the second time.
+    /// Makes the graphs of the page as high as the rest of it leaves room for: down to six tenths of their height, so that the processes and
+    /// the facts are on screen without scrolling, and up to one and a half of it, so that a short page does not end in an empty half. What
+    /// is not a graph does not depend on the result, so the answer is the same the second time.
     /// </summary>
     private void FitPerformancePlots()
     {
@@ -204,7 +205,7 @@ public sealed partial class MainWindow
         if (cpuMode == 1 && performance && selectedResource?.Kind == ResourceKind.Cpu) RefreshProcessors(PerformanceNow);
     }
 
-    internal static double PlotScale(double room, double rest, double full) => Math.Clamp((room - rest) / full, .6, 1);
+    internal static double PlotScale(double room, double rest, double full) => Math.Clamp((room - rest) / full, .6, 1.5);
     internal static double CorePlotHeight(double height, int rows) => Math.Clamp(height / rows - 20, 52, 220);
 
     private void ArrangePerformanceFacts()

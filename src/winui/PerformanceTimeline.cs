@@ -8,7 +8,7 @@ namespace NksTaskMgr.WinUI;
 public sealed partial class MainWindow
 {
     private readonly SharedChartTimeline performanceTimeline = new();
-    private readonly Button historicalProcessesButton = Button(Loc.T("Procesy v čase…"));
+    private readonly Button historicalProcessesButton = Button(Loc.T("Otevřít v Historii"));
     private readonly TextBlock timelineSelection = Label("", 11, 0x95a4ad);
     private readonly Button timelineClearButton = Button("✕");
     private readonly Grid performanceTimelinePanel = new() { ColumnSpacing = 8, Margin = new Thickness(0, 6, 0, 0) };

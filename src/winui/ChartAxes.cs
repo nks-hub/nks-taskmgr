@@ -73,8 +73,21 @@ public sealed partial class ChartView
         SetAxisText(upper, Format(maximum)); SetAxisText(middle, Format(maximum / 2)); SetAxisText(lower, Format(0));
         SetAxisText(startTime, longRange is { } range ? HistoryRange.Label(seconds) + " · " + range.Moment(left, false) : seconds >= 60 ? seconds / 60 + " min" : seconds + " s");
         SetAxisText(endTime, Loc.T("nyní"));
-        SetAxisText(legend, next.Notice ?? (secondary is not null ? primaryName + " · " + secondaryName : ""));
+        if (next.Notice is null && secondary is not null) ShowLineNames(); else SetAxisText(legend, next.Notice ?? "");
         axisState = next;
+    }
+
+    /// <summary>The names of the two lines, each after a dot in the colour of its line.</summary>
+    private void ShowLineNames()
+    {
+        legend.Inlines.Clear();
+        void Add(string name, Microsoft.UI.Xaml.Media.Brush? line)
+        {
+            if (legend.Inlines.Count > 0) legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "    " });
+            legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "● ", Foreground = line });
+            legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = name });
+        }
+        Add(primaryName, linePath.Stroke); Add(secondaryName, secondaryPath.Stroke);
     }
 
     private static void SetAxisText(TextBlock label, string text) { if (label.Text != text) label.Text = text; }

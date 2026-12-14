@@ -238,7 +238,7 @@ internal static class HardwareReading
         facts = BatteryFacts(battery, Valid(20, MetricSource.Battery), false);
         Require(facts[1].Label == Loc.T("Nabíjecí výkon") && facts[2].Label == Loc.T("Do plného nabití") && facts[2].Value == Loc.F("{0} h {1} min", 1, "00")
             && facts.Contains((Loc.T("Počet cyklů"), Display.Number(120, "", 0))), "The facts of a charging battery were wrong.");
-        battery.Apply(new BatteryInfo { State = BatteryState.NotCharging, Flags = BatteryFlags.OnLine });
+        battery.Apply(new BatteryInfo { State = BatteryState.NotCharging, Flags = BatteryFlags.OnLine, CycleCount = Not(SampleState.Unavailable, MetricSource.Battery) });
         facts = BatteryFacts(battery, Valid(0, MetricSource.Battery), false);
         Require(facts.Count == 4 && facts[1].Label == Loc.T("Tok energie") && facts[1].Value == Watts(0) && facts.All(fact => fact.Label != Loc.T("Do vybití")), "A battery that moves no energy showed a time.");
         battery.Apply(new BatteryInfo { State = BatteryState.Discharging, Flags = BatteryFlags.Critical,

@@ -42,8 +42,6 @@ Pozastaveno	Paused
 {0} · pořadí přidrženo	{0} · order held
 {0} · pořadí přidrženo · ukončené zmizí po odjetí myši: {1}	{0} · order held · ended processes disappear when the pointer leaves: {1}
 Porovnat snímky	Compare snapshots
-Vybrat původní JSON…	Choose earlier JSON…
-Vybrat následující JSON…	Choose later JSON…
 Zrušit načítání	Cancel loading
 Soubor není vybraný	No file selected
 Vyberte původní a následující snímek.	Choose the earlier and the later snapshot.

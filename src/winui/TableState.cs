@@ -16,7 +16,7 @@ internal static class TableState
     internal static string? SearchPlaceholder(DesktopView view) => view switch {
         DesktopView.Processes => Loc.T("Hledat proces nebo PID"),
         DesktopView.Applications => Loc.T("Hledat aplikaci nebo proces"),
-        DesktopView.Services => Loc.T("Hledat službu, účet, PID nebo poznámku"),
+        DesktopView.Services => Loc.T("Hledat název, PID nebo poznámku"),
         DesktopView.Startup => Loc.T("Hledat název nebo poznámku"),
         DesktopView.Connections => Loc.T("Hledat proces, adresu nebo port"),
         DesktopView.AppHistory => Loc.T("Hledat proces v záznamu nebo PID"),

@@ -47,8 +47,8 @@ internal static class PastConsumers
         Require(Pids(HistoryProcessLines.ColumnCpu).SequenceEqual([11u, 14u, 10u]) && Pids(HistoryProcessLines.ColumnMemory).SequenceEqual([10u, 12u, 13u])
             && Pids(HistoryProcessLines.ColumnDisk).SequenceEqual([12u, 13u, 14u]) && Pids(HistoryProcessLines.ColumnNetwork).Length == 0,
             "The processes of a pinned time were not the busiest of it, or one that did nothing then was among them.");
-        // The graphs give way to the rest of the page, not below six tenths, and take the room back; the same room gives the same height.
-        Require(MainWindow.PlotScale(600, 300, 300) == 1 && MainWindow.PlotScale(900, 300, 300) == 1 && Math.Abs(MainWindow.PlotScale(540, 300, 300) - .8) < 1e-9 && MainWindow.PlotScale(200, 300, 300) == .6
+        // The graphs give way to the rest of the page, not below six tenths, and take spare room up to half more; the same room gives the same height.
+        Require(MainWindow.PlotScale(600, 300, 300) == 1 && MainWindow.PlotScale(900, 300, 300) == 1.5 && Math.Abs(MainWindow.PlotScale(540, 300, 300) - .8) < 1e-9 && MainWindow.PlotScale(200, 300, 300) == .6
             && MainWindow.CorePlotHeight(250, 2) == 105 && MainWindow.CorePlotHeight(250, 8) == 52, "The graphs do not leave room for the rest of the page.");
         Require(Pick(null, HistoryProcessLines.ColumnCpu).Length == 0 && Pick(new(scope, 0, null, [], true), HistoryProcessLines.ColumnCpu).Length == 0, "A time without a record offered processes.");
         var first = Pick(answer, HistoryProcessLines.ColumnMemory)[0];

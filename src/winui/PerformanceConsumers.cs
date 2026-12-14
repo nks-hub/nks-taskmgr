@@ -17,9 +17,8 @@ public sealed partial class MainWindow
     {
         internal readonly Button Button = MainWindow.Button("");
         internal readonly TextBlock Title = Label("", 12, 0xe9eef0), Value = Label("", 12, 0xe9eef0);
-        private readonly Border icon = new() { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
+        private readonly ProcessIconView icon = new() { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
         private readonly int index;
-        private uint? color;
         private ProcessRow? boundRow;
         internal ProcessKey? Key { get; private set; }
         /// <summary>True while the card shows a process of a pinned time, which can have ended since.</summary>
@@ -64,7 +63,7 @@ public sealed partial class MainWindow
             SetConsumerText(Value, value);
             string label = $"{index + 1}. {name}, PID {pid}, {value}{note}";
             if (AutomationProperties.GetName(Button) != label) { AutomationProperties.SetName(Button, label); ToolTipService.SetToolTip(Button, label); }
-            if (color != nextColor) { icon.Child = UiIcon.Create("application", nextColor, 18); color = nextColor; }
+            icon.Identity = key;
         }
 
         internal ProcessRow? Current(MonitorModel source) => boundRow is { } row && Key == row.Key && source.IsCurrent(row) ? row : null;

@@ -41,7 +41,7 @@ internal sealed partial class SnapshotComparisonView : Window
 {
     private static readonly ProcessComparisonKind[] Kinds = Enum.GetValues<ProcessComparisonKind>();
     private readonly Grid layout = new() { Padding = new Thickness(16), RowSpacing = 8, Background = Display.Brush(0x171d21) };
-    private readonly Button beforeButton = Command(Loc.T("Vybrat původní JSON…")), afterButton = Command(Loc.T("Vybrat následující JSON…"));
+    private readonly Button beforeButton = Command(Loc.T("Původní snímek…")), afterButton = Command(Loc.T("Následující snímek…"));
     private readonly Button compare = Command(Loc.T("Porovnat")), cancel = Command(Loc.T("Zrušit načítání")), nowButton = Command(Loc.T("Aktuální stav"));
     private readonly Func<SnapshotDocument?>? capture;
     private bool afterCurrent;

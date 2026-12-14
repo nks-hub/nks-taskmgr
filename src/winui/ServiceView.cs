@@ -10,7 +10,7 @@ namespace NksTaskMgr.WinUI;
 
 public sealed partial class MainWindow
 {
-    private const double ServiceRowHeight = 44;
+    private const double ServiceRowHeight = 28;
     private ServiceModel? servicesModel;
     private readonly Grid servicesPage = new(), serviceWorkspace = new();
     private readonly ListView serviceList = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0), BorderThickness = new Thickness(0) };
@@ -59,7 +59,7 @@ public sealed partial class MainWindow
         Grid.SetColumn(serviceCommands, 1); toolbar.Children.Add(serviceCommands); inventory.Children.Add(toolbar);
         var table = new Grid { MinWidth = 706 }; table.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) }); table.RowDefinitions.Add(new RowDefinition());
         var columns = new Grid { Padding = new Thickness(18, 0, 18, 0), Background = Display.Brush(0x1d252a) };
-        foreach (var width in new[] { new GridLength(1, GridUnitType.Star), new GridLength(105), new GridLength(140), new GridLength(65), new GridLength(150) }) columns.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+        foreach (var width in new[] { new GridLength(1, GridUnitType.Star), new GridLength(105), new GridLength(140), new GridLength(80), new GridLength(150) }) columns.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         columns.ColumnDefinitions[0].MinWidth = 210;
         string[] headings = [Loc.T("Služba"), Loc.T("Stav"), Loc.T("Spouštění"), "PID", Loc.T("Účet")];
         for (int i = 0; i < headings.Length; ++i) {
@@ -170,9 +170,10 @@ public sealed partial class MainWindow
     private void ResizeServices()
     {
         bool stacked = root.ActualWidth <= 1100;
-        serviceWorkspace.ColumnDefinitions[1].Width = new GridLength(stacked ? 0 : 330);
-        // Stacked, the list keeps two thirds; with nothing selected the list gets the whole height (the hint adds nothing there).
+        // Stacked, the list keeps two thirds; with nothing selected the list gets the whole page (the hint adds nothing there).
         bool selected = servicesModel?.Selected is not null;
+        var detailWidth = new GridLength(stacked || !selected ? 0 : 330);
+        if (serviceWorkspace.ColumnDefinitions[1].Width != detailWidth) serviceWorkspace.ColumnDefinitions[1].Width = detailWidth;
         var detailHeight = stacked && selected ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         var listHeight = new GridLength(stacked ? 2 : 1, GridUnitType.Star);
         if (serviceWorkspace.RowDefinitions[1].Height != detailHeight) serviceWorkspace.RowDefinitions[1].Height = detailHeight;

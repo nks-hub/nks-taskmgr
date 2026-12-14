@@ -87,7 +87,7 @@ internal sealed partial class ProcessDetailsView
             catch (Win32Exception) { }
         };
         for (int i = 0; i < 4; ++i) {
-            listHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(i is 0 or 3 ? 2 : 1, GridUnitType.Star) });
+            listHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(i switch { 0 => 20, 1 => 9, 2 => 13, _ => 18 }, GridUnitType.Star) });
             var text = Label("", 11); Grid.SetColumn(text, i); listHeader.Children.Add(text);
         }
     }

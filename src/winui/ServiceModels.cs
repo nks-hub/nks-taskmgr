@@ -55,7 +55,8 @@ public sealed partial class ServiceRow(string name) : INotifyPropertyChanged
     public string StateText => ServiceText.State(State);
     public override string ToString() => Title + " (" + Name + "), " + StateText;
     public string PidText => Pid == 0 ? "—" : Pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    public string HostCountText => ReportedHostCount > 1 ? ServiceText.Count(ReportedHostCount) : "";
+    /// <summary>How many services share the process, as "×4" before the PID; the tooltip of the row names them.</summary>
+    public string HostCountText => ReportedHostCount > 1 ? "×" + ReportedHostCount.ToString(Loc.Culture) : "";
     // An empty second line would still take its height and push the PID above the row centre.
     public Visibility HostCountVisibility => ReportedHostCount > 1 ? Visibility.Visible : Visibility.Collapsed;
     public string HostSummary => Pid == 0 ? Loc.T("PID není hlášen.") : Loc.F("Hlášený PID {0} · {1}", PidText, ServiceText.Count(ReportedHostCount));

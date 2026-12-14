@@ -6,7 +6,7 @@
   <DataTemplate x:Key="ProcessDetailsRow" x:DataType="local:ProcessDetailsRow">
     <Grid ColumnSpacing="12">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="2*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="2*" />
+        <ColumnDefinition Width="20*" /><ColumnDefinition Width="9*" /><ColumnDefinition Width="13*" /><ColumnDefinition Width="18*" />
       </Grid.ColumnDefinitions>
       <TextBlock Text="{x:Bind First}" FontSize="12" FontFamily="{x:Bind FirstFont}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       <TextBlock Grid.Column="1" Text="{x:Bind Second}" FontSize="12" FontFamily="{ThemeResource ContentControlThemeFontFamily}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"

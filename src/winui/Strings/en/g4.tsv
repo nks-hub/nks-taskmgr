@@ -254,7 +254,6 @@ Pracovník aktualizací skončil před dokončením odpovědi.	The update worker
 Data za koncem odpovědi aktualizací.	Data after the end of the update response.
 Pracovník nepotvrdil úspěšné dokončení odpovědi.	The worker did not confirm successful completion of the response.
 Skutečné ukončení pracovníka aktualizací nelze ověřit.	The actual exit of the update worker cannot be verified.
-Procesy v čase…	Processes over time…
 Otevřít historické procesy pro vybraný čas nebo úsek	Open historical processes for the selected time or range
 Kliknutím do grafu připnete čas. Tažením nebo Shift+kliknutím vyberete úsek. Historický přehled je jen ke čtení.	Click the graph to pin a time. Drag or Shift+click to select a range. The historical view is read-only.
 Kliknutím vyberete čas · Shift vybere úsek.	Click to select a time · Shift selects a range.

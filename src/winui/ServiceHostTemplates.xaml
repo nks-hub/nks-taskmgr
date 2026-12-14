@@ -4,23 +4,24 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:NksTaskMgr.WinUI">
   <DataTemplate x:Key="ServiceHostTemplate" x:DataType="local:ServiceRow">
-    <Grid Height="44" Padding="18,0" BorderBrush="{ThemeResource NksRowDividerBrush}" BorderThickness="0,0,0,1"
+    <Grid Height="28" Padding="18,0" BorderBrush="{ThemeResource NksRowDividerBrush}" BorderThickness="0,0,0,1"
           ToolTipService.ToolTip="{x:Bind HostSummary, Mode=OneWay}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" MinWidth="210" /><ColumnDefinition Width="105" />
-        <ColumnDefinition Width="140" /><ColumnDefinition Width="65" /><ColumnDefinition Width="150" />
+        <ColumnDefinition Width="140" /><ColumnDefinition Width="80" /><ColumnDefinition Width="150" />
       </Grid.ColumnDefinitions>
-      <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,14,0">
+      <Grid VerticalAlignment="Center" ColumnSpacing="12" Margin="0,0,14,0">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="3*" /><ColumnDefinition Width="2*" /></Grid.ColumnDefinitions>
         <local:RowTitleCell Title="{x:Bind Title, Mode=OneWay}" Pinned="{x:Bind Pinned, Mode=OneWay}" Note="{x:Bind Note, Mode=OneWay}" />
-        <TextBlock FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind Name}" FontSize="12" Foreground="{ThemeResource NksSecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
-      </StackPanel>
-      <Border Grid.Column="1" Background="{ThemeResource NksServiceBadgeBrush}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+        <TextBlock Grid.Column="1" FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind Name}" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource NksSecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+      </Grid>
+      <Border Grid.Column="1" Background="{ThemeResource NksServiceBadgeBrush}" CornerRadius="4" Padding="6,1,6,2" HorizontalAlignment="Left" VerticalAlignment="Center">
         <TextBlock FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind StateText, Mode=OneWay}" Foreground="{x:Bind StateBrush, Mode=OneWay}" FontSize="12" />
       </Border>
       <TextBlock Grid.Column="2" FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind Startup, Mode=OneWay}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
-      <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,15,0" Spacing="3">
-        <TextBlock FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind PidText, Mode=OneWay}" FontSize="12" HorizontalAlignment="Right" />
-        <TextBlock FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind HostCountText, Mode=OneWay}" Visibility="{x:Bind HostCountVisibility, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource NksSecondaryTextBrush}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" />
+      <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,15,0" Spacing="5">
+        <TextBlock FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind HostCountText, Mode=OneWay}" Visibility="{x:Bind HostCountVisibility, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource NksSecondaryTextBrush}" />
+        <TextBlock FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind PidText, Mode=OneWay}" FontSize="12" />
       </StackPanel>
       <TextBlock Grid.Column="4" FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{x:Bind Account, Mode=OneWay}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
     </Grid>

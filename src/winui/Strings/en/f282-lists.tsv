@@ -22,7 +22,6 @@ Otevřít složku vybraného modulu	Open the folder of the selected module
 Hledat objekty: otevřené objekty, co používá soubor, proces podle okna	Find objects: open objects, what uses a file, a process by its window
 Události: spuštěné a ukončené procesy	Events: started and ended processes
 Export: uložit snímek nebo tabulku jako CSV	Export: save a snapshot or the table as CSV
-Hledat službu, účet, PID nebo poznámku	Search by service, account, PID or note
 Delete ukončuje proces. Okno zavřete v jeho nabídce příkazem Zavřít okno.	Delete ends the process. Close the window with Close window in its menu.
 Aktuální stav	Current state
 Aktuální stav zatím není k dispozici.	The current state is not available yet.
