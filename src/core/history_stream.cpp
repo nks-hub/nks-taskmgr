@@ -47,6 +47,12 @@ void HistoryStream::append(HistoryChannel channel, const std::wstring& resource,
     push(entries[found->second], time, metric);
 }
 
+void HistoryStream::appendPower(const std::wstring& resource, std::int64_t time, Metric<double> metric)
+{
+    if (!metric.valid() && !indexes.contains(Key{HistoryChannel::power, 0, 0, resource, {}})) return;
+    append(HistoryChannel::power, resource, L"", L"", 0, 0, time, metric);
+}
+
 void HistoryStream::append(const ProcessSnapshot& snapshot)
 {
     const auto time = nanoseconds(snapshot.measuredAt);
@@ -71,8 +77,10 @@ void HistoryStream::append(const ResourceSnapshot& snapshot)
 {
     const auto time = nanoseconds(snapshot.measuredAt);
     std::lock_guard lock(mutex);
+    appendPower(L"cpu", time, snapshot.cpuPower);
     for (const auto& resource : snapshot.devices) {
         append(HistoryChannel::primary, resource.id, L"", L"", 0, 0, time, resource.primary);
+        if (resource.kind == ResourceKind::battery) appendPower(resource.id, time, resource.secondary);
         if (resource.kind == ResourceKind::network)
             append(HistoryChannel::upload, resource.id, L"", L"", 0, 0, time, resource.secondary);
         if (resource.kind == ResourceKind::disk) {
@@ -80,6 +88,7 @@ void HistoryStream::append(const ResourceSnapshot& snapshot)
             append(HistoryChannel::diskWrite, resource.id, L"", L"", 0, 0, time, resource.tertiary);
         }
         if (resource.kind != ResourceKind::gpu) continue;
+        appendPower(resource.id, time, resource.gpuReadings.power);
         append(HistoryChannel::dedicated, resource.id, L"", L"", 0, 0, time, resource.secondary);
         append(HistoryChannel::shared, resource.id, L"", L"", 0, 0, time, resource.tertiary);
         for (const auto& engine : resource.engines)

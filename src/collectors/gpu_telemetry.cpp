@@ -5,6 +5,7 @@
 #include <initguid.h>
 #include <devpkey.h>
 #include <ntddvdeo.h>
+#include <algorithm>
 #include <cwchar>
 
 namespace nks {
@@ -100,29 +101,74 @@ bool gpuDisplayAlias(LUID luid)
     return status >= 0 && (type.SoftwareDevice || (type.IndirectDisplayDevice && !type.RenderSupported));
 }
 
-Metric<double> gpuTemperature(LUID luid, const GpuAdapterFunctions& functions)
+namespace {
+
+constexpr auto accessDeniedStatus = static_cast<NTSTATUS>(0xc0000022u);
+
+/// The reason a failed query gives for its values: not supported, denied, or just not answered.
+SampleState failureState(NTSTATUS status)
 {
-    constexpr auto accessDenied = static_cast<NTSTATUS>(0xc0000022u);
-    Metric<double> result{0, SampleState::unavailable, MetricSource::gpuAdapter};
+    if (status == static_cast<NTSTATUS>(0xc00000bbu) || status == static_cast<NTSTATUS>(0xc000000du)) return SampleState::unsupported;
+    return status == accessDeniedStatus ? SampleState::accessDenied : SampleState::unavailable;
+}
+
+Metric<double> reading(double value, bool reported, bool plausible)
+{
+    if (!reported) return {0, SampleState::unavailable, MetricSource::gpuAdapter};
+    if (!plausible) return {0, SampleState::error, MetricSource::gpuAdapter};
+    return {value, SampleState::valid, MetricSource::gpuAdapter};
+}
+
+Metric<double> megahertz(ULONGLONG hertz)
+{
+    constexpr ULONGLONG maximumHertz = 100'000'000'000ull;
+    return reading(static_cast<double>(hertz) / 1e6, hertz != 0, hertz <= maximumHertz);
+}
+
+}
+
+GpuSensors gpuSensors(LUID luid, const GpuAdapterFunctions& functions)
+{
+    GpuSensors result;
     D3DKMT_OPENADAPTERFROMLUID adapter{};
     adapter.AdapterLuid = luid;
     const auto openStatus = functions.open(&adapter);
     if (openStatus < 0) {
-        if (openStatus == accessDenied) result.state = SampleState::accessDenied;
+        const auto state = failureState(openStatus) == SampleState::accessDenied ? SampleState::accessDenied : SampleState::unavailable;
+        result.temperature.state = result.readings.fanRpm.state = result.readings.fanPercent.state = result.readings.power.state
+            = result.readings.engineClock.state = result.readings.memoryClock.state = state;
         return result;
     }
     D3DKMT_ADAPTER_PERFDATA data{};
     D3DKMT_QUERYADAPTERINFO query{adapter.hAdapter, KMTQAITYPE_ADAPTERPERFDATA, &data, sizeof(data)};
     const auto status = functions.query(&query);
+    D3DKMT_ADAPTER_PERFDATACAPS caps{};
+    D3DKMT_QUERYADAPTERINFO capsQuery{adapter.hAdapter, KMTQAITYPE_ADAPTERPERFDATA_CAPS, &caps, sizeof(caps)};
+    const bool capsKnown = status >= 0 && functions.query(&capsQuery) >= 0;
+    D3DKMT_NODE_PERFDATA node{};
+    D3DKMT_QUERYADAPTERINFO nodeQuery{adapter.hAdapter, KMTQAITYPE_NODEPERFDATA, &node, sizeof(node)};
+    const auto nodeStatus = status >= 0 ? functions.query(&nodeQuery) : status;
     D3DKMT_CLOSEADAPTER close{adapter.hAdapter};
     functions.close(&close);
-    if (status >= 0 && data.Temperature > 0 && data.Temperature < 2000) {
-        result.value = data.Temperature / 10.; result.state = SampleState::valid;
-    } else if (status == static_cast<NTSTATUS>(0xc00000bbu) || status == static_cast<NTSTATUS>(0xc000000du)) {
-        result.state = SampleState::unsupported;
-    } else if (status == accessDenied) {
-        result.state = SampleState::accessDenied;
+
+    auto& values = result.readings;
+    if (status < 0) {
+        const auto state = failureState(status);
+        result.temperature.state = values.fanRpm.state = values.fanPercent.state = values.power.state = values.engineClock.state
+            = values.memoryClock.state = state;
+        return result;
     }
+    if (data.Temperature > 0 && data.Temperature < 2000) {
+        result.temperature.value = data.Temperature / 10.; result.temperature.state = SampleState::valid;
+    }
+    constexpr ULONG maximumFanRpm = 100'000, maximumPower = 10'000;
+    const bool fanReported = data.FanRPM != 0 || (capsKnown && caps.MaxFanRPM != 0);
+    values.fanRpm = reading(data.FanRPM, fanReported, data.FanRPM <= maximumFanRpm);
+    if (values.fanRpm.valid() && capsKnown && caps.MaxFanRPM != 0 && caps.MaxFanRPM <= maximumFanRpm)
+        values.fanPercent = {std::min(100.0, 100. * data.FanRPM / caps.MaxFanRPM), SampleState::valid, MetricSource::gpuAdapter};
+    values.power = reading(data.Power / 10., data.Power != 0, data.Power <= maximumPower);
+    values.memoryClock = megahertz(data.MemoryFrequency);
+    values.engineClock = nodeStatus >= 0 ? megahertz(node.Frequency) : Metric<double>{0, failureState(nodeStatus), MetricSource::gpuAdapter};
     return result;
 }
 

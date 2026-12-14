@@ -1,6 +1,7 @@
 #include "collector_worker/snapshot_codec.hpp"
 #include <algorithm>
 #include <iostream>
+#include <limits>
 
 namespace {
 
@@ -152,9 +153,9 @@ void arrayGuards()
 void headerPackets()
 {
     const nks::collector::Header value{nks::collector::Kind::processes, 0, 0x0102030405060708ull, 0x1234};
-    const auto expected = octets({0x4e, 0x4b, 0x43, 0x31, 10, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+    const auto expected = octets({0x4e, 0x4b, 0x43, 0x31, 11, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
         8, 7, 6, 5, 4, 3, 2, 1, 0x34, 0x12, 0, 0, 0, 0, 0, 0});
-    require(nks::collector::encodeHeader(value) == expected, "Protocol-10 header bytes changed");
+    require(nks::collector::encodeHeader(value) == expected, "Protocol-11 header bytes changed");
     const auto read = nks::collector::decodeHeader(expected);
     require(read.kind == value.kind && read.status == value.status && read.requestId == value.requestId
         && read.payloadBytes == value.payloadBytes, "Header did not round trip");
@@ -284,13 +285,13 @@ void processExtensionRoundTrip()
     require(nks::collector::encode(untrusted) == plainBytes
         && nks::collector::decodeProcesses(nks::collector::encode(untrusted)).processes[0].extension == nks::ProcessExtension{},
         "Counters of an unavailable block crossed the wire");
-    auto source = plain; source.processes[0].cpuPercent.source = static_cast<nks::MetricSource>(8);
+    auto source = plain; source.processes[0].cpuPercent.source = static_cast<nks::MetricSource>(9);
     rejects<std::runtime_error>([&] { nks::collector::decodeProcesses(nks::collector::encode(source)); }, "An unknown metric source was accepted");
 }
 
 void resourceOptionsRoundTrip()
 {
-    require(nks::collector::protocolVersion == 10, "The resource request and snapshot changed without a new protocol version");
+    require(nks::collector::protocolVersion == 11, "The resource request and snapshot changed without a new protocol version");
     for (unsigned bits = 0; bits < 16; ++bits) {
         const nks::ResourceOptions options{(bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, (bits & 8) != 0};
         const auto body = nks::collector::encode(options);
@@ -338,14 +339,88 @@ void resourceHealthFlagsRoundTrip()
     rejects<std::runtime_error>([&] { nks::collector::decodeResources(bytes); }, "A disk health flag that is not a boolean was accepted");
 }
 
+
+void hardwareSensorsRoundTrip()
+{
+    using nks::SampleState;
+    const auto reading = [](double value, SampleState state, nks::MetricSource source) { return nks::Metric<double>{value, state, source}; };
+    nks::ProcessSnapshot processes;
+    for (std::uint16_t i = 0; i < 4; ++i) {
+        nks::LogicalProcessor processor;
+        processor.group = 0; processor.index = i; processor.efficiencyKnown = i != 3; processor.efficiencyClass = i < 2 ? 1 : 0;
+        processes.processors.push_back(processor);
+    }
+    const auto decodedProcesses = nks::collector::decodeProcesses(nks::collector::encode(processes));
+    require(decodedProcesses.processors.size() == 4 && decodedProcesses.processors[0].efficiencyKnown && decodedProcesses.processors[0].efficiencyClass == 1
+        && decodedProcesses.processors[2].efficiencyKnown && decodedProcesses.processors[2].efficiencyClass == 0
+        && !decodedProcesses.processors[3].efficiencyKnown && decodedProcesses.processors[3].efficiencyClass == 0,
+        "The efficiency class of a processor changed on the wire");
+
+    nks::ResourceSnapshot snapshot;
+    snapshot.cpuPower = reading(65.5, SampleState::valid, nks::MetricSource::performanceCounter);
+    nks::ResourceRecord gpu;
+    gpu.id = L"gpu:example"; gpu.kind = nks::ResourceKind::gpu;
+    gpu.gpuReadings.fanRpm = reading(1200, SampleState::valid, nks::MetricSource::gpuAdapter);
+    gpu.gpuReadings.fanPercent = reading(40, SampleState::valid, nks::MetricSource::gpuAdapter);
+    gpu.gpuReadings.power = reading(0, SampleState::unsupported, nks::MetricSource::gpuAdapter);
+    gpu.gpuReadings.engineClock = reading(2100, SampleState::valid, nks::MetricSource::gpuAdapter);
+    nks::ResourceRecord battery;
+    battery.id = L"battery:example"; battery.kind = nks::ResourceKind::battery; battery.title = L"Baterie";
+    battery.primary = reading(50, SampleState::valid, nks::MetricSource::battery);
+    battery.secondary = reading(10, SampleState::valid, nks::MetricSource::battery);
+    battery.battery.state = nks::BatteryState::discharging; battery.battery.onLine = false; battery.battery.critical = true;
+    battery.battery.remainingSeconds = reading(7200, SampleState::valid, nks::MetricSource::battery);
+    battery.battery.wearPercent = reading(20, SampleState::valid, nks::MetricSource::battery);
+    battery.battery.cycleCount = reading(0, SampleState::unavailable, nks::MetricSource::battery);
+    battery.battery.fullChargeWattHours = reading(40, SampleState::valid, nks::MetricSource::battery);
+    snapshot.devices = {gpu, battery};
+    const auto bytes = nks::collector::encode(snapshot);
+    const auto decoded = nks::collector::decodeResources(bytes);
+    const auto same = [](const nks::Metric<double>& a, const nks::Metric<double>& b) { return a.value == b.value && a.state == b.state && a.source == b.source; };
+    require(same(decoded.cpuPower, snapshot.cpuPower), "The processor power changed on the wire");
+    require(decoded.devices.size() == 2 && decoded.devices[1].kind == nks::ResourceKind::battery && decoded.devices[1].title == L"Baterie",
+        "A battery resource did not cross the wire");
+    const auto& g = decoded.devices[0].gpuReadings;
+    require(same(g.fanRpm, gpu.gpuReadings.fanRpm) && same(g.fanPercent, gpu.gpuReadings.fanPercent) && same(g.power, gpu.gpuReadings.power)
+        && same(g.engineClock, gpu.gpuReadings.engineClock) && same(g.memoryClock, gpu.gpuReadings.memoryClock),
+        "GPU fan, power or clocks changed on the wire");
+    const auto& b = decoded.devices[1].battery;
+    require(b.state == nks::BatteryState::discharging && !b.onLine && b.critical && same(b.remainingSeconds, battery.battery.remainingSeconds)
+        && same(b.wearPercent, battery.battery.wearPercent) && same(b.cycleCount, battery.battery.cycleCount)
+        && same(b.fullChargeWattHours, battery.battery.fullChargeWattHours) && same(b.designWattHours, battery.battery.designWattHours)
+        && same(decoded.devices[1].primary, battery.primary) && same(decoded.devices[1].secondary, battery.secondary),
+        "Battery values changed on the wire");
+    require(nks::collector::decodeResources(nks::collector::encode(nks::ResourceSnapshot{})).cpuPower.state == SampleState::unavailable,
+        "A missing processor power did not stay unavailable");
+
+    auto state = snapshot; state.devices[1].battery.state = static_cast<nks::BatteryState>(4);
+    rejects<std::runtime_error>([&] { nks::collector::decodeResources(nks::collector::encode(state)); }, "An unknown battery state was accepted");
+    auto kind = snapshot; kind.devices[1].kind = static_cast<nks::ResourceKind>(6);
+    rejects<std::runtime_error>([&] { nks::collector::decodeResources(nks::collector::encode(kind)); }, "An unknown resource kind was accepted");
+    auto source = snapshot; source.devices[1].battery.wearPercent.source = static_cast<nks::MetricSource>(9);
+    rejects<std::runtime_error>([&] { nks::collector::decodeResources(nks::collector::encode(source)); }, "An unknown metric source was accepted");
+    auto infinite = snapshot; infinite.devices[0].gpuReadings.fanRpm.value = std::numeric_limits<double>::infinity();
+    rejects<std::runtime_error>([&] { nks::collector::encode(infinite); }, "A non-finite GPU reading was sent");
+    // The battery block ends the record and the payload: state, two 32-bit booleans, five metrics.
+    auto hostile = bytes;
+    const auto block = hostile.size() - (3 * 4 + 5 * 16);
+    require(hostile[block] == std::byte{2} && hostile[block + 4] == std::byte{0} && hostile[block + 8] == std::byte{1},
+        "The battery block is not at the end of the record");
+    hostile[block + 4] = std::byte{2};
+    rejects<std::runtime_error>([&] { nks::collector::decodeResources(hostile); }, "A battery flag that is not a boolean was accepted");
+    // A short payload cannot promise a device: its minimum size now covers the new fields.
+    auto truncated = bytes; truncated.resize(truncated.size() - 40);
+    rejects<std::runtime_error>([&] { nks::collector::decodeResources(truncated); }, "A truncated battery record was accepted");
+}
+
 }
 
 int main()
 {
     try {
         primitiveBytes(); primitiveEdges(); textBytes(); textLimits(); finiteAndEnumGuards(); arrayGuards(); headerPackets(); payloadBounds();
-        processFlagsRoundTrip(); processExtensionRoundTrip(); resourceOptionsRoundTrip(); resourceHealthFlagsRoundTrip();
-        std::cout << "Collector wire checks passed: 12 cases\n";
+        processFlagsRoundTrip(); processExtensionRoundTrip(); resourceOptionsRoundTrip(); resourceHealthFlagsRoundTrip(); hardwareSensorsRoundTrip();
+        std::cout << "Collector wire checks passed: 13 cases\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << "Collector wire checks failed: " << error.what() << '\n'; return 1; }
 }

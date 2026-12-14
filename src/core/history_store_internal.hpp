@@ -244,7 +244,7 @@ struct HistoryStore::Implementation {
         bool known{};
         std::wstring id;
         ResourceKind kind{};
-        std::uint16_t primary{noSlot}, second{noSlot}, third{noSlot};
+        std::uint16_t primary{noSlot}, second{noSlot}, third{noSlot}, power{noSlot};
         std::vector<EngineSlot> engines;
     };
     struct Maintenance {
@@ -279,7 +279,7 @@ struct HistoryStore::Implementation {
     std::deque<std::unique_ptr<PendingFrame>> queue;
     std::vector<std::unique_ptr<PendingFrame>> pool;
     std::size_t metricCount{};
-    std::uint16_t cpuSlot{noSlot}, kernelSlot{noSlot}, memorySlot{noSlot}, pageFileSlot{noSlot};
+    std::uint16_t cpuSlot{noSlot}, kernelSlot{noSlot}, memorySlot{noSlot}, pageFileSlot{noSlot}, cpuPowerSlot{noSlot};
     std::vector<ProcessorSlot> processorSlots;
     std::vector<DeviceSlot> deviceSlots;
     std::atomic<std::uint64_t> framesDropped{}, processesDropped{}, seriesDropped{};

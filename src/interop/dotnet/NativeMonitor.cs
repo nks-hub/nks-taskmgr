@@ -10,8 +10,8 @@ namespace NksTaskMgr.Native;
 public enum NativeResult { Ok, NoData, InvalidArgument, AbiMismatch, OutOfMemory, Failed }
 public enum SampleState : uint { Valid, First, Unavailable, AccessDenied, Unsupported, Stale, Error, Gap }
 public enum GenerationKind : uint { Missing, CreationTime, SequenceNumber }
-public enum ResourceKind : uint { Cpu, Memory, Disk, Gpu, Network }
-public enum MetricSource : uint { NativeProcess, ProcessorTime, PerformanceInfo, PerformanceCounter, NetworkInterface, Dxgi, GpuAdapter, ProcessExtension }
+public enum ResourceKind : uint { Cpu, Memory, Disk, Gpu, Network, Battery }
+public enum MetricSource : uint { NativeProcess, ProcessorTime, PerformanceInfo, PerformanceCounter, NetworkInterface, Dxgi, GpuAdapter, ProcessExtension, Battery }
 public readonly record struct BootIdentifier(ulong Low, ulong High)
 {
     public bool IsEmpty => Low == 0 && High == 0;
@@ -232,6 +232,45 @@ public unsafe struct GpuData
     public uint GpuCount, Reserved;
 }
 
+/// <summary>Fan, power draw and clocks of one adapter beyond the temperature. Power is in percent of the board power limit, clocks in MHz.</summary>
+[StructLayout(LayoutKind.Sequential, Pack = 8)]
+public struct GpuSensorInfo
+{
+    public String16 ResourceId;
+    public Metric FanRpm, FanPercent, PowerPercent, EngineClockMhz, MemoryClockMhz;
+}
+
+public enum BatteryState : uint { Unknown, Charging, Discharging, NotCharging }
+
+[Flags]
+public enum BatteryFlags : uint { OnLine = 1, Critical = 2 }
+
+/// <summary>One battery; the charge in percent is the primary metric of the resource and the rate in watts, always positive, the secondary one.</summary>
+[StructLayout(LayoutKind.Sequential, Pack = 8)]
+public struct BatteryInfo
+{
+    public String16 ResourceId;
+    public BatteryState State;
+    public BatteryFlags Flags;
+    public Metric RemainingSeconds, WearPercent, CycleCount, FullChargeWattHours, DesignWattHours;
+}
+
+/// <summary>Package power of the processor and the efficiency class of the core of each processor, parallel to the processor list of the frame.</summary>
+[StructLayout(LayoutKind.Sequential, Pack = 8)]
+public unsafe struct SensorData
+{
+    public Metric CpuPowerWatts;
+    public GpuSensorInfo* Gpus;
+    public uint GpuCount, Reserved;
+    public BatteryInfo* Batteries;
+    public uint BatteryCount, Reserved2;
+    public ushort* ProcessorEfficiency;
+    public uint ProcessorCount, Reserved3;
+
+    /// <summary>The efficiency class of a processor that has none known.</summary>
+    public const ushort UnknownEfficiency = 0xffff;
+}
+
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
 public struct HardwareFactInfo { public String16 ResourceId, Name, Value; }
 
@@ -363,6 +402,15 @@ public sealed partial class NativeFrame : SafeHandleZeroOrMinusOneIsInvalid
         });
     }
 
+    public unsafe void ReadSensors(Action<SensorData> visitor)
+    {
+        ArgumentNullException.ThrowIfNull(visitor);
+        Use(pointer => {
+            NativeMonitor.Check(NativeMethods.GetSensorData(pointer, (uint)sizeof(SensorData), out var data));
+            visitor(data);
+        });
+    }
+
     public unsafe void ReadHardware(Action<HardwareData> visitor)
     {
         ArgumentNullException.ThrowIfNull(visitor);
@@ -469,6 +517,8 @@ internal static partial class NativeMethods
     internal static partial NativeResult GetView(nint frame, uint viewSize, out FrameView view);
     [LibraryImport(Library, EntryPoint = "nks_frame_get_gpu_data")]
     internal static partial NativeResult GetGpuData(nint frame, uint dataSize, out GpuData data);
+    [LibraryImport(Library, EntryPoint = "nks_frame_get_sensor_data")]
+    internal static partial NativeResult GetSensorData(nint frame, uint dataSize, out SensorData data);
     [LibraryImport(Library, EntryPoint = "nks_frame_get_hardware_data")]
     internal static partial NativeResult GetHardwareData(nint frame, uint dataSize, out HardwareData data);
     [LibraryImport(Library, EntryPoint = "nks_frame_get_network_transfer_data")]

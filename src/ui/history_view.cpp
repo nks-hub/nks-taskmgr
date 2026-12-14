@@ -16,6 +16,7 @@ std::wstring seriesKey(const HistoryDefinition& definition)
     case HistoryChannel::diskRead: return definition.resourceId + L":read";
     case HistoryChannel::diskWrite: return definition.resourceId + L":write";
     case HistoryChannel::kernel: return L"cpu:kernel";
+    case HistoryChannel::power: return definition.resourceId + L":power";
     }
     throw std::logic_error("Unknown history channel");
 }

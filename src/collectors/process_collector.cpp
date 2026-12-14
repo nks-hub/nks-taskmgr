@@ -213,6 +213,8 @@ ProcessSnapshot ProcessCollector::collect(bool includeProcesses)
     result.systemKernel100ns = times.kernel100ns;
     result.systemUser100ns = times.user100ns;
     result.processors = times.processors;
+    static const auto cores = queryCoreEfficiency();
+    applyCoreEfficiency(result.processors, cores);
 
     result.memory = querySystemMemory(queryProcesses);
     result.measurements.systemMemory = measurementMetadata(MeasurementUnit::bytes, MeasurementNormalization::none,

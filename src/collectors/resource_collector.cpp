@@ -593,6 +593,7 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
     const auto engines = collected ? counters.read(3) : std::vector<NamedCounter>{};
     const auto dedicated = collected ? counters.read(4) : std::vector<NamedCounter>{};
     const auto shared = collected ? counters.read(5) : std::vector<NamedCounter>{};
+    result.cpuPower = collected ? cpuPackagePower(counters.read(12)) : Metric<double>{0, SampleState::unavailable, MetricSource::performanceCounter};
     std::array<std::vector<NamedCounter>, 6> diskDetails;
     for (std::size_t i = 0; i < diskDetails.size(); ++i)
         if (collected) diskDetails[i] = counters.read(i + 6);
@@ -602,6 +603,7 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
             item.primary.state = item.secondary.state = item.tertiary.state = SampleState::unavailable;
             item.status = L"Inventář není aktuální";
             item.temperature.state = SampleState::unavailable;
+            item.gpuReadings = {};
             continue;
         }
         if (item.kind == ResourceKind::gpu) {
@@ -620,12 +622,14 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
                     : deviceNodePowerState(instance->second), std::nullopt);
                 gpuPower[item.id] = power;
                 const bool node = instance != gpuInstances.end() && !instance->second.empty();
-                item.temperature = decideGpuTemperature(power, node) == GpuTemperatureAction::query ? gpuTemperature(gpuLuidValues.at(item.id))
-                    : Metric<double>{0, SampleState::unavailable, MetricSource::gpuAdapter};
+                const auto sensors = decideGpuTemperature(power, node) == GpuTemperatureAction::query ? gpuSensors(gpuLuidValues.at(item.id)) : GpuSensors{};
+                item.temperature = sensors.temperature;
+                item.gpuReadings = sensors.readings;
                 item.measurements.temperature = measurementMetadata(MeasurementUnit::celsius, MeasurementNormalization::none,
                     MeasurementBasis::gauge, measurementTime(std::chrono::steady_clock::now()), item.measurements.temperature.observedAtNs);
                 const auto cached = std::find_if(devices.begin(), devices.end(), [&](const auto& device) { return device.id == item.id; });
                 cached->temperature = item.temperature;
+                cached->gpuReadings = item.gpuReadings;
                 cached->measurements.temperature = item.measurements.temperature;
             }
             if (const auto power = gpuPower.find(item.id); power != gpuPower.end() && power->second == DevicePower::asleep)
@@ -672,6 +676,13 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
         item.capacity = 100;
     }
     networks(result);
+    for (auto& battery : batteries.collect(now)) {
+        const auto observed = measurementTime(result.measuredAt);
+        battery.measurements.primary = measurementMetadata(MeasurementUnit::percent, MeasurementNormalization::none, MeasurementBasis::gauge, observed);
+        battery.measurements.secondary = measurementMetadata(MeasurementUnit::watts, MeasurementNormalization::none, MeasurementBasis::gauge, observed);
+        battery.measurements.capacity = measurementMetadata(MeasurementUnit::percent, MeasurementNormalization::none, MeasurementBasis::gauge, observed);
+        result.devices.push_back(std::move(battery));
+    }
     if (telemetryDue) telemetryAt = std::chrono::steady_clock::now();
     return result;
 }

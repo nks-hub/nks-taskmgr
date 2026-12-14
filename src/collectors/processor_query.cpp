@@ -5,6 +5,7 @@
 #include <pdhmsg.h>
 
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <vector>
 
@@ -43,6 +44,70 @@ ProcessorTimes queryProcessorTimes(std::span<const ProcessorGroup> groups, Proce
     }
     result.state = SampleState::valid;
     return result;
+}
+
+std::vector<CoreEfficiency> parseCoreEfficiency(std::span<const std::byte> buffer)
+{
+    std::vector<CoreEfficiency> cores;
+    constexpr std::size_t header = offsetof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX, Processor.GroupMask);
+    std::size_t offset = 0;
+    while (offset < buffer.size()) {
+        if (buffer.size() - offset < 8) return {};
+        LOGICAL_PROCESSOR_RELATIONSHIP relationship{};
+        DWORD size = 0;
+        std::memcpy(&relationship, buffer.data() + offset, sizeof(relationship));
+        std::memcpy(&size, buffer.data() + offset + 4, sizeof(size));
+        if (size < 8 || size > buffer.size() - offset) return {};
+        if (relationship == RelationProcessorCore) {
+            if (size < header) return {};
+            PROCESSOR_RELATIONSHIP core{};
+            std::memcpy(&core, buffer.data() + offset + offsetof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX, Processor),
+                offsetof(PROCESSOR_RELATIONSHIP, GroupMask));
+            if (core.GroupCount == 0 || core.GroupCount > (size - header) / sizeof(GROUP_AFFINITY)) return {};
+            for (WORD i = 0; i < core.GroupCount; ++i) {
+                GROUP_AFFINITY affinity{};
+                std::memcpy(&affinity, buffer.data() + offset + header + i * sizeof(GROUP_AFFINITY), sizeof(affinity));
+                cores.push_back({affinity.Group, static_cast<std::uint64_t>(affinity.Mask), core.EfficiencyClass});
+            }
+        }
+        offset += size;
+    }
+    return cores;
+}
+
+std::vector<CoreEfficiency> queryCoreEfficiency()
+{
+    DWORD size = 0;
+    GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &size);
+    if (!size || size > 16 * 1024 * 1024) return {};
+    std::vector<std::byte> bytes(size);
+    if (!GetLogicalProcessorInformationEx(RelationProcessorCore, reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(bytes.data()), &size)) return {};
+    return parseCoreEfficiency(std::span(bytes).first(size));
+}
+
+void applyCoreEfficiency(std::span<LogicalProcessor> processors, std::span<const CoreEfficiency> cores)
+{
+    for (auto& processor : processors) {
+        processor.efficiencyKnown = false;
+        processor.efficiencyClass = 0;
+        if (processor.index >= 64) continue;
+        for (const auto& core : cores) {
+            if (core.group != processor.group || !(core.mask >> processor.index & 1)) continue;
+            processor.efficiencyClass = core.efficiencyClass; processor.efficiencyKnown = true;
+            break;
+        }
+    }
+}
+
+bool hasEfficiencyClasses(std::span<const LogicalProcessor> processors) noexcept
+{
+    const LogicalProcessor* first = nullptr;
+    for (const auto& processor : processors) {
+        if (!processor.efficiencyKnown) continue;
+        if (!first) first = &processor;
+        else if (processor.efficiencyClass != first->efficiencyClass) return true;
+    }
+    return false;
 }
 
 std::vector<HardwareFact> processorSpeedFacts(double nominalMhz, double performancePercent)

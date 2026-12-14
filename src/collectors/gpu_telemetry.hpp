@@ -1,5 +1,5 @@
 #pragma once
-#include "core/process.hpp"
+#include "core/resource.hpp"
 #include <windows.h>
 #include <winternl.h>
 #include <d3dkmthk.h>
@@ -13,8 +13,18 @@ struct GpuAdapterFunctions {
     decltype(&D3DKMTCloseAdapter) close{D3DKMTCloseAdapter};
 };
 
+/// Temperature, fan, power draw and clocks of one adapter, all from the adapter performance data of D3DKMT.
+struct GpuSensors {
+    Metric<double> temperature{0, SampleState::unavailable, MetricSource::gpuAdapter};
+    GpuReadings readings;
+};
+
 /// Asks the adapter itself, which can power up one that sleeps; decideGpuTemperature has to allow it first.
-Metric<double> gpuTemperature(LUID luid, const GpuAdapterFunctions& functions = {});
+/// One open adapter answers three queries (performance data, its limits, the performance data of node 0, the 3D engine).
+/// Each value is read on its own: a driver that offers the fan but not the clock gives the fan and says why the clock is missing.
+/// Zero is "not reported" for the power draw and the clocks, and for the fan unless the driver states a maximum fan speed,
+/// which says that it reports fans and a stopped one is a real zero.
+GpuSensors gpuSensors(LUID luid, const GpuAdapterFunctions& functions = {});
 bool gpuDisplayAlias(LUID luid);
 /// The PnP instance of the adapter with this LUID, found through the display device interfaces; empty when there is none.
 std::wstring gpuAdapterInstance(LUID luid);

@@ -10,6 +10,8 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <cmath>
+#include <cwchar>
 #include <thread>
 
 extern "C" NksResult nks_test_c_version(NksMonitor** result);
@@ -107,7 +109,7 @@ void verify()
     require(p.measured_at_ns <= processes.read_at_ns && processes.read_at_ns <= nks_monotonic_now_ns(), "ABI timestamps use different clocks");
     for (uint32_t i = 0; i < resources.resources.resource_count; ++i) {
         const auto& resource = resources.resources.resources[i];
-        require(resource.kind <= NKS_RESOURCE_NETWORK && resource.id.length && resource.id.data, "ABI device identity was lost");
+        require(resource.kind <= NKS_RESOURCE_BATTERY && resource.id.length && resource.id.data, "ABI device identity was lost");
     }
     // Whether a failure is recorded depends on the machine; that the reading was requested does not.
     constexpr uint32_t resourceFlags = NKS_RESOURCE_DISK_HEALTH_REQUESTED | NKS_RESOURCE_DISK_HEALTH_FAILED;
@@ -144,6 +146,40 @@ void verify()
         require(gpu.resource_id.length > 0 && gpu.shared_capacity >= 0, "GPU capacity or identity was lost");
         for (uint32_t j = 0; j < gpu.engine_count; ++j) require(gpu.engines[j].id.length > 0 && gpu.engines[j].name.length > 0, "GPU engine string was invalidated");
     }
+    NksSensorData sensors{};
+    require(nks_frame_get_sensor_data(nullptr, sizeof(sensors), &sensors) == NKS_INVALID_ARGUMENT, "Null sensor frame was accepted");
+    require(nks_frame_get_sensor_data(resourceFrame.get(), sizeof(sensors) - 1, &sensors) == NKS_ABI_MISMATCH, "Wrong sensor layout was accepted");
+    require(nks_frame_get_sensor_data(resourceFrame.get(), sizeof(sensors), &sensors) == NKS_OK, "Sensor data depended on the destroyed monitor");
+    // A value the hardware does not offer has a state other than VALID and no value; it is never a zero that reads as measured.
+    const auto sane = [](const NksMetric& metric) {
+        return metric.state <= NKS_SAMPLE_GAP && (metric.state == NKS_SAMPLE_VALID ? std::isfinite(metric.value) && metric.value >= 0 : metric.value == 0);
+    };
+    require(sane(sensors.cpu_power_watts) && sensors.cpu_power_watts.source == NKS_SOURCE_PERFORMANCE_COUNTER, "The processor power is outside its contract");
+    require(sensors.gpu_count == gpuData.gpu_count, "GPU sensor entries differ from the GPUs");
+    for (uint32_t i = 0; i < sensors.gpu_count; ++i) {
+        const auto& gpu = sensors.gpus[i];
+        require(gpu.resource_id.length == gpuData.gpus[i].resource_id.length
+            && std::wmemcmp(gpu.resource_id.data, gpuData.gpus[i].resource_id.data, gpu.resource_id.length) == 0, "GPU sensors are not parallel to the GPUs");
+        for (const auto* metric : {&gpu.fan_rpm, &gpu.fan_percent, &gpu.power_percent, &gpu.engine_clock_mhz, &gpu.memory_clock_mhz})
+            require(sane(*metric) && metric->source == NKS_SOURCE_GPU_ADAPTER && (metric->state != NKS_SAMPLE_VALID || metric->value < 1e12), "A GPU sensor is outside its contract");
+        require(gpu.fan_percent.state != NKS_SAMPLE_VALID || gpu.fan_percent.value <= 100, "A fan percentage above 100 was reported");
+    }
+    uint32_t batteryResources = 0;
+    for (uint32_t i = 0; i < resources.resources.resource_count; ++i) batteryResources += resources.resources.resources[i].kind == NKS_RESOURCE_BATTERY;
+    require(sensors.battery_count == batteryResources, "Battery entries differ from battery resources");
+    for (uint32_t i = 0; i < sensors.battery_count; ++i) {
+        const auto& battery = sensors.batteries[i];
+        require(battery.resource_id.length > 0 && battery.state <= NKS_BATTERY_NOT_CHARGING && !(battery.flags & ~(NKS_BATTERY_ON_LINE | NKS_BATTERY_CRITICAL)),
+            "A battery entry is outside its contract");
+        for (const auto* metric : {&battery.remaining_seconds, &battery.wear_percent, &battery.cycle_count, &battery.full_charge_watt_hours, &battery.design_watt_hours})
+            require(sane(*metric) && metric->source == NKS_SOURCE_BATTERY, "A battery value is outside its contract");
+    }
+    NksSensorData processorSensors{};
+    require(nks_frame_get_sensor_data(processFrame.get(), sizeof(processorSensors), &processorSensors) == NKS_OK
+        && processorSensors.processor_count == p.processor_count, "The efficiency classes are not parallel to the processors");
+    for (uint32_t i = 0; i < processorSensors.processor_count; ++i)
+        require(processorSensors.processor_efficiency[i] <= 255 || processorSensors.processor_efficiency[i] == NKS_PROCESSOR_EFFICIENCY_UNKNOWN,
+            "An efficiency class is outside its contract");
     NksNetworkTransferData transfers{};
     require(nks_frame_get_network_transfer_data(nullptr, sizeof(transfers), &transfers) == NKS_INVALID_ARGUMENT, "Null network transfer frame was accepted");
     require(nks_frame_get_network_transfer_data(resourceFrame.get(), sizeof(transfers) - 1, &transfers) == NKS_ABI_MISMATCH, "Wrong network transfer layout was accepted");

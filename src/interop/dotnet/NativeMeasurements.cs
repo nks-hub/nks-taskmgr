@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace NksTaskMgr.Native;
 
-public enum MeasurementUnit : byte { Unknown, Percent, Bytes, BytesPerSecond, BitsPerSecond, Celsius, Seconds, Count, OperationsPerSecond }
+public enum MeasurementUnit : byte { Unknown, Percent, Bytes, BytesPerSecond, BitsPerSecond, Celsius, Seconds, Count, OperationsPerSecond, Watts }
 public enum MeasurementNormalization : byte { None, WholeMachine, LogicalProcessor, BusiestGpuEngine, DeviceActiveTime }
 public enum MeasurementBasis : byte { Unknown, Gauge, ElapsedDelta, CounterRatio, ProviderDefined }
 public enum MeasurementIntervalState : byte { Unknown, NotApplicable, Measured, Unavailable }
@@ -17,7 +17,7 @@ public struct MeasurementMetadata
     public uint NormalizationDivisor;
     public long ObservedAtNs, IntervalNs, CadenceNs;
 
-    public readonly bool IsValid => (byte)Unit <= (byte)MeasurementUnit.OperationsPerSecond
+    public readonly bool IsValid => (byte)Unit <= (byte)MeasurementUnit.Watts
         && (byte)Normalization <= (byte)MeasurementNormalization.DeviceActiveTime && (byte)Basis <= (byte)MeasurementBasis.ProviderDefined
         && (byte)IntervalState <= (byte)MeasurementIntervalState.Unavailable && ObservedAtNs >= 0 && CadenceNs >= 0
         && (IntervalState == MeasurementIntervalState.Measured ? IntervalNs > 0 && ObservedAtNs > 0 : IntervalNs == 0)

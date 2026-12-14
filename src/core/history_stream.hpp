@@ -9,7 +9,7 @@
 
 namespace nks {
 
-enum class HistoryChannel : std::uint32_t { primary, upload, dedicated, shared, engine, processor, pageFile, diskRead, diskWrite, kernel };
+enum class HistoryChannel : std::uint32_t { primary, upload, dedicated, shared, engine, processor, pageFile, diskRead, diskWrite, kernel, power };
 
 struct HistoryDefinition {
     std::uint32_t id{};
@@ -56,6 +56,8 @@ private:
     void append(HistoryChannel channel, const std::wstring& resource, const std::wstring& detail,
         const std::wstring& name, std::uint32_t group, std::uint32_t index, std::int64_t time, Metric<double> metric);
     void push(Entry& entry, std::int64_t time, Metric<double> metric);
+    /// The power series of a device exists from its first valid reading on, so a machine without the sensor records nothing.
+    void appendPower(const std::wstring& resource, std::int64_t time, Metric<double> metric);
     std::mutex mutex;
     std::unordered_map<Key, std::size_t, KeyHash> indexes;
     std::vector<Entry> entries;

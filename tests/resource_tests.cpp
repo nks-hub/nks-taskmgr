@@ -18,79 +18,151 @@ nks::NamedCounter engine(const wchar_t* name, double value, nks::SampleState sta
 
 constexpr LUID adapterLuid{0x12345678, 0x1234567};
 constexpr D3DKMT_HANDLE adapterHandle = 42;
-NTSTATUS openStatus{}, queryStatus{};
-ULONG temperature{};
-unsigned openCalls{}, queryCalls{}, closeCalls{};
+NTSTATUS openStatus{}, queryStatus{}, capsStatus{}, nodeStatus{};
+D3DKMT_ADAPTER_PERFDATA perfData{};
+D3DKMT_ADAPTER_PERFDATACAPS perfCaps{};
+D3DKMT_NODE_PERFDATA nodeData{};
+unsigned openCalls{}, closeCalls{}, perfCalls{}, capsCalls{}, nodeCalls{};
 
 NTSTATUS APIENTRY openAdapter(const D3DKMT_OPENADAPTERFROMLUID* adapter)
 {
     ++openCalls;
     require(adapter->AdapterLuid.LowPart == adapterLuid.LowPart && adapter->AdapterLuid.HighPart == adapterLuid.HighPart,
-        "Temperature query opened a different GPU");
+        "Sensor query opened a different GPU");
     if (openStatus >= 0) const_cast<D3DKMT_OPENADAPTERFROMLUID*>(adapter)->hAdapter = adapterHandle;
     return openStatus;
 }
 
 NTSTATUS APIENTRY queryAdapter(const D3DKMT_QUERYADAPTERINFO* query)
 {
-    ++queryCalls;
-    require(openCalls == 1 && closeCalls == 0 && query->hAdapter == adapterHandle,
-        "Temperature query did not use its open adapter");
-    require(query->Type == KMTQAITYPE_ADAPTERPERFDATA && query->PrivateDriverDataSize == sizeof(D3DKMT_ADAPTER_PERFDATA),
-        "Wrong GPU temperature query layout");
-    auto& data = *static_cast<D3DKMT_ADAPTER_PERFDATA*>(query->pPrivateDriverData);
-    require(data.PhysicalAdapterIndex == 0, "Temperature query changed physical adapter index");
-    data.Temperature = temperature;
-    return queryStatus;
+    require(openCalls == 1 && closeCalls == 0 && query->hAdapter == adapterHandle, "Sensor query did not use its open adapter");
+    if (query->Type == KMTQAITYPE_ADAPTERPERFDATA) {
+        ++perfCalls;
+        require(query->PrivateDriverDataSize == sizeof(D3DKMT_ADAPTER_PERFDATA), "Wrong GPU performance data layout");
+        auto& data = *static_cast<D3DKMT_ADAPTER_PERFDATA*>(query->pPrivateDriverData);
+        require(data.PhysicalAdapterIndex == 0, "Sensor query changed physical adapter index");
+        data = perfData;
+        return queryStatus;
+    }
+    if (query->Type == KMTQAITYPE_ADAPTERPERFDATA_CAPS) {
+        ++capsCalls;
+        require(query->PrivateDriverDataSize == sizeof(D3DKMT_ADAPTER_PERFDATACAPS), "Wrong GPU performance limits layout");
+        *static_cast<D3DKMT_ADAPTER_PERFDATACAPS*>(query->pPrivateDriverData) = perfCaps;
+        return capsStatus;
+    }
+    require(query->Type == KMTQAITYPE_NODEPERFDATA && query->PrivateDriverDataSize == sizeof(D3DKMT_NODE_PERFDATA), "Unexpected GPU query");
+    ++nodeCalls;
+    auto& node = *static_cast<D3DKMT_NODE_PERFDATA*>(query->pPrivateDriverData);
+    require(node.NodeOrdinal == 0 && node.PhysicalAdapterIndex == 0, "The engine clock was not asked for node 0");
+    node = nodeData;
+    return nodeStatus;
 }
 
 NTSTATUS APIENTRY closeAdapter(const D3DKMT_CLOSEADAPTER* adapter)
 {
     ++closeCalls;
-    require(queryCalls == 1 && adapter->hAdapter == adapterHandle, "Temperature query closed a different adapter");
+    require(adapter->hAdapter == adapterHandle, "Sensor query closed a different adapter");
     return 0;
 }
 
-void gpuTemperatureStates()
+void gpuSensorStates()
 {
+    using nks::SampleState;
     constexpr auto denied = static_cast<NTSTATUS>(0xc0000022u);
     constexpr auto unsupported = static_cast<NTSTATUS>(0xc00000bbu);
     constexpr auto invalidParameter = static_cast<NTSTATUS>(0xc000000du);
     constexpr auto invalidHandle = static_cast<NTSTATUS>(0xc0000008u);
-    const struct {
+    struct Expected { SampleState state; double value; };
+    struct Case {
         const char* name;
-        NTSTATUS open, query;
-        ULONG rawTemperature;
-        nks::SampleState state;
-        double value;
-    } cases[] = {
-        {"open access denied", denied, 0, 615, nks::SampleState::accessDenied, 0},
-        {"query access denied", 0, denied, 615, nks::SampleState::accessDenied, 0},
-        {"query not supported", 0, unsupported, 615, nks::SampleState::unsupported, 0},
-        {"query invalid parameter", 0, invalidParameter, 615, nks::SampleState::unsupported, 0},
-        {"temperature not reported", 0, 0, 0, nks::SampleState::unavailable, 0},
-        {"temperature uses tenths of Celsius", 0, 0, 615, nks::SampleState::valid, 61.5},
-        {"other open failure", invalidHandle, 0, 615, nks::SampleState::unavailable, 0},
-        {"other query failure", 0, invalidHandle, 615, nks::SampleState::unavailable, 0},
+        NTSTATUS open, perf, caps, node;
+        ULONG temperature, fanRpm, rawPower, maxFan;
+        ULONGLONG memoryHertz, engineHertz;
+        Expected temperatureOut, fan, fanPercent, power, engine, memory;
+        unsigned expectedPerf, expectedCaps, expectedNode;
+    };
+    const Expected none{SampleState::unavailable, 0}, bad{SampleState::error, 0}, deniedOut{SampleState::accessDenied, 0}, unsupportedOut{SampleState::unsupported, 0};
+    const Case cases[] = {
+        {"open access denied", denied, 0, 0, 0, 615, 1200, 500, 3000, 1, 1, deniedOut, deniedOut, deniedOut, deniedOut, deniedOut, deniedOut, 0, 0, 0},
+        {"query access denied", 0, denied, 0, 0, 615, 1200, 500, 3000, 1, 1, deniedOut, deniedOut, deniedOut, deniedOut, deniedOut, deniedOut, 1, 0, 0},
+        {"query not supported", 0, unsupported, 0, 0, 615, 1200, 500, 3000, 1, 1, unsupportedOut, unsupportedOut, unsupportedOut, unsupportedOut, unsupportedOut, unsupportedOut, 1, 0, 0},
+        {"query invalid parameter", 0, invalidParameter, 0, 0, 615, 0, 0, 0, 0, 0, unsupportedOut, unsupportedOut, unsupportedOut, unsupportedOut, unsupportedOut, unsupportedOut, 1, 0, 0},
+        {"other open failure", invalidHandle, 0, 0, 0, 615, 1200, 500, 3000, 1, 1, none, none, none, none, none, none, 0, 0, 0},
+        {"other query failure", 0, invalidHandle, 0, 0, 615, 1200, 500, 3000, 1, 1, none, none, none, none, none, none, 1, 0, 0},
+        {"nothing reported", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, none, none, none, none, none, none, 1, 1, 1},
+        {"every value", 0, 0, 0, 0, 615, 1200, 855, 3000, 1'750'000'000ull, 2'100'000'000ull,
+            {SampleState::valid, 61.5}, {SampleState::valid, 1200}, {SampleState::valid, 40}, {SampleState::valid, 85.5},
+            {SampleState::valid, 2100}, {SampleState::valid, 1750}, 1, 1, 1},
+        {"stopped fan with a stated maximum is zero", 0, 0, 0, 0, 500, 0, 100, 3000, 0, 0,
+            {SampleState::valid, 50}, {SampleState::valid, 0}, {SampleState::valid, 0}, {SampleState::valid, 10}, none, none, 1, 1, 1},
+        {"fan without a stated maximum is not reported", 0, 0, invalidHandle, 0, 500, 0, 100, 0, 0, 0,
+            {SampleState::valid, 50}, none, none, {SampleState::valid, 10}, none, none, 1, 1, 1},
+        {"fan above its maximum is capped", 0, 0, 0, 0, 500, 4500, 100, 3000, 0, 0,
+            {SampleState::valid, 50}, {SampleState::valid, 4500}, {SampleState::valid, 100}, {SampleState::valid, 10}, none, none, 1, 1, 1},
+        {"fan rpm without limits", 0, 0, unsupported, 0, 500, 900, 100, 3000, 0, 0,
+            {SampleState::valid, 50}, {SampleState::valid, 900}, none, {SampleState::valid, 10}, none, none, 1, 1, 1},
+        {"values out of range", 0, 0, 0, 0, 500, 200000, 20000, 3000, 2'000'000'000'000ull, 2'000'000'000'000ull,
+            {SampleState::valid, 50}, bad, none, bad, bad, bad, 1, 1, 1},
+        {"engine clock not supported", 0, 0, 0, unsupported, 500, 900, 100, 3000, 1'000'000'000ull, 0,
+            {SampleState::valid, 50}, {SampleState::valid, 900}, {SampleState::valid, 30}, {SampleState::valid, 10}, unsupportedOut, {SampleState::valid, 1000}, 1, 1, 1},
     };
     const nks::GpuAdapterFunctions functions{openAdapter, queryAdapter, closeAdapter};
     unsigned failures = 0;
     for (const auto& test : cases) {
-        openStatus = test.open; queryStatus = test.query; temperature = test.rawTemperature;
-        openCalls = queryCalls = closeCalls = 0;
+        openStatus = test.open; queryStatus = test.perf; capsStatus = test.caps; nodeStatus = test.node;
+        perfData = {}; perfData.Temperature = test.temperature; perfData.FanRPM = test.fanRpm; perfData.Power = test.rawPower;
+        perfData.MemoryFrequency = test.memoryHertz;
+        perfCaps = {}; perfCaps.MaxFanRPM = test.maxFan;
+        nodeData = {}; nodeData.Frequency = test.engineHertz;
+        openCalls = closeCalls = perfCalls = capsCalls = nodeCalls = 0;
         try {
-            const auto result = nks::gpuTemperature(adapterLuid, functions);
-            require(result.state == test.state && result.value == test.value && result.source == nks::MetricSource::gpuAdapter,
-                "Wrong GPU temperature state, value or source");
-            require(openCalls == 1 && queryCalls == (test.open >= 0 ? 1u : 0u) && closeCalls == queryCalls,
-                "Temperature query leaked or closed an unopened adapter");
-            std::cout << "PASS GPU temperature " << test.name << '\n';
+            const auto result = nks::gpuSensors(adapterLuid, functions);
+            const auto same = [](const nks::Metric<double>& metric, const Expected& expected) {
+                return metric.state == expected.state && metric.value == expected.value && metric.source == nks::MetricSource::gpuAdapter
+                    && (metric.valid() || metric.value == 0);
+            };
+            require(same(result.temperature, test.temperatureOut), "Wrong GPU temperature state or value");
+            require(same(result.readings.fanRpm, test.fan), "Wrong GPU fan speed state or value");
+            require(same(result.readings.fanPercent, test.fanPercent), "Wrong GPU fan percent state or value");
+            require(same(result.readings.power, test.power), "Wrong GPU power state or value");
+            require(same(result.readings.engineClock, test.engine), "Wrong GPU engine clock state or value");
+            require(same(result.readings.memoryClock, test.memory), "Wrong GPU memory clock state or value");
+            require(openCalls == 1 && closeCalls == (test.open >= 0 ? 1u : 0u), "Sensor query leaked or closed an unopened adapter");
+            require(perfCalls == test.expectedPerf && capsCalls == test.expectedCaps && nodeCalls == test.expectedNode, "Wrong number of GPU queries");
+            std::cout << "PASS GPU sensors " << test.name << '\n';
         } catch (const std::exception& error) {
             ++failures;
-            std::cerr << "FAIL GPU temperature " << test.name << ": " << error.what() << '\n';
+            std::cerr << "FAIL GPU sensors " << test.name << ": " << error.what() << '\n';
         }
     }
-    require(failures == 0, "GPU temperature state regressions failed");
+    require(failures == 0, "GPU sensor state regressions failed");
+}
+
+void cpuPowerStates()
+{
+    using nks::SampleState;
+    const auto counter = [](const wchar_t* name, double milliwatts, SampleState state = SampleState::valid) { return engine(name, milliwatts, state); };
+    require(nks::cpuPackagePower({}).state == SampleState::unavailable, "Missing Energy Meter counters gave a value");
+    std::vector<nks::NamedCounter> values{counter(L"RAPL_Package0_CORE", 4000), counter(L"RAPL_Package0_DRAM", 900)};
+    require(nks::cpuPackagePower(values).state == SampleState::unavailable, "Instances other than the package gave a package power");
+    values.push_back(counter(L"RAPL_Package0_PKG", 65500));
+    auto result = nks::cpuPackagePower(values);
+    require(result.valid() && result.value == 65.5 && result.source == nks::MetricSource::performanceCounter, "The package power was not read in watts");
+    values.push_back(counter(L"rapl_package1_pkg", 20500));
+    result = nks::cpuPackagePower(values);
+    require(result.valid() && result.value == 86, "The packages of two sockets were not added");
+    values.back().metric.state = SampleState::unavailable;
+    require(nks::cpuPackagePower(values).state == SampleState::unavailable, "A package without a reading was left out of the sum");
+    values.back() = counter(L"RAPL_Package1_PKG", 0);
+    require(nks::cpuPackagePower(values).state == SampleState::unavailable, "A package power of zero was shown");
+    values.back() = counter(L"RAPL_Package1_PKG", -5);
+    require(nks::cpuPackagePower(values).state == SampleState::unavailable, "A negative package power was shown");
+    values.back() = counter(L"RAPL_Package1_PKG", 5.0e9);
+    result = nks::cpuPackagePower(values);
+    require(result.state == SampleState::error && result.value == 0, "A package power above 2000 W was shown");
+    values.back() = counter(L"RAPL_Package1_PKG", std::nan(""));
+    require(nks::cpuPackagePower(values).state == SampleState::unavailable, "A NaN package power was shown");
+    std::cout << "PASS CPU package power\n";
 }
 
 struct PdhInstance { std::wstring name; DWORD status; double value; };
@@ -169,7 +241,8 @@ void gpuInstanceRetried()
 int main()
 {
     try {
-        gpuTemperatureStates();
+        gpuSensorStates();
+        cpuPowerStates();
         gpuInstanceRetried();
         require(nks::gpuDirectXText(D3D_FEATURE_LEVEL_12_1, true) == L"12 (FL 12.1)" && nks::gpuDirectXText(D3D_FEATURE_LEVEL_12_2, true) == L"12 (FL 12.2)"
             && nks::gpuDirectXText(D3D_FEATURE_LEVEL_10_1, false) == L"11 (FL 10.1)" && nks::gpuDirectXText(D3D_FEATURE_LEVEL_9_3, false) == L"11 (FL 9.3)",

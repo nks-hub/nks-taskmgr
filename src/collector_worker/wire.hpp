@@ -17,7 +17,7 @@ namespace nks::collector {
 
 constexpr std::size_t maximumPayload = 64 * 1024 * 1024;
 constexpr std::size_t headerBytes = 32;
-constexpr std::uint32_t protocolVersion = 10;
+constexpr std::uint32_t protocolVersion = 11;
 /// How long the client waits for the answer to one request before it terminates the worker.
 constexpr std::chrono::milliseconds requestTimeout{5000};
 enum class Kind : std::uint32_t { processes = 1, resources = 2, services = 3, serviceDetail = 4 };

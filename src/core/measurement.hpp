@@ -8,7 +8,7 @@
 namespace nks {
 
 enum class MeasurementUnit : std::uint8_t {
-    unknown, percent, bytes, bytesPerSecond, bitsPerSecond, celsius, seconds, count, operationsPerSecond
+    unknown, percent, bytes, bytesPerSecond, bitsPerSecond, celsius, seconds, count, operationsPerSecond, watts
 };
 enum class MeasurementNormalization : std::uint8_t { none, wholeMachine, logicalProcessor, busiestGpuEngine, deviceActiveTime };
 enum class MeasurementBasis : std::uint8_t { unknown, gauge, elapsedDelta, counterRatio, providerDefined };

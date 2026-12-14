@@ -1945,7 +1945,10 @@ void mapping(const TempRoot& root)
     device(L"net-0", ResourceKind::network);
     device(L"cpu-pack", ResourceKind::cpu);
     device(L"mem-0", ResourceKind::memory);
+    device(L"bat-0", ResourceKind::battery);
+    resources.cpuPower = {65.5, SampleState::valid, MetricSource::performanceCounter};
     auto& gpu = device(L"gpu-0", ResourceKind::gpu);
+    gpu.gpuReadings.power = {85.5, SampleState::valid, MetricSource::gpuAdapter};
     gpu.engines.push_back({L"engine-3d", L"3D", {40, SampleState::valid, MetricSource::performanceCounter}});
     gpu.engines.push_back({L"engine-copy", L"Copy", {5, SampleState::valid, MetricSource::performanceCounter}});
 
@@ -1968,13 +1971,15 @@ void mapping(const TempRoot& root)
     require(store->flush(0ms), "Flush failed");
     for (const auto& series : store->series(base, base + 5000))
         stored.emplace(series.key.channel, series.key.group, series.key.index, series.key.resourceId, series.key.detailId, series.name);
-    require(live == stored && stored.size() == 22, "The stored series are not the ones of the in-memory history");
+    require(live == stored && stored.size() == 26, "The stored series are not the ones of the in-memory history");
     const auto one = [&](const SeriesKey& series) { return read(*store, series, base, base + 5000, 1)[0].average; };
     require(one(cpuKey) == 12.5 && one(key(HistoryChannel::kernel, L"cpu")) == 3.25 && one(key(HistoryChannel::primary, L"memory")) == static_cast<double>(10ull << 30)
         && one(key(HistoryChannel::pageFile, L"memory")) == static_cast<double>(1ull << 30) && one(key(HistoryChannel::processor, L"cpu", {}, 1, 2)) == 12
         && one(key(HistoryChannel::diskRead, L"disk-0")) == 2 && one(key(HistoryChannel::diskWrite, L"disk-0")) == 3 && one(key(HistoryChannel::upload, L"net-0")) == 2
         && one(key(HistoryChannel::dedicated, L"gpu-0")) == 2 && one(key(HistoryChannel::shared, L"gpu-0")) == 3
         && one(key(HistoryChannel::engine, L"gpu-0", L"engine-copy")) == 5, "Snapshot values were stored under the wrong series");
+    require(one(key(HistoryChannel::power, L"cpu")) == 65.5 && one(key(HistoryChannel::power, L"gpu-0")) == 85.5 && one(key(HistoryChannel::power, L"bat-0")) == 2
+        && one(key(HistoryChannel::primary, L"bat-0")) == 1, "Power or battery values were stored under the wrong series");
     // The device list changes its order and loses a device: positions must not carry values over.
     std::swap(resources.devices[0], resources.devices[1]);
     resources.devices.pop_back();

@@ -92,6 +92,7 @@ add_library(nks_native STATIC
     src/collectors/resource_collector.cpp
     src/collectors/cpu_sensors.cpp
     src/collectors/gpu_telemetry.cpp
+    src/collectors/battery_collector.cpp
     src/collectors/disk_telemetry.cpp
     src/collectors/device_guard.cpp
     src/core/taskmgr_replacement.cpp
@@ -324,6 +325,15 @@ if(BUILD_TESTING)
     target_link_libraries(nks-hardware-tests PRIVATE nks_native)
     target_compile_options(nks-hardware-tests PRIVATE /W4 /WX /utf-8 /permissive-)
     add_test(NAME hardware COMMAND nks-hardware-tests)
+    add_executable(nks-processor-efficiency-tests tests/processor_efficiency_tests.cpp)
+    target_link_libraries(nks-processor-efficiency-tests PRIVATE nks_native)
+    target_compile_options(nks-processor-efficiency-tests PRIVATE /W4 /WX /utf-8 /permissive-)
+    add_test(NAME processor-efficiency COMMAND nks-processor-efficiency-tests)
+    add_executable(nks-battery-tests tests/battery_tests.cpp)
+    target_link_libraries(nks-battery-tests PRIVATE nks_native)
+    target_compile_options(nks-battery-tests PRIVATE /W4 /WX /utf-8 /permissive-)
+    add_test(NAME battery COMMAND nks-battery-tests)
+    set_tests_properties(battery PROPERTIES TIMEOUT 30)
     add_executable(nks-device-guard-tests tests/device_guard_tests.cpp)
     target_link_libraries(nks-device-guard-tests PRIVATE nks_native)
     target_compile_options(nks-device-guard-tests PRIVATE /W4 /WX /utf-8 /permissive-)

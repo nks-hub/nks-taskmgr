@@ -25,7 +25,7 @@ public:
 private:
     void retryMissing();
     PDH_HQUERY query{};
-    std::array<PDH_HCOUNTER, 12> counters{};
+    std::array<PDH_HCOUNTER, 13> counters{};
     std::chrono::steady_clock::time_point retryAt{};
     std::int64_t observedAtNs{}, previousObservedAtNs{};
     // Reads are serialized by the owning resource collector thread.

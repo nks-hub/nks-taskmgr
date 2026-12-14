@@ -83,7 +83,8 @@ void PdhCounters::retryMissing()
         L"\\PhysicalDisk(*)\\Avg. Disk sec/Write",
         L"\\PhysicalDisk(*)\\Current Disk Queue Length",
         L"\\PhysicalDisk(*)\\Disk Reads/sec",
-        L"\\PhysicalDisk(*)\\Disk Writes/sec"
+        L"\\PhysicalDisk(*)\\Disk Writes/sec",
+        L"\\Energy Meter(*)\\Power"
     };
     for (std::size_t i = 0; i < paths.size(); ++i) {
         if (!counters[i] && PdhAddEnglishCounterW(query, paths[i], 0, &counters[i]) != ERROR_SUCCESS)
@@ -107,9 +108,9 @@ MeasurementMetadata PdhCounters::measurement(std::size_t index) const
 {
     constexpr std::array units{MeasurementUnit::percent, MeasurementUnit::bytesPerSecond, MeasurementUnit::bytesPerSecond,
         MeasurementUnit::percent, MeasurementUnit::bytes, MeasurementUnit::bytes, MeasurementUnit::seconds, MeasurementUnit::seconds,
-        MeasurementUnit::seconds, MeasurementUnit::count, MeasurementUnit::operationsPerSecond, MeasurementUnit::operationsPerSecond};
+        MeasurementUnit::seconds, MeasurementUnit::count, MeasurementUnit::operationsPerSecond, MeasurementUnit::operationsPerSecond, MeasurementUnit::watts};
     const auto unit = units.at(index);
-    const auto basis = index == 4 || index == 5 || index == 9 ? MeasurementBasis::gauge : MeasurementBasis::providerDefined;
+    const auto basis = index == 4 || index == 5 || index == 9 || index == 12 ? MeasurementBasis::gauge : MeasurementBasis::providerDefined;
     const auto normalization = index == 0 ? MeasurementNormalization::deviceActiveTime : MeasurementNormalization::none;
     // Cooked PDH values do not expose their calculation window in this API.
     return measurementMetadata(unit, normalization, basis, observedAtNs, previousObservedAtNs);

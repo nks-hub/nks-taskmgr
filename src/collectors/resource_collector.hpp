@@ -5,6 +5,7 @@
 #include "resource_reuse.hpp"
 #include "network_interface.hpp"
 #include "device_guard.hpp"
+#include "battery_collector.hpp"
 #include <map>
 #include <memory>
 
@@ -59,6 +60,7 @@ private:
     };
     PdhCounters counters;
     CpuSensors cpuTemperature;
+    BatteryCollector batteries;
     std::vector<ResourceRecord> devices;
     std::map<std::wstring, std::uint32_t> diskNumbers;
     std::map<std::wstring, DiskState> diskStates;

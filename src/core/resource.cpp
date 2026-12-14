@@ -101,6 +101,23 @@ Metric<double> gpuMemoryUsage(std::span<const NamedCounter> counters, const std:
     return result;
 }
 
+Metric<double> cpuPackagePower(std::span<const NamedCounter> counters)
+{
+    constexpr double maximumWatts = 2000;
+    Metric<double> result{0, SampleState::unavailable, MetricSource::performanceCounter};
+    double milliwatts = 0;
+    bool found = false;
+    for (const auto& item : counters) {
+        if (item.name.size() < 4 || !std::equal(item.name.end() - 4, item.name.end(), L"_PKG", [](wchar_t a, wchar_t b) { return std::towupper(a) == b; })) continue;
+        if (!item.metric.valid() || !std::isfinite(item.metric.value) || item.metric.value <= 0) return result;
+        milliwatts += item.metric.value; found = true;
+    }
+    if (!found) return result;
+    if (!std::isfinite(milliwatts) || milliwatts / 1000 > maximumWatts) { result.state = SampleState::error; return result; }
+    result.value = milliwatts / 1000; result.state = SampleState::valid;
+    return result;
+}
+
 std::vector<ResourceRecord> systemResources(const ProcessSnapshot& snapshot)
 {
     ResourceRecord cpu;

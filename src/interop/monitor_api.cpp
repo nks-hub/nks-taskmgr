@@ -24,6 +24,10 @@ struct NksFrame {
     std::vector<NksGpu> gpus;
     std::vector<std::vector<NksGpuEngine>> gpuEngines;
     std::vector<NksHardwareFact> hardware;
+    std::vector<NksGpuSensors> gpuSensors;
+    std::vector<NksBattery> batteries;
+    std::vector<uint16_t> processorEfficiency;
+    NksSensorData sensorData{};
     std::vector<NksNetworkTransfer> networkTransfers;
     NksProcessMeasurements processMeasurements{};
     std::vector<NksResourceMeasurements> resourceMeasurements;
@@ -74,6 +78,10 @@ static_assert(sizeof(NksMemory) == 136 && sizeof(NksProcessData) == 248);
 static_assert(sizeof(NksResource) == 128 && sizeof(NksResourceData) == 32 && sizeof(NksFrameView) == 328);
 static_assert(sizeof(NksGpuEngine) == 48 && sizeof(NksGpu) == 56 && sizeof(NksGpuData) == 16);
 static_assert(sizeof(NksHardwareFact) == 48 && sizeof(NksHardwareData) == 16);
+static_assert(sizeof(NksGpuSensors) == 96 && sizeof(NksBattery) == 104 && sizeof(NksSensorData) == 64);
+static_assert(static_cast<unsigned>(nks::ResourceKind::battery) == NKS_RESOURCE_BATTERY && static_cast<unsigned>(nks::MetricSource::battery) == NKS_SOURCE_BATTERY);
+static_assert(static_cast<unsigned>(nks::MeasurementUnit::watts) == NKS_UNIT_WATTS);
+static_assert(static_cast<unsigned>(nks::BatteryState::notCharging) == NKS_BATTERY_NOT_CHARGING);
 static_assert(sizeof(NksNetworkTransfer) == 56 && sizeof(NksNetworkTransferData) == 16);
 static_assert(sizeof(NksSessionSum) == 16 && sizeof(NksSession) == 152 && sizeof(NksSessionData) == 32);
 static_assert(static_cast<unsigned>(nks::SessionState::init) == NKS_SESSION_INIT && static_cast<unsigned>(nks::SessionState::unknown) == NKS_SESSION_UNKNOWN);
@@ -106,6 +114,7 @@ void NksFrame::build()
     view.resource_error = string(resourceError);
     view.processes.processor_state = NKS_SAMPLE_UNAVAILABLE;
     view.processes.cpu_percent = {0, NKS_SAMPLE_UNAVAILABLE, NKS_SOURCE_PROCESSOR_TIME};
+    sensorData.cpu_power_watts = {0, NKS_SAMPLE_UNAVAILABLE, NKS_SOURCE_PERFORMANCE_COUNTER};
     view.processes.memory.state = view.processes.memory.page_file_state = view.processes.memory.list_state
         = view.processes.memory.compressed_state = NKS_SAMPLE_UNAVAILABLE;
     if (processSnapshot) {
@@ -135,8 +144,12 @@ void NksFrame::build()
                 metric(item.contextSwitchesPerSecond), static_cast<uint32_t>(e.state), 0});
         }
         processors.reserve(source.processors.size());
-        for (const auto& item : source.processors)
+        processorEfficiency.reserve(source.processors.size());
+        for (const auto& item : source.processors) {
             processors.push_back({item.group, item.index, item.kernel100ns, item.user100ns, item.idle100ns, metric(item.cpuPercent)});
+            processorEfficiency.push_back(item.efficiencyKnown ? item.efficiencyClass : NKS_PROCESSOR_EFFICIENCY_UNKNOWN);
+        }
+        sensorData.processor_efficiency = processorEfficiency.data(); sensorData.processor_count = count(processorEfficiency.size());
         const auto& m = source.memory;
         view.processes = {nanos(source.measuredAt), std::chrono::duration_cast<std::chrono::nanoseconds>(source.wallTime.time_since_epoch()).count(),
             source.collectionTime.count(), source.queryTime.count(), source.parseTime.count(), source.systemTime.count(),
@@ -156,13 +169,21 @@ void NksFrame::build()
         }
         facts(upsId, source.upsFacts);
         facts(cpuSensorsId, source.cpuSensorFacts);
+        sensorData.cpu_power_watts = metric(source.cpuPower);
         resources.reserve(source.devices.size());
         gpuEngines.reserve(source.devices.size());
         for (const auto& item : source.devices) {
             facts(item.id, item.facts);
             resources.push_back({static_cast<uint32_t>(item.kind), 0, string(item.id), string(item.title), string(item.description), string(item.status),
                 metric(item.primary), metric(item.secondary), metric(item.tertiary), item.capacity});
+            if (item.kind == nks::ResourceKind::battery) {
+                const auto& b = item.battery;
+                batteries.push_back({string(item.id), static_cast<uint32_t>(b.state), (b.onLine ? NKS_BATTERY_ON_LINE : 0u) | (b.critical ? NKS_BATTERY_CRITICAL : 0u),
+                    metric(b.remainingSeconds), metric(b.wearPercent), metric(b.cycleCount), metric(b.fullChargeWattHours), metric(b.designWattHours)});
+            }
             if (item.kind == nks::ResourceKind::gpu) {
+                const auto& r = item.gpuReadings;
+                gpuSensors.push_back({string(item.id), metric(r.fanRpm), metric(r.fanPercent), metric(r.power), metric(r.engineClock), metric(r.memoryClock)});
                 auto& engines = gpuEngines.emplace_back();
                 for (const auto& engine : item.engines) engines.push_back({string(engine.id), string(engine.name), metric(engine.utilization)});
                 gpus.push_back({string(item.id), item.sharedCapacity, metric(item.temperature), engines.data(), count(engines.size()), 0});
@@ -173,6 +194,8 @@ void NksFrame::build()
                     static_cast<uint32_t>(t.state), 0});
             }
         }
+        sensorData.gpus = gpuSensors.data(); sensorData.gpu_count = count(gpuSensors.size());
+        sensorData.batteries = batteries.data(); sensorData.battery_count = count(batteries.size());
         view.resources = {nanos(source.measuredAt), source.diskCountersAvailable ? 1u : 0u, source.gpuCountersAvailable ? 1u : 0u,
             resources.data(), count(resources.size()), (source.diskHealthRequested ? NKS_RESOURCE_DISK_HEALTH_REQUESTED : 0u)
                 | (source.diskHealthFailed ? NKS_RESOURCE_DISK_HEALTH_FAILED : 0u)};
@@ -338,6 +361,13 @@ NksResult __cdecl nks_frame_get_gpu_data(const NksFrame* frame, uint32_t size, N
     if (!frame || !result) return NKS_INVALID_ARGUMENT;
     if (size != sizeof(NksGpuData)) return NKS_ABI_MISMATCH;
     *result = {frame->gpus.data(), count(frame->gpus.size()), 0};
+    return NKS_OK;
+}
+NksResult __cdecl nks_frame_get_sensor_data(const NksFrame* frame, uint32_t size, NksSensorData* result) noexcept
+{
+    if (!frame || !result) return NKS_INVALID_ARGUMENT;
+    if (size != sizeof(NksSensorData)) return NKS_ABI_MISMATCH;
+    *result = frame->sensorData;
     return NKS_OK;
 }
 NksResult __cdecl nks_frame_get_hardware_data(const NksFrame* frame, uint32_t size, NksHardwareData* result) noexcept

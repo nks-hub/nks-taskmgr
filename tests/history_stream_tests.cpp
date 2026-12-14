@@ -101,6 +101,52 @@ void seriesLimitAndCost()
     require(perSample < 2000, "Appending and taking one full 512-series sample costs 2 ms or more");
     std::cout << "PASS history series limit: 512 kept, 91 refused; one full 512-series sample append+take " << perSample << " us\n";
 }
+// The power series of the processor, of a graphics adapter and of a battery start at the first valid reading, so a machine
+// without the sensor records nothing; afterwards a missing reading is recorded as missing, never as zero.
+void powerSeries()
+{
+    using nks::HistoryChannel;
+    const auto powerPoints = [](const nks::HistoryBatch& batch) {
+        std::vector<std::pair<std::wstring, nks::Metric<double>>> found;
+        for (const auto& definition : batch.definitions) {
+            if (definition.channel != HistoryChannel::power) continue;
+            for (const auto& entry : batch.points) if (entry.series == definition.id) found.emplace_back(definition.resourceId, entry.metric);
+        }
+        return found;
+    };
+    const auto sample = [](std::int64_t seconds, nks::Metric<double> cpu, nks::Metric<double> gpuPower, nks::Metric<double> rate) {
+        nks::ResourceSnapshot value;
+        value.measuredAt = std::chrono::steady_clock::time_point(std::chrono::seconds(seconds));
+        value.cpuPower = cpu;
+        nks::ResourceRecord gpu;
+        gpu.id = L"gpu-0"; gpu.kind = nks::ResourceKind::gpu; gpu.gpuReadings.power = gpuPower;
+        nks::ResourceRecord battery;
+        battery.id = L"battery-0"; battery.kind = nks::ResourceKind::battery;
+        battery.primary = {50, nks::SampleState::valid, nks::MetricSource::battery}; battery.secondary = rate;
+        value.devices = {gpu, battery};
+        return value;
+    };
+    const nks::Metric<double> none{0, nks::SampleState::unavailable, nks::MetricSource::gpuAdapter};
+    const auto valid = [](double number) { return nks::Metric<double>{number, nks::SampleState::valid, nks::MetricSource::performanceCounter}; };
+    nks::HistoryStream history;
+    history.append(sample(1, none, none, none));
+    auto batch = history.take();
+    require(batch && powerPoints(*batch).empty(), "A power series was recorded on a machine without the sensors");
+    history.append(sample(2, valid(65.5), valid(85.5), valid(10)));
+    batch = history.take();
+    auto found = powerPoints(*batch);
+    require(found.size() == 3, "The first valid readings did not start the power series");
+    for (const auto& [id, metric] : found) {
+        const double expected = id == L"cpu" ? 65.5 : id == L"gpu-0" ? 85.5 : 10;
+        require(metric.valid() && metric.value == expected, "A power reading was stored under the wrong resource");
+    }
+    history.append(sample(3, none, none, none));
+    batch = history.take();
+    found = powerPoints(*batch);
+    require(found.size() == 3, "A missing power reading stopped its series");
+    for (const auto& entry : found) require(entry.second.state == nks::SampleState::unavailable && entry.second.value == 0, "A missing power reading became a value");
+    std::cout << "PASS power history: started by the first valid reading, missing readings stay missing\n";
+}
 }
 
 int main()
@@ -135,6 +181,7 @@ int main()
         std::cout << "PASS disk history: independent transfers, native timestamps, zero/error, failure and removal\n";
         overflowKeepsNewest();
         seriesLimitAndCost();
+        powerSeries();
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL disk history: " << error.what() << '\n'; return 1;

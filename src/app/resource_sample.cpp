@@ -1,4 +1,5 @@
 #include "collectors/resource_collector.hpp"
+#include "collectors/processor_query.hpp"
 #include <algorithm>
 #include "core/helper_policy.hpp"
 #include <iostream>
@@ -64,6 +65,45 @@ unsigned entries(const std::wstring& folder)
     FindClose(search);
     return count;
 }
+
+const char* stateName(nks::SampleState state)
+{
+    constexpr const char* names[]{"valid", "first", "unavailable", "accessDenied", "unsupported", "stale", "error", "gap"};
+    return names[static_cast<std::size_t>(state)];
+}
+
+void print(const char* label, const nks::Metric<double>& metric)
+{
+    std::cout << '\t' << label << '=' << stateName(metric.state);
+    if (metric.valid()) std::cout << ':' << metric.value;
+}
+
+// What the hardware of this machine offers beyond the counters: the readings of each adapter, the processor power, the batteries
+// and the efficiency classes of the cores, one line each; unavailable readings print their state.
+void printHardwareSensors(const nks::ResourceSnapshot& snapshot)
+{
+    std::cout << "cpu"; print("power", snapshot.cpuPower); std::cout << '\n';
+    unsigned batteries = 0;
+    for (const auto& resource : snapshot.devices) {
+        if (resource.kind == nks::ResourceKind::gpu) {
+            const auto& r = resource.gpuReadings;
+            std::cout << "gpu"; print("temperature", resource.temperature); print("fanRpm", r.fanRpm); print("fanPercent", r.fanPercent);
+            print("power", r.power); print("engineClock", r.engineClock); print("memoryClock", r.memoryClock); std::cout << '\n';
+        }
+        if (resource.kind == nks::ResourceKind::battery) {
+            ++batteries;
+            const auto& b = resource.battery;
+            std::cout << "battery" << '\t' << "state=" << static_cast<int>(b.state); print("charge", resource.primary); print("rate", resource.secondary);
+            print("remaining", b.remainingSeconds); print("wear", b.wearPercent); print("cycles", b.cycleCount); print("fullWh", b.fullChargeWattHours);
+            print("designWh", b.designWattHours); std::cout << '\n';
+        }
+    }
+    std::cout << "batteries\t" << batteries << '\n';
+    const auto cores = nks::queryCoreEfficiency();
+    std::set<unsigned> classes;
+    for (const auto& core : cores) classes.insert(core.efficiencyClass);
+    std::cout << "cores\t" << cores.size() << "\tclasses=" << classes.size() << '\n';
+}
 }
 
 int main(int argc, char** argv)
@@ -74,10 +114,11 @@ int main(int argc, char** argv)
         const bool networkDetails = argc == 2 && std::string(argv[1]) == "--network-details";
         const bool gpuDetails = argc == 2 && std::string(argv[1]) == "--gpu-details";
         const bool diskHealth = argc == 2 && std::string(argv[1]) == "--disk-health";
-        if (argc > 1 && !details && !sensors && !networkDetails && !gpuDetails && !diskHealth)
-            throw std::runtime_error("Usage: nks-resource-sample [--disk-details|--disk-health|--cpu-sensors|--network-details|--gpu-details]");
+        const bool hardwareSensors = argc == 2 && std::string(argv[1]) == "--hardware-sensors";
+        if (argc > 1 && !details && !sensors && !networkDetails && !gpuDetails && !diskHealth && !hardwareSensors)
+            throw std::runtime_error("Usage: nks-resource-sample [--disk-details|--disk-health|--cpu-sensors|--network-details|--gpu-details|--hardware-sensors]");
         // The collector worker loads DLLs under this policy, and the GPU facts load the Direct3D runtime and driver.
-        if (gpuDetails && !nks::initializeHelperProcess()) throw std::runtime_error("Cannot apply the helper DLL search policy");
+        if ((gpuDetails || hardwareSensors) && !nks::initializeHelperProcess()) throw std::runtime_error("Cannot apply the helper DLL search policy");
         if (networkDetails) {
             nks::WifiLinks wifi;
             const auto links = wifi.read();
@@ -96,6 +137,7 @@ int main(int argc, char** argv)
         const auto began = std::chrono::steady_clock::now();
         auto after = collector.collect(sensors);
         if (sensors) for (const auto& fact : after.cpuSensorFacts) std::cout << utf8(fact.name + L"\t" + fact.value + L"\n");
+        if (hardwareSensors) printHardwareSensors(after);
         std::set<std::wstring> identities;
         unsigned disks = 0, gpus = 0, networks = 0, validDisks = 0, validGpus = 0, disconnected = 0;
         unsigned gpuEngines = 0, validGpuMemory = 0;

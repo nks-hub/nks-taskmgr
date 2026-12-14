@@ -42,13 +42,13 @@ typedef enum NksGenerationKind {
 
 typedef enum NksResourceKind {
     NKS_RESOURCE_CPU = 0, NKS_RESOURCE_MEMORY = 1, NKS_RESOURCE_DISK = 2,
-    NKS_RESOURCE_GPU = 3, NKS_RESOURCE_NETWORK = 4
+    NKS_RESOURCE_GPU = 3, NKS_RESOURCE_NETWORK = 4, NKS_RESOURCE_BATTERY = 5
 } NksResourceKind;
 
 typedef enum NksMetricSource {
     NKS_SOURCE_NATIVE_PROCESS = 0, NKS_SOURCE_PROCESSOR_TIME = 1, NKS_SOURCE_PERFORMANCE_INFO = 2,
     NKS_SOURCE_PERFORMANCE_COUNTER = 3, NKS_SOURCE_NETWORK_INTERFACE = 4, NKS_SOURCE_DXGI = 5, NKS_SOURCE_GPU_ADAPTER = 6,
-    NKS_SOURCE_PROCESS_EXTENSION = 7
+    NKS_SOURCE_PROCESS_EXTENSION = 7, NKS_SOURCE_BATTERY = 8
 } NksMetricSource;
 
 // Values match WTS_CONNECTSTATE_CLASS. UNKNOWN marks a session known only from its processes.
@@ -166,6 +166,44 @@ typedef struct NksGpuData {
     uint32_t gpu_count, reserved;
 } NksGpuData;
 
+// Sensors beyond the temperature that nks_frame_get_gpu_data carries, one entry per adapter in the order of the GPU data.
+// power_percent is the draw in percent of the board power limit; the clocks are in MHz. A value the driver does not offer has
+// a state other than VALID and no value: unavailable is not zero.
+typedef struct NksGpuSensors {
+    NksString16 resource_id;
+    NksMetric fan_rpm, fan_percent, power_percent, engine_clock_mhz, memory_clock_mhz;
+} NksGpuSensors;
+
+typedef enum NksBatteryState {
+    NKS_BATTERY_UNKNOWN = 0, NKS_BATTERY_CHARGING = 1, NKS_BATTERY_DISCHARGING = 2, NKS_BATTERY_NOT_CHARGING = 3
+} NksBatteryState;
+#define NKS_BATTERY_ON_LINE 1u
+#define NKS_BATTERY_CRITICAL 2u
+
+// One entry per resource of kind NKS_RESOURCE_BATTERY, with the same resource_id. The charge in percent is the primary metric
+// of the resource and the rate in watts (always positive, the direction is state) the secondary one. remaining_seconds is the
+// time to empty while discharging and to full while charging. Capacities are in watt-hours; flags are NKS_BATTERY_*.
+typedef struct NksBattery {
+    NksString16 resource_id;
+    uint32_t state, flags;
+    NksMetric remaining_seconds, wear_percent, cycle_count, full_charge_watt_hours, design_watt_hours;
+} NksBattery;
+
+#define NKS_PROCESSOR_EFFICIENCY_UNKNOWN 0xffffu
+
+// cpu_power_watts: package power from the Windows Energy Meter counters, unavailable where Windows has none.
+// processor_efficiency is parallel to NksProcessData.processors: the EfficiencyClass of the core of each processor, higher is
+// faster, or NKS_PROCESSOR_EFFICIENCY_UNKNOWN. More than one distinct class among the known ones is a hybrid processor.
+typedef struct NksSensorData {
+    NksMetric cpu_power_watts;
+    const NksGpuSensors* gpus;
+    uint32_t gpu_count, reserved;
+    const NksBattery* batteries;
+    uint32_t battery_count, reserved2;
+    const uint16_t* processor_efficiency;
+    uint32_t processor_count, reserved3;
+} NksSensorData;
+
 typedef struct NksHardwareFact {
     NksString16 resource_id, name, value;
 } NksHardwareFact;
@@ -282,6 +320,7 @@ NKS_MONITOR_API NksResult __cdecl nks_monitor_set_background(NksMonitor* monitor
 NKS_MONITOR_API NksResult __cdecl nks_monitor_read(NksMonitor* monitor, NksFrame** result) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_frame_get_view(const NksFrame* frame, uint32_t view_size, NksFrameView* result) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_frame_get_gpu_data(const NksFrame* frame, uint32_t data_size, NksGpuData* result) NKS_NOEXCEPT;
+NKS_MONITOR_API NksResult __cdecl nks_frame_get_sensor_data(const NksFrame* frame, uint32_t data_size, NksSensorData* result) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_frame_get_hardware_data(const NksFrame* frame, uint32_t data_size, NksHardwareData* result) NKS_NOEXCEPT;
 // A state other than VALID means this frame has no counter for the adapter; the byte fields then keep the last known totals.
 NKS_MONITOR_API NksResult __cdecl nks_frame_get_network_transfer_data(const NksFrame* frame, uint32_t data_size, NksNetworkTransferData* result) NKS_NOEXCEPT;

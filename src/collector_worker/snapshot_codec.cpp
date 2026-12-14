@@ -8,7 +8,7 @@ void metric(Writer& out, const Metric<double>& value) {
     out.real(value.value); enumeration(out, value.state); enumeration(out, value.source);
 }
 Metric<double> metric(Reader& in) {
-    return {in.real(), in.enumeration<SampleState>(7), in.enumeration<MetricSource>(7)};
+    return {in.real(), in.enumeration<SampleState>(7), in.enumeration<MetricSource>(8)};
 }
 void metadata(Writer& out, const MeasurementMetadata& value) {
     out.number(static_cast<std::uint8_t>(value.unit)); out.number(static_cast<std::uint8_t>(value.normalization));
@@ -20,7 +20,7 @@ MeasurementMetadata metadata(Reader& in) {
     MeasurementMetadata value;
     const auto unit = in.number<std::uint8_t>(), normalization = in.number<std::uint8_t>();
     const auto basis = in.number<std::uint8_t>(), state = in.number<std::uint8_t>();
-    if (unit > 8 || normalization > 4 || basis > 4 || state > 3)
+    if (unit > 9 || normalization > 4 || basis > 4 || state > 3)
         throw std::runtime_error("Invalid collector measurement metadata");
     value.unit = static_cast<MeasurementUnit>(unit); value.normalization = static_cast<MeasurementNormalization>(normalization);
     value.basis = static_cast<MeasurementBasis>(basis); value.intervalState = static_cast<MeasurementIntervalState>(state);
@@ -29,6 +29,26 @@ MeasurementMetadata metadata(Reader& in) {
     if (value.observedAtNs < 0 || value.intervalNs < 0 || value.cadenceNs < 0)
         throw std::runtime_error("Invalid collector measurement time");
     return value;
+}
+void gpuReadings(Writer& out, const GpuReadings& value) {
+    metric(out, value.fanRpm); metric(out, value.fanPercent); metric(out, value.power);
+    metric(out, value.engineClock); metric(out, value.memoryClock);
+}
+GpuReadings gpuReadings(Reader& in) {
+    GpuReadings value;
+    value.fanRpm = metric(in); value.fanPercent = metric(in); value.power = metric(in);
+    value.engineClock = metric(in); value.memoryClock = metric(in); return value;
+}
+void battery(Writer& out, const BatteryReading& value) {
+    enumeration(out, value.state); out.number<std::uint32_t>(value.onLine); out.number<std::uint32_t>(value.critical);
+    metric(out, value.remainingSeconds); metric(out, value.wearPercent); metric(out, value.cycleCount);
+    metric(out, value.fullChargeWattHours); metric(out, value.designWattHours);
+}
+BatteryReading battery(Reader& in) {
+    BatteryReading value;
+    value.state = in.enumeration<BatteryState>(3); value.onLine = in.boolean(); value.critical = in.boolean();
+    value.remainingSeconds = metric(in); value.wearPercent = metric(in); value.cycleCount = metric(in);
+    value.fullChargeWattHours = metric(in); value.designWattHours = metric(in); return value;
 }
 void facts(Writer& out, const std::vector<HardwareFact>& values) {
     out.count(values.size(), 4096);
@@ -156,6 +176,7 @@ std::vector<std::byte> encode(const ProcessSnapshot& value)
     for (const auto& cpu : value.processors) {
         out.number(cpu.group); out.number(cpu.index); out.number(cpu.kernel100ns); out.number(cpu.user100ns); out.number(cpu.idle100ns);
         metric(out, cpu.cpuPercent);
+        out.number<std::uint8_t>(cpu.efficiencyClass); out.number<std::uint8_t>(cpu.efficiencyKnown ? 1 : 0);
     }
     out.number(value.systemKernel100ns); out.number(value.systemUser100ns); out.number(value.systemIdle100ns);
     enumeration(out, value.processorState); metric(out, value.systemCpuPercent); memory(out, value.memory);
@@ -177,12 +198,16 @@ ProcessSnapshot decodeProcesses(std::span<const std::byte> payload)
     value.measuredAt = timePoint<std::chrono::steady_clock>(in); value.wallTime = timePoint<std::chrono::system_clock>(in);
     value.collectionTime = duration(in); value.queryTime = duration(in); value.parseTime = duration(in); value.systemTime = duration(in);
     value.logicalProcessors = in.number<std::uint32_t>(); value.cpuModel = in.text();
-    const auto cpuCount = in.count(4096, 44); value.processors.reserve(cpuCount);
+    const auto cpuCount = in.count(4096, 46); value.processors.reserve(cpuCount);
     for (std::uint32_t i = 0; i < cpuCount; ++i) {
         LogicalProcessor cpu;
         cpu.group = in.number<std::uint16_t>(); cpu.index = in.number<std::uint16_t>();
         cpu.kernel100ns = in.number<std::uint64_t>(); cpu.user100ns = in.number<std::uint64_t>(); cpu.idle100ns = in.number<std::uint64_t>();
-        cpu.cpuPercent = metric(in); value.processors.push_back(cpu);
+        cpu.cpuPercent = metric(in);
+        cpu.efficiencyClass = in.number<std::uint8_t>();
+        const auto known = in.number<std::uint8_t>();
+        if (known > 1) throw std::runtime_error("Invalid processor efficiency marker");
+        cpu.efficiencyKnown = known != 0; value.processors.push_back(cpu);
     }
     value.systemKernel100ns = in.number<std::uint64_t>(); value.systemUser100ns = in.number<std::uint64_t>();
     value.systemIdle100ns = in.number<std::uint64_t>(); value.processorState = in.enumeration<SampleState>(7);
@@ -201,6 +226,7 @@ ProcessSnapshot decodeProcesses(std::span<const std::byte> payload)
 std::vector<std::byte> encode(const ResourceSnapshot& value)
 {
     Writer out;
+    metric(out, value.cpuPower);
     facts(out, value.upsFacts); facts(out, value.cpuSensorFacts);
     out.signedNumber(ticks<std::chrono::steady_clock>(value.measuredAt));
     out.number<std::uint32_t>(value.diskCountersAvailable); out.number<std::uint32_t>(value.gpuCountersAvailable);
@@ -214,6 +240,7 @@ std::vector<std::byte> encode(const ResourceSnapshot& value)
         for (const auto& engine : device.engines) { out.text(engine.id); out.text(engine.name); metric(out, engine.utilization); }
         metric(out, device.temperature); resourceMetadata(out, device.measurements);
         out.number(device.receivedOctets); out.number(device.sentOctets); out.number<std::uint32_t>(device.octetsValid);
+        gpuReadings(out, device.gpuReadings); battery(out, device.battery);
     }
     return std::move(out.bytes);
 }
@@ -221,14 +248,15 @@ std::vector<std::byte> encode(const ResourceSnapshot& value)
 ResourceSnapshot decodeResources(std::span<const std::byte> payload)
 {
     Reader in(payload); ResourceSnapshot value;
+    value.cpuPower = metric(in);
     value.upsFacts = facts(in); value.cpuSensorFacts = facts(in);
     value.measuredAt = timePoint<std::chrono::steady_clock>(in);
     value.diskCountersAvailable = in.boolean(); value.gpuCountersAvailable = in.boolean();
     value.diskHealthRequested = in.boolean(); value.diskHealthFailed = in.boolean();
-    const auto count = in.count(4096, 352); value.devices.reserve(count);
+    const auto count = in.count(4096, 524); value.devices.reserve(count);
     for (std::uint32_t i = 0; i < count; ++i) {
         ResourceRecord device;
-        device.facts = facts(in); device.id = in.text(); device.kind = in.enumeration<ResourceKind>(4);
+        device.facts = facts(in); device.id = in.text(); device.kind = in.enumeration<ResourceKind>(5);
         device.title = in.text(); device.description = in.text(); device.status = in.text();
         device.primary = metric(in); device.secondary = metric(in); device.tertiary = metric(in);
         device.capacity = in.real(); device.sharedCapacity = in.real(); const auto engines = in.count(256, 24);
@@ -236,6 +264,7 @@ ResourceSnapshot decodeResources(std::span<const std::byte> payload)
         for (std::uint32_t j = 0; j < engines; ++j) device.engines.push_back({in.text(), in.text(), metric(in)});
         device.temperature = metric(in); device.measurements = resourceMetadata(in);
         device.receivedOctets = in.number<std::uint64_t>(); device.sentOctets = in.number<std::uint64_t>(); device.octetsValid = in.boolean();
+        device.gpuReadings = gpuReadings(in); device.battery = battery(in);
         value.devices.push_back(std::move(device));
     }
     in.finished(); return value;

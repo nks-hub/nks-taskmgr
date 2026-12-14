@@ -226,13 +226,19 @@ void HistoryStore::Implementation::append(const ResourceSnapshot& snapshot)
     if (!recording.load(std::memory_order_relaxed)) return;
     auto& frame = frameFor(now);
     if (deviceSlots.size() < snapshot.devices.size()) deviceSlots.resize(snapshot.devices.size());
+    // A power series exists from the first valid reading on, so a machine without the sensor records nothing.
+    const auto powerSlot = [&](std::uint16_t& slot, std::wstring_view resource, const Metric<double>& metric) {
+        if (slot == noSlot && metric.valid()) slot = seriesSlot({HistoryChannel::power, 0, 0, resource, {}}, {});
+        return slot;
+    };
+    add(frame, powerSlot(cpuPowerSlot, L"cpu", snapshot.cpuPower), snapshot.cpuPower);
     for (std::size_t i = 0; i < snapshot.devices.size(); ++i) {
         const auto& device = snapshot.devices[i];
         auto& cached = deviceSlots[i];
         // Devices keep their position between samples, so the lookups are repeated only when the list changes.
         if (!cached.known || cached.kind != device.kind || cached.id != device.id) {
             const auto slot = [&](HistoryChannel channel) { return seriesSlot({channel, 0, 0, device.id, {}}, {}); };
-            cached.known = true; cached.id = device.id; cached.kind = device.kind; cached.engines.clear();
+            cached.known = true; cached.id = device.id; cached.kind = device.kind; cached.engines.clear(); cached.power = noSlot;
             cached.primary = slot(HistoryChannel::primary);
             cached.second = device.kind == ResourceKind::network ? slot(HistoryChannel::upload)
                 : device.kind == ResourceKind::disk ? slot(HistoryChannel::diskRead)
@@ -243,7 +249,9 @@ void HistoryStore::Implementation::append(const ResourceSnapshot& snapshot)
         add(frame, cached.primary, device.primary);
         add(frame, cached.second, device.secondary);
         add(frame, cached.third, device.tertiary);
+        if (device.kind == ResourceKind::battery) add(frame, powerSlot(cached.power, device.id, device.secondary), device.secondary);
         if (device.kind != ResourceKind::gpu) continue;
+        add(frame, powerSlot(cached.power, device.id, device.gpuReadings.power), device.gpuReadings.power);
         if (cached.engines.size() < device.engines.size()) cached.engines.resize(device.engines.size());
         for (std::size_t j = 0; j < device.engines.size(); ++j) {
             const auto& engine = device.engines[j];

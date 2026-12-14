@@ -16,7 +16,9 @@ enum class SampleState : std::uint8_t {
 enum class MetricSource : std::uint8_t {
     nativeProcess, processorTime, performanceInfo, performanceCounter, networkInterface, dxgi, gpuAdapter,
     /// The block that Windows 11 24H2 and later append to each entry of the process list.
-    processExtension
+    processExtension,
+    /// The battery class driver of the machine.
+    battery
 };
 
 template<class T>
@@ -129,6 +131,9 @@ struct LogicalProcessor {
     std::uint16_t group{}, index{};
     std::uint64_t kernel100ns{}, user100ns{}, idle100ns{};
     Metric<double> cpuPercent{0, SampleState::first, MetricSource::processorTime};
+    /// EfficiencyClass of the core this processor belongs to; higher is faster. Meaningful only when efficiencyKnown.
+    std::uint8_t efficiencyClass{};
+    bool efficiencyKnown{};
 };
 
 struct ProcessSnapshot {
