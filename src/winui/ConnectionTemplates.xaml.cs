@@ -18,7 +18,7 @@ public sealed partial class ConnectionTemplates : ResourceDictionary
 public sealed partial class ConnectionLine : INotifyPropertyChanged
 {
     private ProcessRow? process;
-    private string? description, file, suffix;
+    private string? description, file, suffix, leak;
     private string processText = "", services = "", stateText = "", tip = "";
 
     internal ConnectionLine(ConnectionKey key, in ConnectionEntry entry)
@@ -81,15 +81,16 @@ public sealed partial class ConnectionLine : INotifyPropertyChanged
             changed = true;
         }
         Entry = entry;
-        // The name texts of a process are cached strings, so equal references mean an unchanged cell.
-        string? ownerDescription = owner?.Description, ownerFile = owner?.Name, ownerSuffix = owner?.StatusSuffix;
+        // The name texts of a process are cached strings, so equal references mean an unchanged cell; the leak mark is
+        // part of the label too and comes and goes without any of them changing.
+        string? ownerDescription = owner?.Description, ownerFile = owner?.Name, ownerSuffix = owner?.StatusSuffix, ownerLeak = owner?.LeakSign;
         if (ReferenceEquals(process, owner) && ReferenceEquals(description, ownerDescription) && ReferenceEquals(file, ownerFile)
-            && ReferenceEquals(suffix, ownerSuffix) && ReferenceEquals(services, hosted)) {
+            && ReferenceEquals(suffix, ownerSuffix) && leak == ownerLeak && ReferenceEquals(services, hosted)) {
             if (changed) Compose();
             return changed;
         }
         bool sameProcess = ReferenceEquals(process, owner);
-        process = owner; description = ownerDescription; file = ownerFile; suffix = ownerSuffix; services = hosted;
+        process = owner; description = ownerDescription; file = ownerFile; suffix = ownerSuffix; leak = ownerLeak; services = hosted;
         if (!sameProcess) Notify(nameof(Process));
         string label = ProcessLabel(owner?.LabelText ?? "", hosted);
         // New text objects with the old words, as after a reload of the services, change nothing on screen.

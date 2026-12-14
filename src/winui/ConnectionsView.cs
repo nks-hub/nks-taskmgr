@@ -591,6 +591,13 @@ internal static class ConnectionChecks
         Require(listening.Update(listener, host, "Dnscache") == (host.Description.Length > 0) && listening.ProcessText == host.LabelText + " · Dnscache"
             && listening.ProcessText.EndsWith("svchost.exe · Dnscache", StringComparison.Ordinal), "The name cell does not follow the name mode of the process table.");
         Require(!listening.Update(listener, host, new string("Dnscache".AsSpan())), "The same service names read again were taken for a change.");
+        var growing = new LeakReport(LeakKind.Handles, 500, 9000, 600);
+        host.SetLeak(growing, false);
+        Require(listening.Update(listener, host, "Dnscache") && listening.ProcessText == host.LabelText + " · Dnscache" && listening.ProcessText.Contains(growing.Sign, StringComparison.Ordinal)
+            && !listening.Update(listener, host, "Dnscache"), "A leak mark of the owner did not reach the row of its connection.");
+        host.SetLeak(null, false);
+        Require(listening.Update(listener, host, "Dnscache") && !listening.ProcessText.Contains(growing.Sign, StringComparison.Ordinal),
+            "A leak mark that ended stayed on the row of the connection.");
 
         var lines = new ConnectionLines(); var events = new List<NotifyCollectionChangedAction>();
         lines.CollectionChanged += (_, args) => events.Add(args.Action);
