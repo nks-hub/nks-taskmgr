@@ -75,6 +75,10 @@ add_library(nks_native STATIC
     src/collector_worker/snapshot_codec.cpp
     src/collector_worker/service_codec.cpp
     src/core/history_stream.cpp
+    src/core/history_store.cpp
+    src/core/history_store_files.cpp
+    src/core/history_store_format.cpp
+    src/core/history_store_reader.cpp
     src/core/process_events.cpp
     src/core/event_identity.cpp
     src/core/process_traffic.cpp
@@ -364,6 +368,11 @@ if(BUILD_TESTING)
     target_link_libraries(nks-history-stream-tests PRIVATE nks_native)
     target_compile_options(nks-history-stream-tests PRIVATE /W4 /WX /utf-8 /permissive-)
     add_test(NAME history-stream COMMAND nks-history-stream-tests)
+    add_executable(nks-history-store-tests tests/history_store_tests.cpp)
+    target_link_libraries(nks-history-store-tests PRIVATE nks_native)
+    target_compile_options(nks-history-store-tests PRIVATE /W4 /WX /utf-8 /permissive-)
+    add_test(NAME history-store COMMAND nks-history-store-tests)
+    set_tests_properties(history-store PROPERTIES TIMEOUT 300)
     add_executable(nks-api-tests tests/api_tests.cpp tests/c_api_header.c)
     set_target_properties(nks-api-tests PROPERTIES C_STANDARD 17)
     target_link_libraries(nks-api-tests PRIVATE nks-monitor)
