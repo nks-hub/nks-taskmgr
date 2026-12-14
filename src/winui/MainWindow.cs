@@ -238,6 +238,7 @@ public sealed partial class MainWindow : Window
         ConfigureGapDiagnostics();
         var savedView = RestoreSession(); TrackSessionBounds();
         ShowView(LaunchArguments.Parse(LaunchArguments.Current).View ?? savedView ?? DesktopView.Performance);
+        StartMonitor();
         // Initial focus lands on the first navigation button with a keyboard focus rectangle even when another view is open;
         // it moves to the active view without the rectangle, which returns with the first Tab.
         RoutedEventHandler? initialFocus = null;
@@ -804,6 +805,7 @@ public sealed partial class MainWindow : Window
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
+            ThresholdChecks.Check(); QuickPanelPlacement.Check(); DesktopMonitor.Check();
             HardwareReading.Check();
             ProcessPriorities.Check(); JitDebugger.Check(); BackupRules.Check(); SettingsTransfer.Check();
             LayoutAudit.Check(root);

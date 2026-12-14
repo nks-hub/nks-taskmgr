@@ -1,0 +1,36 @@
+# Czech source text, tab, translation. F272 thresholds, quick overview and desktop monitor.
+Zadejte celá čísla.	Enter whole numbers.
+Práh je od {0} do {1}.	The limit is from {0} to {1}.
+Vysoký práh musí být menší než kritický.	The high limit must be lower than the critical one.
+Prodleva je od 0 do {0} s.	The delay is from 0 to {0} s.
+Kritický práh: {0} {1}	Critical limit: {0} {1}
+Překročený práh: {0} {1}	Limit exceeded: {0} {1}
+{0}: kritická hodnota	{0}: critical value
+{0}: vysoká hodnota	{0}: high value
+Rychlý přehled	Quick overview
+Souhrnné okno znovu reaguje na myš	Make the summary window respond to the mouse again
+Prahy zatížení	Load limits
+Vysoké a kritické hodnoty zbarví ikonu u hodin a mohou poslat oznámení.	High and critical values colour the icon next to the clock and can send a notification.
+Nastavit prahy…	Set limits…
+Procesor, paměť, disk, GPU a teplota GPU. Stav se změní, až hodnota zůstane nad prahem po dobu prodlevy, a vrátí se o 3 body (3 °C) pod práh.	Processor, memory, disk, GPU and GPU temperature. The state changes once the value stays over the limit for the delay, and goes back when it is 3 points (3 °C) under it.
+Vysoký práh	High limit
+Kritický práh	Critical limit
+Upozornit oznámením Windows	Notify with a Windows notification
+Nejvýše jedno oznámení na údaj za čtvrt hodiny, s názvem údaje a třemi největšími spotřebiteli. Potřebuje ikonu v oznamovací oblasti, ta se zapne.	At most one notification per reading every quarter of an hour, naming the reading and its three biggest consumers. It needs the notification area icon, which is turned on.
+Prodleva před změnou stavu v sekundách	Delay before the state changes, in seconds
+Stav se změní, až hodnota zůstane nad prahem tuto dobu, a vrátí se o 3 body (3 °C) pod práh.	The state changes once the value stays over the limit for this long, and goes back when it is 3 points (3 °C) under it.
+Prodleva (s)	Delay (s)
+{0}: vysoký práh	{0}: high limit
+{0}: kritický práh	{0}: critical limit
+Neprůhlednost souhrnného okna	Summary window opacity
+Platí v souhrnném zobrazení.	Applies in the summary view.
+Zamknout polohu souhrnného okna	Lock the summary window position
+Okno nejde přesunout, dokud zámek nevypnete.	The window cannot be moved until you turn the lock off.
+Souhrnné okno propouští klepnutí myší	The summary window passes mouse clicks through
+Myš klepne do toho, co je pod oknem; zpět vrátí nabídka ikony u hodin.	Clicks reach whatever is under the window; the menu of the icon next to the clock turns it back.
+Ikona u hodin chybí, okno proto klepnutí dál přijímá.	The icon next to the clock is missing, so the window keeps taking clicks.
+Neprůhlednost okna	Window opacity
+Zamknout polohu okna	Lock window position
+Propouštět klepnutí myší	Pass mouse clicks through
+Zpět vrátí příkaz v nabídce ikony u hodin.	The command in the menu of the icon next to the clock turns it back.
+Zobrazený údaj	Reading shown

@@ -212,8 +212,9 @@ public sealed partial class MainWindow
     /// <summary>Remembers the last bounds the window had while neither maximized nor minimized.</summary>
     private void TrackSessionBounds()
     {
-        // The small summary window is not the layout to restore next time.
-        if (windowPresenter.State == OverlappedPresenterState.Minimized || compactView) return;
+        if (windowPresenter.State == OverlappedPresenterState.Minimized) return;
+        // The small summary window is not the layout to restore next time; it keeps its own place.
+        if (compactView) { monitorBounds = new RectInt32(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height); return; }
         sessionMaximized = windowPresenter.State == OverlappedPresenterState.Maximized;
         if (!sessionMaximized) sessionBounds = new RectInt32(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
     }
@@ -250,6 +251,7 @@ public sealed partial class MainWindow
         if (saved.GetValueOrDefault("tray") == "1") SetTrayEnabled(true);
         if (saved.GetValueOrDefault("closetray") == "1") SetCloseToTray(true);
         RestoreHotkey(saved.GetValueOrDefault("hotkey"));
+        RestoreThresholds(saved); RestoreMonitor(saved);
         showKernelTimes = saved.GetValueOrDefault("kernel") == "1";
         // Services load on first visit, so their saved filter and sort wait until then.
         savedServices = saved.GetValueOrDefault("services");
@@ -300,6 +302,7 @@ public sealed partial class MainWindow
         if (sessionBounds is { } bounds) values["window"] = FormattableString.Invariant($"{bounds.X},{bounds.Y},{bounds.Width},{bounds.Height}");
         values["closetray"] = closeToTray ? "1" : "0"; values["hotkey"] = hotkeyChoice.Text;
         SaveRuleSession(values);
+        values[SessionThresholds] = thresholds.Serialize(); SaveMonitor(values);
         SessionState.Save(values);
     }
 }

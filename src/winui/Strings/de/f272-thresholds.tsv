@@ -1,0 +1,36 @@
+# Czech source text, tab, translation. F272 thresholds, quick overview and desktop monitor.
+Zadejte celá čísla.	Geben Sie ganze Zahlen ein.
+Práh je od {0} do {1}.	Der Grenzwert liegt zwischen {0} und {1}.
+Vysoký práh musí být menší než kritický.	Der hohe Grenzwert muss kleiner als der kritische sein.
+Prodleva je od 0 do {0} s.	Die Verzögerung beträgt 0 bis {0} s.
+Kritický práh: {0} {1}	Kritischer Grenzwert: {0} {1}
+Překročený práh: {0} {1}	Grenzwert überschritten: {0} {1}
+{0}: kritická hodnota	{0}: kritischer Wert
+{0}: vysoká hodnota	{0}: hoher Wert
+Rychlý přehled	Schnellübersicht
+Souhrnné okno znovu reaguje na myš	Zusammenfassungsfenster wieder auf die Maus reagieren lassen
+Prahy zatížení	Auslastungsgrenzen
+Vysoké a kritické hodnoty zbarví ikonu u hodin a mohou poslat oznámení.	Hohe und kritische Werte färben das Symbol neben der Uhr und können eine Benachrichtigung senden.
+Nastavit prahy…	Grenzwerte festlegen…
+Procesor, paměť, disk, GPU a teplota GPU. Stav se změní, až hodnota zůstane nad prahem po dobu prodlevy, a vrátí se o 3 body (3 °C) pod práh.	Prozessor, Arbeitsspeicher, Datenträger, GPU und GPU-Temperatur. Der Zustand wechselt, wenn der Wert die Verzögerung lang über dem Grenzwert bleibt, und kehrt zurück, sobald er 3 Punkte (3 °C) darunter liegt.
+Vysoký práh	Hoher Grenzwert
+Kritický práh	Kritischer Grenzwert
+Upozornit oznámením Windows	Mit einer Windows-Benachrichtigung melden
+Nejvýše jedno oznámení na údaj za čtvrt hodiny, s názvem údaje a třemi největšími spotřebiteli. Potřebuje ikonu v oznamovací oblasti, ta se zapne.	Höchstens eine Benachrichtigung pro Messwert und Viertelstunde, mit dem Namen des Messwerts und den drei größten Verbrauchern. Sie braucht das Symbol im Infobereich, es wird eingeschaltet.
+Prodleva před změnou stavu v sekundách	Verzögerung vor dem Zustandswechsel in Sekunden
+Stav se změní, až hodnota zůstane nad prahem tuto dobu, a vrátí se o 3 body (3 °C) pod práh.	Der Zustand wechselt, wenn der Wert so lange über dem Grenzwert bleibt, und kehrt zurück, sobald er 3 Punkte (3 °C) darunter liegt.
+Prodleva (s)	Verzögerung (s)
+{0}: vysoký práh	{0}: hoher Grenzwert
+{0}: kritický práh	{0}: kritischer Grenzwert
+Neprůhlednost souhrnného okna	Deckkraft des Zusammenfassungsfensters
+Platí v souhrnném zobrazení.	Gilt in der Zusammenfassungsansicht.
+Zamknout polohu souhrnného okna	Position des Zusammenfassungsfensters sperren
+Okno nejde přesunout, dokud zámek nevypnete.	Das Fenster lässt sich nicht verschieben, solange die Sperre aktiv ist.
+Souhrnné okno propouští klepnutí myší	Das Zusammenfassungsfenster lässt Mausklicks durch
+Myš klepne do toho, co je pod oknem; zpět vrátí nabídka ikony u hodin.	Klicks erreichen, was unter dem Fenster liegt; zurück geht es über das Menü des Symbols neben der Uhr.
+Ikona u hodin chybí, okno proto klepnutí dál přijímá.	Das Symbol neben der Uhr fehlt, deshalb nimmt das Fenster Klicks weiter an.
+Neprůhlednost okna	Deckkraft des Fensters
+Zamknout polohu okna	Fensterposition sperren
+Propouštět klepnutí myší	Mausklicks durchlassen
+Zpět vrátí příkaz v nabídce ikony u hodin.	Zurück geht es mit dem Befehl im Menü des Symbols neben der Uhr.
+Zobrazený údaj	Angezeigter Messwert

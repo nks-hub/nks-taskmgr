@@ -1,0 +1,36 @@
+# Czech source text, tab, translation. F272 thresholds, quick overview and desktop monitor.
+Zadejte celá čísla.	Zadajte celé čísla.
+Práh je od {0} do {1}.	Prah je od {0} do {1}.
+Vysoký práh musí být menší než kritický.	Vysoký prah musí byť menší ako kritický.
+Prodleva je od 0 do {0} s.	Oneskorenie je od 0 do {0} s.
+Kritický práh: {0} {1}	Kritický prah: {0} {1}
+Překročený práh: {0} {1}	Prekročený prah: {0} {1}
+{0}: kritická hodnota	{0}: kritická hodnota
+{0}: vysoká hodnota	{0}: vysoká hodnota
+Rychlý přehled	Rýchly prehľad
+Souhrnné okno znovu reaguje na myš	Súhrnné okno opäť reaguje na myš
+Prahy zatížení	Prahy zaťaženia
+Vysoké a kritické hodnoty zbarví ikonu u hodin a mohou poslat oznámení.	Vysoké a kritické hodnoty zafarbia ikonu pri hodinách a môžu poslať oznámenie.
+Nastavit prahy…	Nastaviť prahy…
+Procesor, paměť, disk, GPU a teplota GPU. Stav se změní, až hodnota zůstane nad prahem po dobu prodlevy, a vrátí se o 3 body (3 °C) pod práh.	Procesor, pamäť, disk, GPU a teplota GPU. Stav sa zmení, keď hodnota zostane nad prahom po dobu oneskorenia, a vráti sa o 3 body (3 °C) pod prah.
+Vysoký práh	Vysoký prah
+Kritický práh	Kritický prah
+Upozornit oznámením Windows	Upozorniť oznámením Windows
+Nejvýše jedno oznámení na údaj za čtvrt hodiny, s názvem údaje a třemi největšími spotřebiteli. Potřebuje ikonu v oznamovací oblasti, ta se zapne.	Najviac jedno oznámenie na údaj za štvrťhodinu, s názvom údaja a troma najväčšími spotrebiteľmi. Potrebuje ikonu v oznamovacej oblasti, tá sa zapne.
+Prodleva před změnou stavu v sekundách	Oneskorenie pred zmenou stavu v sekundách
+Stav se změní, až hodnota zůstane nad prahem tuto dobu, a vrátí se o 3 body (3 °C) pod práh.	Stav sa zmení, keď hodnota zostane nad prahom túto dobu, a vráti sa o 3 body (3 °C) pod prah.
+Prodleva (s)	Oneskorenie (s)
+{0}: vysoký práh	{0}: vysoký prah
+{0}: kritický práh	{0}: kritický prah
+Neprůhlednost souhrnného okna	Nepriehľadnosť súhrnného okna
+Platí v souhrnném zobrazení.	Platí v súhrnnom zobrazení.
+Zamknout polohu souhrnného okna	Zamknúť polohu súhrnného okna
+Okno nejde přesunout, dokud zámek nevypnete.	Okno sa nedá presunúť, kým zámok nevypnete.
+Souhrnné okno propouští klepnutí myší	Súhrnné okno prepúšťa kliknutia myši
+Myš klepne do toho, co je pod oknem; zpět vrátí nabídka ikony u hodin.	Kliknutia prejdú na to, čo je pod oknom; späť ich vráti ponuka ikony pri hodinách.
+Ikona u hodin chybí, okno proto klepnutí dál přijímá.	Ikona pri hodinách chýba, preto okno kliknutia ďalej prijíma.
+Neprůhlednost okna	Nepriehľadnosť okna
+Zamknout polohu okna	Zamknúť polohu okna
+Propouštět klepnutí myší	Prepúšťať kliknutia myši
+Zpět vrátí příkaz v nabídce ikony u hodin.	Späť to vráti príkaz v ponuke ikony pri hodinách.
+Zobrazený údaj	Zobrazený údaj

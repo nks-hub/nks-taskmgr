@@ -271,6 +271,7 @@ public sealed partial class MainWindow
         RegisterUnitSettings();
         RegisterRuleSettings();
         RegisterDiskHealthSettings();
+        RegisterThresholdSettings();
         RegisterHistorySettings();
         settings.Add(new ToggleSetting("always-elevated", SettingSection.Rights, Loc.T("Spouštět vždy jako správce"),
             Loc.T("Windows se při každém spuštění zeptá na práva správce."), () => ElevationPreference.Always, on => SetAlwaysElevated(on)) { Tip = AlwaysElevatedHint });

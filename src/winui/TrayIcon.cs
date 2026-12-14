@@ -15,7 +15,8 @@ namespace NksTaskMgr.WinUI;
 internal static unsafe partial class TrayIcon
 {
     private const uint CallbackMessage = 0x8000 + 0x4E, NimAdd = 0, NimModify = 1, NimDelete = 2, NimSetVersion = 4;
-    private const uint NifMessage = 1, NifIcon = 2, NifTip = 4, NifShowTip = 0x80, NinSelect = 0x400, NinKeySelect = 0x401, ContextMenu = 0x7B;
+    private const uint NifMessage = 1, NifIcon = 2, NifTip = 4, NifInfo = 0x10, NifShowTip = 0x80, NinSelect = 0x400, NinKeySelect = 0x401, ContextMenu = 0x7B;
+    private const uint InfoWarning = 2, InfoError = 3, InfoRespectQuietTime = 0x80;
     private const nuint SubclassId = 0x4E4B5452;
     private const uint DarkOutline = 0xFFBFBFBF, DarkInside = 0xFF202020, DarkBar = 0xFF5FC35F, LightOutline = 0xFF5A5A5A, LightInside = 0xFFFFFFFF, LightBar = 0xFF1E8E1E;
     private static uint taskbarCreated;
@@ -23,11 +24,15 @@ internal static unsafe partial class TrayIcon
     private static bool added;
     private static string tip = "NKS Task Manager", tipSent = "";
     // Whole percent the icon should show, -1 for the application icon; the worker draws it when it differs from cpuDrawn.
-    private static int cpuWanted = -1, queued;
-    private static (int Percent, bool Light, int Size) cpuDrawn = (-1, false, 0);
+    private static int cpuWanted = -1, queued, levelWanted, shapedWanted;
+    private static (int Percent, bool Light, int Size, AlertLevel Level, bool Shaped) cpuDrawn = (-1, false, 0, AlertLevel.Normal, false);
+    // The notification waiting for the next update; it is dropped once sent or refused, so a late alert never appears.
+    private static (string Title, string Text, bool Critical)? pendingInfo;
     // Serializes every Shell_NotifyIcon call with the icon swap, so Explorer never gets a handle that is being destroyed.
     private static readonly Lock gate = new();
-    internal static Action? Restore, Exit;
+    internal static Action? Restore, Exit, QuickPanel, ClickThroughOff;
+    /// <summary>Asked when the menu opens: true while the summary window ignores the mouse, so the menu offers the way back.</summary>
+    internal static Func<bool>? ClickThroughActive;
     internal static bool Shown { get; private set; }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -71,7 +76,7 @@ internal static unsafe partial class TrayIcon
             if (added) Shell_NotifyIcon(NimDelete, &data);
             added = false;
             if (cpuIcon != 0) { DestroyIcon(cpuIcon); cpuIcon = 0; }
-            cpuDrawn = (-1, false, 0); Volatile.Write(ref cpuWanted, -1);
+            cpuDrawn = (-1, false, 0, AlertLevel.Normal, false); Volatile.Write(ref cpuWanted, -1); pendingInfo = null;
         }
         RemoveWindowSubclass(window, &Procedure, SubclassId);
         Shown = false;
@@ -87,13 +92,40 @@ internal static unsafe partial class TrayIcon
         Queue();
     }
 
-    /// <summary>Sets the tooltip and the total CPU percent the icon shows, -1 for the application icon.</summary>
-    internal static void Update(string text, int cpu)
+    /// <summary>
+    /// Sets the tooltip and the total CPU percent the icon shows, -1 for the application icon. A state over a limit colours the meter
+    /// and draws it even without a CPU value; <paramref name="shaped"/> adds side bars (one for high, two for critical) for high contrast.
+    /// </summary>
+    internal static void Update(string text, int cpu, AlertLevel level = AlertLevel.Normal, bool shaped = false)
     {
-        if (text == tip && cpu == Volatile.Read(ref cpuWanted)) return;
-        tip = text; Volatile.Write(ref cpuWanted, cpu);
+        if (text == tip && cpu == Volatile.Read(ref cpuWanted) && (int)level == Volatile.Read(ref levelWanted) && (shaped ? 1 : 0) == Volatile.Read(ref shapedWanted)) return;
+        tip = text; Volatile.Write(ref cpuWanted, cpu); Volatile.Write(ref levelWanted, (int)level); Volatile.Write(ref shapedWanted, shaped ? 1 : 0);
         Queue();
     }
+
+    /// <summary>True when the shell holds the icon, so a notification can be shown beside it.</summary>
+    internal static bool CanNotify => Shown && added;
+
+    /// <summary>Shows a Windows notification through the icon; it is sent with the next update and not kept if the shell refuses it.</summary>
+    internal static void Notify(string title, string text, bool critical)
+    {
+        lock (gate) { if (!added) return; pendingInfo = (title, text, critical); }
+        Queue();
+    }
+
+    /// <summary>The rectangle of the icon in screen pixels, for placing a window beside it; false when the shell does not tell.</summary>
+    internal static bool TryGetIconRect(out Windows.Graphics.RectInt32 rect)
+    {
+        rect = default;
+        if (!Shown || !added) return false;
+        var identifier = new NotifyIconIdentifier { Size = (uint)sizeof(NotifyIconIdentifier), Window = window, Id = 1 };
+        if (Shell_NotifyIconGetRect(&identifier, out var area) != 0 || area.Right <= area.Left || area.Bottom <= area.Top) return false;
+        rect = new(area.Left, area.Top, area.Right - area.Left, area.Bottom - area.Top);
+        return true;
+    }
+
+    /// <summary>The position of the mouse as a one-pixel rectangle, the anchor when the shell does not give the icon.</summary>
+    internal static Windows.Graphics.RectInt32 CursorAnchor() => GetCursorPos(out var point) ? new(point.X, point.Y, 1, 1) : new(0, 0, 1, 1);
 
     private static void Queue()
     {
@@ -110,18 +142,27 @@ internal static unsafe partial class TrayIcon
             string text = tip;
             uint flags = text != tipSent ? NifTip | NifShowTip : 0;
             int percent = Volatile.Read(ref cpuWanted);
-            (int Percent, bool Light, int Size) wanted = percent < 0 ? (-1, false, 0) : (percent, LightTaskbar(), IconSize());
+            var level = (AlertLevel)Volatile.Read(ref levelWanted); bool shaped = Volatile.Read(ref shapedWanted) != 0;
+            bool meter = percent >= 0 || level != AlertLevel.Normal;
+            (int Percent, bool Light, int Size, AlertLevel Level, bool Shaped) wanted = meter ? (Math.Max(percent, 0), LightTaskbar(), IconSize(), level, shaped) : (-1, false, 0, AlertLevel.Normal, false);
             nint previous = 0;
             if (wanted != cpuDrawn) {
-                nint created = percent < 0 ? 0 : CreateMeterIcon(Meter(wanted.Size, percent, wanted.Light), wanted.Size);
+                nint created = meter ? CreateMeterIcon(Meter(wanted.Size, wanted.Percent, wanted.Light, level, shaped), wanted.Size) : 0;
                 // Without GDI resources the previous icon stays and the next update tries again.
-                if (percent < 0 || created != 0) { previous = cpuIcon; cpuIcon = created; cpuDrawn = wanted; flags |= NifIcon; }
+                if (!meter || created != 0) { previous = cpuIcon; cpuIcon = created; cpuDrawn = wanted; flags |= NifIcon; }
             }
+            var info = pendingInfo; pendingInfo = null;
+            if (info is not null) flags |= NifInfo;
             if (flags == 0) return;
             var data = Data(flags, text);
+            if (info is { } alert) {
+                alert.Text.AsSpan(0, Math.Min(alert.Text.Length, 255)).CopyTo(new Span<char>(data.Info, 256));
+                alert.Title.AsSpan(0, Math.Min(alert.Title.Length, 63)).CopyTo(new Span<char>(data.InfoTitle, 64));
+                data.InfoFlags = (alert.Critical ? InfoError : InfoWarning) | InfoRespectQuietTime;
+            }
             // A shell that timed out gets everything again with the next update.
             if (Shell_NotifyIcon(NimModify, &data)) tipSent = text;
-            else { tipSent = ""; cpuDrawn = (-1, false, 0); }
+            else { tipSent = ""; cpuDrawn = (-1, false, 0, AlertLevel.Normal, false); }
             // Explorer keeps its own copy of the icon, so the previous handle can go.
             if (previous != 0) DestroyIcon(previous);
         }
@@ -164,16 +205,29 @@ internal static unsafe partial class TrayIcon
         return Math.Clamp(GetSystemMetricsForDpi(49, dpi != 0 ? dpi : GetDpiForSystem()), 16, 64);
     }
 
-    /// <summary>Top-down BGRA pixels of a framed vertical bar filled from the bottom to <paramref name="percent"/>; the sides stay transparent.</summary>
-    internal static uint[] Meter(int size, int percent, bool light)
+    /// <summary>The colour of the frame and the bar for a state over a limit; amber for high, red for critical, darker on a light taskbar.</summary>
+    internal static uint AlertColor(bool light, AlertLevel level) => level == AlertLevel.Critical ? light ? 0xFFC42B1C : 0xFFF0605A : light ? 0xFFB26A00 : 0xFFF2B93B;
+
+    /// <summary>
+    /// Top-down BGRA pixels of a framed vertical bar filled from the bottom to <paramref name="percent"/>; the sides stay transparent.
+    /// A <paramref name="level"/> over a limit paints the frame and the bar in its colour. With <paramref name="shaped"/> the transparent
+    /// sides carry a bar at the right edge for high and at both edges for critical, so the state shows without the colour.
+    /// </summary>
+    internal static uint[] Meter(int size, int percent, bool light, AlertLevel level = AlertLevel.Normal, bool shaped = false)
     {
         var pixels = new uint[size * size];
         int line = Math.Max(1, size / 16), left = size * 3 / 16, right = size - left;
         int inner = size - 2 * line, filled = percent <= 0 ? 0 : Math.Max(1, (int)Math.Round(inner * Math.Min(percent, 100) / 100d));
+        uint outline = light ? LightOutline : DarkOutline, bar = light ? LightBar : DarkBar, inside = light ? LightInside : DarkInside;
+        if (level != AlertLevel.Normal) outline = bar = AlertColor(light, level);
         for (int y = 0; y < size; ++y)
             for (int x = left; x < right; ++x)
-                pixels[y * size + x] = x < left + line || x >= right - line || y < line || y >= size - line ? light ? LightOutline : DarkOutline
-                    : y >= size - line - filled ? light ? LightBar : DarkBar : light ? LightInside : DarkInside;
+                pixels[y * size + x] = x < left + line || x >= right - line || y < line || y >= size - line ? outline : y >= size - line - filled ? bar : inside;
+        if (shaped && level != AlertLevel.Normal)
+            for (int y = 0; y < size; ++y) {
+                for (int x = size - line; x < size; ++x) pixels[y * size + x] = outline;
+                if (level == AlertLevel.Critical) for (int x = 0; x < line; ++x) pixels[y * size + x] = outline;
+            }
         return pixels;
     }
 
@@ -242,6 +296,8 @@ internal static unsafe partial class TrayIcon
         if (menu == 0) return;
         try {
             AppendMenu(menu, 0, 1, Loc.T("Obnovit okno"));
+            AppendMenu(menu, 0, 3, Loc.T("Rychlý přehled"));
+            if (ClickThroughActive?.Invoke() == true) AppendMenu(menu, 0, 4, Loc.T("Souhrnné okno znovu reaguje na myš"));
             AppendMenu(menu, 0x800, 0, null);
             AppendMenu(menu, 0, 2, Loc.T("Ukončit"));
             GetCursorPos(out var point);
@@ -250,10 +306,24 @@ internal static unsafe partial class TrayIcon
             int choice = TrackPopupMenuEx(menu, 0x0100 | 0x0080 | 0x0020 | 0x0002, point.X, point.Y, hwnd, 0);
             if (choice == 1) Restore?.Invoke();
             else if (choice == 2) Exit?.Invoke();
+            else if (choice == 3) QuickPanel?.Invoke();
+            else if (choice == 4) ClickThroughOff?.Invoke();
         } finally { DestroyMenu(menu); }
     }
 
     private struct Point { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NotifyIconIdentifier
+    {
+        public uint Size;
+        public nint Window;
+        public uint Id;
+        public Guid Item;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Area { public int Left, Top, Right, Bottom; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct BitmapHeader
@@ -305,6 +375,8 @@ internal static unsafe partial class TrayIcon
     [LibraryImport("shell32.dll", EntryPoint = "Shell_NotifyIconW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool Shell_NotifyIcon(uint message, NotifyIconData* data);
+    [LibraryImport("shell32.dll")]
+    private static partial int Shell_NotifyIconGetRect(NotifyIconIdentifier* identifier, out Area rect);
     [LibraryImport("shell32.dll", EntryPoint = "ExtractIconExW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial uint ExtractIconEx(string file, int index, nint* large, nint* small, uint count);
     [LibraryImport("user32.dll", EntryPoint = "RegisterWindowMessageW", StringMarshalling = StringMarshalling.Utf16)]
@@ -365,10 +437,13 @@ public sealed partial class MainWindow
     /// </summary>
     private bool SyncTrayIcon()
     {
-        if (trayEnabled || closeToTray || trayForRun) {
+        if (trayEnabled || closeToTray || trayForRun || thresholds.Notify || MonitorNeedsIcon) {
             // The window procedure only queues the work; an exception there would end the process without a trace.
             TrayIcon.Restore = () => DispatcherQueue.TryEnqueue(() => RestoreFromTray());
             TrayIcon.Exit = () => DispatcherQueue.TryEnqueue(() => Quit());
+            TrayIcon.QuickPanel = () => DispatcherQueue.TryEnqueue(() => OpenQuickPanel());
+            TrayIcon.ClickThroughOff = () => DispatcherQueue.TryEnqueue(() => SetMonitorClickThrough(false));
+            TrayIcon.ClickThroughActive = () => compactView && monitorSettings.ClickThrough;
             return TrayIcon.Show(windowHandle);
         }
         TrayIcon.Hide();
@@ -488,7 +563,11 @@ public sealed partial class MainWindow
         string cpu = processor?.Summary ?? "";
         string memory = model.Resources.FirstOrDefault(row => row.Kind == ResourceKind.Memory)?.Summary ?? "";
         int percent = processor is { Stale: false, Primary.State: SampleState.Valid } ? (int)Math.Round(Math.Clamp(processor.Primary.Value, 0, 100)) : -1;
-        TrayIcon.Update("NKS Task Manager" + (cpu.Length > 0 ? "\n" + Loc.T("Procesor") + ": " + cpu : "") + (memory.Length > 0 ? "\n" + Loc.T("Paměť") + ": " + memory : ""), percent);
+        var alert = FollowThresholds();
+        string state = alert is { } worst ? "\n" + ThresholdText.Tip(worst.Reading, worst.Level, worst.Value) : "";
+        TrayIcon.Update("NKS Task Manager" + state + (cpu.Length > 0 ? "\n" + Loc.T("Procesor") + ": " + cpu : "") + (memory.Length > 0 ? "\n" + Loc.T("Paměť") + ": " + memory : ""),
+            percent, alert?.Level ?? AlertLevel.Normal, Appearance.IsHighContrast);
+        quickPanel?.Refresh(model, thresholdTracker);
     }
 
     /// <summary>
@@ -498,6 +577,7 @@ public sealed partial class MainWindow
     private void SetCompactView(bool compact)
     {
         if (compactView == compact) return;
+        ReleaseMonitorLock();
         compactView = compact;
         if (compact) {
             compactRestoreMaximized = windowPresenter.State == OverlappedPresenterState.Maximized;
@@ -520,6 +600,7 @@ public sealed partial class MainWindow
             compactRestoreBounds = null;
         }
         Resize();
+        ApplyMonitorMode();
         ToolTipService.SetToolTip(performanceHeading, compact ? Loc.T("Souhrnné zobrazení: dvojklik na název zařízení nebo Esc vrátí celé okno.") : null);
     }
 

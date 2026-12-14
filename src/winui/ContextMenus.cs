@@ -634,6 +634,7 @@ public sealed partial class MainWindow
         AutomationProperties.SetAutomationId(summary, "context-performance-summary");
         summary.Click += (_, _) => SetCompactView(!compactView);
         display.Add(summary); display.Add(speed);
+        if (compactView) AddMonitorItems(display);
         AddContextGroup(menu, Loc.T("Zobrazení"), "context-performance-display", display);
         menu.Items.Add(ContextItem(Loc.T("Kopírovat hodnoty"), "context-performance-copy", true, () => {
             if (!Current()) return;

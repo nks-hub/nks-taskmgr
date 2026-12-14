@@ -1,0 +1,36 @@
+# Czech source text, tab, translation. F272 thresholds, quick overview and desktop monitor.
+Zadejte celá čísla.	Wpisz liczby całkowite.
+Práh je od {0} do {1}.	Próg mieści się w zakresie od {0} do {1}.
+Vysoký práh musí být menší než kritický.	Wysoki próg musi być niższy niż krytyczny.
+Prodleva je od 0 do {0} s.	Opóźnienie wynosi od 0 do {0} s.
+Kritický práh: {0} {1}	Próg krytyczny: {0} {1}
+Překročený práh: {0} {1}	Przekroczony próg: {0} {1}
+{0}: kritická hodnota	{0}: wartość krytyczna
+{0}: vysoká hodnota	{0}: wysoka wartość
+Rychlý přehled	Szybki przegląd
+Souhrnné okno znovu reaguje na myš	Okno podsumowania znów reaguje na mysz
+Prahy zatížení	Progi obciążenia
+Vysoké a kritické hodnoty zbarví ikonu u hodin a mohou poslat oznámení.	Wysokie i krytyczne wartości zmieniają kolor ikony obok zegara i mogą wysłać powiadomienie.
+Nastavit prahy…	Ustaw progi…
+Procesor, paměť, disk, GPU a teplota GPU. Stav se změní, až hodnota zůstane nad prahem po dobu prodlevy, a vrátí se o 3 body (3 °C) pod práh.	Procesor, pamięć, dysk, GPU i temperatura GPU. Stan zmienia się, gdy wartość pozostaje powyżej progu przez czas opóźnienia, i wraca, gdy spadnie o 3 punkty (3 °C) poniżej progu.
+Vysoký práh	Wysoki próg
+Kritický práh	Próg krytyczny
+Upozornit oznámením Windows	Powiadom powiadomieniem systemu Windows
+Nejvýše jedno oznámení na údaj za čtvrt hodiny, s názvem údaje a třemi největšími spotřebiteli. Potřebuje ikonu v oznamovací oblasti, ta se zapne.	Najwyżej jedno powiadomienie na wartość na kwadrans, z nazwą wartości i trzema największymi konsumentami. Wymaga ikony w obszarze powiadomień, która zostanie włączona.
+Prodleva před změnou stavu v sekundách	Opóźnienie przed zmianą stanu w sekundach
+Stav se změní, až hodnota zůstane nad prahem tuto dobu, a vrátí se o 3 body (3 °C) pod práh.	Stan zmienia się, gdy wartość pozostaje powyżej progu przez ten czas, i wraca, gdy spadnie o 3 punkty (3 °C) poniżej progu.
+Prodleva (s)	Opóźnienie (s)
+{0}: vysoký práh	{0}: wysoki próg
+{0}: kritický práh	{0}: próg krytyczny
+Neprůhlednost souhrnného okna	Nieprzezroczystość okna podsumowania
+Platí v souhrnném zobrazení.	Obowiązuje w widoku podsumowania.
+Zamknout polohu souhrnného okna	Zablokuj położenie okna podsumowania
+Okno nejde přesunout, dokud zámek nevypnete.	Okna nie można przesunąć, dopóki nie wyłączysz blokady.
+Souhrnné okno propouští klepnutí myší	Okno podsumowania przepuszcza kliknięcia myszy
+Myš klepne do toho, co je pod oknem; zpět vrátí nabídka ikony u hodin.	Kliknięcia trafiają w to, co jest pod oknem; z powrotem przywróci je menu ikony obok zegara.
+Ikona u hodin chybí, okno proto klepnutí dál přijímá.	Brak ikony obok zegara, więc okno nadal przyjmuje kliknięcia.
+Neprůhlednost okna	Nieprzezroczystość okna
+Zamknout polohu okna	Zablokuj położenie okna
+Propouštět klepnutí myší	Przepuszczaj kliknięcia myszy
+Zpět vrátí příkaz v nabídce ikony u hodin.	Przywróci to polecenie w menu ikony obok zegara.
+Zobrazený údaj	Wyświetlana wartość
