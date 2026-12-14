@@ -31,7 +31,14 @@ public sealed class GpuModel
     {
         FanRpm = info.FanRpm; FanPercent = info.FanPercent; Power = info.PowerPercent;
         EngineClock = info.EngineClockMhz; MemoryClock = info.MemoryClockMhz;
+        if (FanRpm.State == SampleState.Valid) Offered |= GpuSensorKinds.Fan;
+        if (Power.State == SampleState.Valid) Offered |= GpuSensorKinds.Power;
+        if (EngineClock.State == SampleState.Valid) Offered |= GpuSensorKinds.EngineClock;
+        if (MemoryClock.State == SampleState.Valid) Offered |= GpuSensorKinds.MemoryClock;
     }
+
+    /// <summary>The sensors that gave a value at least once; the page has no line for the others.</summary>
+    internal GpuSensorKinds Offered { get; private set; }
 
     public unsafe void Apply(GpuInfo info, ResourceRow resource, long time, bool recordHistory = true)
     {

@@ -103,8 +103,9 @@ public sealed partial class MainWindow
             : Loc.F("Historie {0} · {1} vzorků · zobrazeno {2} s", Display.Number(duration, " s"), resource.History.Count, rangeSeconds))
             + "\n" + Loc.T("Kliknutím do grafu připnete čas, Shift+kliknutím vyberete úsek.");
         if (ToolTipService.GetToolTip(chartControls) as string != history) ToolTipService.SetToolTip(chartControls, history);
-        // The facts of a battery are named by its state, so a change of state builds them again.
-        string nextFacts = resource.Id + ":" + (memory ? model.Memory.State.ToString() : "") + ":" + (resource.Battery?.State.ToString() ?? "") + ":" + string.Join('|', resource.HardwareFacts.Keys);
+        // The facts of a battery are named by its state and a sensor gets a line with its first value, so both build them again.
+        string nextFacts = resource.Id + ":" + (memory ? model.Memory.State.ToString() : "") + ":" + (resource.Battery is { } cell ? cell.State + "," + cell.CycleCount.State : "")
+            + ":" + (cpu ? model.CpuPowerOffered.ToString() : resource.Gpu?.Offered.ToString() ?? "") + ":" + string.Join('|', resource.HardwareFacts.Keys);
         if (factsKey != nextFacts) {
             diskDetailsExpanded = diskDetailsResource == resource.Id && diskDetails?.IsExpanded == true;
             factsKey = nextFacts; facts.Children.Clear(); factValues.Clear(); diskDetails = null;
@@ -121,7 +122,7 @@ public sealed partial class MainWindow
             if (resource.HardwareFacts.TryGetValue("Rychlost", out var speed)) Fact("Rychlost", Display.Frequency(speed));
             Fact(Loc.T("Procesy"), model.Processes.Count.ToString()); Fact(Loc.T("Vlákna"), model.Processes.Sum(row => (long)row.Threads).ToString());
             Fact(Loc.T("Logické procesory"), model.LogicalProcessors.ToString());
-            Fact(Loc.T("Příkon procesoru"), HardwareReading.CpuPower(model.CpuPower, resource.Stale));
+            if (model.CpuPowerOffered) Fact(Loc.T("Příkon procesoru"), HardwareReading.CpuPower(model.CpuPower, resource.Stale));
             Fact(Loc.T("Popisovače"), model.Processes.Sum(row => (long)row.Handles).ToString());
             Fact(Loc.T("Doba provozu"), SystemFacts.Uptime());
         } else if (memory && model.Memory.State == SampleState.Valid) {

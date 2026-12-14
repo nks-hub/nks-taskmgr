@@ -17,9 +17,7 @@ baterie hlásí jen relativní kapacitu	bateria podaje tylko pojemność względ
 baterie kapacitu nehlásí	bateria nie podaje pojemności
 baterie výkon nehlásí	bateria nie podaje mocy
 baterie čas nehlásí	bateria nie podaje czasu
-baterie cykly nehlásí	bateria nie podaje liczby cykli
 ovladač hodnotu nehlásí	sterownik nie raportuje wartości
-Windows nemá čítač Energy Meter nebo zatím nic nehlásí	Windows nie ma licznika Energy Meter albo jeszcze nic nie zgłosił
 {0} ot./min	{0} obr./min
 {0} limitu	{0} limitu
 Opotřebení	Zużycie

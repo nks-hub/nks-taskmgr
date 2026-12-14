@@ -43,6 +43,8 @@ public sealed partial class MonitorModel : IDisposable
     public uint LogicalProcessors { get; private set; }
     /// <summary>Package power of the processor in watts; unavailable where Windows has no Energy Meter counters.</summary>
     public Metric CpuPower { get; private set; } = new() { State = SampleState.Unavailable, Source = MetricSource.PerformanceCounter };
+    /// <summary>True once the power of the processor was reported; the page has no line for it before that.</summary>
+    internal bool CpuPowerOffered { get; private set; }
     /// <summary>The performance and efficiency cores of the processor; every kind is unknown on a processor with one efficiency class.</summary>
     internal CoreTopology Cores { get; } = new();
     public long ProcessTime { get; private set; }
@@ -334,7 +336,7 @@ public sealed partial class MonitorModel : IDisposable
     private unsafe void ApplySensors(SensorData data, FrameView view)
     {
         if ((view.Flags & FrameFlags.ResourceData) != 0) {
-            CpuPower = data.CpuPowerWatts;
+            CpuPower = data.CpuPowerWatts; CpuPowerOffered |= CpuPower.State == SampleState.Valid;
             for (uint i = 0; i < data.GpuCount; ++i) {
                 var gpu = data.Gpus[i];
                 if (resources.TryGetValue(gpu.ResourceId.Copy(), out var row)) row.Gpu?.ApplySensors(gpu);

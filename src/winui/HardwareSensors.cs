@@ -2,6 +2,9 @@ using NksTaskMgr.Native;
 
 namespace NksTaskMgr.WinUI;
 
+[Flags]
+internal enum GpuSensorKinds { None = 0, Fan = 1, Power = 2, EngineClock = 4, MemoryClock = 8 }
+
 /// <summary>Whether a core of a hybrid processor is one of the faster performance cores or one of the efficiency cores.</summary>
 internal enum CoreKind { Unknown, Performance, Efficiency }
 
@@ -161,28 +164,31 @@ internal static class HardwareReading
         if (battery.State is BatteryState.Charging or BatteryState.Discharging)
             facts.Add((battery.RemainingLabel, Text(battery.RemainingSeconds, Duration, stale, Relative, "baterie čas nehlásí")));
         facts.Add((Loc.T("Opotřebení"), Text(battery.WearPercent, Percent, stale, Relative, "baterie kapacitu nehlásí")));
-        facts.Add((Loc.T("Počet cyklů"), Text(battery.CycleCount, value => Display.Number(value, "", 0), stale, unavailable: "baterie cykly nehlásí")));
+        if (battery.CycleCount.State == SampleState.Valid) facts.Add((Loc.T("Počet cyklů"), Text(battery.CycleCount, value => Display.Number(value, "", 0), stale)));
         facts.Add((Loc.T("Plná / konstrukční kapacita"), Capacities(battery, stale)));
         return facts;
     }
 
-    /// <summary>The page facts of a graphics adapter beyond the temperature. A sleeping adapter is not asked, and says so.</summary>
+    /// <summary>
+    /// The page facts of a graphics adapter beyond the temperature: one for each sensor that gave a value at least once. A sleeping adapter
+    /// is not asked, and says so.
+    /// </summary>
     internal static List<(string Label, string Value)> GpuFacts(GpuModel gpu, bool stale, string? asleep)
     {
         string Line(Metric metric, Func<double, string> format) =>
             asleep is not null && !stale && metric.State != SampleState.Valid ? asleep : Text(metric, format, stale, unavailable: "ovladač hodnotu nehlásí");
         string fan = gpu.FanRpm.State == SampleState.Valid && gpu.FanPercent.State == SampleState.Valid && !stale
             ? FanSpeed(gpu.FanRpm.Value) + " · " + Percent(gpu.FanPercent.Value) : Line(gpu.FanRpm, FanSpeed);
-        return [
-            (Loc.T("Ventilátor GPU"), fan),
-            (Loc.T("Příkon GPU"), Line(gpu.Power, value => Loc.F("{0} limitu", Percent(value)))),
-            (Loc.T("Takt GPU"), Line(gpu.EngineClock, Frequency)),
-            (Loc.T("Takt paměti GPU"), Line(gpu.MemoryClock, Frequency))
-        ];
+        var facts = new List<(string, string)>(4);
+        if ((gpu.Offered & GpuSensorKinds.Fan) != 0) facts.Add((Loc.T("Ventilátor GPU"), fan));
+        if ((gpu.Offered & GpuSensorKinds.Power) != 0) facts.Add((Loc.T("Příkon GPU"), Line(gpu.Power, value => Loc.F("{0} limitu", Percent(value)))));
+        if ((gpu.Offered & GpuSensorKinds.EngineClock) != 0) facts.Add((Loc.T("Takt GPU"), Line(gpu.EngineClock, Frequency)));
+        if ((gpu.Offered & GpuSensorKinds.MemoryClock) != 0) facts.Add((Loc.T("Takt paměti GPU"), Line(gpu.MemoryClock, Frequency)));
+        return facts;
     }
 
     internal static string CpuPower(Metric power, bool stale) =>
-        Text(power, Watts, stale, unavailable: "Windows nemá čítač Energy Meter nebo zatím nic nehlásí");
+        Text(power, Watts, stale, unavailable: "hodnota se nehlásí");
 
     internal static void Check()
     {
@@ -203,15 +209,17 @@ internal static class HardwareReading
 
         var gpu = new GpuModel();
         var all = GpuFacts(gpu, false, null);
-        Require(all.Count == 4 && all.All(fact => fact.Value.StartsWith(nothing, StringComparison.Ordinal)), "A GPU without sensors did not say why every value is missing.");
+        Require(all.Count == 0, "A GPU without sensors took place on the page.");
         gpu.ApplySensors(new GpuSensorInfo {
             FanRpm = Valid(1200), FanPercent = Valid(40), PowerPercent = Valid(85.5), EngineClockMhz = Valid(2100), MemoryClockMhz = Not(SampleState.Unsupported)
         });
         all = GpuFacts(gpu, false, null);
         Require(all[0].Value == FanSpeed(1200) + " · " + Percent(40) && all[1].Value == Loc.F("{0} limitu", Percent(85.5)) && all[2].Value == Frequency(2100)
-            && all[3].Value.StartsWith(nothing, StringComparison.Ordinal), "The facts of a GPU with some sensors were wrong.");
+            && all.Count == 3, "The facts of a GPU with some sensors were wrong.");
         gpu.ApplySensors(new GpuSensorInfo { FanRpm = Valid(0), FanPercent = Valid(0), PowerPercent = Not(SampleState.Unavailable), EngineClockMhz = Not(SampleState.Unavailable), MemoryClockMhz = Not(SampleState.Unavailable) });
-        Require(GpuFacts(gpu, false, null)[0].Value == FanSpeed(0) + " · " + Percent(0), "A stopped fan was not written as zero.");
+        all = GpuFacts(gpu, false, null);
+        Require(all.Count == 3 && all[0].Value == FanSpeed(0) + " · " + Percent(0) && all[1].Value.StartsWith(nothing, StringComparison.Ordinal),
+            "A stopped fan was not written as zero, or a sensor that stopped answering did not say so.");
         var asleep = GpuFacts(gpu, false, "Uspaná");
         Require(asleep[0].Value == FanSpeed(0) + " · " + Percent(0) && asleep[1].Value == "Uspaná" && asleep[2].Value == "Uspaná", "A sleeping adapter did not say so.");
         Require(GpuFacts(gpu, true, "Uspaná").All(fact => fact.Value == Loc.T("Zastaralá data")), "A stale adapter showed old values.");
@@ -222,16 +230,17 @@ internal static class HardwareReading
             CycleCount = Not(SampleState.Unavailable, MetricSource.Battery), FullChargeWattHours = Valid(40, MetricSource.Battery), DesignWattHours = Valid(50, MetricSource.Battery)
         });
         var facts = BatteryFacts(battery, Valid(10, MetricSource.Battery), false);
-        Require(facts.Select(fact => fact.Label).SequenceEqual([Loc.T("Stav"), Loc.T("Vybíjecí výkon"), Loc.T("Do vybití"), Loc.T("Opotřebení"), Loc.T("Počet cyklů"), Loc.T("Plná / konstrukční kapacita")])
+        Require(facts.Select(fact => fact.Label).SequenceEqual([Loc.T("Stav"), Loc.T("Vybíjecí výkon"), Loc.T("Do vybití"), Loc.T("Opotřebení"), Loc.T("Plná / konstrukční kapacita")])
             && facts[0].Value == Loc.T("Vybíjí se") && facts[1].Value == Watts(10) && facts[2].Value == Loc.F("{0} h {1} min", 2, "05") && facts[3].Value == Percent(20)
-            && facts[4].Value.StartsWith(nothing, StringComparison.Ordinal) && facts[5].Value == Display.Number(40, "") + " / " + Display.Number(50, "") + " Wh",
+            && facts[4].Value == Display.Number(40, "") + " / " + Display.Number(50, "") + " Wh",
             "The facts of a discharging battery were wrong.");
-        battery.Apply(new BatteryInfo { State = BatteryState.Charging, Flags = BatteryFlags.OnLine, RemainingSeconds = Valid(3600, MetricSource.Battery) });
+        battery.Apply(new BatteryInfo { State = BatteryState.Charging, Flags = BatteryFlags.OnLine, RemainingSeconds = Valid(3600, MetricSource.Battery), CycleCount = Valid(120, MetricSource.Battery) });
         facts = BatteryFacts(battery, Valid(20, MetricSource.Battery), false);
-        Require(facts[1].Label == Loc.T("Nabíjecí výkon") && facts[2].Label == Loc.T("Do plného nabití") && facts[2].Value == Loc.F("{0} h {1} min", 1, "00"), "The facts of a charging battery were wrong.");
+        Require(facts[1].Label == Loc.T("Nabíjecí výkon") && facts[2].Label == Loc.T("Do plného nabití") && facts[2].Value == Loc.F("{0} h {1} min", 1, "00")
+            && facts.Contains((Loc.T("Počet cyklů"), Display.Number(120, "", 0))), "The facts of a charging battery were wrong.");
         battery.Apply(new BatteryInfo { State = BatteryState.NotCharging, Flags = BatteryFlags.OnLine });
         facts = BatteryFacts(battery, Valid(0, MetricSource.Battery), false);
-        Require(facts.Count == 5 && facts[1].Label == Loc.T("Tok energie") && facts[1].Value == Watts(0) && facts.All(fact => fact.Label != Loc.T("Do vybití")), "A battery that moves no energy showed a time.");
+        Require(facts.Count == 4 && facts[1].Label == Loc.T("Tok energie") && facts[1].Value == Watts(0) && facts.All(fact => fact.Label != Loc.T("Do vybití")), "A battery that moves no energy showed a time.");
         battery.Apply(new BatteryInfo { State = BatteryState.Discharging, Flags = BatteryFlags.Critical,
             WearPercent = Not(SampleState.Unsupported, MetricSource.Battery), FullChargeWattHours = Not(SampleState.Unsupported, MetricSource.Battery), DesignWattHours = Not(SampleState.Unsupported, MetricSource.Battery) });
         facts = BatteryFacts(battery, Not(SampleState.Unsupported, MetricSource.Battery), false);
@@ -262,8 +271,8 @@ internal static class HardwareReading
         string[] labels = ["Ventilátor GPU", "Příkon GPU", "Takt GPU", "Takt paměti GPU", "Příkon procesoru", "Nabíjí se", "Vybíjí se", "Nenabíjí se, síťové napájení", "Stav neznámý",
             "Kritická úroveň", "Do plného nabití", "Do vybití", "Nabíjecí výkon", "Vybíjecí výkon", "Tok energie", "Opotřebení", "Počet cyklů", "Plná / konstrukční kapacita", "výkonné jádro",
             "úsporné jádro", "Baterie", "Nedostupné", "ovladač hodnotu neposkytuje", "hodnota se nehlásí", "hodnota je mimo rozsah", "ovladač hodnotu nehlásí",
-            "Windows nemá čítač Energy Meter nebo zatím nic nehlásí", "baterie hlásí jen relativní kapacitu", "baterie kapacitu nehlásí", "baterie výkon nehlásí", "baterie čas nehlásí",
-            "baterie cykly nehlásí", "{0} ot./min", "{0} limitu", "{0} h {1} min", "{0} min", "Stav", "nedostupné", "Nabití", "Výkon baterie", "Baterie {0}"];
+            "baterie hlásí jen relativní kapacitu", "baterie kapacitu nehlásí", "baterie výkon nehlásí", "baterie čas nehlásí",
+            "{0} ot./min", "{0} limitu", "{0} h {1} min", "{0} min", "Stav", "nedostupné", "Nabití", "Výkon baterie", "Baterie {0}"];
         foreach (string language in Loc.Languages.Where(language => language != "cs")) {
             var table = Loc.Load(language).Table;
             var missing = labels.Where(label => !table.ContainsKey(label)).ToArray();
