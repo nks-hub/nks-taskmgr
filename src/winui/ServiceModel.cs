@@ -8,6 +8,7 @@ public sealed class ServiceModel : IDisposable
     private readonly NativeServices monitor = NativeServices.Open();
     private readonly Dictionary<string, ServiceRow> rows = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<uint, List<ServiceRow>> reportedHosts = [];
+    private readonly Dictionary<uint, string> hostedNames = [];
     private string selected = "", nativeSelected = "";
     private bool active, paused;
     private int sortColumn;
@@ -48,6 +49,16 @@ public sealed class ServiceModel : IDisposable
     /// <summary>Takes over the pin and note the user set for a service; the list is ordered and filtered again when they changed.</summary>
     public void Annotate(string name) { if (rows.TryGetValue(name, out var row) && row.SetNote(RowNotes.Get(RowNotes.ServiceKey(row.Name)))) Rebuild(); }
     public IReadOnlyList<ServiceRow> ReportedHostServices(ServiceRow row) => row.Pid != 0 && reportedHosts.TryGetValue(row.Pid, out var group) ? group : [];
+    /// <summary>
+    /// Names of the services the service manager reports for a process, in alphabetical order and joined by ", "; empty when it
+    /// hosts none. The same text object is returned until the hosts change.
+    /// </summary>
+    public string HostedServiceNames(uint pid)
+    {
+        if (pid == 0 || !reportedHosts.TryGetValue(pid, out var group)) return "";
+        if (hostedNames.TryGetValue(pid, out var names)) return names;
+        return hostedNames[pid] = string.Join(", ", group.Select(row => row.Name).Order(StringComparer.OrdinalIgnoreCase));
+    }
     public bool Tick()
     {
         if (!active || paused) return false;
@@ -109,7 +120,7 @@ public sealed class ServiceModel : IDisposable
     private bool Matches(ServiceRow row) => row.Matches(Filter, Query) && (!SharedHostsOnly || row.ReportedHostCount > 1);
     private void UpdateReportedHosts()
     {
-        reportedHosts.Clear();
+        reportedHosts.Clear(); hostedNames.Clear();
         foreach (var row in rows.Values) {
             if (row.Pid == 0) continue;
             if (!reportedHosts.TryGetValue(row.Pid, out var group)) reportedHosts.Add(row.Pid, group = []);

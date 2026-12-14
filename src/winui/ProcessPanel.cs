@@ -134,7 +134,8 @@ internal static class ProcessPanel
         Require(Shown(true, MinimumWindowWidth, processes, false) && Shown(true, 1600, processes, false) && !Shown(false, 1600, processes, false)
             && !Shown(true, MinimumWindowWidth - .5, processes, false) && !Shown(true, 0, processes, false) && !Shown(true, double.NaN, processes, false)
             && !Shown(true, 1600, processes, true), "The panel did not follow its switch, the window width or the settings page.");
-        foreach (var other in new[] { DesktopView.Performance, DesktopView.Services, DesktopView.Hardware, DesktopView.Applications, DesktopView.Users, DesktopView.Startup, DesktopView.AppHistory })
+        foreach (var other in new[] { DesktopView.Performance, DesktopView.Services, DesktopView.Hardware, DesktopView.Applications, DesktopView.Users, DesktopView.Startup, DesktopView.AppHistory,
+            DesktopView.Connections })
             Require(!Shown(true, 1600, other, false), "The panel was shown outside the Processes view.");
 
         const ProcessPanelContent empty = ProcessPanelContent.Empty, facts = ProcessPanelContent.Process;

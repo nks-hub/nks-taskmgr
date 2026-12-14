@@ -75,7 +75,7 @@ internal static partial class ProcessSockets
         internal bool Loopback => Ipv6 ? Value == 1 : Value >> 24 == 127;
     }
 
-    private delegate void RowReader(ReadOnlySpan<byte> row);
+    internal delegate void RowReader(ReadOnlySpan<byte> row);
 
     private static unsafe bool Read(out Dictionary<Address, ulong> addresses)
     {
@@ -98,7 +98,8 @@ internal static partial class ProcessSockets
         } finally { FreeMibTable(table); }
     }
 
-    private static bool Table(bool tcp, int family, int rowSize, RowReader read)
+    /// <summary>Calls <paramref name="read"/> for every row of the TCP or UDP table of one address family; false when Windows does not return the table.</summary>
+    internal static bool Table(bool tcp, int family, int rowSize, RowReader read)
     {
         int size = 0;
         for (int attempt = 0; attempt < 4; ++attempt) {

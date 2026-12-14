@@ -148,6 +148,17 @@ public sealed partial class MonitorModel
         return (changed && sortColumn >= ProcessColumns.FirstQueried || named && ordered) && Mode != ProcessMode.Applications;
     }
 
+    /// <summary>
+    /// Reads the descriptions of every process while the process table is hidden, for a view that shows the Name cell outside of it
+    /// (Spojení a porty). The rows are not notified: a hidden table refreshes every row when it is shown again.
+    /// </summary>
+    internal void DescribeHiddenProcesses()
+    {
+        if (!describeNames || ProcessVisualUpdates) return;
+        ProcessQueries.Request(processes.Keys, true, true);
+        foreach (var row in processes.Values) row.SetQueried(ProcessQueries.FactsOf(row.Key), ProcessQueries.GuiOf(row.Key), false);
+    }
+
     private bool describeNames;
     /// <summary>True when the Name cells lead with the file description, so the search and the name sort read it too; Aplikace keeps file names.</summary>
     private bool NamesDescribed => describeNames && Mode != ProcessMode.Applications;

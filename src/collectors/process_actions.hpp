@@ -73,6 +73,8 @@ DWORD readConnections(std::vector<ConnectionEntry>& table);
 ConnectionMatch matchConnection(std::span<const ConnectionEntry> table, const Connection& connection, DWORD owner) noexcept;
 // Final step of closeConnection after every process check: rereads the table, asks Windows to drop the connection of
 // that owner and proves that it left the table. A refusal by Windows is reported with its error, never as applied.
+// The proof is at most ten reads of the table 20 ms apart; a connection still listed after them is reported as
+// unverified, and a caller whose own time limit ends first reports the result as unknown.
 void closeOwnedConnection(const Connection& connection, DWORD owner, Result& result);
 // "192.0.2.1:50000 → 198.51.100.7:443", local end first.
 std::wstring connectionText(const Connection& connection);

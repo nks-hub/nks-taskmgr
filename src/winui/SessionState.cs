@@ -256,6 +256,7 @@ public sealed partial class MainWindow
         startPage = LaunchArguments.ViewFromName(saved.GetValueOrDefault("start", ""));
         minimizeOnUse = saved.GetValueOrDefault("minimize") == "1";
         SetStartupColumns(StartupColumnsFrom(saved.GetValueOrDefault("startup")));
+        RestoreConnections(saved.GetValueOrDefault("connections"));
         return SessionState.StartView(saved);
     }
 
@@ -276,6 +277,7 @@ public sealed partial class MainWindow
             ["startup"] = StartupColumnsText(startupColumns)
         };
         values["name"] = ProcessNames.Text(ProcessNames.Mode);
+        values["connections"] = ConnectionTable.SessionText(connectionFilter, connectionsSortColumn, connectionsSortDescending);
         values[ProcessPanel.SessionKey] = ProcessPanel.Text(ProcessPanel.Enabled);
         values[ProcessLeaks.SessionKey] = ProcessLeaks.Text(ProcessLeaks.Enabled);
         DiskHealth.Save(values);

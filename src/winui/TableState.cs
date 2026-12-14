@@ -18,6 +18,7 @@ internal static class TableState
         DesktopView.Applications => Loc.T("Hledat aplikaci nebo proces"),
         DesktopView.Services => Loc.T("Hledat službu, účet nebo PID"),
         DesktopView.Startup => Loc.T("Hledat název nebo poznámku"),
+        DesktopView.Connections => Loc.T("Hledat proces, adresu nebo port"),
         _ => null
     };
 
@@ -38,10 +39,14 @@ internal static class TableState
     internal static string ServiceFooter(string state, int? shown, int all, string age) => shown is int part
         ? Loc.F("{0} · {1} z {2} služeb · stáří {3}", state, part, all, age) : Loc.F("{0} · {1} služeb · stáří {2}", state, all, age);
 
+    /// <summary>Connection part of the status bar; with <paramref name="shown"/> it reads "N z M" because the search or a filter hides rows.</summary>
+    internal static string ConnectionFooter(string state, int? shown, int all, string age) => shown is int part
+        ? Loc.F("{0} · {1} z {2} řádků · stáří {3}", state, part, all, age) : Loc.F("{0} · {1} řádků · stáří {2}", state, all, age);
+
     internal static void Check()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
-        var filtering = new[] { DesktopView.Processes, DesktopView.Applications, DesktopView.Services, DesktopView.Startup };
+        var filtering = new[] { DesktopView.Processes, DesktopView.Applications, DesktopView.Services, DesktopView.Startup, DesktopView.Connections };
         foreach (var view in Enum.GetValues<DesktopView>())
             Require(SearchPlaceholder(view) is { Length: > 0 } == filtering.Contains(view), "A view without a searched table got a search placeholder, or a searched one got none: " + view);
         Require(filtering.Select(SearchPlaceholder).Distinct().Count() == filtering.Length, "Two searched views share one placeholder.");
@@ -57,7 +62,7 @@ internal static class TableState
             foreach (string part in parts) { at = text.IndexOf(part, at, StringComparison.Ordinal); if (at < 0) return false; at += part.Length; }
             return true;
         }
-        foreach (var footer in new Func<string, int?, int, string, string>[] { ProcessFooter, ServiceFooter }) {
+        foreach (var footer in new Func<string, int?, int, string, string>[] { ProcessFooter, ServiceFooter, ConnectionFooter }) {
             string all = footer("STATE", null, 245, "AGE"), part = footer("STATE", 7, 245, "AGE");
             Require(Ordered(all, "STATE", "245", "AGE") && !all.Contains('7') && Ordered(part, "STATE", "7", "245", "AGE") && part != all,
                 "The status bar does not tell a filtered table from a whole one: " + all + " / " + part);

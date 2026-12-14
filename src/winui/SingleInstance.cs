@@ -79,12 +79,14 @@ internal static class LaunchArguments
 
     internal static DesktopView? ViewFromName(string name) => name.ToLowerInvariant() switch {
         "services" => DesktopView.Services, "applications" => DesktopView.Applications, "processes" => DesktopView.Processes, "users" => DesktopView.Users,
-        "startup" => DesktopView.Startup, "hardware" => DesktopView.Hardware, "performance" => DesktopView.Performance, "apphistory" => DesktopView.AppHistory, _ => null };
+        "startup" => DesktopView.Startup, "hardware" => DesktopView.Hardware, "performance" => DesktopView.Performance, "apphistory" => DesktopView.AppHistory,
+        "connections" => DesktopView.Connections, _ => null };
 
     /// <summary>The --view= and session name of a view; <see cref="ViewFromName"/> reads it back.</summary>
     internal static string ViewName(DesktopView view) => view switch {
         DesktopView.Services => "services", DesktopView.Applications => "applications", DesktopView.Processes => "processes", DesktopView.Users => "users",
-        DesktopView.Startup => "startup", DesktopView.Hardware => "hardware", DesktopView.AppHistory => "apphistory", _ => "performance"
+        DesktopView.Startup => "startup", DesktopView.Hardware => "hardware", DesktopView.AppHistory => "apphistory",
+        DesktopView.Connections => "connections", _ => "performance"
     };
 
     internal static void Check()
@@ -120,8 +122,9 @@ internal static class LaunchArguments
         Require(Enum.GetValues<DesktopView>().All(view => ViewFromName(ViewName(view)) == view && Parse(["gui", "--view=" + ViewName(view)]).View == view),
             "A view name did not survive the round trip through --view or the saved start page.");
         Require(MainWindow.NavigationOrder.Order().SequenceEqual(Enum.GetValues<DesktopView>()), "The navigation order lost or repeated a view.");
-        Require(MainWindow.CycleView(DesktopView.Applications, 1) == DesktopView.Processes && MainWindow.CycleView(DesktopView.Startup, 1) == DesktopView.AppHistory && MainWindow.CycleView(DesktopView.AppHistory, 1) == DesktopView.Applications
-            && MainWindow.CycleView(DesktopView.Applications, -1) == DesktopView.AppHistory && MainWindow.CycleView(DesktopView.Services, -1) == DesktopView.Performance,
+        Require(MainWindow.CycleView(DesktopView.Applications, 1) == DesktopView.Processes && MainWindow.CycleView(DesktopView.Startup, 1) == DesktopView.AppHistory && MainWindow.CycleView(DesktopView.AppHistory, 1) == DesktopView.Connections
+            && MainWindow.CycleView(DesktopView.Connections, 1) == DesktopView.Applications
+            && MainWindow.CycleView(DesktopView.Applications, -1) == DesktopView.Connections && MainWindow.CycleView(DesktopView.Services, -1) == DesktopView.Performance,
             "Ctrl+Tab did not follow the sidebar order or did not wrap around.");
         Require(Parse(["gui", "--hidden"]) == new LaunchRequest(false, null, true) && Parse(["gui", "--HIDDEN"]).Hidden
             && Parse(["gui", "--hidden", "--view=services"]) == new LaunchRequest(false, DesktopView.Services, true)

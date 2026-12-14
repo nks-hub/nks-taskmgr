@@ -116,6 +116,12 @@ public sealed partial class MainWindow
         if (servicesModel is null) return;
         servicesModel.SetActivity(active, model.Paused);
         if (!active) return;
+        // Spojení a porty only asks which services a process hosts; the list of this view is not on screen then.
+        if (view != DesktopView.Services) {
+            updatingServices = true;
+            try { servicesModel.Tick(); } finally { updatingServices = false; }
+            return;
+        }
         var restoreScroll = PreserveServiceScroll();
         updatingServices = true; bool changed;
         try { changed = servicesModel.Tick(); } finally { updatingServices = false; }
