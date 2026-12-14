@@ -141,7 +141,9 @@ begin
 end;
 
 { The application may run without a window. A copy started from Directory is asked to close, so that its files are
-  free; builds before 0.2.24 do not know the switch and would open their window instead. False means a copy still runs. }
+  free; builds before 0.2.24 do not know the switch and would open their window instead. False means a copy still runs:
+  the application answers that with exit code 1. Any other code is a damaged installation, which Setup has to be able
+  to repair and the uninstaller to remove. }
 function CloseRunningApplication(const Directory: String): Boolean;
 var
   Executable: String;
@@ -157,7 +159,7 @@ begin
   if Exec(Executable, '--quit', Directory, SW_HIDE, ewWaitUntilTerminated, ResultCode) then
   begin
     Log('Running application asked to close, exit code ' + IntToStr(ResultCode) + '.');
-    Result := ResultCode = 0;
+    Result := ResultCode <> 1;
   end
   else
     Log('Running application could not be asked to close: ' + SysErrorMessage(ResultCode));
