@@ -1,0 +1,62 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+před {0}	vor {0}
+Ø {0} · max {1}	Ø {0} · max. {1}
+z paměti	aus dem Speicher
+z historie na disku	aus dem Verlauf auf dem Datenträger
+Čtu historii z disku…	Verlauf wird vom Datenträger gelesen…
+Historii z disku se nepodařilo přečíst.	Der Verlauf konnte nicht vom Datenträger gelesen werden.
+průměr za {0}	Durchschnitt über {0}
+Zdroj je historie na disku. Snímek po 5 s drží průměr a nejvyšší vzorek jen nejvytíženějších procesů: 8 podle CPU, 8 podle RAM, 8 podle I/O a 8 podle sítě. Dny starší než týden jsou sloučené do snímků po 60 s.	Die Quelle ist der Verlauf auf dem Datenträger. Eine Aufnahme über 5 s enthält Durchschnitt und höchsten Messwert nur der am stärksten ausgelasteten Prozesse: 8 nach CPU, 8 nach RAM, 8 nach E/A und 8 nach Netzwerk. Tage, die älter als eine Woche sind, sind zu Aufnahmen über 60 s zusammengefasst.
+V úseku je víc procesů, než jeden dotaz pojme; pořadí není úplné.	Im Bereich gibt es mehr Prozesse, als eine Abfrage fasst; die Rangfolge ist unvollständig.
+Přítomnost	Anwesenheit
+Začátek zaznamenaného snímku	Beginn der aufgezeichneten Aufnahme
+Jak dlouho byl proces v úseku mezi zaznamenanými	Wie lange der Prozess im Bereich unter den aufgezeichneten war
+Procesy zaznamenaného snímku; hodnoty jsou průměr za snímek.	Prozesse der aufgezeichneten Aufnahme; die Werte sind Durchschnitte über die Aufnahme.
+Průměr a nejvyšší vzorek ze zaznamenaných snímků. Nahoře je proces, který v úseku spotřeboval nejvíc.	Durchschnitt und höchster Messwert aus den aufgezeichneten Aufnahmen. Oben steht der Prozess, der im Bereich am meisten verbraucht hat.
+Přítomnost mezi zaznamenanými: {0} · vzorků {1}	Anwesenheit unter den aufgezeichneten: {0} · Messwerte {1}
+V tomto spuštění se historie nezaznamenává ani nečte.	In diesem Start wird der Verlauf weder aufgezeichnet noch gelesen.
+Zjišťuji stav historie…	Zustand des Verlaufs wird ermittelt…
+Nic není uloženo.	Es ist nichts gespeichert.
+Uloženo {0}.	{0} gespeichert.
+Uloženo {0} od {1}, na odhad za den je zatím málo dat.	{0} gespeichert seit {1}; für eine Schätzung pro Tag gibt es noch zu wenig Daten.
+Uloženo {0} od {1}, asi {2} za den.	{0} gespeichert seit {1}, etwa {2} pro Tag.
+Nezaznamenává se: složka historie byla odmítnuta, protože v cestě k ní je odkaz.	Keine Aufzeichnung: Der Verlaufsordner wurde abgelehnt, weil sein Pfad eine Verknüpfung enthält.
+Nezaznamenává se: historii zapsala novější verze aplikace.	Keine Aufzeichnung: Der Verlauf wurde von einer neueren Version der Anwendung geschrieben.
+Nezaznamenává se: složku historie nelze otevřít (chyba Windows {0}).	Keine Aufzeichnung: Der Verlaufsordner kann nicht geöffnet werden (Windows-Fehler {0}).
+Záznam je vypnutý.	Die Aufzeichnung ist aus.
+Zapisuje jiná spuštěná instance aplikace, tato historii jen čte.	Eine andere laufende Instanz der Anwendung schreibt; diese liest den Verlauf nur.
+Nezaznamenává se: soubor historie byl odmítnut, protože není běžným souborem. Další pokus za {0}.	Keine Aufzeichnung: Eine Verlaufsdatei wurde abgelehnt, weil sie keine gewöhnliche Datei ist. Nächster Versuch in {0}.
+Nezaznamenává se: zápis na disk selhal (chyba Windows {0}). Další pokus za {1}.	Keine Aufzeichnung: Das Schreiben auf den Datenträger ist fehlgeschlagen (Windows-Fehler {0}). Nächster Versuch in {1}.
+3 hodiny	3 Stunden
+24 hodin	24 Stunden
+7 dní	7 Tage
+{0} min	{0} Min.
+{0} d {1} h	{0} T. {1} Std.
+Počítač spal	Der Computer war im Energiesparmodus
+Počítač byl vypnutý nebo se restartoval	Der Computer war aus oder wurde neu gestartet
+Aplikace neběžela	Die Anwendung lief nicht
+Záznam byl pozastavený nebo vypnutý	Die Aufzeichnung war angehalten oder aus
+Změnil se systémový čas	Die Systemzeit wurde geändert
+Bez záznamu	Keine Aufzeichnung
+Historie z disku není dostupná	Verlauf vom Datenträger nicht verfügbar
+Historii z disku se nepodařilo načíst	Verlauf konnte nicht vom Datenträger geladen werden
+Zaznamenávat historii na disk	Verlauf auf dem Datenträger aufzeichnen
+Do vašeho profilu se ukládá průběh zátěže a názvy nejvytíženějších procesů.	In Ihrem Profil werden der Verlauf der Auslastung und die Namen der am stärksten ausgelasteten Prozesse gespeichert.
+Z uložené historie čtou grafy Výkonu rozsahy 3 h, 24 h a 7 d. Vypnutí zastaví zápis a uložené ponechá.	Die Diagramme unter Leistung lesen die Bereiche 3 h, 24 h und 7 d aus dem gespeicherten Verlauf. Ausschalten beendet das Schreiben und behält das Gespeicherte.
+Uchovávat historii	Verlauf aufbewahren für
+Starší dny se mažou samy; dnešek zůstává vždy.	Ältere Tage werden automatisch gelöscht; der heutige Tag bleibt immer.
+{0} den	{0} Tag
+{0} dny	{0} Tage
+{0} dní	{0} Tage
+Největší velikost historie	Maximale Größe des Verlaufs
+Nad tuto velikost se mažou nejstarší dny.	Über dieser Größe werden die ältesten Tage gelöscht.
+Smazat zaznamenanou historii	Aufgezeichneten Verlauf löschen
+Kolik historie je uloženo a od kdy.	Wie viel Verlauf gespeichert ist und seit wann.
+Smazat…	Löschen…
+Smazat zaznamenanou historii?	Aufgezeichneten Verlauf löschen?
+Smažou se všechny uložené dny. Nastavení záznamu zůstane, jak je.	Alle gespeicherten Tage werden gelöscht. Die Einstellungen der Aufzeichnung bleiben, wie sie sind.
+Smazat	Löschen
+Zaznamenaná historie je smazaná.	Der aufgezeichnete Verlauf wurde gelöscht.
+Část historie se smazat nepodařila: souborů, které drží jiný program, je {0}.	Ein Teil des Verlaufs konnte nicht gelöscht werden: {0} Dateien werden von einem anderen Programm verwendet.
+Historii se nepodařilo smazat.	Der Verlauf konnte nicht gelöscht werden.
+Zobrazeno {0}: starší část z historie na disku, nejnovější z paměti	Angezeigt: {0}; der ältere Teil aus dem Verlauf auf dem Datenträger, der neueste aus dem Speicher

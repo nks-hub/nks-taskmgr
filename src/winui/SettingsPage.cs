@@ -16,6 +16,7 @@ internal sealed record SettingSection(string Key, string Title)
     internal static SettingSection Window { get; } = new("window", Loc.T("Okno"));
     internal static SettingSection Processes { get; } = new("processes", Loc.T("Procesy"));
     internal static SettingSection Devices { get; } = new("devices", Loc.T("Zařízení"));
+    internal static SettingSection History { get; } = new("history", Loc.T("Historie"));
     internal static SettingSection Rights { get; } = new("rights", Loc.T("Oprávnění"));
     internal static SettingSection Keyboard { get; } = new("keyboard", Loc.T("Klávesnice"));
 }
@@ -37,6 +38,8 @@ internal abstract record SettingRow(string Key, SettingSection Section, string T
     internal Func<bool>? Available { get; init; }
     /// <summary>Automation id of the control when it is not "settings-" and the key.</summary>
     internal string? AutomationId { get; init; }
+    /// <summary>Automation id of the sentence, for a row whose sentence is a live state that is read on its own.</summary>
+    internal string? SentenceId { get; init; }
     /// <summary>Automation id and label of the reset button, for a row where the default has a name of its own.</summary>
     internal string? ResetId { get; init; }
     internal string? ResetLabel { get; init; }
@@ -341,7 +344,9 @@ public sealed partial class MainWindow
         var title = HardwareFactRows.Text(row.Title, 0xe9eef0);
         var description = HardwareFactRows.Text(settingNotes.GetValueOrDefault(row.Key, row.Description), 0x95a4ad, 11);
         // The control carries the title as its name and the sentence as its help text, so the two texts stay out of the automation tree.
-        AutomationProperties.SetAccessibilityView(title, AccessibilityView.Raw); AutomationProperties.SetAccessibilityView(description, AccessibilityView.Raw);
+        AutomationProperties.SetAccessibilityView(title, AccessibilityView.Raw);
+        if (row.SentenceId is { } sentence) AutomationProperties.SetAutomationId(description, sentence);
+        else AutomationProperties.SetAccessibilityView(description, AccessibilityView.Raw);
         var texts = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(title); texts.Children.Add(description); line.Children.Add(texts);
         Control control; Action refresh;

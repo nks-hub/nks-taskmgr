@@ -1,0 +1,62 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+před {0}	{0} ago
+Ø {0} · max {1}	Ø {0} · max {1}
+z paměti	from memory
+z historie na disku	from the history on disk
+Čtu historii z disku…	Reading the history from disk…
+Historii z disku se nepodařilo přečíst.	The history could not be read from disk.
+průměr za {0}	average over {0}
+Zdroj je historie na disku. Snímek po 5 s drží průměr a nejvyšší vzorek jen nejvytíženějších procesů: 8 podle CPU, 8 podle RAM, 8 podle I/O a 8 podle sítě. Dny starší než týden jsou sloučené do snímků po 60 s.	The source is the history on disk. A 5 s frame keeps the average and the highest sample of the busiest processes only: 8 by CPU, 8 by RAM, 8 by I/O and 8 by network. Days older than a week are merged into 60 s frames.
+V úseku je víc procesů, než jeden dotaz pojme; pořadí není úplné.	The range has more processes than one query holds; the ranking is incomplete.
+Přítomnost	Presence
+Začátek zaznamenaného snímku	Start of the recorded frame
+Jak dlouho byl proces v úseku mezi zaznamenanými	How long the process was among the recorded ones in the range
+Procesy zaznamenaného snímku; hodnoty jsou průměr za snímek.	Processes of the recorded frame; the values are averages over the frame.
+Průměr a nejvyšší vzorek ze zaznamenaných snímků. Nahoře je proces, který v úseku spotřeboval nejvíc.	Average and highest sample from the recorded frames. The process that used the most in the range is at the top.
+Přítomnost mezi zaznamenanými: {0} · vzorků {1}	Presence among the recorded ones: {0} · samples {1}
+V tomto spuštění se historie nezaznamenává ani nečte.	This launch neither records nor reads the history.
+Zjišťuji stav historie…	Checking the state of the history…
+Nic není uloženo.	Nothing is stored.
+Uloženo {0}.	{0} stored.
+Uloženo {0} od {1}, na odhad za den je zatím málo dat.	{0} stored since {1}; too little data yet to estimate a day.
+Uloženo {0} od {1}, asi {2} za den.	{0} stored since {1}, about {2} a day.
+Nezaznamenává se: složka historie byla odmítnuta, protože v cestě k ní je odkaz.	Not recording: the history folder was refused because its path contains a link.
+Nezaznamenává se: historii zapsala novější verze aplikace.	Not recording: the history was written by a newer version of the application.
+Nezaznamenává se: složku historie nelze otevřít (chyba Windows {0}).	Not recording: the history folder cannot be opened (Windows error {0}).
+Záznam je vypnutý.	Recording is off.
+Zapisuje jiná spuštěná instance aplikace, tato historii jen čte.	Another running instance of the application writes; this one only reads the history.
+Nezaznamenává se: soubor historie byl odmítnut, protože není běžným souborem. Další pokus za {0}.	Not recording: a history file was refused because it is not a regular file. Next attempt in {0}.
+Nezaznamenává se: zápis na disk selhal (chyba Windows {0}). Další pokus za {1}.	Not recording: writing to disk failed (Windows error {0}). Next attempt in {1}.
+3 hodiny	3 hours
+24 hodin	24 hours
+7 dní	7 days
+{0} min	{0} min
+{0} d {1} h	{0} d {1} h
+Počítač spal	The computer was asleep
+Počítač byl vypnutý nebo se restartoval	The computer was off or restarted
+Aplikace neběžela	The application was not running
+Záznam byl pozastavený nebo vypnutý	Recording was paused or off
+Změnil se systémový čas	The system clock was changed
+Bez záznamu	No record
+Historie z disku není dostupná	History from disk is not available
+Historii z disku se nepodařilo načíst	The history could not be loaded from disk
+Zaznamenávat historii na disk	Record history to disk
+Do vašeho profilu se ukládá průběh zátěže a názvy nejvytíženějších procesů.	The course of the load and the names of the busiest processes are stored in your profile.
+Z uložené historie čtou grafy Výkonu rozsahy 3 h, 24 h a 7 d. Vypnutí zastaví zápis a uložené ponechá.	The Performance graphs read the ranges 3 h, 24 h and 7 d from the stored history. Switching off stops the writing and keeps what is stored.
+Uchovávat historii	Keep history for
+Starší dny se mažou samy; dnešek zůstává vždy.	Older days are deleted automatically; today always stays.
+{0} den	{0} day
+{0} dny	{0} days
+{0} dní	{0} days
+Největší velikost historie	Largest size of the history
+Nad tuto velikost se mažou nejstarší dny.	Above this size the oldest days are deleted.
+Smazat zaznamenanou historii	Delete the recorded history
+Kolik historie je uloženo a od kdy.	How much history is stored and since when.
+Smazat…	Delete…
+Smazat zaznamenanou historii?	Delete the recorded history?
+Smažou se všechny uložené dny. Nastavení záznamu zůstane, jak je.	All stored days will be deleted. The recording settings stay as they are.
+Smazat	Delete
+Zaznamenaná historie je smazaná.	The recorded history has been deleted.
+Část historie se smazat nepodařila: souborů, které drží jiný program, je {0}.	Part of the history could not be deleted: {0} files are held by another program.
+Historii se nepodařilo smazat.	The history could not be deleted.
+Zobrazeno {0}: starší část z historie na disku, nejnovější z paměti	Showing {0}: the older part from the history on disk, the newest from memory

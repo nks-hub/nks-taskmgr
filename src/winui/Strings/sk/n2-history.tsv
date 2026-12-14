@@ -1,0 +1,62 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+před {0}	pred {0}
+Ø {0} · max {1}	Ø {0} · max {1}
+z paměti	z pamäte
+z historie na disku	z histórie na disku
+Čtu historii z disku…	Čítam históriu z disku…
+Historii z disku se nepodařilo přečíst.	Históriu sa nepodarilo prečítať z disku.
+průměr za {0}	priemer za {0}
+Zdroj je historie na disku. Snímek po 5 s drží průměr a nejvyšší vzorek jen nejvytíženějších procesů: 8 podle CPU, 8 podle RAM, 8 podle I/O a 8 podle sítě. Dny starší než týden jsou sloučené do snímků po 60 s.	Zdrojom je história na disku. Snímka po 5 s drží priemer a najvyššiu vzorku len najvyťaženejších procesov: 8 podľa CPU, 8 podľa RAM, 8 podľa I/O a 8 podľa siete. Dni staršie než týždeň sú zlúčené do snímok po 60 s.
+V úseku je víc procesů, než jeden dotaz pojme; pořadí není úplné.	V úseku je viac procesov, než jeden dopyt pojme; poradie nie je úplné.
+Přítomnost	Prítomnosť
+Začátek zaznamenaného snímku	Začiatok zaznamenanej snímky
+Jak dlouho byl proces v úseku mezi zaznamenanými	Ako dlho bol proces v úseku medzi zaznamenanými
+Procesy zaznamenaného snímku; hodnoty jsou průměr za snímek.	Procesy zaznamenanej snímky; hodnoty sú priemer za snímku.
+Průměr a nejvyšší vzorek ze zaznamenaných snímků. Nahoře je proces, který v úseku spotřeboval nejvíc.	Priemer a najvyššia vzorka zo zaznamenaných snímok. Hore je proces, ktorý v úseku spotreboval najviac.
+Přítomnost mezi zaznamenanými: {0} · vzorků {1}	Prítomnosť medzi zaznamenanými: {0} · vzoriek {1}
+V tomto spuštění se historie nezaznamenává ani nečte.	V tomto spustení sa história nezaznamenáva ani nečíta.
+Zjišťuji stav historie…	Zisťujem stav histórie…
+Nic není uloženo.	Nič nie je uložené.
+Uloženo {0}.	Uložené {0}.
+Uloženo {0} od {1}, na odhad za den je zatím málo dat.	Uložené {0} od {1}, na odhad za deň je zatiaľ málo údajov.
+Uloženo {0} od {1}, asi {2} za den.	Uložené {0} od {1}, asi {2} za deň.
+Nezaznamenává se: složka historie byla odmítnuta, protože v cestě k ní je odkaz.	Nezaznamenáva sa: priečinok histórie bol odmietnutý, pretože v ceste k nemu je odkaz.
+Nezaznamenává se: historii zapsala novější verze aplikace.	Nezaznamenáva sa: históriu zapísala novšia verzia aplikácie.
+Nezaznamenává se: složku historie nelze otevřít (chyba Windows {0}).	Nezaznamenáva sa: priečinok histórie sa nedá otvoriť (chyba Windows {0}).
+Záznam je vypnutý.	Záznam je vypnutý.
+Zapisuje jiná spuštěná instance aplikace, tato historii jen čte.	Zapisuje iná spustená inštancia aplikácie, táto históriu len číta.
+Nezaznamenává se: soubor historie byl odmítnut, protože není běžným souborem. Další pokus za {0}.	Nezaznamenáva sa: súbor histórie bol odmietnutý, pretože nie je bežným súborom. Ďalší pokus o {0}.
+Nezaznamenává se: zápis na disk selhal (chyba Windows {0}). Další pokus za {1}.	Nezaznamenáva sa: zápis na disk zlyhal (chyba Windows {0}). Ďalší pokus o {1}.
+3 hodiny	3 hodiny
+24 hodin	24 hodín
+7 dní	7 dní
+{0} min	{0} min
+{0} d {1} h	{0} d {1} h
+Počítač spal	Počítač spal
+Počítač byl vypnutý nebo se restartoval	Počítač bol vypnutý alebo sa reštartoval
+Aplikace neběžela	Aplikácia nebežala
+Záznam byl pozastavený nebo vypnutý	Záznam bol pozastavený alebo vypnutý
+Změnil se systémový čas	Zmenil sa systémový čas
+Bez záznamu	Bez záznamu
+Historie z disku není dostupná	História z disku nie je dostupná
+Historii z disku se nepodařilo načíst	Históriu z disku sa nepodarilo načítať
+Zaznamenávat historii na disk	Zaznamenávať históriu na disk
+Do vašeho profilu se ukládá průběh zátěže a názvy nejvytíženějších procesů.	Do vášho profilu sa ukladá priebeh záťaže a názvy najvyťaženejších procesov.
+Z uložené historie čtou grafy Výkonu rozsahy 3 h, 24 h a 7 d. Vypnutí zastaví zápis a uložené ponechá.	Z uloženej histórie čítajú grafy Výkonu rozsahy 3 h, 24 h a 7 d. Vypnutie zastaví zápis a uložené ponechá.
+Uchovávat historii	Uchovávať históriu
+Starší dny se mažou samy; dnešek zůstává vždy.	Staršie dni sa mažú samy; dnešok zostáva vždy.
+{0} den	{0} deň
+{0} dny	{0} dni
+{0} dní	{0} dní
+Největší velikost historie	Najväčšia veľkosť histórie
+Nad tuto velikost se mažou nejstarší dny.	Nad túto veľkosť sa mažú najstaršie dni.
+Smazat zaznamenanou historii	Zmazať zaznamenanú históriu
+Kolik historie je uloženo a od kdy.	Koľko histórie je uložené a odkedy.
+Smazat…	Zmazať…
+Smazat zaznamenanou historii?	Zmazať zaznamenanú históriu?
+Smažou se všechny uložené dny. Nastavení záznamu zůstane, jak je.	Zmažú sa všetky uložené dni. Nastavenie záznamu zostane, ako je.
+Smazat	Zmazať
+Zaznamenaná historie je smazaná.	Zaznamenaná história je zmazaná.
+Část historie se smazat nepodařila: souborů, které drží jiný program, je {0}.	Časť histórie sa nepodarilo zmazať: súborov, ktoré drží iný program, je {0}.
+Historii se nepodařilo smazat.	Históriu sa nepodarilo zmazať.
+Zobrazeno {0}: starší část z historie na disku, nejnovější z paměti	Zobrazené {0}: staršia časť z histórie na disku, najnovšia z pamäte

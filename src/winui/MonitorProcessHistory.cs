@@ -5,8 +5,45 @@ namespace NksTaskMgr.WinUI;
 public sealed partial class MonitorModel
 {
     private readonly ProcessHistoryStore processHistory = new();
-    internal void CaptureProcessHistory() => processHistory.Capture(ProcessTime, ProcessWallTimeUnixNs, processRevision, processes.Values,
-        measurementsAvailable ? processMeasurements.ProcessCpu : null, measurementsAvailable ? processMeasurements.ProcessIo : null);
+    private readonly HistoryProcessSample[] storedProcesses = new HistoryProcessSample[ProcessHistoryRanking.PerMetric * 4];
+
+    /// <summary>The history on disk that gets the processes of every refresh; null while nothing is to be stored.</summary>
+    internal HistoryDisk? HistoryDisk { get; set; }
+
+    /// <summary>Lets the sampling threads of the monitor feed the resource series into the store. Touches no disk.</summary>
+    internal void AttachHistoryStore(NativeHistoryStore store) => store.AttachTo(monitor);
+    internal void DetachHistoryStore() => NativeHistoryStore.Detach(monitor);
+
+    internal void CaptureProcessHistory()
+    {
+        var chosen = processHistory.Capture(ProcessTime, ProcessWallTimeUnixNs, processRevision, processes.Values,
+            measurementsAvailable ? processMeasurements.ProcessCpu : null, measurementsAvailable ? processMeasurements.ProcessIo : null);
+        if (chosen is null || HistoryDisk is not { } disk) return;
+        disk.Submit(storedProcesses.AsSpan(0, FillStoredProcesses(chosen, storedProcesses)));
+    }
+
+    /// <summary>
+    /// Turns the rows the in-memory history kept into samples for the store, with the same metrics. A stale row is left
+    /// out, and a metric without a value keeps its bit clear, so nothing that was not measured is stored as zero.
+    /// </summary>
+    internal static int FillStoredProcesses(ReadOnlySpan<ProcessRow> rows, Span<HistoryProcessSample> samples)
+    {
+        static bool Valid(Metric metric) => metric.State == SampleState.Valid && double.IsFinite(metric.Value) && metric.Value >= 0;
+        int count = 0;
+        foreach (var row in rows) {
+            if (row.Stale || count == samples.Length) continue;
+            ref var sample = ref samples[count++];
+            sample = new() { Identity = new(row.Key.Boot, row.Key.Pid, row.Key.Kind, row.Key.Generation), Name = row.Name,
+                ValidMask = 1u << HistoryDisk.WorkingSet | 1u << HistoryDisk.PrivateBytes };
+            sample.Values[HistoryDisk.WorkingSet] = row.WorkingBytes; sample.Values[HistoryDisk.PrivateBytes] = row.PrivateBytes;
+            if (Valid(row.Cpu)) { sample.ValidMask |= 1u << HistoryDisk.Cpu; sample.Values[HistoryDisk.Cpu] = row.Cpu.Value; }
+            if (Valid(row.ReadIo)) { sample.ValidMask |= 1u << HistoryDisk.Read; sample.Values[HistoryDisk.Read] = row.ReadIo.Value; }
+            if (Valid(row.WriteIo)) { sample.ValidMask |= 1u << HistoryDisk.Write; sample.Values[HistoryDisk.Write] = row.WriteIo.Value; }
+            if (row.NetworkRate is { } network && double.IsFinite(network.PerSecond)) { sample.ValidMask |= 1u << HistoryDisk.Network; sample.Values[HistoryDisk.Network] = network.PerSecond; }
+        }
+        return count;
+    }
+
     internal ProcessHistorySelection SelectProcessHistory(long startNs, long endNs) => processHistory.Select(startNs, endNs);
 }
 
@@ -22,9 +59,10 @@ internal sealed class ProcessHistoryStore
 
     internal void AddDropped(ulong count) => pendingDropped += count;
 
-    internal void Capture(long time, long wallTime, ulong revision, IReadOnlyCollection<ProcessRow> source, MeasurementMetadata? cpu, MeasurementMetadata? io)
+    /// <summary>Keeps the snapshot of a new process frame and returns the rows it kept; null when the frame is not new.</summary>
+    internal ProcessRow[]? Capture(long time, long wallTime, ulong revision, IReadOnlyCollection<ProcessRow> source, MeasurementMetadata? cpu, MeasurementMetadata? io)
     {
-        if (time <= 0 || time <= lastTime) return;
+        if (time <= 0 || time <= lastTime) return null;
         ulong? missing = lastRevision != 0 && revision > lastRevision ? revision - lastRevision - 1 + pendingDropped : null;
         bool gap = lastTime != 0 && (time - lastTime > MonitorModel.StaleAfterNs || missing > 0 || pendingDropped > 0 || revision != 0 && lastRevision != 0 && revision <= lastRevision);
         bool late = NativeMonitor.MonotonicNowNs - time > MonitorModel.StaleAfterNs;
@@ -44,6 +82,7 @@ internal sealed class ProcessHistoryStore
             bytes -= FrameBytes + RowBytes * first.Value.Rows.Length; rowCount -= first.Value.Rows.Length;
             ++evictedFrames; evictedRows += (ulong)first.Value.Rows.Length; frames.RemoveFirst();
         }
+        return chosen;
     }
 
     internal ProcessHistorySelection Select(long start, long end)

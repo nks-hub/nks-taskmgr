@@ -1,0 +1,161 @@
+using System.Globalization;
+using Microsoft.UI.Xaml.Controls;
+using NksTaskMgr.Native;
+
+namespace NksTaskMgr.WinUI;
+
+/// <summary>The history on disk in the main window: its settings and the store behind them.</summary>
+public sealed partial class MainWindow
+{
+    private const string HistoryStateRow = "history-delete";
+    private HistorySettings historySettings = HistorySettings.Parse(SessionState.Read());
+    private HistoryDisk? historyDisk;
+    private NativeHistoryStore? historyAttached;
+    private HistoryDiskState? historyStateShown;
+    private long historyStateAt;
+    private bool historyClosed;
+
+    /// <summary>
+    /// Adds the Historie section and opens the store beside the session file. A QA or diagnostic launch never opens it, as
+    /// it never writes the session.
+    /// </summary>
+    private void RegisterHistorySettings()
+    {
+        settings.Add(new ToggleSetting(HistorySettings.EnabledKey, SettingSection.History, Loc.T("Zaznamenávat historii na disk"),
+            Loc.T("Do vašeho profilu se ukládá průběh zátěže a názvy nejvytíženějších procesů."), () => historySettings.Enabled,
+            on => ApplyHistorySettings(historySettings with { Enabled = on }), true) {
+            Tip = Loc.T("Z uložené historie čtou grafy Výkonu rozsahy 3 h, 24 h a 7 d. Vypnutí zastaví zápis a uložené ponechá.")
+        });
+        settings.Add(new ChoiceSetting(HistorySettings.DaysKey, SettingSection.History, Loc.T("Uchovávat historii"), Loc.T("Starší dny se mažou samy; dnešek zůstává vždy."),
+            [.. HistorySettings.Choices(HistorySettings.DayChoices, historySettings.Days).Select(days => new SettingOption(days.ToString(CultureInfo.InvariantCulture),
+                CountText((int)days, Loc.T("{0} den"), Loc.T("{0} dny"), Loc.T("{0} dní"))))],
+            () => historySettings.Days.ToString(CultureInfo.InvariantCulture),
+            id => ApplyHistorySettings(historySettings with { Days = uint.Parse(id, CultureInfo.InvariantCulture) }), HistorySettings.DefaultDays.ToString(CultureInfo.InvariantCulture)));
+        settings.Add(new ChoiceSetting(HistorySettings.SizeKey, SettingSection.History, Loc.T("Největší velikost historie"), Loc.T("Nad tuto velikost se mažou nejstarší dny."),
+            [.. HistorySettings.Choices(HistorySettings.SizeChoices, historySettings.Megabytes).Select(size => new SettingOption(size.ToString(CultureInfo.InvariantCulture), HistorySettings.SizeText(size)))],
+            () => historySettings.Megabytes.ToString(CultureInfo.InvariantCulture),
+            id => ApplyHistorySettings(historySettings with { Megabytes = uint.Parse(id, CultureInfo.InvariantCulture) }), HistorySettings.DefaultMegabytes.ToString(CultureInfo.InvariantCulture)));
+        settings.Add(new ButtonSetting(HistoryStateRow, SettingSection.History, Loc.T("Smazat zaznamenanou historii"), Loc.T("Kolik historie je uloženo a od kdy."),
+            Loc.T("Smazat…"), () => DeleteHistory()) {
+            SentenceId = "settings-history-state", Opened = () => RefreshHistoryState(), Available = () => historyDisk?.State is { Readable: true, Info.Days: > 0 }
+        });
+        if (SessionState.Enabled) {
+            historyDisk = new HistoryDisk(Path.Combine(SessionState.Folder, "history"), historySettings);
+            model.HistoryDisk = historyDisk;
+        } else SetSettingNote(HistoryStateRow, HistoryDiskState.Absent.Text());
+        Closed += (_, _) => CloseHistory();
+    }
+
+    private void ApplyHistorySettings(HistorySettings next)
+    {
+        historySettings = next;
+        historyDisk?.Apply(next);
+    }
+
+    private void RefreshHistoryState()
+    {
+        historyStateAt = Environment.TickCount64;
+        historyDisk?.Refresh();
+    }
+
+    /// <summary>
+    /// Runs on every tick and never waits for the disk: attaches the store to the monitor once the worker has opened it
+    /// and shows a new state under the settings row.
+    /// </summary>
+    private void FollowHistory()
+    {
+        if (historyClosed || historyDisk is not { } disk) return;
+        if (disk.Opened is { } store && !ReferenceEquals(store, historyAttached)) {
+            historyAttached = store;
+            // A library without the store keeps its history in memory only.
+            try { model.AttachHistoryStore(store); }
+            catch (Exception error) when (HistoryDisk.Expected(error)) { }
+        }
+        var state = disk.State;
+        if (!ReferenceEquals(state, historyStateShown)) {
+            historyStateShown = state;
+            SetSettingNote(HistoryStateRow, state.Text());
+            RefreshSettings();
+        }
+        // The line counts down to the next attempt to write and grows with what is stored, so it is read again while it is on screen.
+        if (settingsOpen && secondTick && Environment.TickCount64 - historyStateAt >= 5000) RefreshHistoryState();
+    }
+
+    /// <summary>
+    /// Stops feeding the store, then lets the worker write what is pending and close it, and waits for that only so long
+    /// that a disk that does not answer cannot hold the exit.
+    /// </summary>
+    private void CloseHistory()
+    {
+        historyClosed = true;
+        if (historyDisk is not { } disk) return;
+        model.HistoryDisk = null;
+        if (historyAttached is not null) {
+            try { model.DetachHistoryStore(); }
+            catch (Exception error) when (HistoryDisk.Expected(error)) { }
+        }
+        disk.Close(2500);
+    }
+
+    /// <summary>Deletes the stored days after a confirmation. Only one ContentDialog can be open, so it holds the flag of the shortcut overview.</summary>
+    private async void DeleteHistory()
+    {
+        if (historyDisk is not { } disk || shortcutsOpen || runTaskOpen || processActionBusy || serviceActionBusy || userActionBusy || replacementBusy) return;
+        shortcutsOpen = true;
+        try {
+            var dialog = Appearance.Dialog(new ContentDialog {
+                Title = Loc.T("Smazat zaznamenanou historii?"), XamlRoot = root.XamlRoot,
+                Content = ServiceActionText(Loc.T("Smažou se všechny uložené dny. Nastavení záznamu zůstane, jak je."), 0xe9eef0),
+                PrimaryButtonText = Loc.T("Smazat"), CloseButtonText = Loc.T("Zrušit"), DefaultButton = ContentDialogButton.Close
+            });
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            var result = await disk.DeleteAll();
+            if (historyClosed) return;
+            Note(result.FailedFiles == 0 ? Loc.T("Zaznamenaná historie je smazaná.") : Loc.F("Část historie se smazat nepodařila: souborů, které drží jiný program, je {0}.", result.FailedFiles));
+        } catch (Exception) {
+            // Another dialog was already open, the window is closing, or the store refused; the state line tells what is left.
+            if (!historyClosed) Note(Loc.T("Historii se nepodařilo smazat."));
+        } finally { shortcutsOpen = false; }
+    }
+
+    /// <summary>Checks what joins the history on disk to the window: the samples of processes and the settings rows.</summary>
+    private void CheckHistoryWiring()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        static ProcessRow Row(uint pid, double cpu, ulong memory, SampleState io, bool stale = false)
+        {
+            var row = new ProcessRow(new(new(1, 2), pid, GenerationKind.CreationTime, pid + 1));
+            row.Update(new ProcessInfo {
+                CpuPercent = new Metric { Value = cpu, State = SampleState.Valid }, WorkingSetBytes = memory, PrivateBytes = memory / 2,
+                ReadIoBytesPerSecond = new Metric { Value = 4096, State = io }, WriteIoBytesPerSecond = new Metric { Value = 8192, State = io }
+            }, false);
+            row.SetStatus(false, stale, false);
+            return row;
+        }
+        var busy = Row(10, 12.5, 3 << 20, SampleState.Valid);
+        busy.SetNetwork(new(1000, 3000, 4000), false, false, false);
+        ProcessRow quiet = Row(11, double.NaN, 1 << 20, SampleState.Unavailable), gone = Row(12, 50, 5 << 20, SampleState.Valid, stale: true);
+        var samples = new HistoryProcessSample[2];
+        const uint memoryOnly = 1u << HistoryDisk.WorkingSet | 1u << HistoryDisk.PrivateBytes;
+        Require(MonitorModel.FillStoredProcesses([busy, gone, quiet], samples) == 2 && samples[0].Identity == new HistoryProcessIdentity(new(1, 2), 10, GenerationKind.CreationTime, 11)
+            && samples[0].Name == busy.Name && samples[0].ValidMask == 0b111111 && samples[0].Values[HistoryDisk.Cpu] == 12.5 && samples[0].Values[HistoryDisk.WorkingSet] == 3 << 20
+            && samples[0].Values[HistoryDisk.PrivateBytes] == 3 << 19 && samples[0].Values[HistoryDisk.Read] == 4096 && samples[0].Values[HistoryDisk.Write] == 8192
+            && samples[0].Values[HistoryDisk.Network] == 4000 && samples[1].Identity.Pid == 11 && samples[1].ValidMask == memoryOnly && samples[1].Values[HistoryDisk.Cpu] == 0,
+            "The processes handed to the history on disk carry a stale row, or a value that was not measured.");
+        Require(MonitorModel.FillStoredProcesses([busy, quiet, busy], samples) == 2 && MonitorModel.FillStoredProcesses([], samples) == 0 && MonitorModel.FillStoredProcesses([gone], samples) == 0
+            && HistoryDisk.ProcessMetrics.Length <= NativeHistoryStore.MaximumProcessMetrics, "More processes were handed over than the buffer holds, or a stale one was.");
+
+        string[] keys = [HistorySettings.EnabledKey, HistorySettings.DaysKey, HistorySettings.SizeKey, HistoryStateRow];
+        var rows = keys.Select(key => settings.Rows.FirstOrDefault(row => row.Key == key)).ToArray();
+        Require(rows.All(row => row?.Section.Key == "history") && rows[0] is ToggleSetting { Default: true, ControlId: "settings-history" }
+            && rows[1] is ChoiceSetting { Default: "30", ControlId: "settings-history-days" } days && days.Options.Any(option => option.Id == days.Get())
+            && rows[2] is ChoiceSetting { Default: "2048", ControlId: "settings-history-size" } size && size.Options.Any(option => option.Id == size.Get())
+            && rows[3] is ButtonSetting { ControlId: "settings-history-delete", SentenceId: "settings-history-state" },
+            "The Historie section lacks a row, a default or an automation id.");
+        // A QA launch, as this one, never opens the store; the state line then says so.
+        Require((historyDisk is null) == !SessionState.Enabled && ReferenceEquals(model.HistoryDisk, historyDisk)
+            && (historyDisk is not null || settingNotes.GetValueOrDefault(HistoryStateRow) == HistoryDiskState.Absent.Text()),
+            "The history on disk was opened by a launch that must not, or its state is not shown.");
+        App.Trace($"History on disk passed: settings, state line, a store of its own; open={historyDisk is not null}");
+    }
+}
