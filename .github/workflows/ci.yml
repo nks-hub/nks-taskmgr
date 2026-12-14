@@ -13,10 +13,15 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: actions/setup-dotnet@v5
+      - name: Check action pins and the use of signing secrets
+        run: ./scripts/check-workflow.ps1
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           global-json-file: global.json
 
@@ -27,6 +32,7 @@ jobs:
         run: ./scripts/build.ps1 -Configuration Release -Test
 
       - name: Import signing certificate
+        id: signing
         env:
           SIGNING_PFX_BASE64: ${{ secrets.SIGNING_PFX_BASE64 }}
           SIGNING_PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
@@ -45,6 +51,7 @@ jobs:
           if (!$signTool) { throw 'signtool.exe was not found.' }
           "NKS_SIGN_THUMBPRINT=$($certificate.Thumbprint)" >> $env:GITHUB_ENV
           "NKS_SIGNTOOL=$($signTool.FullName)" >> $env:GITHUB_ENV
+          'signed=true' >> $env:GITHUB_OUTPUT
 
       - name: Publish WinUI Native AOT application
         run: |
@@ -67,7 +74,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: if (!(Test-Path "build/packages/NksTaskMgr-$($env:GITHUB_REF_NAME.Substring(1))-*")) { throw "Package version differs from tag $env:GITHUB_REF_NAME." }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: NksTaskMgr-win-x64
           path: build/packages/*
@@ -76,16 +83,56 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
-    runs-on: ubuntu-latest
+    # The update helper of the new build verifies the setups before anything is published, and it runs on Windows only.
+    runs-on: windows-2022
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/nks-hub-codesign.cer
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: NksTaskMgr-win-x64
           path: packages
 
+      - name: Verify the new and the offered setup with the update helper
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NKS_BUILD_SIGNED: ${{ needs.build.outputs.signed }}
+        run: |
+          if ($env:NKS_BUILD_SIGNED -ne 'true') { Write-Output 'This build has no signing secret, so its setup is unsigned: the check by the update helper is skipped.'; exit 0 }
+          # The published certificate is all the trust a user's machine has; the helper accepts no other key.
+          foreach ($store in 'Root', 'TrustedPublisher') { Import-Certificate -FilePath docs/nks-hub-codesign.cer -CertStoreLocation "Cert:\LocalMachine\$store" | Out-Null }
+          $work = Join-Path $env:RUNNER_TEMP 'verify'
+          $archive = @(Get-ChildItem packages -Filter 'NksTaskMgr-*-win-x64.zip')
+          $new = @(Get-ChildItem packages -Filter 'NksTaskMgr-*-win-x64-setup.exe')
+          if ($archive.Count -ne 1 -or $new.Count -ne 1) { throw 'The build artifact must hold exactly one portable ZIP and one setup.' }
+          Expand-Archive -LiteralPath $archive[0].FullName -DestinationPath (Join-Path $work 'app')
+          $helper = Join-Path $work 'app\nks-update-worker.exe'
+          $setups = @($new[0].FullName)
+          $published = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select((.draft or .prerelease) | not)] | length'
+          if ($LASTEXITCODE -ne 0) { throw 'The releases of this repository could not be listed.' }
+          if ([int]$published -eq 0) { Write-Output 'No release is offered yet; only the new setup is checked.' }
+          else {
+            gh release download --repo $env:GITHUB_REPOSITORY --pattern 'NksTaskMgr-*-win-x64-setup.exe' --dir (Join-Path $work 'offered')
+            if ($LASTEXITCODE -ne 0) { throw 'The setup of the offered release could not be downloaded.' }
+            $setups += @(Get-ChildItem (Join-Path $work 'offered') -Filter '*-setup.exe' | ForEach-Object FullName)
+          }
+          $refused = 0
+          foreach ($setup in $setups) {
+            $line = & $helper --verify-installer $setup
+            Write-Output "$(Split-Path $setup -Leaf): $line (exit code $LASTEXITCODE)"
+            if ($LASTEXITCODE -ne 0) { ++$refused }
+            elseif ($setup -eq $setups[0] -and $line -notlike "ACCEPTED version=$($env:GITHUB_REF_NAME.Substring(1))+*") { throw "The new setup carries another version than the tag $env:GITHUB_REF_NAME." }
+          }
+          if ($refused) { throw "The update helper refused $refused setup(s); nothing is released." }
+
       - name: Create GitHub release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --latest
