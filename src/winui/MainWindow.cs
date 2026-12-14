@@ -785,6 +785,17 @@ public sealed partial class MainWindow : Window
         RefreshProcessPanel();
     }
 
+    /// <summary>Runs every check and names all that failed, so one run of the self-check gives the whole list.</summary>
+    private static void Every(params Action[] checks)
+    {
+        var failures = new List<Exception>();
+        foreach (var check in checks) {
+            try { check(); } catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count == 1) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failures[0]);
+        if (failures.Count > 1) throw new AggregateException(failures);
+    }
+
     private void RunSmoke()
     {
         if (smokePath is null) return;
@@ -831,34 +842,13 @@ public sealed partial class MainWindow : Window
             smokeBranchValues.GetAwaiter().GetResult();
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
-            WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
-            CrashLog.Check();
-            GraphUx.Check();
-            ListFlowChecks.Run();
-            ThresholdChecks.Check(); QuickPanelPlacement.Check(); DesktopMonitor.Check();
-            HardwareReading.Check(); PastConsumers.Check();
-            ProcessPriorities.Check(); JitDebugger.Check(); BackupRules.Check(); SettingsTransfer.Check();
-            LayoutAudit.Check(root);
-            FindPackageChecks.Run();
-            HistoryResourcesChecks.Check(); HistoryMemory.Check();
-            ProcessRules.Check(); CheckRuleSources();
-            ProcessLeaks.Check();
-            FileUsersChecks.Check();
-            HistoryRange.Check(); HistoryDisk.Check(); HistoryRanges.Check(); CheckHistoryWiring();
-            ConnectionTable.Check(); ConnectionChecks.Check();
-            Autostart.Check(); GlobalHotkey.Check(); IdleMemory.Check();
-            ProcessNetwork.Check(model);
-            DiskHealth.Check();
-            RowNotes.Check();
-            DeviceLayout.Check();
-            ElevationBadge.Check();
-            SettingsRegistry.Check(); CheckSettingsPage();
-            MonoText.Check(); MonoTextView.Check();
-            ProcessNames.Check();
-            QuietValue.Check();
-            TableState.Check();
-            ProcessColumns.Check();
-            ProcessPanel.Check();
+            Every(WinUiChecks.ContextMenus, LaunchArguments.Check, ElevationPreference.Check, SessionState.Check, ProcessSockets.Check, StartupImpact.Check, WaitChain.Check, ProcessGpu.Check,
+                ProcessEnergy.Check, SystemFacts.Check, HardwareInventory.Check, TrayIcon.Check, AppHistory.Check, CrashLog.Check, GraphUx.Check, ListFlowChecks.Run, ThresholdChecks.Check,
+                QuickPanelPlacement.Check, DesktopMonitor.Check, HardwareReading.Check, PastConsumers.Check, ProcessPriorities.Check, JitDebugger.Check, BackupRules.Check, SettingsTransfer.Check,
+                () => LayoutAudit.Check(root), FindPackageChecks.Run, HistoryResourcesChecks.Check, HistoryMemory.Check, ProcessRules.Check, CheckRuleSources, ProcessLeaks.Check,
+                FileUsersChecks.Check, HistoryRange.Check, HistoryDisk.Check, HistoryRanges.Check, CheckHistoryWiring, ConnectionTable.Check, ConnectionChecks.Check, Autostart.Check,
+                GlobalHotkey.Check, IdleMemory.Check, () => ProcessNetwork.Check(model), DiskHealth.Check, RowNotes.Check, DeviceLayout.Check, ElevationBadge.Check, SettingsRegistry.Check,
+                CheckSettingsPage, MonoText.Check, MonoTextView.Check, ProcessNames.Check, QuietValue.Check, TableState.Check, ProcessColumns.Check, ProcessPanel.Check);
             WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);

@@ -21,10 +21,12 @@ internal static class HistoryResourcesChecks
             "memory" => ("Memory", ResourceKind.Memory, 8e9), "disk-a" => ("Disk A", ResourceKind.Disk, 0), "mystery" => ("Mystery", ResourceKind.Gpu, 0), _ => null
         };
         var choices = HistoryChoices.Build(recorded, Live);
-        Require(choices.Select(choice => choice.Title).SequenceEqual(["CPU", "Memory", "Disk A", Loc.F("Disk {0}", 2), Loc.F("{0} – příjem", Loc.T("Síť")), Loc.F("{0} – odesílání", Loc.T("Síť")), "GPU 1", "Mystery"]),
+        Require(choices.Select(choice => choice.Title).SequenceEqual(["CPU", "Memory", "Disk A", Loc.F("{0} – čtení", "Disk A"), Loc.F("Disk {0}", 2), Loc.F("{0} – čtení", Loc.F("Disk {0}", 2)), Loc.F("{0} – zápis", Loc.F("Disk {0}", 2)),
+            Loc.F("{0} – příjem", Loc.T("Síť")), Loc.F("{0} – odesílání", Loc.T("Síť")), "GPU 1", Loc.F("{0} – vyhrazená paměť", "GPU 1"), "Mystery"]),
             "The quantities of the store were not listed by kind, or a series that is not a resource was.");
-        Require(choices.Length == 8 && choices[0].Key == new HistorySeriesKey(HistoryChannel.Primary, 0, 0, "cpu", "") && choices[0].Unit == ChartUnit.Percent && choices[0].Capacity == 100
-            && choices[1].Unit == ChartUnit.Bytes && choices[1].Capacity == 8e9 && choices[4].Unit == ChartUnit.BitsPerSecond && choices[5].Key.Channel == HistoryChannel.Upload && choices[5].Key.ResourceId == "net-x"
+        Require(choices.Length == 12 && choices[0].Key == new HistorySeriesKey(HistoryChannel.Primary, 0, 0, "cpu", "") && choices[0].Unit == ChartUnit.Percent && choices[0].Capacity == 100
+            && choices[1].Unit == ChartUnit.Bytes && choices[1].Capacity == 8e9 && choices[3].Unit == ChartUnit.BytesPerSecond && choices[6].Key.Channel == HistoryChannel.DiskWrite
+            && choices[7].Unit == ChartUnit.BitsPerSecond && choices[8].Key.Channel == HistoryChannel.Upload && choices[8].Key.ResourceId == "net-x" && choices[10].Unit == ChartUnit.Bytes
             && choices.Select(choice => choice.Key).Distinct().Count() == choices.Length && choices.All(choice => choice.Color != 0) && choices[2].Color == Display.ResourceColor(ResourceKind.Disk),
             "A quantity lost its key, its unit, its scale or its colour.");
         var powers = HistoryChoices.Build([Series(HistoryChannel.Primary, "cpu"), Series(HistoryChannel.Power, "cpu"), Series(HistoryChannel.Primary, "gpu-x"), Series(HistoryChannel.Engine, "gpu-x", "engine"),
