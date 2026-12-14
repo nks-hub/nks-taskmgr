@@ -126,7 +126,9 @@ public sealed partial class MainWindow
         }
         var restoreScroll = PreserveServiceScroll();
         updatingServices = true; bool changed;
+        long tickBegan = System.Diagnostics.Stopwatch.GetTimestamp();
         try { changed = servicesModel.Tick(); } finally { updatingServices = false; }
+        PerfLog.Instance?.Source("services.tick", tickBegan);
         if (changed || secondTick) { RefreshServices(); restoreScroll(); }
     }
     private void RefreshServices()

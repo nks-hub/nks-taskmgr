@@ -48,11 +48,21 @@ internal sealed class PerfLog
     private long pongAt;
     private readonly ManualResetEventSlim ponged = new(false);
 
+    /// <summary>The recorder of this process, or null without <c>--perf-log</c>; sources that run off the tick report through it.</summary>
+    internal static PerfLog? Instance { get; private set; }
+
     internal static PerfLog? FromArguments()
     {
         string? target = LaunchArguments.Value(LaunchArguments.Current, "--perf-log=");
         if (string.IsNullOrEmpty(target) || !Path.IsPathFullyQualified(target)) return null;
-        return new PerfLog(target, LaunchArguments.Current.Contains("--perf-probe", StringComparer.Ordinal));
+        return Instance = new PerfLog(target, LaunchArguments.Current.Contains("--perf-probe", StringComparer.Ordinal));
+    }
+
+    /// <summary>Records how long one round of a data source or one UI step took, from <paramref name="began"/> to now.</summary>
+    internal void Source(string name, long began)
+    {
+        long end = Stopwatch.GetTimestamp();
+        lock (gate) pending.Append(CultureInfo.InvariantCulture, $"src,{Ms(end - startedAt):F1},{name},{Ms(end - began):F2}\n");
     }
 
     private PerfLog(string path, bool probe) { this.path = path; this.probe = probe; }

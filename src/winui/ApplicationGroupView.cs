@@ -235,10 +235,14 @@ public sealed partial class MainWindow
 
     private async Task ReadApplicationsAsync(BootIdentifier boot, GenerationKind kind, CancellationTokenSource request)
     {
+        long readBegan = System.Diagnostics.Stopwatch.GetTimestamp();
         try {
             var snapshot = await processDetailsClient.ReadApplicationsAsync(boot, kind, request.Token);
+            PerfLog.Instance?.Source("apps.read", readBegan);
             if (!applicationsClosed && !request.IsCancellationRequested && (model.Mode == ProcessMode.Applications || WindowSearchWanted) && model.BootIdentity.Identifier == boot) {
+                long applyBegan = System.Diagnostics.Stopwatch.GetTimestamp();
                 model.ApplyApplications(snapshot);
+                PerfLog.Instance?.Source("apps.apply", applyBegan);
                 if (pendingApplicationSelection is { } key && model.Applications.Containing(key) is { } group && model.Applications.Visible.Contains(group)) {
                     model.SelectApplication(group.Key);
                     if (model.VisibleProcesses.FirstOrDefault(row => row.Key == key) is { } row) SelectProcess(row, false);

@@ -477,3 +477,12 @@ endif()
 add_executable(nks-collect-bench benchmarks/collect_bench.cpp)
 target_link_libraries(nks-collect-bench PRIVATE nks_native)
 target_compile_options(nks-collect-bench PRIVATE /W4 /WX /utf-8 /permissive-)
+
+# Measurement tools of the F281 package; built only on request: cmake --build build/msvc --target nks-ui-latency nks-source-bench
+add_executable(nks-ui-latency EXCLUDE_FROM_ALL benchmarks/ui_latency.cpp)
+target_link_libraries(nks-ui-latency PRIVATE d3d11 dxgi dwmapi windowsapp user32)
+target_compile_options(nks-ui-latency PRIVATE /W4 /WX /utf-8 /permissive-)
+set_property(TARGET nks-ui-latency PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
+add_executable(nks-source-bench EXCLUDE_FROM_ALL benchmarks/source_bench.cpp)
+target_link_libraries(nks-source-bench PRIVATE nks_native iphlpapi ws2_32)
+target_compile_options(nks-source-bench PRIVATE /W4 /WX /utf-8 /permissive-)

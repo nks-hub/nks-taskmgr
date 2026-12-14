@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Specialized;
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -330,7 +331,8 @@ public sealed partial class MainWindow
     private async Task ReadConnectionsAsync()
     {
         List<ConnectionEntry>? entries = null;
-        try { entries = await Task.Run(ConnectionTable.Read); }
+        long readBegan = Stopwatch.GetTimestamp();
+        try { entries = await Task.Run(ConnectionTable.Read); PerfLog.Instance?.Source("connections.read", readBegan); }
         catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException) { }
         finally { connectionsReading = false; }
         // A view left during the read keeps its last picture; the next visit reads again.
@@ -341,7 +343,8 @@ public sealed partial class MainWindow
         }
         if (connectionsReadings < 5) ++connectionsReadings;
         bool applied = false;
-        try { ApplyConnections(entries); applied = true; }
+        long applyBegan = Stopwatch.GetTimestamp();
+        try { ApplyConnections(entries); applied = true; PerfLog.Instance?.Source("connections.apply", applyBegan); }
         finally {
             // A reading that could not be taken over leaves the table as it was, and the status bar must not call it current.
             connectionsFailed = !applied;
