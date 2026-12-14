@@ -73,7 +73,9 @@ internal static partial class ProcessGpu
         if (Interlocked.Exchange(ref reading, 1) == 1) return;
         try {
             if (query == 0 && !Open()) { lock (gate) { unavailable = true; latest = null; timer?.Dispose(); timer = null; } return; }
+            long began = System.Diagnostics.Stopwatch.GetTimestamp();
             var values = Collect();
+            PerfLog.Instance?.Source(memoryWanted ? "gpu.collect+memory" : "gpu.collect", began);
             lock (gate) { if (timer is not null && primed) latest = values; primed = true; }
         } finally { Volatile.Write(ref reading, 0); }
     }
