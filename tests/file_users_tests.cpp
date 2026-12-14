@@ -731,8 +731,13 @@ void substDrive(const Identity& identity, const std::filesystem::path& root, HAN
         row = rowOf(found, own, handleValue(second.value));
         require(found.finished && row && row->row.match == fileUserMatchPath, "A handle opened through a subst drive was not found for the real path");
     }
+    // The translation keeps the spelling of the folder the drive stands for, which can hold short names, so it is told
+    // by the file it opens and not by its text.
     std::wstring translated;
-    if (!nks::fileUserDevicePath(through, translated) || translated != finalName(held))
+    const bool known = nks::fileUserDevicePath(through, translated) && translated.rfind(L"\\Device\\", 0) == 0;
+    const Handle reopened(known ? CreateFileW((L"\\\\?\\GLOBALROOT" + translated).c_str(), FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr) : INVALID_HANDLE_VALUE);
+    if (!reopened || finalName(reopened.value) != finalName(held))
         fail("A path on a subst drive was translated to \"" + plain(translated) + "\", the system names the file \"" + plain(finalName(held)) + "\"");
 
     // A file whose deletion waits for its last handle exists but cannot be opened again, not even for its attributes.
