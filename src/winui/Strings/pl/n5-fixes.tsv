@@ -1,2 +1,4 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
 Restart Manager nestihl odpovědět ve svém časovém limitu. Soubory bez jeho odpovědi: {0}.	Restart Manager nie zdążył odpowiedzieć w swoim limicie czasu. Pliki bez jego odpowiedzi: {0}.
+Objekt pod hodnotou handle teď nejde ověřit. Handle nebyl zavřen.	Obiektu pod wartością dojścia nie można teraz zweryfikować. Dojście nie zostało zamknięte.
+Pod hodnotou handle je teď jiný objekt než při hledání. Handle nebyl zavřen.	Pod wartością dojścia jest teraz inny obiekt niż podczas wyszukiwania. Dojście nie zostało zamknięte.

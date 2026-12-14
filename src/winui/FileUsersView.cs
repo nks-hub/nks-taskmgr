@@ -71,11 +71,14 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>Opens the details of the process and hands the handle to their own close command.</summary>
-    private async Task CloseFoundHandleAsync(ProcessKey key, ulong handle)
+    /// <summary>
+    /// Opens the details of the process and hands the finding to their own close command. Returns why nothing was
+    /// offered for closing, for the window that lists the finding; null once the command has taken over.
+    /// </summary>
+    private async Task<string?> CloseFoundHandleAsync(ProcessKey key, FileUserHandle found)
     {
-        if (CurrentObjectOwner(key) is not { } row) { Note(Loc.T("Proces už neběží.")); return; }
-        if (await OpenProcessDetailsAsync(row) is { } details) await details.CloseHandleByValueAsync(handle);
+        if (CurrentObjectOwner(key) is not { } row) return Loc.T("Proces už neběží.");
+        return await OpenProcessDetailsAsync(row) is { } details ? await details.CloseFoundHandleAsync(found) : null;
     }
 }
 
@@ -93,7 +96,7 @@ internal sealed partial class GlobalObjectSearchView
     private bool fileUsersMode, picking, actionBusy;
 
     internal Func<ProcessKey, Task>? EndProcess { get; init; }
-    internal Func<ProcessKey, ulong, Task>? CloseHandle { get; init; }
+    internal Func<ProcessKey, FileUserHandle, Task<string?>>? CloseHandle { get; init; }
 
     private FileUser? SelectedUser => fileUsersMode ? (list.SelectedItem as GlobalObjectSearchResult)?.User : null;
 
@@ -292,17 +295,23 @@ internal sealed partial class GlobalObjectSearchView
     private void CloseSelectedHandle(FrameworkElement anchor)
     {
         if (SelectedUser is not { Handles.Length: > 0 } user || CloseHandle is not { } close || !closeHandle.IsEnabled) return;
-        if (user.Handles.Length == 1) { RunAction(() => close(user.Key, user.Handles[0].Handle)); return; }
+        if (user.Handles.Length == 1) { RunAction(() => CloseFoundAsync(close, user.Key, user.Handles[0])); return; }
         // A process that holds several of the searched files is asked which handle is meant.
         var menu = new MenuFlyout();
         for (int i = 0; i < Math.Min(user.Handles.Length, MaximumHandleChoices); ++i) {
             var handle = user.Handles[i];
             var item = new MenuFlyoutItem { Text = "0x" + handle.Handle.ToString("X") + " · " + GlobalObjectSearchText.Flat(handle.Display, 90) };
             AutomationProperties.SetAutomationId(item, "file-users-handle-" + i);
-            item.Click += (_, _) => RunAction(() => close(user.Key, handle.Handle));
+            item.Click += (_, _) => RunAction(() => CloseFoundAsync(close, user.Key, handle));
             menu.Items.Add(item);
         }
         menu.ShowAt(anchor);
+    }
+
+    /// <summary>Hands a finding to the close command; when the command refuses it, the reason is said here, next to the finding.</summary>
+    private async Task CloseFoundAsync(Func<ProcessKey, FileUserHandle, Task<string?>> close, ProcessKey key, FileUserHandle found)
+    {
+        if (await close(key, found) is { Length: > 0 } refusal && !closed) status.Text = refusal;
     }
 
     private void ShowUserMenu(ContextRequestedEventArgs args)

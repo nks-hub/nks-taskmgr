@@ -11,7 +11,7 @@ internal static class FileUsersChecks
 
     internal static void Check()
     {
-        Merge(); Batches(); ManagerPhase(); Plan(); Watchdog(); Requests(); Answers(); Outcome();
+        Merge(); Batches(); ManagerPhase(); Plan(); Watchdog(); Requests(); Answers(); Outcome(); CloseIdentity();
     }
 
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
@@ -206,6 +206,33 @@ internal static class FileUsersChecks
             && FileUsersWatch.Continue(position, 1) == position && FileUsersWatch.Continue(position, 2) == position
             && FileUsersWatch.Continue(position, 3) == new FileUsersPosition(500, FileUsersPosition.WholeProcess),
             "The scan does not continue behind the handle, or does not leave a process after three handles that stood still.");
+    }
+
+    /// <summary>A handle from a search result is offered for closing only while the object under its value is the one that was found.</summary>
+    private static void CloseIdentity()
+    {
+        const string path = @"\Device\Volume1\data\file.txt", other = @"\Device\Volume1\data\other.txt";
+        var print = new ProcessHandleFingerprint(3, 0, 0xaabb, 1, 0);
+        var found = Handle(Key(100, 7), "alpha.exe", 0x40, FileUserHandle.MatchPath) with { Fingerprint = print };
+        var row = new ProcessHandleInfo(0x40, 0x120089, 37, 0);
+        ProcessHandleObservation Seen(string name, ProcessHandleFingerprint id, string type = "File", SampleState typeState = SampleState.Valid, SampleState nameState = SampleState.Valid,
+            ulong value = 0x40) => new(value, type, name, typeState, nameState, 0, 0, id);
+        Require(found.SameObject(row, Seen(path, print)) && found.SameObject(row, Seen(other, print)),
+            "The file a search found is not recognized under its handle, or a file that was renamed counts as another one.");
+        // The process closed the handle and opened another file, which got the same value.
+        Require(!found.SameObject(row, Seen(other, print with { Value1 = 2 })) && !found.SameObject(row, Seen(path, print with { Value0 = 0xaabc })),
+            "Another file under the handle value of a finding was taken for the file that was found.");
+        var unnamed = found with { Fingerprint = ProcessHandleFingerprint.None };
+        Require(unnamed.SameObject(row, Seen(path, ProcessHandleFingerprint.None)) && unnamed.SameObject(row, Seen(path, print))
+            && found.SameObject(row, Seen(path, ProcessHandleFingerprint.None)), "A finding or an observation without a file ID is not compared by its name.");
+        Require(!unnamed.SameObject(row, Seen(other, ProcessHandleFingerprint.None)) && !found.SameObject(row, Seen(other, ProcessHandleFingerprint.None))
+            && !unnamed.SameObject(row, Seen(path.ToUpperInvariant(), ProcessHandleFingerprint.None)) && !unnamed.SameObject(row, Seen("", ProcessHandleFingerprint.None))
+            && !unnamed.SameObject(row, Seen(path, ProcessHandleFingerprint.None, nameState: SampleState.Unavailable)),
+            "Without a file ID another name, or a name that cannot be read, was taken for the file that was found.");
+        Require(!found.SameObject(row with { GrantedAccess = 0x100080 }, Seen(path, print)) && !found.SameObject(row with { TypeIndex = 16 }, Seen(path, print))
+            && !found.SameObject(row with { Value = 0x44 }, Seen(path, print)) && !found.SameObject(row, Seen(path, print, value: 0x44))
+            && !found.SameObject(row, Seen(path, print, "Section")) && !found.SameObject(row, Seen(path, print, typeState: SampleState.AccessDenied)),
+            "A handle with another access, type or value, or an object whose type cannot be read, was taken for the one that was found.");
     }
 
     private static uint UInt(ReadOnlySpan<byte> bytes, int at) => BinaryPrimitives.ReadUInt32LittleEndian(bytes[at..]);

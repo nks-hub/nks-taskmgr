@@ -15,6 +15,22 @@ internal sealed record FileUserHandle(ProcessKey Key, string Name, ulong Handle,
 {
     internal const uint MatchPath = 1, MatchFileId = 2, MatchUnder = 4, MatchWorkingDirectory = 8;
     internal string Display { get; init; } = Path;
+
+    /// <summary>
+    /// Tells whether the object a process holds under this handle value now is the one the search found there. Between
+    /// the search and a command on its result the process can have closed the handle and opened something else that got
+    /// the same value. <paramref name="row"/> is the handle in a fresh table of the process and <paramref name="seen"/>
+    /// what the worker observes under it. The file ID names a file whatever name it was opened by, so it decides when
+    /// both sides have one; otherwise the names have to be equal, and they come from the same query on both sides.
+    /// A finding whose path was replaced by its long form and that has no file ID matches nothing: that is refused.
+    /// </summary>
+    internal bool SameObject(ProcessHandleInfo row, ProcessHandleObservation seen)
+    {
+        if (row.Value != Handle || seen.Value != Handle || row.GrantedAccess != GrantedAccess || row.TypeIndex != TypeIndex) return false;
+        if (seen.TypeState != SampleState.Valid || seen.Type != "File") return false;
+        if (Fingerprint.Present && seen.Fingerprint.Present) return Fingerprint == seen.Fingerprint;
+        return seen.NameState == SampleState.Valid && seen.Name.Length > 0 && string.Equals(seen.Name, Path, StringComparison.Ordinal);
+    }
 }
 
 /// <summary>One process of the merged result with what each source found for it.</summary>
