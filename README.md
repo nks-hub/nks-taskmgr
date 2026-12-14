@@ -22,6 +22,7 @@ A Windows process and system monitor with a C#/WinUI 3 Native AOT interface and 
 - 📅 **App history** - CPU time, network and metered network per app over the last 30 days from the Windows resource usage monitor (SRUM), read without administrator rights like Task Manager's App history.
 - 🧰 **Process actions** - Close, end, end tree, suspend, resume, priority, efficiency mode, affinity, CPU Sets and dumps (x64 and WOW64), each checked against the process lifetime before acting; suspended, hung and efficiency-mode processes are marked.
 - ⏱️ **History** - Shared graph cursor, time ranges and the processes recorded at a chosen moment; refresh every 250 ms to 5 s, summary view and a notification area icon that shows CPU use.
+- 🌙 **Background** - Start after sign-in without a window, a global shortcut that shows and hides the window, and a close button that hides it to the notification area; all three are off by default.
 - 📄 **Snapshots** - JSON export without names by default, and comparison of two snapshots.
 - 🕒 **Process starts and ends** - Timeline with parent, command line, run time and repeated starts; exit codes, very short processes and disk attribution when run as administrator.
 - 🔁 **Task Manager replacement** - Optional IFEO registration for a machine-wide install, with restore of the previous value; an opt-in setting starts every launch elevated through UAC.
@@ -72,7 +73,7 @@ Captured on a Windows 11 virtual machine under a standard account with the inter
 
 ## Usage
 
-- Left navigation switches views; `--view=processes|performance|services|users|startup|hardware|applications|apphistory` opens one directly.
+- Left navigation switches views; `--view=processes|performance|services|users|startup|hardware|applications|apphistory` opens one directly; `--hidden` starts without the window and `--quit` closes the running copy.
 - Ctrl+F searches by name or PID. Ctrl/Shift selects several rows; the context menu holds process actions.
 - Ctrl+1 to Ctrl+8 switch views, Delete ends the selected process, Enter opens its details, Ctrl+C copies the rows and Ctrl+N runs a new task. F1 lists every shortcut.
 - In graphs, click pins a time, Shift-click selects a range and Escape returns to live data.

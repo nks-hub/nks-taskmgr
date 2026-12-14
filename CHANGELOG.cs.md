@@ -4,6 +4,18 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## 0.2.24 (14. 12. 2026)
+
+### Nové
+
+- Běh na pozadí: „Spustit po přihlášení“ v Nastavení spustí aplikaci skrytě, jen s ikonou u hodin, a „Zavřít do oznamovací oblasti“ změní zavírací tlačítko tak, že okno jen skryje. Globální zkratka podle vlastního výběru zobrazí okno z kteréhokoli programu a znovu ho skryje.
+- Procesy na Windows 11 24H2 a novějších: čtení a zápis na disk a síťový provoz každého procesu, i systémového, se berou ze seznamu procesů Windows a nepotřebují práva správce. Popisky záhlaví říkají, který zdroj právě platí. Starší Windows zůstávají u dosavadních zdrojů.
+- Procesy: volitelný sloupec „Přepnutí kontextu/s“. Čísla ukazuje na Windows 11 24H2 a novějších.
+- Disky: zdraví a teplota se nečtou z uspaného disku, z pevného disku, který od posledního čtení nic nedělal, z disků přes USB a na řadičích s jiným ovladačem než stornvme, storahci a atapi. Dva přepínače v Nastavení, oddíl Zařízení, čtení vypnou nebo povolí i jiné řadiče. Když dotaz na zdraví zamrzne nebo při něm počítač spadne, zůstane čtení vypnuté, dokud ho znovu nezapnete.
+- Grafika: teplota uspaného grafického adaptéru se nečte, takže ho dotaz nebudí.
+- Po deseti minutách skrytí nebo minimalizace aplikace uvolní uložené ikony a kresby grafů.
+- Instalátor i odinstalace nejdřív zavřou běžící kopii a odinstalace zruší spuštění po přihlášení.
+
 ## 0.2.23 (13. 12. 2026)
 
 ### Nové

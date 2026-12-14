@@ -4,6 +4,18 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## 0.2.24 (2026-12-14)
+
+### New
+
+- Background: "Start after sign-in" in Settings starts the application hidden, with only its icon by the clock, and "Close to the notification area" makes the close button hide the window instead of exiting. A global shortcut of your choice shows the window from any program and hides it again.
+- Processes on Windows 11 24H2 and later: disk reads and writes and the network traffic of every process, system processes included, come from the Windows process list and need no administrator rights. The header tooltips name the source in use. Older Windows keep the previous sources.
+- Processes: an optional column "Context switches/s". It shows numbers on Windows 11 24H2 and later.
+- Disks: health and temperature are not read from a sleeping disk, from a hard disk that has done no work since the last reading, from disks over USB, or on storage controllers with a driver other than stornvme, storahci and atapi. Two switches in Settings, section Devices, turn the reading off or allow other controllers. When a health query hangs, or the computer crashes during one, the reading stays off until you switch it on again.
+- Graphics: the temperature of a sleeping graphics adapter is not read, so the query does not wake it.
+- After ten minutes hidden or minimized the application frees its cached icons and chart drawings.
+- Setup and the uninstaller close a running copy before they touch its files, and uninstalling removes the start after sign-in.
+
 ## 0.2.23 (2026-12-13)
 
 ### New
