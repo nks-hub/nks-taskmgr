@@ -625,9 +625,11 @@ public sealed partial class MainWindow : Window
             // The GPU counters are read only while a column that needs them is on screen: GPU, GPU engine, GPU memory or the energy levels.
             bool Shown(int first, int last) => processTable.Columns.Items.Any(column => column.Visible && column.Id >= first && column.Id <= last);
             bool processes = view == DesktopView.Processes, gpuDetails = Shown(ProcessColumns.FirstMeasured, 34), energy = Shown(35, 36);
-            model.SetMeasuredColumns(gpuDetails, energy);
-            ProcessGpu.Run(!minimized && !model.Paused && (view == DesktopView.Applications || processes && (gpuDetails || energy || Shown(10, 10))),
-                Math.Max(1000u, model.Interval), processes && Shown(33, 34));
+            // The cards under the graphs of a GPU list the processes by its memory, so the memory is sampled while one is on screen.
+            bool gpuShown = performance && selectedResource?.Kind == ResourceKind.Gpu;
+            model.SetMeasuredColumns(gpuDetails || gpuShown, energy);
+            ProcessGpu.Run(!minimized && !model.Paused && (view == DesktopView.Applications || gpuShown || processes && (gpuDetails || energy || Shown(10, 10))),
+                Math.Max(1000u, model.Interval), gpuShown || processes && Shown(33, 34));
             ProcessQueries.Configure(Shown(ProcessColumns.FirstQueried, 29), Shown(30, 31), ProcessNames.Mode == ProcessNameMode.Description || model.SearchReadsFacts);
             // Once-a-second texts (footer, service ages) follow wall time, not a tick count, because the tick period varies.
             long nowMs = Environment.TickCount64; secondTick = nowMs >= nextSecondTick;
