@@ -4,6 +4,21 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## 0.2.30 (14. 12. 2026)
+
+### Nové
+
+- Přístup pro AI klienty: `nks-taskmgr-mcp.exe` vedle aplikace odpovídá protokolem MCP na devět dotazů, které jen čtou: zatížení, procesy, jeden proces, služby, položky po spuštění, hardware, zaznamenaná historie a využití aplikací. Je vypnutý, dokud ho nezapnete v Nastavení, Oprávnění, a přepínač platí okamžitě. Příkazové řádky, jména účtů, adresy, spojení, sériová čísla a názvy oken se neposílají nikdy. Jak připojit klienta, je v [docs/mcp.md](docs/mcp.md).
+
+### Změněno
+
+- Rychlý přehled má jeden zaoblený rámeček a údaj bez hodnoty je pomlčka.
+- Bublina „Hledat (Ctrl+F)“ už při psaní nezůstává nad oknem, zkratku ukazuje samo pole.
+
+### Rychlejší
+
+- Řazení tabulky procesů: první změněný obraz za 153 ms místo 185 ms, měřeno ve virtuálním stroji ([docs/performance.md](docs/performance.md)).
+
 ## 0.2.29 (14. 12. 2026)
 
 ### Nové

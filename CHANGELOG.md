@@ -4,6 +4,21 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## 0.2.30 (2026-12-14)
+
+### New
+
+- Access for AI clients: `nks-taskmgr-mcp.exe` next to the application answers nine read-only questions about the computer over the Model Context Protocol: the load, processes, one process, services, startup entries, hardware, the recorded history and the use of applications. It is off until you turn it on in Settings, Rights, and the switch takes effect at once. Command lines, account names, addresses, connections, serial numbers and window titles are never sent. How to connect a client is in [docs/mcp.md](docs/mcp.md).
+
+### Changed
+
+- The quick overview has one rounded edge, and a reading without a value is a dash.
+- The hint "Search (Ctrl+F)" no longer stays over the window while you type; the box shows the shortcut itself.
+
+### Faster
+
+- Sorting the table of processes: the first changed picture after 153 ms instead of 185 ms, measured in a virtual machine ([docs/performance.md](docs/performance.md)).
+
 ## 0.2.29 (2026-12-14)
 
 ### New

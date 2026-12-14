@@ -28,6 +28,7 @@ A Windows process and system monitor with a C#/WinUI 3 Native AOT interface and 
 - 📄 **Export** - The table on screen as CSV in the format of your region, a JSON snapshot without names by default, and comparison of two snapshots.
 - 🕒 **Process starts and ends** - Timeline with parent, command line, run time and repeated starts; exit codes, very short processes and disk attribution when run as administrator.
 - 🔁 **Task Manager replacement** - Optional IFEO registration for a machine-wide install, with restore of the previous value; an opt-in setting starts every launch elevated through UAC.
+- 🤖 **AI clients** - A read-only [MCP server](docs/mcp.md) answers questions about load, processes, services, startup entries, hardware and the recorded history over standard input and output. Off until you turn it on in the settings; command lines, account names and addresses never leave it.
 - 🌐 **Languages** - Czech, English, German, Slovak and Polish, chosen from the Windows display language or set manually.
 - 📦 **Updates** - Checks GitHub Releases, downloads the signed setup and installs it in the same mode, including Program Files installs through UAC. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
