@@ -113,8 +113,7 @@ void HistoryStore::Implementation::setState(WriterState state, std::uint32_t err
 PendingFrame& HistoryStore::Implementation::frameFor(const Clocks& now)
 {
     const auto slot = format::floorDivide(now.wallMs, frameMilliseconds);
-    // A frame of another slot is finished, whichever way the wall clock moved.
-    if (current && current->active && current->slot != slot) closeCurrent();
+    roll(slot);
     if (!current) {
         if (pool.empty()) current = std::make_unique<PendingFrame>();
         else { current = std::move(pool.back()); pool.pop_back(); }
@@ -123,22 +122,40 @@ PendingFrame& HistoryStore::Implementation::frameFor(const Clocks& now)
     return *current;
 }
 
-void HistoryStore::Implementation::closeCurrent()
+void HistoryStore::Implementation::enqueue(std::unique_ptr<PendingFrame>& frame)
 {
-    if (!current || !current->active) return;
+    if (!frame || !frame->active) return;
     if (queue.size() >= maximumQueuedFrames) {
         framesDropped.fetch_add(1, std::memory_order_relaxed);
-        current->reset();
+        frame->reset();
         return;
     }
-    queue.push_back(std::move(current));
+    queue.push_back(std::move(frame));
     signal();
+}
+
+void HistoryStore::Implementation::closeCurrent()
+{
+    enqueue(ended);
+    enqueue(current);
+}
+
+/// Ends the frames that slot leaves behind. A frame of another slot is finished, whichever way the wall clock moved; the
+/// one right before slot waits as the previous frame while processes measured over a time are being submitted.
+void HistoryStore::Implementation::roll(std::int64_t slot)
+{
+    if (ended && ended->active && ended->slot != slot - 1) enqueue(ended);
+    if (!current || !current->active || current->slot == slot) return;
+    if (!lastCoveredMs || current->slot != slot - 1) { closeCurrent(); return; }
+    enqueue(ended);
+    std::swap(ended, current);
 }
 
 void HistoryStore::Implementation::discardFrames()
 {
     std::lock_guard frames(frameMutex);
     if (current) current->reset();
+    if (ended) ended->reset();
     queue.clear();
 }
 
@@ -251,13 +268,17 @@ void HistoryStore::Implementation::submitSeries(std::span<const SeriesSample> sa
         add(frame, seriesSlot({sample.channel, sample.group, sample.index, sample.resourceId, sample.detailId}, sample.name), sample.metric);
 }
 
-void HistoryStore::Implementation::submitProcesses(std::span<const ProcessSample> processes)
+void HistoryStore::Implementation::submitProcesses(std::span<const ProcessSample> processes, std::uint32_t coveredMs)
 {
     if (!recording.load(std::memory_order_relaxed)) return;
     const auto now = clock();
     std::lock_guard frames(frameMutex);
     if (!recording.load(std::memory_order_relaxed)) return;
-    auto& frame = frameFor(now);
+    lastCoveredMs = coveredMs;
+    const auto middle = format::floorDivide(now.wallMs - coveredMs / 2, frameMilliseconds);
+    roll(format::floorDivide(now.wallMs, frameMilliseconds));
+    const bool earlier = ended && ended->active && middle <= ended->slot;
+    auto& frame = earlier ? *ended : frameFor(now);
     frame.submissions = std::min<std::uint32_t>(frame.submissions + 1, format::maximumCount);
     for (const auto& sample : processes) {
         auto* entry = static_cast<unsigned>(sample.identity.generationKind) <= static_cast<unsigned>(GenerationKind::sequenceNumber)
@@ -272,6 +293,8 @@ void HistoryStore::Implementation::submitProcesses(std::span<const ProcessSample
             if (entry->valid[metric] < format::maximumCount) ++entry->valid[metric];
         }
     }
+    // The next samples start where these end, so the previous frame gets no more.
+    enqueue(ended);
 }
 
 void HistoryStore::Implementation::configure(const Settings& next)
@@ -382,7 +405,7 @@ void HistoryStore::Implementation::iterate(bool final, bool force)
             std::lock_guard frames(frameMutex);
             if (queue.empty() && !closed) {
                 closed = true;
-                if (current && current->active && (final || force || current->slot != format::floorDivide(now.wallMs, frameMilliseconds))) closeCurrent();
+                if (final || force) closeCurrent(); else roll(format::floorDivide(now.wallMs, frameMilliseconds));
             }
             if (queue.empty()) break;
             frame = std::move(queue.front());
@@ -951,7 +974,7 @@ void HistoryStore::configure(const Settings& settings) { state->configure(settin
 void HistoryStore::append(const ProcessSnapshot& snapshot) noexcept { try { state->append(snapshot); } catch (const std::exception&) {} }
 void HistoryStore::append(const ResourceSnapshot& snapshot) noexcept { try { state->append(snapshot); } catch (const std::exception&) {} }
 void HistoryStore::submitSeries(std::span<const SeriesSample> samples) noexcept { try { state->submitSeries(samples); } catch (const std::exception&) {} }
-void HistoryStore::submitProcesses(std::span<const ProcessSample> processes) noexcept { try { state->submitProcesses(processes); } catch (const std::exception&) {} }
+void HistoryStore::submitProcesses(std::span<const ProcessSample> processes, std::uint32_t coveredMs) noexcept { try { state->submitProcesses(processes, coveredMs); } catch (const std::exception&) {} }
 bool HistoryStore::flush(std::chrono::milliseconds timeout) { return state->flush(timeout); }
 void HistoryStore::pump() { state->pump(); }
 bool HistoryStore::maintain(std::size_t steps) { return state->maintain(steps); }

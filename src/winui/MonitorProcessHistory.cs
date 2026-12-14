@@ -16,11 +16,25 @@ public sealed partial class MonitorModel
 
     internal void CaptureProcessHistory()
     {
+        long before = processHistory.LastTime;
         var chosen = processHistory.Capture(ProcessTime, ProcessWallTimeUnixNs, processRevision, processes.Values,
             measurementsAvailable ? processMeasurements.ProcessCpu : null, measurementsAvailable ? processMeasurements.ProcessIo : null);
         if (chosen is null || HistoryDisk is not { } disk) return;
-        disk.Submit(storedProcesses.AsSpan(0, FillStoredProcesses(chosen, storedProcesses)));
+        disk.Submit(storedProcesses.AsSpan(0, FillStoredProcesses(chosen, storedProcesses)), CoveredMs(before, ProcessTime, NativeMonitor.MonotonicNowNs));
     }
+
+    /// <summary>
+    /// The time up to now whose middle is the middle of the interval between two process snapshots: the interval itself and
+    /// twice the age of the newer one. 0 without an earlier snapshot, or with one so old that its rates say little.
+    /// </summary>
+    internal static uint CoveredMs(long beforeNs, long timeNs, long nowNs)
+    {
+        if (beforeNs <= 0 || timeNs <= beforeNs || timeNs - beforeNs > LongestIntervalNs) return 0;
+        return (uint)((timeNs - beforeNs + 2 * Math.Clamp(nowNs - timeNs, 0, LongestIntervalNs)) / 1_000_000);
+    }
+
+    /// <summary>Two snapshots further apart than this have a pause between them; a resting window takes one every five seconds.</summary>
+    internal const long LongestIntervalNs = 15_000_000_000;
 
     /// <summary>
     /// Turns the rows the in-memory history kept into samples for the store, with the same metrics. A stale row is left
@@ -59,6 +73,9 @@ internal sealed class ProcessHistoryStore
 
     internal void AddDropped(ulong count) => pendingDropped += count;
 
+    /// <summary>The time of the newest snapshot kept; 0 before the first.</summary>
+    internal long LastTime => lastTime;
+
     /// <summary>Keeps the snapshot of a new process frame and returns the rows it kept; null when the frame is not new.</summary>
     internal ProcessRow[]? Capture(long time, long wallTime, ulong revision, IReadOnlyCollection<ProcessRow> source, MeasurementMetadata? cpu, MeasurementMetadata? io)
     {
@@ -96,7 +113,14 @@ internal sealed class ProcessHistoryStore
             || start < first && first - start <= Math.Min(firstSpacing, MonitorModel.StaleAfterNs)
             || start > last && start - last <= Math.Min(lastSpacing, MonitorModel.StaleAfterNs));
         if (point && nearBounds) {
-            foreach (var frame in frames) if (nearest is null || Math.Abs(frame.Time - start) < Math.Abs(nearest.Time - start)) nearest = frame;
+            // The rates of a snapshot were measured up to its time, so the first one at or after the moment describes it; the
+            // nearest one is taken where that is missing or does not reach back to the moment.
+            long earlier = 0;
+            foreach (var frame in frames) {
+                if (nearest is null || Math.Abs(frame.Time - start) < Math.Abs(nearest.Time - start)) nearest = frame;
+                if (frame.Time >= start) { if (earlier != 0 && frame.Time - earlier <= MonitorModel.LongestIntervalNs) nearest = frame; break; }
+                earlier = frame.Time;
+            }
         }
         var cpu = new List<ProcessHistorySample>(64); var memory = new List<ProcessHistorySample>(64); var io = new List<ProcessHistorySample>(64);
         var network = new List<ProcessHistorySample>(64);

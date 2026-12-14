@@ -241,7 +241,7 @@ public sealed class NativeHistoryStore : SafeHandleZeroOrMinusOneIsInvalid
     }
 
     /// <summary>Adds one sample of each process to the frame in progress; call once per refresh, also with nothing to submit.</summary>
-    public unsafe void SubmitProcesses(ReadOnlySpan<HistoryProcessSample> samples)
+    public unsafe void SubmitProcesses(ReadOnlySpan<HistoryProcessSample> samples, uint coveredMilliseconds = 0)
     {
         if (samples.Length > MaximumSubmitted) throw new ArgumentOutOfRangeException(nameof(samples));
         int units = 0;
@@ -265,7 +265,7 @@ public sealed class NativeHistoryStore : SafeHandleZeroOrMinusOneIsInvalid
                     for (int metric = 0; metric < MaximumProcessMetrics; ++metric) item.Values[metric] = sample.Values[metric];
                     offset += name.Length;
                 }
-                Check(HistoryStoreMethods.SubmitProcesses(this, (uint)sizeof(HistoryProcessSampleData), native, (uint)samples.Length));
+                Check(HistoryStoreMethods.SubmitProcesses(this, (uint)sizeof(HistoryProcessSampleData), native, (uint)samples.Length, coveredMilliseconds));
             }
         } finally {
             ArrayPool<HistoryProcessSampleData>.Shared.Return(items);
@@ -502,7 +502,7 @@ internal static unsafe partial class HistoryStoreMethods
     [LibraryImport(Library, EntryPoint = "nks_monitor_set_history_store")]
     internal static partial NativeResult ClearHistoryStore(NativeMonitor monitor, nint store);
     [LibraryImport(Library, EntryPoint = "nks_history_store_submit_processes")]
-    internal static partial NativeResult SubmitProcesses(NativeHistoryStore store, uint itemSize, HistoryProcessSampleData* items, uint count);
+    internal static partial NativeResult SubmitProcesses(NativeHistoryStore store, uint itemSize, HistoryProcessSampleData* items, uint count, uint coveredMilliseconds);
     [LibraryImport(Library, EntryPoint = "nks_history_store_submit_series")]
     internal static partial NativeResult SubmitSeries(NativeHistoryStore store, uint itemSize, HistorySeriesSampleData* items, uint count);
     [LibraryImport(Library, EntryPoint = "nks_history_store_flush")]

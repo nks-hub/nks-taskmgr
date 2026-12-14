@@ -364,12 +364,12 @@ void verifyHistoryStore()
         && nks_history_store_submit_series(writer.get(), sizeof(series[0]), nullptr, 2) == NKS_INVALID_ARGUMENT
         && nks_history_store_submit_series(writer.get(), sizeof(series[0]) - 8, series, 2) == NKS_ABI_MISMATCH
         && nks_history_store_submit_series(writer.get(), sizeof(broken), &broken, 1) == NKS_INVALID_ARGUMENT
-        && nks_history_store_submit_processes(writer.get(), sizeof(processes[0]) + 8, processes, 2) == NKS_ABI_MISMATCH
-        && nks_history_store_submit_processes(writer.get(), sizeof(unnamed), &unnamed, 1) == NKS_INVALID_ARGUMENT
-        && nks_history_store_submit_processes(writer.get(), sizeof(processes[0]), nullptr, 1) == NKS_INVALID_ARGUMENT, "Invalid history samples were accepted");
+        && nks_history_store_submit_processes(writer.get(), sizeof(processes[0]) + 8, processes, 2, 0) == NKS_ABI_MISMATCH
+        && nks_history_store_submit_processes(writer.get(), sizeof(unnamed), &unnamed, 1, 0) == NKS_INVALID_ARGUMENT
+        && nks_history_store_submit_processes(writer.get(), sizeof(processes[0]), nullptr, 1, 0) == NKS_INVALID_ARGUMENT, "Invalid history samples were accepted");
     require(nks_history_store_submit_series(writer.get(), sizeof(series[0]), series, 2) == NKS_OK
-        && nks_history_store_submit_processes(writer.get(), sizeof(processes[0]), processes, 2) == NKS_OK
-        && nks_history_store_submit_processes(reader.get(), sizeof(processes[0]), processes, 2) == NKS_OK
+        && nks_history_store_submit_processes(writer.get(), sizeof(processes[0]), processes, 2, 0) == NKS_OK
+        && nks_history_store_submit_processes(reader.get(), sizeof(processes[0]), processes, 2, 0) == NKS_OK
         && nks_history_store_flush(writer.get(), 10000) == NKS_OK && nks_history_store_flush(reader.get(), 1000) == NKS_NO_DATA, "History samples were not written");
     require(nks_history_store_get_status(writer.get(), sizeof(status), &status) == NKS_OK && status.state == NKS_HISTORY_WRITER_RUNNING && status.frames_written >= 1
         && status.frames_dropped == 0 && status.bytes_written > 0 && status.flushes >= 1 && status.last_error == 0, "The history writer status is wrong");

@@ -269,9 +269,10 @@ NKS_MONITOR_API NksResult __cdecl nks_monitor_set_history_store(NksMonitor* moni
 
 // Adds one sample of each given process to the frame in progress. Call it once per refresh with the processes worth
 // keeping (the caller ranks them); a call with count 0 still counts as a refresh, which is what presence is measured
-// against. Does nothing, and returns NKS_OK, while the handle does not record.
+// against. Does nothing, and returns NKS_OK, while the handle does not record. covered_ms is the time before the call
+// that the rates were measured over: the samples belong to the frame that holds the middle of it. 0 is the present frame.
 NKS_MONITOR_API NksResult __cdecl nks_history_store_submit_processes(NksHistoryStore* store, uint32_t item_size,
-    const NksHistoryProcessSample* items, uint32_t count) NKS_HISTORY_STORE_NOEXCEPT;
+    const NksHistoryProcessSample* items, uint32_t count, uint32_t covered_ms) NKS_HISTORY_STORE_NOEXCEPT;
 // Adds samples of series that the monitor does not produce. At most 512 distinct series are kept per handle.
 NKS_MONITOR_API NksResult __cdecl nks_history_store_submit_series(NksHistoryStore* store, uint32_t item_size,
     const NksHistorySeriesSample* items, uint32_t count) NKS_HISTORY_STORE_NOEXCEPT;

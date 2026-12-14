@@ -188,7 +188,7 @@ struct HistoryStore::Implementation {
     void append(const ProcessSnapshot& snapshot);
     void append(const ResourceSnapshot& snapshot);
     void submitSeries(std::span<const SeriesSample> samples);
-    void submitProcesses(std::span<const ProcessSample> processes);
+    void submitProcesses(std::span<const ProcessSample> processes, std::uint32_t coveredMs);
     bool flush(std::chrono::milliseconds timeout);
     void pump();
     bool maintain(std::size_t steps);
@@ -206,6 +206,8 @@ struct HistoryStore::Implementation {
     // Frames: sampling threads, the caller's thread and the writer meet here, never around disk access.
     PendingFrame& frameFor(const Clocks& now);
     void closeCurrent();
+    void enqueue(std::unique_ptr<PendingFrame>& frame);
+    void roll(std::int64_t slot);
     void discardFrames();
     std::uint16_t seriesSlot(const SeriesKeyView& key, std::wstring_view name);
     static void add(PendingFrame& frame, std::uint16_t slot, const Metric<double>& metric);
@@ -270,6 +272,10 @@ struct HistoryStore::Implementation {
     std::vector<SeriesInfo> liveSeries;
     std::unordered_map<SeriesKey, std::uint16_t, SeriesKeyHash, SeriesKeyEqual> liveIndex;
     std::unique_ptr<PendingFrame> current;
+    /// The finished frame before the current one, kept while the processes measured during it can still arrive. Processes
+    /// are sampled every few seconds while the window rests, so their values come after the frame they describe has ended.
+    std::unique_ptr<PendingFrame> ended;
+    std::uint32_t lastCoveredMs{};
     std::deque<std::unique_ptr<PendingFrame>> queue;
     std::vector<std::unique_ptr<PendingFrame>> pool;
     std::size_t metricCount{};

@@ -62,6 +62,12 @@ public static partial class WinUiChecks
         steady.SetNetwork(new(500, 1500, 2000), true, false, false);
         store.Capture(4_000_000_000L, 0, 4, [steady], null, null);
         var range = store.Select(1_000_000_000L, 3_000_000_000L);
+        // A snapshot tells what happened up to its time: a moment between two of them is described by the later one.
+        Require(store.Select(1_200_000_000L, 1_200_000_000L).FirstSelectedNs == 2_000_000_000L && store.Select(2_000_000_000L, 2_000_000_000L).FirstSelectedNs == 2_000_000_000L,
+            "A moment was described by the snapshot before it.");
+        Require(MonitorModel.CoveredMs(5_000_000_000, 10_000_000_000, 10_100_000_000) == 5200 && MonitorModel.CoveredMs(0, 10_000_000_000, 10_100_000_000) == 0
+            && MonitorModel.CoveredMs(10_000_000_000, 60_000_000_000, 60_100_000_000) == 0 && MonitorModel.CoveredMs(9_000_000_000, 10_000_000_000, 9_000_000_000) == 1000,
+            "The time that the rates of a snapshot cover is wrong.");
         var withNetwork = store.Select(1_000_000_000L, 4_000_000_000L).Summaries.Single(row => row.Last.Key == steady.Key);
         Require(double.IsNaN(range.Summaries.Single(row => row.Last.Key == steady.Key).Average(ProcessHistoryMetric.Network))
             && withNetwork.Average(ProcessHistoryMetric.Network) == 2000 && withNetwork.Peak(ProcessHistoryMetric.Network) == 2000

@@ -255,7 +255,9 @@ public:
     void append(const ProcessSnapshot& snapshot) noexcept;
     void append(const ResourceSnapshot& snapshot) noexcept;
     void submitSeries(std::span<const SeriesSample> samples) noexcept;
-    void submitProcesses(std::span<const ProcessSample> processes) noexcept;
+    /// coveredMs is the time before this call that the rates of the samples were measured over. The samples go to the
+    /// frame that holds the middle of it, the one before the present frame at the earliest; 0 means the present one.
+    void submitProcesses(std::span<const ProcessSample> processes, std::uint32_t coveredMs = 0) noexcept;
 
     /// Closes the frame in progress, writes everything queued and flushes the file. May block on the disk.
     bool flush(std::chrono::milliseconds timeout);

@@ -1612,6 +1612,35 @@ void writerLimits(const TempRoot& root)
             "A long process name was not cut to its limit");
     }
     {
+        // Rates describe the time before they arrive: samples measured over five seconds belong to the frame that just ended.
+        const auto directory = root.make(L"covered");
+        FakeClock clock(base);
+        const auto store = openStore(directory, clock, true);
+        const auto load = [&](double number) { const SeriesSample now[]{value(HistoryChannel::primary, L"cpu", number)}; store->submitSeries(now); };
+        const auto busy = [&](double number, std::uint32_t covered) { const ProcessSample now[]{process(100, L"busy.exe", number, 1)}; store->submitProcesses(now, covered); };
+        const auto held = [&](int index) {
+            const auto found = store->processesAt(base + index * frameMilliseconds + 100, 0);
+            return found.processes.empty() ? -1.0 : entryOf(found, 100).average[0];
+        };
+        load(5); busy(5, 5000);
+        clock.run(frameMilliseconds + 400); load(90); busy(6, 5000);
+        clock.run(frameMilliseconds); load(7); busy(80, 5000);
+        clock.run(frameMilliseconds); load(8); busy(9, 5000);
+        clock.run(2 * frameMilliseconds);
+        require(store->flush(0ms), "Flush failed");
+        require(held(0) == 5.5 && held(1) == 80 && held(2) == 9 && held(3) == -1.0, "The processes of a frame are not the ones measured during it");
+        // At one sample a second only the first sample of a frame looks back; a frame without one is not held for long.
+        const auto start = clock.now->wallMs - clock.now->wallMs % frameMilliseconds + frameMilliseconds;
+        clock.run(start - clock.now->wallMs + 200); load(1); busy(1, 1000);
+        for (int second = 1; second < 5; ++second) { clock.run(1000); load(1); busy(1, 1000); }
+        clock.run(1000); load(2); busy(3, 1000);
+        clock.run(1000); load(2); busy(4, 1000);
+        clock.run(2 * frameMilliseconds);
+        require(store->flush(0ms), "Flush failed");
+        const auto first = store->processesAt(start + 100, 0), second = store->processesAt(start + frameMilliseconds + 100, 0);
+        require(entryOf(first, 100).maximum[0] == 3 && entryOf(first, 100).average[0] > 1 && entryOf(second, 100).average[0] == 4, "A sample a second was put into the wrong frame");
+    }
+    {
         // The file is flushed to the disk once a minute, not after every frame.
         const auto directory = root.make(L"flush");
         FakeClock clock(base);

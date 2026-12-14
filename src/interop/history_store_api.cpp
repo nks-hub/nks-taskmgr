@@ -155,7 +155,7 @@ extern "C" NksResult __cdecl nks_monitor_set_history_store(NksMonitor* monitor, 
 }
 
 extern "C" NksResult __cdecl nks_history_store_submit_processes(NksHistoryStore* store, uint32_t item_size,
-    const NksHistoryProcessSample* items, uint32_t count) noexcept
+    const NksHistoryProcessSample* items, uint32_t count, uint32_t covered_ms) noexcept
 {
     if (!store || (count && !items) || count > maximumSubmitted) return invalid();
     if (item_size != sizeof(NksHistoryProcessSample)) return NKS_ABI_MISMATCH;
@@ -175,7 +175,7 @@ extern "C" NksResult __cdecl nks_history_store_submit_processes(NksHistoryStore*
             std::copy(std::begin(item.values), std::end(item.values), sample.values.begin());
             samples.push_back(sample);
         }
-        store->store->submitProcesses(samples);
+        store->store->submitProcesses(samples, covered_ms);
         return NKS_OK;
     });
 }

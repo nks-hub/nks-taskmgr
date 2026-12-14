@@ -241,11 +241,14 @@ internal sealed class HistoryDisk
     /// <summary>Asks the worker to read the state of the store again; a store that could not be opened is tried once more.</summary>
     internal void Refresh() => Post(() => { if (store is null) Configure(settings); else Publish(); }, () => { });
 
-    /// <summary>Adds the processes of one refresh to the frame in progress; an empty list still counts as a refresh.</summary>
-    internal void Submit(ReadOnlySpan<HistoryProcessSample> samples)
+    /// <summary>
+    /// Adds the processes of one refresh to the history; an empty list still counts as a refresh. <paramref name="coveredMs"/>
+    /// is the time up to now that their rates were measured over, which decides the frame they belong to.
+    /// </summary>
+    internal void Submit(ReadOnlySpan<HistoryProcessSample> samples, uint coveredMs = 0)
     {
         if (opened is not { } target) return;
-        try { target.SubmitProcesses(samples); }
+        try { target.SubmitProcesses(samples, coveredMs); }
         catch (Exception error) when (Expected(error)) { }
     }
 
