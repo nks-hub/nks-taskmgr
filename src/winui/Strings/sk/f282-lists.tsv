@@ -1,0 +1,7 @@
+# F282: list flows (jumps, searches, comparisons, actions).
+Aktivní zobrazuje jen procesy s aktivitou.	Aktívne zobrazuje len procesy s aktivitou.
+Systémové procesy jsou skryté (Bez systémových).	Systémové procesy sú skryté (Bez systémových).
+ · hledání ruší strom	 · hľadanie ruší strom
+ · shoda v cestě	 · zhoda v ceste
+ · shoda ve službě	 · zhoda v službe
+ · shoda v okně	 · zhoda v okne

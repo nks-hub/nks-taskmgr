@@ -39,6 +39,19 @@ internal static class ProcessSearch
         _ => ""
     };
 
+    /// <summary>The short tail of the Name cell that says a row is listed because of its path, its services or its windows; empty for a match by name, description or PID.</summary>
+    internal static string Sign(SearchHit hit) => hit switch {
+        SearchHit.Path => Loc.T(" · shoda v cestě"), SearchHit.Services => Loc.T(" · shoda ve službě"), SearchHit.Window => Loc.T(" · shoda v okně"), _ => ""
+    };
+
+    /// <summary>What an empty result adds when a filter beside the search may have hidden the process: the active-only list or the hidden system processes.</summary>
+    internal static string EmptyHints(ProcessMode mode, bool systemHidden) =>
+        (mode == ProcessMode.Active ? " " + Loc.T("Aktivní zobrazuje jen procesy s aktivitou.") : "")
+        + (systemHidden ? " " + Loc.T("Systémové procesy jsou skryté (Bez systémových).") : "");
+
+    /// <summary>Added to the count of the Strom view: a search shows a flat list, because the matches are listed without their parents.</summary>
+    internal static string TreeNote(ProcessMode mode, string query) => mode == ProcessMode.Tree && query.Length > 0 ? Loc.T(" · hledání ruší strom") : "";
+
     internal static unsafe void Check()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }

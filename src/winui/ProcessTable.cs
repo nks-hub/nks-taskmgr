@@ -466,8 +466,8 @@ public sealed partial class ProcessNameCell : Grid
         VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
     // The description and the file name are two runs of one line, so trimming drops the file name first and the description after it.
     // The third run is the sign of a leak report, which has a colour of its own.
-    private readonly Microsoft.UI.Xaml.Documents.Run described = new(), file = new(), leak = new();
-    private bool fileMuted, leakTinted;
+    private readonly Microsoft.UI.Xaml.Documents.Run described = new(), file = new(), leak = new(), found = new();
+    private bool fileMuted, leakTinted, foundMuted;
     private readonly ProcessIconView icon = new() { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
     private readonly RotateTransform rotation = new() { CenterX = 6, CenterY = 6 };
     private readonly Button branch = new() { Width = 14, Height = 24, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
@@ -494,7 +494,7 @@ public sealed partial class ProcessNameCell : Grid
 
     public ProcessNameCell()
     {
-        name.Inlines.Add(described); name.Inlines.Add(file); name.Inlines.Add(leak);
+        name.Inlines.Add(described); name.Inlines.Add(file); name.Inlines.Add(leak); name.Inlines.Add(found);
         ColumnSpacing = 6; VerticalAlignment = VerticalAlignment.Center;
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
@@ -551,6 +551,7 @@ public sealed partial class ProcessNameCell : Grid
             case nameof(ProcessRow.Indent): UpdateIndent(); break;
             case nameof(ProcessRow.DisplayName): UpdateLabel(); UpdateNote(); break;
             case nameof(ProcessRow.Note): UpdateNote(); break;
+            case nameof(ProcessRow.SearchSign): UpdateLabel(); UpdateNote(); break;
             case null or "": Update(); break;
         }
     }
@@ -579,6 +580,13 @@ public sealed partial class ProcessNameCell : Grid
         if (leakTinted != tinted) {
             leakTinted = tinted;
             if (tinted) leak.Foreground = Display.Brush(0xedc08b); else leak.ClearValue(Microsoft.UI.Xaml.Documents.TextElement.ForegroundProperty);
+        }
+        string reason = row?.SearchSign ?? "";
+        if (found.Text != reason) found.Text = reason;
+        bool dim = reason.Length > 0 && !Appearance.IsHighContrast;
+        if (foundMuted != dim) {
+            foundMuted = dim;
+            if (dim) found.Foreground = Display.Brush(0x95a4ad); else found.ClearValue(Microsoft.UI.Xaml.Documents.TextElement.ForegroundProperty);
         }
         // Only rows on screen ask for their description; the read itself runs off the UI thread.
         if (row is { Queried: null, Ended: false } && ProcessNames.Mode == ProcessNameMode.Description) ProcessQueries.Want(row.Key);

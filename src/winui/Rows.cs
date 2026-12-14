@@ -13,7 +13,8 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
     public string Name { get; private set; } = string.Empty;
     public string DisplayName => (HasChildren ? Collapsed ? "› " : "⌄ " : "") + Name + StatusSuffix + LeakSign;
     /// <summary>Name, state, PID and the leak report for screen readers; it changes together with <see cref="DisplayName"/>.</summary>
-    public string AccessibleName => ProcessNames.Accessible(Description, Name + StatusSuffix, PidText) + (LeakText.Length > 0 ? ", " + LeakText : "");
+    public string AccessibleName => ProcessNames.Accessible(Description, Name + StatusSuffix, PidText) + (LeakText.Length > 0 ? ", " + LeakText : "")
+        + (ProcessSearch.Reason(SearchMatch) is { Length: > 0 } found ? ", " + found : "");
     /// <summary>File description the Name cell shows before the file name; empty in file mode, until it is read and when the file has none.</summary>
     internal string Description => ProcessNames.Description(ProcessNames.Mode, Name, Queried?.Description);
     /// <summary>Whole text of the Name cell: the description, when one is shown, then the file name, the state and the leak sign.</summary>
@@ -23,11 +24,17 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         + (ProcessSearch.Reason(SearchMatch) is { Length: > 0 } reason ? "\n" + reason : "");
     /// <summary>What the current search text matched this row by; <see cref="SearchHit.None"/> without a search.</summary>
     internal SearchHit SearchMatch { get; private set; }
+    /// <summary>The tail of the Name cell that names a wider search match; see <see cref="ProcessSearch.Sign"/>.</summary>
+    public string SearchSign => ProcessSearch.Sign(SearchMatch);
     internal bool SetSearchHit(SearchHit hit, bool notify)
     {
         if (SearchMatch == hit) return false;
         SearchMatch = hit;
-        if (notify) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Note)));
+        if (notify) {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Note)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SearchSign)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AccessibleName)));
+        }
         return true;
     }
     /// <summary>Tells the bound cells that the name texts changed: the name mode was switched or the description arrived.</summary>
