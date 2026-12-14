@@ -569,7 +569,8 @@ DWORD restoreServiceBackup(const std::wstring& backupFolder, const std::wstring&
         SERVICE_REQUIRED_PRIVILEGES_INFOW privileges{multi.data()};
         if (!ChangeServiceConfig2W(service.value, SERVICE_CONFIG_REQUIRED_PRIVILEGES_INFO, &privileges)) return undo(GetLastError());
     }
-    {
+    // Windows answers with its default when the service sets no time of its own; only a time that was set is written back.
+    if (std::any_of(config.tree.values.begin(), config.tree.values.end(), [](const RegistryValueCopy& value) { return value.key == 0 && sameText(value.name, L"PreshutdownTimeout"); })) {
         SERVICE_PRESHUTDOWN_INFO preshutdown{config.preshutdownMs};
         if (!ChangeServiceConfig2W(service.value, SERVICE_CONFIG_PRESHUTDOWN_INFO, &preshutdown)) return undo(GetLastError());
     }
