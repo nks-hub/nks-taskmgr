@@ -95,7 +95,8 @@ internal sealed class HistoryRanges
         foreach (var line in lines.Values) {
             if (line.Pass != pass || line.Key is not { } key) continue;
             wanted.Add(key);
-            if (line.Stored is { } stored && stored.StepMs == grid.StepMs) storedTo = Math.Min(storedTo, stored.End); else from = grid.First;
+            // What does not reach back to the start of the window is read from there again, without waiting for the interval.
+            if (line.Stored is { } stored && stored.Covers(grid)) storedTo = Math.Min(storedTo, stored.End); else from = grid.First;
             if (line.Live.Count > 0) liveFirst = Math.Min(liveFirst, line.Live.FirstTime);
         }
         if (wanted.Count == 0) return;
@@ -144,7 +145,7 @@ internal sealed class HistoryRanges
         gaps = loaded.Gaps; ++gapsStamp;
         foreach (var line in lines.Values) {
             int row = line.Key is { } key ? Array.IndexOf(loaded.Keys, key) : -1;
-            if (row >= 0) line.Stored = HistoryStored.Splice(line.Stored, loaded.StepMs, grid.First, loaded.From, loaded.Buckets.AsSpan(row * loaded.Count, loaded.Count));
+            if (row >= 0) line.Stored = HistoryStored.Splice(line.Stored, loaded.StepMs, grid.First, grid.Count, loaded.From, loaded.Buckets.AsSpan(row * loaded.Count, loaded.Count));
         }
         return true;
     }
@@ -285,6 +286,22 @@ internal sealed class HistoryRanges
                 && stored.Maximum(memory, now - 10_800_000_000_000, 1) is > 77 and < 90 && stored.Notice(first) is null, "The stored part of a window was not drawn, or the time before it is not a gap.");
             memory.Append(NativeMonitor.MonotonicNowNs, Sample(11));
             Require(Read(out var both) && ReferenceEquals(both, read) && both!.Count is 1 or 2 && both.LastValue.Value is 11 or 77 && !stored.Poll(), "Memory and disk were not joined into one line.");
+            // A longer window with buckets of the same step: what was read for the shorter one starts later than this
+            // window, as it does after the clock was set back. The older part is asked for at once, not left blank.
+            var longer = new HistoryRanges { Disk = disk, KeyOf = _ => key };
+            bool Window(int seconds, double width, out HistorySeries? line)
+            {
+                longer.Begin(seconds, width, now = NativeMonitor.MonotonicNowNs);
+                line = memory;
+                bool ready = longer.Resolve(ref line);
+                longer.End();
+                return ready;
+            }
+            Require(!Window(10_800, 240, out _) && SpinWait.SpinUntil(longer.Poll, 10_000) && Window(10_800, 240, out var narrow) && longer.StepNs == 60_000_000_000
+                && longer.GapAt(narrow, now - 3_600_000_000_000, 0)?.Reason == HistoryGapReason.NoHistory && !longer.Poll(), "A window of three hours in minutes was not read once.");
+            Require(Window(86_400, 1500, out _) && longer.StepNs == 60_000_000_000 && SpinWait.SpinUntil(longer.Poll, 10_000) && Window(86_400, 1500, out var day) && !longer.Poll()
+                && longer.GapAt(day, now - 72_000_000_000_000, 0)?.Reason == HistoryGapReason.NoHistory && day!.LastValue.Value is 11 or 77,
+                "A window that starts before what was read was not read again from its start.");
             // A read that is on its way while the history is deleted must not bring the deleted values back.
             stored.Reset();
             Require(!Read(out _), "A window was drawn from history that was dropped.");

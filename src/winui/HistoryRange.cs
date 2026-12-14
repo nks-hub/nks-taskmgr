@@ -136,16 +136,25 @@ internal sealed class HistoryStored(long stepMs, long first, HistoryBucket[] buc
     internal HistoryBucket At(long number) => number >= first && number < End ? buckets[number - first] : Empty;
 
     /// <summary>
-    /// What is known after a newer read: the buckets from <paramref name="keepFrom"/> on, with those of the read replacing
-    /// what was there before. A read with another step replaces everything.
+    /// True when these buckets were read from the first bucket of the window on, so that only its newest part has to be
+    /// read again. They are not after the wall clock was set back, or when a longer window of the same step was chosen.
     /// </summary>
-    internal static HistoryStored Splice(HistoryStored? old, long stepMs, long keepFrom, long from, ReadOnlySpan<HistoryBucket> fresh)
+    internal bool Covers(in HistoryGrid grid) => stepMs == grid.StepMs && first <= grid.First;
+
+    /// <summary>
+    /// What is known after a newer read, cut down to the <paramref name="count"/> buckets of the window that starts at
+    /// <paramref name="first"/>: the buckets of the read, and before them those known so far where the read continues
+    /// them with no unread bucket between. Nothing outside the window is kept, however far what was known reaches.
+    /// Null when nothing of the window is known. A read with another step replaces everything.
+    /// </summary>
+    internal static HistoryStored? Splice(HistoryStored? old, long stepMs, long first, int count, long from, ReadOnlySpan<HistoryBucket> fresh)
     {
-        long start = Math.Min(keepFrom, from), end = from + fresh.Length;
-        if (old is not null && old.StepMs == stepMs) end = Math.Max(end, old.End); else old = null;
-        var joined = new HistoryBucket[Math.Max(0, end - start)];
-        for (long number = start; number < end; ++number)
-            joined[number - start] = number >= from && number < from + fresh.Length ? fresh[(int)(number - from)] : old?.At(number) ?? Empty;
+        long start = from, end = from + fresh.Length;
+        if (old is not null && old.StepMs == stepMs && old.First < from && old.End >= from) start = old.First; else old = null;
+        start = Math.Max(start, first); end = Math.Min(end, first + count);
+        if (end <= start) return null;
+        var joined = new HistoryBucket[end - start];
+        for (long number = start; number < end; ++number) joined[number - start] = number >= from ? fresh[(int)(number - from)] : old!.At(number);
         return new(stepMs, start, joined);
     }
 
@@ -153,21 +162,42 @@ internal sealed class HistoryStored(long stepMs, long first, HistoryBucket[] buc
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
         static HistoryBucket Value(double average) => new() { State = HistoryBucketState.Valid, Average = average, Minimum = average, Maximum = average, CoveragePermille = 1000 };
-        var first = Splice(null, 15_000, 100, 100, [Value(1), Value(2), Value(3), Empty]);
-        Require(first.First == 100 && first.End == 104 && first.At(101).Average == 2 && first.At(103).State == HistoryBucketState.NoData
+        var first = Splice(null, 15_000, 100, 8, 100, [Value(1), Value(2), Value(3), Empty]);
+        Require(first is { First: 100, End: 104 } && first.At(101).Average == 2 && first.At(103).State == HistoryBucketState.NoData
             && first.At(99).State == HistoryBucketState.NoData && first.At(104).State == HistoryBucketState.NoData, "A first read was not kept as read.");
-        var next = Splice(first, 15_000, 101, 102, [Value(30), Value(40), Value(50)]);
-        Require(next.First == 101 && next.End == 105 && next.At(100).State == HistoryBucketState.NoData && next.At(101).Average == 2 && next.At(102).Average == 30
+        var next = Splice(first, 15_000, 101, 8, 102, [Value(30), Value(40), Value(50)]);
+        Require(next is { First: 101, End: 105 } && next.At(100).State == HistoryBucketState.NoData && next.At(101).Average == 2 && next.At(102).Average == 30
             && next.At(103).Average == 40 && next.At(104).Average == 50, "A newer read did not replace its part and keep the rest from the start of the window.");
-        var apart = Splice(next, 15_000, 110, 112, [Value(7)]);
-        Require(apart.First == 110 && apart.End == 113 && apart.At(110).State == HistoryBucketState.NoData && apart.At(111).State == HistoryBucketState.NoData && apart.At(112).Average == 7,
-            "A read past the end of what was known left invented values between.");
-        var behind = Splice(next, 15_000, 101, 98, [Value(8), Value(9)]);
-        Require(behind.First == 98 && behind.End == 105 && behind.At(98).Average == 8 && behind.At(100).State == HistoryBucketState.NoData && behind.At(104).Average == 50,
-            "A read that starts before the window was cut or dropped what was known after it.");
-        var other = Splice(next, 60_000, 25, 25, [Value(6)]);
-        Require(other.StepMs == 60_000 && other.First == 25 && other.End == 26 && other.At(25).Average == 6, "Buckets of another step were mixed in.");
+        var apart = Splice(next, 15_000, 110, 8, 112, [Value(7)]);
+        Require(apart is { First: 112, End: 113 } && apart.At(111).State == HistoryBucketState.NoData && apart.At(112).Average == 7,
+            "A read past the end of what was known claimed the buckets between, which nobody read.");
+        var behind = Splice(next, 15_000, 101, 8, 98, [Value(8), Value(9), Value(10), Value(11), Value(12), Value(13), Value(14), Value(15)]);
+        Require(behind is { First: 101, End: 106 } && behind.At(101).Average == 11 && behind.At(105).Average == 15 && behind.At(100).State == HistoryBucketState.NoData,
+            "A read that starts before the window was not cut down to it.");
+        var other = Splice(next, 60_000, 25, 8, 25, [Value(6)]);
+        Require(other is { StepMs: 60_000, First: 25, End: 26 } && other.At(25).Average == 6, "Buckets of another step were mixed in.");
+        Require(Splice(next, 15_000, 200, 8, 98, [Value(8), Value(9)]) is null && Splice(null, 15_000, 100, 8, 108, [Value(1)]) is null && Splice(next, 15_000, 101, 0, 101, [Value(1)]) is null,
+            "Buckets outside the window were kept.");
         Require(default(HistoryBucket).State == HistoryBucketState.Valid && Empty.State == HistoryBucketState.NoData, "An unread bucket would count as a measured zero.");
+
+        // The wall clock is set back an hour under the 3 h window: what was read starts later than the window now, so it
+        // no longer counts as covering it, and neither does the newest part read again on top of it.
+        const long now = 1_900_000_000_000;
+        HistoryGrid before = HistoryGrid.For(10_800, 900, now), back = HistoryGrid.For(10_800, 900, now - 3_600_000), ahead = HistoryGrid.For(10_800, 900, now + 3_600_000);
+        var kept = Splice(null, before.StepMs, before.First, before.Count, before.First, new HistoryBucket[before.Count]);
+        Require(kept is not null && kept.Covers(before) && kept.Covers(ahead) && !kept.Covers(back) && !kept.Covers(HistoryGrid.For(86_400, 900, now)),
+            "Buckets that start later than the window, or have another step, count as covering it.");
+        var newest = Splice(kept, back.StepMs, back.First, back.Count, back.First + back.Count - 3, [Value(1), Value(2), Value(3)]);
+        Require(newest is not null && newest.First == before.First && newest.End == back.First + back.Count && !newest.Covers(back) && newest.At(newest.End - 1).Average == 3,
+            "The newest part of a window was taken for the whole of it after the clock was set back.");
+        var whole = Splice(newest, back.StepMs, back.First, back.Count, back.First, new HistoryBucket[back.Count]);
+        Require(whole is not null && whole.Covers(back) && whole.First == back.First && whole.End == back.First + back.Count, "A window read from its start does not count as covered.");
+        // Set back a year: what was known lies far ahead of the window, and nothing of it is carried along.
+        var year = HistoryGrid.For(10_800, 900, now - 365L * 86_400_000);
+        var far = Splice(kept, year.StepMs, year.First, year.Count, year.First, new HistoryBucket[year.Count]);
+        Require(far is not null && far.First == year.First && far.End - far.First == year.Count && Splice(kept, year.StepMs, year.First, year.Count, kept!.End - 3, new HistoryBucket[3]) is null
+            && Splice(far, year.StepMs, year.First, year.Count, year.First + year.Count - 2, new HistoryBucket[4])!.End == year.First + year.Count,
+            "More buckets than the window has were kept after the clock was set back.");
     }
 }
 
