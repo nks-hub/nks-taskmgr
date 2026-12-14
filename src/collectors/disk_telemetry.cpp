@@ -138,11 +138,45 @@ std::vector<HardwareFact> decodeNvmeHealth(std::span<const std::byte> descriptor
     return facts;
 }
 
-std::vector<HardwareFact> diskHardware(const std::wstring& path)
+namespace {
+static_assert(BusTypeUsb == diskBusUsb);
+
+DevicePower handlePower(HANDLE handle, std::optional<std::uint32_t> nodeState)
 {
+    BOOL on = FALSE;
+    return classifyDevicePower(nodeState, GetDevicePowerState(handle, &on) ? std::optional<bool>(on != FALSE) : std::nullopt);
+}
+
+const wchar_t* powerText(DevicePower power) { return power == DevicePower::asleep ? L"Uspaný" : L"Stav napájení nezjištěn"; }
+}
+
+DevicePower diskPower(const std::wstring& path, std::optional<std::uint32_t> nodeState)
+{
+    // A low-power answer of the device node is final; the disk is then not even opened.
+    if (const auto recorded = classifyDevicePower(nodeState, std::nullopt); recorded == DevicePower::asleep) return recorded;
     DiskHandle handle(path);
-    if (handle.value == INVALID_HANDLE_VALUE) return {{L"Parametry disku", failure(GetLastError())}};
-    std::vector<HardwareFact> facts;
+    return handle.value == INVALID_HANDLE_VALUE ? DevicePower::unknown : handlePower(handle.value, nodeState);
+}
+
+DiskHardware diskHardware(const std::wstring& path, std::optional<std::uint32_t> nodeState)
+{
+    DiskHardware result;
+    result.power = classifyDevicePower(nodeState, std::nullopt);
+    if (result.power == DevicePower::asleep) {
+        result.facts = {{L"Parametry disku", powerText(result.power)}};
+        return result;
+    }
+    DiskHandle handle(path);
+    if (handle.value == INVALID_HANDLE_VALUE) {
+        result.facts = {{L"Parametry disku", failure(GetLastError())}};
+        return result;
+    }
+    result.power = handlePower(handle.value, nodeState);
+    if (result.power != DevicePower::working) {
+        result.facts = {{L"Parametry disku", powerText(result.power)}};
+        return result;
+    }
+    auto& facts = result.facts;
     STORAGE_PROPERTY_QUERY query{};
     query.PropertyId = StorageDeviceProperty;
     query.QueryType = PropertyStandardQuery;
@@ -152,11 +186,13 @@ std::vector<HardwareFact> diskHardware(const std::wstring& path)
         static_cast<DWORD>(buffer.size()), &used, nullptr) && used >= sizeof(STORAGE_DEVICE_DESCRIPTOR)) {
         STORAGE_DEVICE_DESCRIPTOR description{};
         std::memcpy(&description, buffer.data(), sizeof(description));
+        result.busType = static_cast<std::uint32_t>(description.BusType);
         facts.push_back({L"Rozhraní", busName(description.BusType)});
     }
     query.PropertyId = StorageDeviceSeekPenaltyProperty;
     DEVICE_SEEK_PENALTY_DESCRIPTOR seek{};
     const bool seekRead = DeviceIoControl(handle.value, IOCTL_STORAGE_QUERY_PROPERTY, &query, sizeof(query), &seek, sizeof(seek), &used, nullptr);
+    if (seekRead && used >= sizeof(seek)) result.media = seek.IncursSeekPenalty ? DiskMedia::rotational : DiskMedia::solidState;
     facts.push_back({L"Typ", seekRead && used >= sizeof(seek) ? seek.IncursSeekPenalty ? L"HDD" : L"SSD"
         : seekRead ? L"Měření nedostupné" : failure(GetLastError())});
     DISK_GEOMETRY_EX geometry{};
@@ -169,10 +205,13 @@ std::vector<HardwareFact> diskHardware(const std::wstring& path)
         && used >= sizeof(alignment) && alignment.BytesPerLogicalSector)
         facts.push_back({L"Sektor logický / fyzický", std::to_wstring(alignment.BytesPerLogicalSector) + L" / "
             + (alignment.BytesPerPhysicalSector ? std::to_wstring(alignment.BytesPerPhysicalSector) : L"?") + L" B"});
-    return facts;
+    STORAGE_DEVICE_NUMBER device{};
+    if (DeviceIoControl(handle.value, IOCTL_STORAGE_GET_DEVICE_NUMBER, nullptr, 0, &device, sizeof(device), &used, nullptr)
+        && used >= sizeof(device)) result.number = device.DeviceNumber;
+    return result;
 }
 
-std::vector<HardwareFact> diskHealth(const std::wstring& path)
+std::vector<HardwareFact> diskHealth(const std::wstring& path, bool afterActivity)
 {
     DiskHandle handle(path);
     if (handle.value == INVALID_HANDLE_VALUE) {
@@ -201,7 +240,7 @@ std::vector<HardwareFact> diskHealth(const std::wstring& path)
         } else value = failure(GetLastError());
         facts.push_back({L"Teplota", value});
     }
-    facts.push_back({L"Aktualizace SMART / teploty", L"30 s"});
+    facts.push_back({L"Aktualizace SMART / teploty", afterActivity ? L"30 s při aktivitě disku" : L"30 s"});
     return facts;
 }
 

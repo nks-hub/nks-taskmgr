@@ -55,14 +55,19 @@ void Monitor::start()
                 NetworkTransferTotals transfers;
                 while (!stop.stop_requested()) {
                     if (!paused()) {
+                        ResourceOptions options{cpuSensorsState.load(), diskHealthState.load(), unverifiedControllersState.load()};
+                        options.resetDiskHealth = options.diskHealth && diskHealthReset.exchange(false);
                         try {
-                            auto sample = collector.resources(stop, cpuSensorsState.load());
+                            auto sample = collector.resources(stop, options);
+                            // A request that did not reach the collector leaves the failure recorded; it is asked again.
+                            options.resetDiskHealth = false;
                             if (stop.stop_requested()) break;
                             transfers.apply(sample, std::chrono::duration_cast<std::chrono::nanoseconds>(
                                 std::chrono::system_clock::now().time_since_epoch()).count());
                             try { history.append(sample); } catch (const std::exception&) { history.failed(); }
                             resourceSlot.publish(std::move(sample));
                         } catch (const std::exception& error) {
+                            if (options.resetDiskHealth) diskHealthReset.store(true);
                             try { history.appendGap(false, std::chrono::steady_clock::now()); } catch (const std::exception&) { history.failed(); }
                             resourceSlot.fail(error.what());
                         }

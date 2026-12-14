@@ -27,6 +27,43 @@ std::string utf8(const std::wstring& text)
         throw std::runtime_error("Disk facts could not be encoded");
     return output;
 }
+
+const char* name(nks::DevicePower power)
+{
+    return power == nks::DevicePower::working ? "working" : power == nks::DevicePower::asleep ? "asleep" : "unknown";
+}
+
+const char* name(nks::DiskMedia media)
+{
+    return media == nks::DiskMedia::solidState ? "ssd" : media == nks::DiskMedia::rotational ? "hdd" : "unknown";
+}
+
+const char* name(nks::DiskHealthAction action)
+{
+    constexpr const char* names[]{"query", "disabledAfterFailure", "disabledByUser", "usbBridge", "unverifiedController",
+        "guardUnavailable", "asleep", "powerUnknown", "idle"};
+    return names[static_cast<std::size_t>(action)];
+}
+
+// A folder for the records of the health guard that only this run uses; the product folder of the user stays untouched.
+std::wstring guardFolder()
+{
+    wchar_t path[MAX_PATH + 2]{};
+    const auto length = GetTempPathW(MAX_PATH + 1, path);
+    if (!length || length > MAX_PATH) throw std::runtime_error("The temporary folder is not available");
+    return std::wstring(path) + L"nks-resource-sample-" + std::to_wstring(GetCurrentProcessId());
+}
+
+unsigned entries(const std::wstring& folder)
+{
+    WIN32_FIND_DATAW entry{};
+    const auto search = FindFirstFileW((folder + L"\\*").c_str(), &entry);
+    if (search == INVALID_HANDLE_VALUE) return 0;
+    unsigned count = 0;
+    do { if (std::wstring_view(entry.cFileName) != L"." && std::wstring_view(entry.cFileName) != L"..") ++count; } while (FindNextFileW(search, &entry));
+    FindClose(search);
+    return count;
+}
 }
 
 int main(int argc, char** argv)
@@ -36,7 +73,9 @@ int main(int argc, char** argv)
         const bool sensors = argc == 2 && std::string(argv[1]) == "--cpu-sensors";
         const bool networkDetails = argc == 2 && std::string(argv[1]) == "--network-details";
         const bool gpuDetails = argc == 2 && std::string(argv[1]) == "--gpu-details";
-        if (argc > 1 && !details && !sensors && !networkDetails && !gpuDetails) throw std::runtime_error("Usage: nks-resource-sample [--disk-details|--cpu-sensors|--network-details|--gpu-details]");
+        const bool diskHealth = argc == 2 && std::string(argv[1]) == "--disk-health";
+        if (argc > 1 && !details && !sensors && !networkDetails && !gpuDetails && !diskHealth)
+            throw std::runtime_error("Usage: nks-resource-sample [--disk-details|--disk-health|--cpu-sensors|--network-details|--gpu-details]");
         // The collector worker loads DLLs under this policy, and the GPU facts load the Direct3D runtime and driver.
         if (gpuDetails && !nks::initializeHelperProcess()) throw std::runtime_error("Cannot apply the helper DLL search policy");
         if (networkDetails) {
@@ -46,8 +85,12 @@ int main(int argc, char** argv)
             if (links) for (const auto& link : *links) if (link.connected) ++connected;
             std::cout << "wlan\t" << (links ? "available" : "unavailable") << '\t' << (links ? links->size() : 0) << '\t' << connected << '\n';
         }
-        nks::ResourceCollector collector;
+        // The decisions are those of the product: default settings and a real record on disk around each query.
+        const auto guarded = diskHealth ? guardFolder() : std::wstring();
+        auto owned = std::make_unique<nks::ResourceCollector>(diskHealth ? std::make_unique<nks::DiskHealthGuard>(guarded) : nullptr);
+        auto& collector = *owned;
         auto before = collector.collect(sensors);
+        const bool guardUsed = diskHealth && GetFileAttributesW(guarded.c_str()) != INVALID_FILE_ATTRIBUTES;
         // Waiting past the address refresh period makes the timed sample include it.
         std::this_thread::sleep_for(std::chrono::seconds(networkDetails ? 6 : 1));
         const auto began = std::chrono::steady_clock::now();
@@ -83,11 +126,34 @@ int main(int argc, char** argv)
         }
         if (after.measuredAt <= before.measuredAt)
             throw std::runtime_error("Device timestamp did not advance");
+        const auto measured = std::chrono::steady_clock::now();
+        if (diskHealth) {
+            for (const auto& status : collector.diskHealthStatus()) {
+                const auto disk = std::find_if(after.devices.begin(), after.devices.end(), [&](const auto& item) { return item.id == status.id; });
+                if (disk == after.devices.end()) throw std::runtime_error("A health decision belongs to no published disk");
+                const auto fact = [&](const wchar_t* label) {
+                    const auto found = std::find_if(disk->facts.begin(), disk->facts.end(), [&](const auto& item) { return item.name == label; });
+                    return found == disk->facts.end() ? std::wstring(L"-") : found->value;
+                };
+                std::cout << utf8(status.title + L"\tbus=" + fact(L"Rozhraní") + L"\tcontroller=" + (status.controller.empty() ? L"-" : status.controller))
+                    << "\tpower=" << name(status.power) << "\tmedia=" << name(status.media) << "\tdecision=" << name(status.action)
+                    << utf8(L"\tSMART=" + fact(L"SMART") + L"\tTeplota=" + fact(L"Teplota") + L"\n");
+            }
+            for (const auto& [title, power] : collector.gpuPowerStatus()) std::cout << utf8(title) << "\tpower=" << name(power) << '\n';
+            const bool failed = after.diskHealthFailed;
+            owned.reset();
+            // The guard leaves nothing behind: its record is gone with the round and its folder is empty.
+            const auto left = entries(guarded);
+            const bool removed = !guardUsed || RemoveDirectoryW(guarded.c_str()) != FALSE;
+            std::cout << "guard\tused=" << (guardUsed ? "yes" : "no") << "\tfailed=" << (failed ? "yes" : "no") << "\tleft=" << left
+                << "\tremoved=" << (removed ? "yes" : "no") << '\n';
+            if (left || !removed) throw std::runtime_error("The health guard left files behind");
+        }
         std::cout << "{\"elevated\":" << (elevated() ? "true" : "false") << ",\"disks\":" << disks << ",\"validDisks\":" << validDisks
             << ",\"gpus\":" << gpus << ",\"validGpus\":" << validGpus
             << ",\"gpuEngines\":" << gpuEngines << ",\"validGpuMemory\":" << validGpuMemory
             << ",\"networks\":" << networks << ",\"disconnected\":" << disconnected
-            << ",\"collectionMs\":" << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() << "}\n";
+            << ",\"collectionMs\":" << std::chrono::duration<double, std::milli>(measured - began).count() << "}\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

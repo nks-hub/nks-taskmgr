@@ -262,11 +262,11 @@ ProcessSnapshot CollectorClient::processes(std::stop_token stop, bool systemOnly
     catch (...) { if (connection) connection->stop(); throw; }
 }
 
-ResourceSnapshot CollectorClient::resources(std::stop_token stop, bool cpuSensors)
+ResourceSnapshot CollectorClient::resources(std::stop_token stop, const ResourceOptions& options)
 {
     if (kind != collector::Kind::resources) throw std::logic_error("Wrong collector kind");
-    collector::Writer body; body.number<std::uint32_t>(cpuSensors ? 1 : 0);
-    try { return collector::decodeResources(request(stop, kind, body.bytes)); }
+    const auto body = collector::encode(options);
+    try { return collector::decodeResources(request(stop, kind, body)); }
     catch (...) { if (connection) connection->stop(); throw; }
 }
 

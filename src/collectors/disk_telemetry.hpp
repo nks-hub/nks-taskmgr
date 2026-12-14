@@ -1,11 +1,27 @@
 #pragma once
 #include "core/hardware.hpp"
+#include "device_guard.hpp"
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace nks {
-std::vector<HardwareFact> diskHardware(const std::wstring& path);
-std::vector<HardwareFact> diskHealth(const std::wstring& path);
+/// What a disk reports about itself. A disk that is not powered up is not asked: it then carries its power state only.
+struct DiskHardware {
+    std::vector<HardwareFact> facts;
+    DevicePower power{DevicePower::unknown};
+    /// STORAGE_BUS_TYPE; zero when the disk did not report it.
+    std::uint32_t busType{};
+    DiskMedia media{DiskMedia::unknown};
+    std::optional<std::uint32_t> number;
+};
+/// nodeState is the power state the PnP manager last recorded for the disk, when it is known.
+DiskHardware diskHardware(const std::wstring& path, std::optional<std::uint32_t> nodeState);
+/// Power state from the device node and from a handle that carries no access to the disk; neither wakes it.
+DevicePower diskPower(const std::wstring& path, std::optional<std::uint32_t> nodeState);
+/// Health and temperature. This sends commands to the disk, so decideDiskHealth has to allow it first.
+/// afterActivity marks a disk that is only read once it has been used.
+std::vector<HardwareFact> diskHealth(const std::wstring& path, bool afterActivity);
 std::vector<HardwareFact> decodeNvmeHealth(std::span<const std::byte> descriptor);
 
 /// Local volumes with the physical disks they occupy, and the volumes holding Windows and the page files.

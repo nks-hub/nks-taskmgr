@@ -265,6 +265,74 @@ void knownProcessAndDiskIo()
         processWritten / mib, processRead / mib, diskWritten / mib, seconds);
 }
 
+// A recorded failure of a health query keeps every disk unread until the reading is switched back on, and a reading
+// that is switched off leaves no trace on disk. The records live in a folder that only this run uses.
+void diskHealthGuarded()
+{
+    wchar_t temporary[MAX_PATH + 2]{};
+    const auto length = GetTempPathW(MAX_PATH + 1, temporary);
+    require(length > 0 && length <= MAX_PATH, "The temporary folder is not available");
+    struct Folder {
+        std::wstring path, marker, failure;
+        ~Folder() { DeleteFileW(marker.c_str()); DeleteFileW(failure.c_str()); RemoveDirectoryW(path.c_str()); }
+    } folder{std::wstring(temporary) + L"nks-collector-live-guard-" + std::to_wstring(GetCurrentProcessId())};
+    folder.marker = folder.path + L'\\' + DiskHealthGuard::markerName;
+    folder.failure = folder.path + L'\\' + DiskHealthGuard::failureName;
+    const auto exists = [](const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; };
+    const auto shows = [](const ResourceSnapshot& snapshot, std::wstring_view first, std::wstring_view second = {}) {
+        return std::all_of(snapshot.devices.begin(), snapshot.devices.end(), [&](const ResourceRecord& device) {
+            if (device.kind != ResourceKind::disk) return true;
+            const auto is = [&](std::wstring_view name) {
+                const auto fact = std::find_if(device.facts.begin(), device.facts.end(), [&](const auto& item) { return item.name == name; });
+                return fact != device.facts.end() && (fact->value == first || (!second.empty() && fact->value == second));
+            };
+            return is(L"SMART") && is(L"Teplota");
+        });
+    };
+    {
+        ResourceCollector collector(std::make_unique<DiskHealthGuard>(folder.path));
+        ResourceOptions off;
+        off.diskHealth = false;
+        const auto sample = collector.collect(off);
+        const auto statuses = collector.diskHealthStatus();
+        require(!sample.diskHealthRequested && !sample.diskHealthFailed && shows(sample, L"Vypnuto v nastavení")
+            && std::all_of(statuses.begin(), statuses.end(), [](const auto& status) { return status.action == DiskHealthAction::disabledByUser; }),
+            "A disk was read with the reading switched off");
+        require(!exists(folder.path), "A reading that is switched off created the folder for its records");
+    }
+    require(CreateDirectoryW(folder.path.c_str(), nullptr) != FALSE, "The folder for the records could not be created");
+    const auto record = DiskHealthGuard::record('F', DiskHealthGuard::deviceKey(L"disk:example"));
+    const auto file = CreateFileW(folder.failure.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    DWORD written = 0;
+    const bool planted = file != INVALID_HANDLE_VALUE && WriteFile(file, record.data(), static_cast<DWORD>(record.size()), &written, nullptr) && written == record.size();
+    if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    require(planted, "The failure record could not be written");
+    std::size_t disks = 0, read = 0;
+    {
+        ResourceCollector collector(std::make_unique<DiskHealthGuard>(folder.path));
+        const auto held = collector.collect();
+        auto statuses = collector.diskHealthStatus();
+        disks = statuses.size();
+        require(held.diskHealthRequested && held.diskHealthFailed && shows(held, L"Čtení vypnuto po selhání na jiném disku")
+            && std::all_of(statuses.begin(), statuses.end(), [](const auto& status) { return status.action == DiskHealthAction::disabledAfterFailure; }),
+            "A disk was read although a failure of a health query is recorded");
+        require(exists(folder.failure) && !exists(folder.marker), "A held-back reading changed its records");
+        const auto still = collector.collect();
+        require(still.diskHealthFailed && exists(folder.failure), "The recorded failure went away by itself");
+        ResourceOptions again;
+        again.resetDiskHealth = true;
+        const auto resumed = collector.collect(again);
+        statuses = collector.diskHealthStatus();
+        require(resumed.diskHealthRequested && !resumed.diskHealthFailed && !exists(folder.failure)
+            && std::none_of(statuses.begin(), statuses.end(), [](const auto& status) { return status.action == DiskHealthAction::disabledAfterFailure; }),
+            "Switching the reading back on did not forget the recorded failure");
+        require(!exists(folder.marker), "The record of a finished round of health queries stayed on disk");
+        read = static_cast<std::size_t>(std::count_if(statuses.begin(), statuses.end(), [](const auto& status) { return status.action == DiskHealthAction::query; }));
+    }
+    require(RemoveDirectoryW(folder.path.c_str()) != FALSE, "The health guard left files behind");
+    std::printf("PASS disk health guard: %zu disks held back by a recorded failure, %zu read after the reading was switched back on\n", disks, read);
+}
+
 // Sends UDP to the TEST-NET-1 documentation address, which leaves through the default route and is never answered.
 bool knownNetworkSend()
 {
@@ -901,9 +969,10 @@ int main(int argc, char** argv)
         processorGroupsAndRealInterval();
         knownPrivateAllocation();
         knownProcessAndDiskIo();
+        diskHealthGuarded();
         const int network = efficiencyMode() + knownNetworkSend() + adapterReconnectTotals() + knownGpuLoad() + clockShiftIdentity()
             + extensionAgainstHandles() + knownStorageWriteOfChild() + pipeTransferIsNotStorage() + loopbackTransferIsNotStorage();
-        std::cout << 3 + network << '/' << 3 + network << " live collector checks passed\n";
+        std::cout << 4 + network << '/' << 4 + network << " live collector checks passed\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL live collector: " << error.what() << '\n';

@@ -41,6 +41,22 @@ struct ResourceRecord {
     NetworkTransfer transfer;
 };
 
+/// What a resource sample is asked to include beyond the counters.
+struct ResourceOptions {
+    bool cpuSensors{};
+    /// Read the health and temperature of disks; off leaves the disks alone.
+    bool diskHealth{true};
+    /// Also query disks whose controller driver is not on the verified list.
+    bool unverifiedControllers{};
+    /// Forget a recorded failure of a health query before this sample; it is the user switching the reading back on.
+    bool resetDiskHealth{};
+};
+
+/// Whether the next sample has to ask the collector to forget a recorded failure: pending is a request not sent yet,
+/// reading the switch before the change and read the switch after it. Only the reading going from off to on asks,
+/// and switching it off again withdraws a request that was not sent.
+constexpr bool diskHealthResetPending(bool pending, bool reading, bool read) noexcept { return read && (pending || !reading); }
+
 struct ResourceSnapshot {
     std::vector<HardwareFact> upsFacts;
     std::vector<HardwareFact> cpuSensorFacts;
@@ -48,6 +64,10 @@ struct ResourceSnapshot {
     std::vector<ResourceRecord> devices;
     bool diskCountersAvailable{};
     bool gpuCountersAvailable{};
+    /// The sample was collected with ResourceOptions::diskHealth on.
+    bool diskHealthRequested{};
+    /// Disk health reading is off because an earlier query did not return or took the system down.
+    bool diskHealthFailed{};
 };
 
 struct NamedCounter {

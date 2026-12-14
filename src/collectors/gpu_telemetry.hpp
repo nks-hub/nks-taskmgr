@@ -13,11 +13,14 @@ struct GpuAdapterFunctions {
     decltype(&D3DKMTCloseAdapter) close{D3DKMTCloseAdapter};
 };
 
+/// Asks the adapter itself, which can power up one that sleeps; decideGpuTemperature has to allow it first.
 Metric<double> gpuTemperature(LUID luid, const GpuAdapterFunctions& functions = {});
 bool gpuDisplayAlias(LUID luid);
+/// The PnP instance of the adapter with this LUID, found through the display device interfaces; empty when there is none.
+std::wstring gpuAdapterInstance(LUID luid);
 /// Driver version and date, DirectX version and PCI location of the adapter, like the GPU page of Task Manager.
 /// Loads the Direct3D runtime and the user-mode driver, so call it once per adapter and off the UI thread.
-std::vector<HardwareFact> gpuFacts(IDXGIAdapter* adapter, LUID luid);
+std::vector<HardwareFact> gpuFacts(IDXGIAdapter* adapter, LUID luid, const std::wstring& instance);
 /// "12 (FL 12.1)": the Direct3D runtime that accepts the adapter and its highest feature level.
 std::wstring gpuDirectXText(D3D_FEATURE_LEVEL level, bool direct3d12);
 /// The driver date as MM/dd/yyyy; Windows stores it as midnight UTC.

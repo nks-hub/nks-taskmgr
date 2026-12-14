@@ -246,6 +246,11 @@ int main()
         for (std::size_t i = 0; i < history.maximumSeries + 5; ++i)
             history.append(std::to_wstring(i), {std::chrono::steady_clock::time_point(std::chrono::seconds(i)), {1}});
         require(history.size() == history.maximumSeries && !history.find(L"0") && history.find(std::to_wstring(history.maximumSeries + 4)), "Hotplug history exceeded its limit");
+        require(!nks::diskHealthResetPending(false, true, true) && !nks::diskHealthResetPending(false, true, false)
+            && !nks::diskHealthResetPending(false, false, false) && !nks::diskHealthResetPending(true, false, false)
+            && !nks::diskHealthResetPending(true, true, false), "A recorded disk health failure would be forgotten without the reading being switched on");
+        require(nks::diskHealthResetPending(false, false, true) && nks::diskHealthResetPending(true, true, true)
+            && nks::diskHealthResetPending(true, false, true), "Switching disk health reading back on would not forget the recorded failure");
         std::cout << "Resource calculations and bounded history passed\n";
         return 0;
     } catch (const std::exception& error) {

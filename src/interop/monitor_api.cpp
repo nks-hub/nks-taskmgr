@@ -174,7 +174,8 @@ void NksFrame::build()
             }
         }
         view.resources = {nanos(source.measuredAt), source.diskCountersAvailable ? 1u : 0u, source.gpuCountersAvailable ? 1u : 0u,
-            resources.data(), count(resources.size()), 0};
+            resources.data(), count(resources.size()), (source.diskHealthRequested ? NKS_RESOURCE_DISK_HEALTH_REQUESTED : 0u)
+                | (source.diskHealthFailed ? NKS_RESOURCE_DISK_HEALTH_FAILED : 0u)};
     }
 }
 
@@ -231,6 +232,13 @@ NksResult __cdecl nks_monitor_set_cpu_sensors(NksMonitor* monitor, uint32_t enab
 {
     if (!monitor || enabled > 1) return NKS_INVALID_ARGUMENT;
     monitor->monitor.setCpuSensors(enabled != 0);
+    return NKS_OK;
+}
+
+NksResult __cdecl nks_monitor_set_disk_health(NksMonitor* monitor, uint32_t flags) noexcept
+{
+    if (!monitor || (flags & ~(NKS_DISK_HEALTH_READ | NKS_DISK_HEALTH_UNVERIFIED_CONTROLLERS))) return NKS_INVALID_ARGUMENT;
+    monitor->monitor.setDiskHealth((flags & NKS_DISK_HEALTH_READ) != 0, (flags & NKS_DISK_HEALTH_UNVERIFIED_CONTROLLERS) != 0);
     return NKS_OK;
 }
 

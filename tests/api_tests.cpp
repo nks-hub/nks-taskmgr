@@ -33,6 +33,13 @@ void verify()
     require(nks_monitor_create(NKS_MONITOR_ABI_VERSION, 250, 1, &raw) == NKS_OK && raw, "The ABI monitor did not start");
     Monitor monitor(raw, nks_monitor_destroy);
     require(nks_monitor_set_interval(raw, 0) == NKS_INVALID_ARGUMENT && nks_monitor_set_paused(raw, -1) == NKS_INVALID_ARGUMENT, "Invalid controls were accepted");
+    require(nks_monitor_set_disk_health(nullptr, NKS_DISK_HEALTH_READ) == NKS_INVALID_ARGUMENT
+        && nks_monitor_set_disk_health(raw, 4) == NKS_INVALID_ARGUMENT && nks_monitor_set_disk_health(raw, 0x80000001u) == NKS_INVALID_ARGUMENT,
+        "Invalid disk health controls were accepted");
+    // The monitor is paused, so the wider setting never reaches a disk. The reading stays on throughout: switching it
+    // from off to on would clear a failure recorded on this machine.
+    require(nks_monitor_set_disk_health(raw, NKS_DISK_HEALTH_READ | NKS_DISK_HEALTH_UNVERIFIED_CONTROLLERS) == NKS_OK
+        && nks_monitor_set_disk_health(raw, NKS_DISK_HEALTH_READ) == NKS_OK, "Valid disk health controls were refused");
     std::this_thread::sleep_for(300ms);
     NksFrame* pending{};
     require(nks_monitor_read(raw, &pending) == NKS_NO_DATA && !pending, "Paused ABI monitor produced a frame");
@@ -98,6 +105,23 @@ void verify()
         const auto& resource = resources.resources.resources[i];
         require(resource.kind <= NKS_RESOURCE_NETWORK && resource.id.length && resource.id.data, "ABI device identity was lost");
     }
+    // Whether a failure is recorded depends on the machine; that the reading was requested does not.
+    constexpr uint32_t resourceFlags = NKS_RESOURCE_DISK_HEALTH_REQUESTED | NKS_RESOURCE_DISK_HEALTH_FAILED;
+    require((resources.resources.flags & NKS_RESOURCE_DISK_HEALTH_REQUESTED) && !(resources.resources.flags & ~resourceFlags),
+        "ABI resource flags do not say that disk health was requested");
+    require(nks_monitor_set_disk_health(raw, 0) == NKS_OK, "Disk health reading could not be switched off");
+    bool requested = true;
+    for (const auto until = std::chrono::steady_clock::now() + 8s; requested && std::chrono::steady_clock::now() < until; std::this_thread::sleep_for(20ms)) {
+        if (nks_monitor_read(raw, &pending) != NKS_OK) continue;
+        Frame frame(pending, nks_frame_release);
+        NksFrameView view{};
+        require(nks_frame_get_view(frame.get(), sizeof(view), &view) == NKS_OK, "ABI view of a later frame failed");
+        if (!(view.flags & NKS_RESOURCE_DATA)) continue;
+        require(!(view.resources.flags & ~resourceFlags), "ABI resource flags carry unknown bits");
+        requested = (view.resources.flags & NKS_RESOURCE_DISK_HEALTH_REQUESTED) != 0;
+    }
+    require(!requested, "Switching disk health reading off did not reach the resource samples");
+    require(nks_monitor_set_disk_health(raw, NKS_DISK_HEALTH_UNVERIFIED_CONTROLLERS) == NKS_OK, "The wider setting was refused while the reading is off");
     monitor.reset();
     require(nks_frame_get_boot_data(processFrame.get(), sizeof(boot), &boot) == NKS_OK
         && boot.low == retainedBoot.low && boot.high == retainedBoot.high && boot.state == retainedBoot.state,

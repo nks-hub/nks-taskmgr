@@ -204,6 +204,7 @@ std::vector<std::byte> encode(const ResourceSnapshot& value)
     facts(out, value.upsFacts); facts(out, value.cpuSensorFacts);
     out.signedNumber(ticks<std::chrono::steady_clock>(value.measuredAt));
     out.number<std::uint32_t>(value.diskCountersAvailable); out.number<std::uint32_t>(value.gpuCountersAvailable);
+    out.number<std::uint32_t>(value.diskHealthRequested); out.number<std::uint32_t>(value.diskHealthFailed);
     out.count(value.devices.size(), 4096);
     for (const auto& device : value.devices) {
         facts(out, device.facts); out.text(device.id); enumeration(out, device.kind);
@@ -223,6 +224,7 @@ ResourceSnapshot decodeResources(std::span<const std::byte> payload)
     value.upsFacts = facts(in); value.cpuSensorFacts = facts(in);
     value.measuredAt = timePoint<std::chrono::steady_clock>(in);
     value.diskCountersAvailable = in.boolean(); value.gpuCountersAvailable = in.boolean();
+    value.diskHealthRequested = in.boolean(); value.diskHealthFailed = in.boolean();
     const auto count = in.count(4096, 352); value.devices.reserve(count);
     for (std::uint32_t i = 0; i < count; ++i) {
         ResourceRecord device;
@@ -237,6 +239,27 @@ ResourceSnapshot decodeResources(std::span<const std::byte> payload)
         value.devices.push_back(std::move(device));
     }
     in.finished(); return value;
+}
+
+namespace {
+constexpr std::uint32_t cpuSensorsFlag = 1, diskHealthFlag = 2, unverifiedControllersFlag = 4, resetDiskHealthFlag = 8;
+}
+
+std::vector<std::byte> encode(const ResourceOptions& value)
+{
+    Writer out;
+    out.number<std::uint32_t>((value.cpuSensors ? cpuSensorsFlag : 0) | (value.diskHealth ? diskHealthFlag : 0)
+        | (value.unverifiedControllers ? unverifiedControllersFlag : 0) | (value.resetDiskHealth ? resetDiskHealthFlag : 0));
+    return std::move(out.bytes);
+}
+
+ResourceOptions decodeResourceOptions(std::span<const std::byte> payload)
+{
+    Reader in(payload);
+    const auto flags = in.number<std::uint32_t>();
+    in.finished();
+    if (flags & ~(cpuSensorsFlag | diskHealthFlag | unverifiedControllersFlag | resetDiskHealthFlag)) throw std::runtime_error("Unknown resource request flag");
+    return {(flags & cpuSensorsFlag) != 0, (flags & diskHealthFlag) != 0, (flags & unverifiedControllersFlag) != 0, (flags & resetDiskHealthFlag) != 0};
 }
 
 }

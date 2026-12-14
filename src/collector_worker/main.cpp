@@ -5,6 +5,7 @@
 #include "collectors/resource_collector.hpp"
 #include "collectors/service_collector.hpp"
 #include <windows.h>
+#include <shlobj.h>
 #include <array>
 #include <algorithm>
 #include <memory>
@@ -24,6 +25,18 @@ bool transfer(HANDLE pipe, std::span<std::byte> data, bool write)
         at += transferred;
     }
     return true;
+}
+
+// The folder the application keeps its session in. An empty answer leaves the guard without a place for its records,
+// and health queries then stay off.
+std::wstring stateDirectory()
+{
+    wchar_t* known = nullptr;
+    std::wstring result;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DONT_VERIFY, nullptr, &known)) && known && *known)
+        result = std::wstring(known) + L"\\NksTaskMgr";
+    CoTaskMemFree(known);
+    return result;
 }
 
 int serve(nks::collector::Kind kind)
@@ -58,10 +71,9 @@ int serve(nks::collector::Kind kind)
                 if (!body.empty()) { nks::collector::Reader in(body); systemOnly = in.boolean(); in.finished(); }
                 payload = nks::collector::encode(processes->collect(!systemOnly));
             } else if (kind == nks::collector::Kind::resources) {
-                nks::collector::Reader in(body);
-                const bool cpuSensors = in.boolean(); in.finished();
-                if (!resources) resources = std::make_unique<nks::ResourceCollector>();
-                payload = nks::collector::encode(resources->collect(cpuSensors));
+                const auto options = nks::collector::decodeResourceOptions(body);
+                if (!resources) resources = std::make_unique<nks::ResourceCollector>(std::make_unique<nks::DiskHealthGuard>(stateDirectory()));
+                payload = nks::collector::encode(resources->collect(options));
             } else {
                 std::wstring name;
                 if (detailRequest) {

@@ -54,6 +54,15 @@ public:
     void setInterval(unsigned milliseconds);
     unsigned interval() const { return intervalMilliseconds.load(); }
     void setCpuSensors(bool value) noexcept { cpuSensorsState.store(value); }
+    /// read switches the health and temperature of disks on or off; unverifiedControllers extends it past the verified drivers.
+    /// Switching the reading from off to on also asks the collector to forget a recorded failure. One thread calls this.
+    void setDiskHealth(bool read, bool unverifiedControllers) noexcept
+    {
+        // The request to forget is in place before the reading shows as on, so no sample sees one without the other.
+        diskHealthReset.store(diskHealthResetPending(diskHealthReset.load(), diskHealthState.load(), read));
+        diskHealthState.store(read);
+        unverifiedControllersState.store(unverifiedControllers);
+    }
     /// While the window is in the background the full process list is read about every 5 s; processor
     /// times and memory keep the regular interval, so the shared CPU and memory history stays continuous.
     void setBackground(bool value);
@@ -71,6 +80,7 @@ private:
     HistoryStream history;
     std::atomic<bool> pausedState{};
     std::atomic<bool> cpuSensorsState{};
+    std::atomic<bool> diskHealthState{true}, unverifiedControllersState{}, diskHealthReset{};
     std::atomic<bool> backgroundState{};
     std::uint64_t wakeVersion{}, intervalVersion{};
     std::atomic<unsigned> intervalMilliseconds{1000};

@@ -12,8 +12,9 @@ namespace {
 
 constexpr auto unavailable = L"nedostupné";
 
-// The PnP instance of the adapter with this LUID, found through the display device interfaces.
-std::wstring adapterInstance(LUID luid)
+}
+
+std::wstring gpuAdapterInstance(LUID luid)
 {
     auto* guid = const_cast<GUID*>(&GUID_DISPLAY_DEVICE_ARRIVAL);
     std::vector<wchar_t> list;
@@ -40,6 +41,8 @@ std::wstring adapterInstance(LUID luid)
     }
     return {};
 }
+
+namespace {
 
 std::wstring adapterLocation(LUID luid)
 {
@@ -118,10 +121,9 @@ Metric<double> gpuTemperature(LUID luid, const GpuAdapterFunctions& functions)
     return result;
 }
 
-std::vector<HardwareFact> gpuFacts(IDXGIAdapter* adapter, LUID luid)
+std::vector<HardwareFact> gpuFacts(IDXGIAdapter* adapter, LUID luid, const std::wstring& instance)
 {
     std::wstring version = unavailable, date = unavailable;
-    const auto instance = adapterInstance(luid);
     DEVINST node{};
     if (!instance.empty() && CM_Locate_DevNodeW(&node, const_cast<wchar_t*>(instance.c_str()), CM_LOCATE_DEVNODE_NORMAL) == CR_SUCCESS) {
         wchar_t text[128]{};

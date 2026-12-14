@@ -152,9 +152,9 @@ void arrayGuards()
 void headerPackets()
 {
     const nks::collector::Header value{nks::collector::Kind::processes, 0, 0x0102030405060708ull, 0x1234};
-    const auto expected = octets({0x4e, 0x4b, 0x43, 0x31, 9, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+    const auto expected = octets({0x4e, 0x4b, 0x43, 0x31, 10, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
         8, 7, 6, 5, 4, 3, 2, 1, 0x34, 0x12, 0, 0, 0, 0, 0, 0});
-    require(nks::collector::encodeHeader(value) == expected, "Protocol-9 header bytes changed");
+    require(nks::collector::encodeHeader(value) == expected, "Protocol-10 header bytes changed");
     const auto read = nks::collector::decodeHeader(expected);
     require(read.kind == value.kind && read.status == value.status && read.requestId == value.requestId
         && read.payloadBytes == value.payloadBytes, "Header did not round trip");
@@ -288,14 +288,64 @@ void processExtensionRoundTrip()
     rejects<std::runtime_error>([&] { nks::collector::decodeProcesses(nks::collector::encode(source)); }, "An unknown metric source was accepted");
 }
 
+void resourceOptionsRoundTrip()
+{
+    require(nks::collector::protocolVersion == 10, "The resource request and snapshot changed without a new protocol version");
+    for (unsigned bits = 0; bits < 16; ++bits) {
+        const nks::ResourceOptions options{(bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, (bits & 8) != 0};
+        const auto body = nks::collector::encode(options);
+        require(body == octets({static_cast<unsigned char>(bits), 0, 0, 0}), "Resource request flags are not one fixed 32-bit value");
+        const auto decoded = nks::collector::decodeResourceOptions(body);
+        require(decoded.cpuSensors == options.cpuSensors && decoded.diskHealth == options.diskHealth
+            && decoded.unverifiedControllers == options.unverifiedControllers && decoded.resetDiskHealth == options.resetDiskHealth,
+            "Resource request flags changed on the wire");
+    }
+    const nks::ResourceOptions defaults;
+    require(!defaults.cpuSensors && defaults.diskHealth && !defaults.unverifiedControllers && !defaults.resetDiskHealth
+        && nks::collector::encode(defaults) == octets({2, 0, 0, 0}), "Default resource request does not read disk health on verified controllers only");
+    rejects<std::runtime_error>([] { nks::collector::decodeResourceOptions(octets({16, 0, 0, 0})); }, "Unknown resource request flag was accepted");
+    rejects<std::runtime_error>([] { nks::collector::decodeResourceOptions(octets({1, 0, 0, 0x80})); }, "Unknown high resource request flag was accepted");
+    rejects<std::runtime_error>([] { nks::collector::decodeResourceOptions(octets({1, 0, 0})); }, "Short resource request was accepted");
+    rejects<std::runtime_error>([] { nks::collector::decodeResourceOptions(octets({1, 0, 0, 0, 0})); }, "Long resource request was accepted");
+    rejects<std::runtime_error>([] { nks::collector::decodeResourceOptions({}); }, "Empty resource request was accepted");
+}
+
+void resourceHealthFlagsRoundTrip()
+{
+    for (unsigned bits = 0; bits < 4; ++bits) {
+        nks::ResourceSnapshot snapshot;
+        snapshot.diskCountersAvailable = true;
+        snapshot.diskHealthRequested = (bits & 1) != 0;
+        snapshot.diskHealthFailed = (bits & 2) != 0;
+        nks::ResourceRecord disk;
+        disk.id = L"disk:example"; disk.kind = nks::ResourceKind::disk; disk.title = L"Disk 0";
+        disk.facts = {{L"SMART", L"Čtení vypnuto po selhání na tomto disku"}, {L"Ovladač řadiče", L"vendorraid"}};
+        snapshot.devices.push_back(disk);
+        const auto decoded = nks::collector::decodeResources(nks::collector::encode(snapshot));
+        require(decoded.diskHealthRequested == snapshot.diskHealthRequested && decoded.diskHealthFailed == snapshot.diskHealthFailed,
+            "Disk health flags changed on the wire");
+        require(decoded.diskCountersAvailable && !decoded.gpuCountersAvailable && decoded.devices.size() == 1
+            && decoded.devices[0].id == disk.id && decoded.devices[0].facts.size() == 2 && decoded.devices[0].facts[1].value == L"vendorraid",
+            "Fields next to the disk health flags shifted");
+    }
+    const auto defaults = nks::collector::decodeResources(nks::collector::encode(nks::ResourceSnapshot{}));
+    require(!defaults.diskHealthRequested && !defaults.diskHealthFailed && defaults.devices.empty(), "Default resource snapshot did not round trip");
+    // The two flags follow the two counter flags, each as a 32-bit boolean; any other value is refused.
+    auto bytes = nks::collector::encode(nks::ResourceSnapshot{});
+    const auto flags = bytes.size() - 4 - 2 * 4;
+    require(bytes.size() >= 16 + 4 && bytes[flags] == std::byte{0}, "Resource snapshot layout is not the expected one");
+    bytes[flags] = std::byte{2};
+    rejects<std::runtime_error>([&] { nks::collector::decodeResources(bytes); }, "A disk health flag that is not a boolean was accepted");
+}
+
 }
 
 int main()
 {
     try {
         primitiveBytes(); primitiveEdges(); textBytes(); textLimits(); finiteAndEnumGuards(); arrayGuards(); headerPackets(); payloadBounds();
-        processFlagsRoundTrip(); processExtensionRoundTrip();
-        std::cout << "Collector wire checks passed: 10 cases\n";
+        processFlagsRoundTrip(); processExtensionRoundTrip(); resourceOptionsRoundTrip(); resourceHealthFlagsRoundTrip();
+        std::cout << "Collector wire checks passed: 12 cases\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << "Collector wire checks failed: " << error.what() << '\n'; return 1; }
 }

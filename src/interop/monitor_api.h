@@ -126,11 +126,18 @@ typedef struct NksResource {
     double capacity;
 } NksResource;
 
+// NksResourceData.flags. REQUESTED: the sample was collected with disk health reading switched on.
+// FAILED: the reading is off because an earlier query did not return or took the system down; it stays off until
+// nks_monitor_set_disk_health turns NKS_DISK_HEALTH_READ off and on again.
+#define NKS_RESOURCE_DISK_HEALTH_REQUESTED 1u
+#define NKS_RESOURCE_DISK_HEALTH_FAILED 2u
+
 typedef struct NksResourceData {
     int64_t measured_at_ns;
     uint32_t disk_counters_available, gpu_counters_available;
     const NksResource* resources;
-    uint32_t resource_count, reserved;
+    // flags took the place of a reserved field that was always zero.
+    uint32_t resource_count, flags;
 } NksResourceData;
 
 typedef struct NksFrameView {
@@ -265,6 +272,12 @@ NKS_MONITOR_API void __cdecl nks_monitor_destroy(NksMonitor* monitor) NKS_NOEXCE
 NKS_MONITOR_API NksResult __cdecl nks_monitor_set_paused(NksMonitor* monitor, int32_t paused) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_monitor_set_interval(NksMonitor* monitor, uint32_t interval_ms) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_monitor_set_cpu_sensors(NksMonitor* monitor, uint32_t enabled) NKS_NOEXCEPT;
+// flags: NKS_DISK_HEALTH_READ reads the health and temperature of disks, NKS_DISK_HEALTH_UNVERIFIED_CONTROLLERS also on
+// storage controller drivers outside the verified list. A new monitor starts with NKS_DISK_HEALTH_READ alone.
+// A call that turns NKS_DISK_HEALTH_READ from off to on also clears a recorded failure. Call it from one thread.
+#define NKS_DISK_HEALTH_READ 1u
+#define NKS_DISK_HEALTH_UNVERIFIED_CONTROLLERS 2u
+NKS_MONITOR_API NksResult __cdecl nks_monitor_set_disk_health(NksMonitor* monitor, uint32_t flags) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_monitor_set_background(NksMonitor* monitor, uint32_t background) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_monitor_read(NksMonitor* monitor, NksFrame** result) NKS_NOEXCEPT;
 NKS_MONITOR_API NksResult __cdecl nks_frame_get_view(const NksFrame* frame, uint32_t view_size, NksFrameView* result) NKS_NOEXCEPT;
