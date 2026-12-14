@@ -281,6 +281,7 @@ public sealed partial class MainWindow
             Tip = Loc.T("Ctrl+Shift+Esc, Ctrl+Alt+Del → Správce úloh, hlavní panel, Win+X a Win+R taskmgr pak otevřou NKS Task Manager."),
             Opened = () => _ = RefreshReplacementSettingAsync()
         });
+        RegisterMcpSettings();
         settings.Add(new ButtonSetting("shortcuts", SettingSection.Keyboard, Loc.T("Klávesové zkratky"), Loc.T("Přehled otevře i klávesa F1."),
             Loc.T("Zobrazit"), () => _ = ShowShortcutsAsync()));
         RegisterHotkeySetting();
