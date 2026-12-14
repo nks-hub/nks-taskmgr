@@ -229,7 +229,8 @@ HWND findWindow(DWORD pid)
         RECT rect{};
         GetWindowRect(window, &rect);
         const long area = (rect.right - rect.left) * (rect.bottom - rect.top);
-        if (area > state->area && rect.right - rect.left >= 300 && rect.bottom - rect.top >= 200) { state->best = window; state->area = area; }
+        const bool shown = IsIconic(window) || (rect.right - rect.left >= 300 && rect.bottom - rect.top >= 200);
+        if (shown && (state->best == nullptr || area > state->area)) { state->best = window; state->area = area; }
         return TRUE;
     }, reinterpret_cast<LPARAM>(&search));
     return search.best;
