@@ -391,6 +391,7 @@ public sealed partial class MainWindow : Window
             var button = Button(mode == ProcessMode.All ? Loc.T("Všechny procesy") : mode == ProcessMode.Active ? Loc.T("Aktivní") : Loc.T("Strom")); button.Height = 28;
             button.Click += (_, _) => SelectProcessMode(mode); filters.Children.Add(button); processModeButtons.Add((mode, button));
         }
+        AddHideSystemToggle(filters);
         processValueMode.Items.Add(Loc.T("Vlastní hodnoty")); processValueMode.Items.Add(Loc.T("Proces s potomky"));
         processValueMode.SelectedIndex = 0;
         processValueMode.SelectionChanged += (_, _) => {
@@ -706,6 +707,7 @@ public sealed partial class MainWindow : Window
 
     private void RefreshProcesses()
     {
+        SyncHideSystemToggle();
         bool treeValues = model.Mode == ProcessMode.Tree;
         var valueModeVisibility = treeValues ? Visibility.Visible : Visibility.Collapsed;
         if (processValueMode.Visibility != valueModeVisibility) processValueMode.Visibility = valueModeVisibility;

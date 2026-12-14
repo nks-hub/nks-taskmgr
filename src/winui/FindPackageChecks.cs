@@ -6,5 +6,6 @@ internal static class FindPackageChecks
     internal static void Run()
     {
         ProcessSearch.Check();
+        ProcessVisibility.Check();
     }
 }

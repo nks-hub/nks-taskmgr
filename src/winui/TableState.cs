@@ -143,5 +143,5 @@ public sealed partial class MainWindow
     }
 
     private string ProcessesFooter() => TableState.ProcessFooter(model.Paused ? Loc.T("Pozastaveno") : Loc.T("Živá data"), SearchedProcesses(), model.Processes.Count,
-        Display.Number((NativeMonitor.MonotonicNowNs - model.ProcessTime) / 1_000_000_000d, " s"));
+        Display.Number((NativeMonitor.MonotonicNowNs - model.ProcessTime) / 1_000_000_000d, " s")) + HiddenSystemNote();
 }

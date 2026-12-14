@@ -136,16 +136,16 @@ public sealed partial class MonitorModel
     private bool ApplyProcessQueries()
     {
         // Queries follow the visible process table; a hidden one keeps its rows until it is shown again.
-        if (!ProcessQueries.Enabled && !describeNames && query.Length == 0 || !ProcessVisualUpdates) return false;
+        if (!ProcessQueries.Enabled && !describeNames && !SearchReadsFacts || !ProcessVisualUpdates) return false;
         bool ordered = NamesOrder;
-        ProcessQueries.Request(processes.Keys, describeNames || query.Length > 0, ordered);
+        ProcessQueries.Request(processes.Keys, describeNames || SearchReadsFacts, ordered);
         bool changed = false, named = false;
         foreach (var row in processes.Values) {
             var facts = ProcessQueries.FactsOf(row.Key);
             named |= !ReferenceEquals(row.Queried, facts);
             changed |= row.SetQueried(facts, ProcessQueries.GuiOf(row.Key), true);
         }
-        return (changed && sortColumn >= ProcessColumns.FirstQueried || named && ordered) && (Mode != ProcessMode.Applications || query.Length > 0);
+        return (changed && sortColumn >= ProcessColumns.FirstQueried || named && ordered) && (Mode != ProcessMode.Applications || SearchReadsFacts);
     }
 
     /// <summary>
@@ -163,9 +163,9 @@ public sealed partial class MonitorModel
     /// <summary>True when the Name cells lead with the file description, so the search and the name sort read it too; Aplikace keeps file names.</summary>
     private bool NamesDescribed => describeNames && Mode != ProcessMode.Applications;
     /// <summary>True while the row order or the filter depends on facts read per process (descriptions, paths), so they are read for every process and not only for rows on screen.</summary>
-    private bool NamesOrder => NamesDescribed && sortColumn == 0 || query.Length > 0;
-    /// <summary>True while a search text is there; the facts it searches are then read for every process.</summary>
-    internal bool SearchReadsFacts => query.Length > 0;
+    private bool NamesOrder => NamesDescribed && sortColumn == 0 || SearchReadsFacts;
+    /// <summary>True while a search text is there or system processes are hidden; the facts they depend on are then read for every process.</summary>
+    internal bool SearchReadsFacts => query.Length > 0 || hideSystem;
 
     /// <summary>Follows <see cref="ProcessNames.Mode"/>; only the model behind the main process table is told, fixtures keep file names.</summary>
     internal void SetNameDescriptions(bool value)
@@ -180,7 +180,7 @@ public sealed partial class MonitorModel
     /// <summary>Between process frames: shows the names read for rows that came into view; true when that reordered or refiltered the rows.</summary>
     internal bool RefreshProcessNames()
     {
-        if (!describeNames && query.Length == 0 || !ProcessQueries.NamesDue || !ProcessVisualUpdates) return false;
+        if (!describeNames && !SearchReadsFacts || !ProcessQueries.NamesDue || !ProcessVisualUpdates) return false;
         if (!ApplyProcessQueries() || held) return false;
         Rebuild();
         return true;

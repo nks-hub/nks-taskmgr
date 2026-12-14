@@ -204,8 +204,9 @@ internal static partial class ProcessFacts
     /// <param name="Machine">IMAGE_FILE_MACHINE_* the process runs as, 0 when unknown.</param>
     /// <param name="Elevated">1 for an elevated token, 0 for a limited one, -1 when the token cannot be read.</param>
     /// <param name="Virtualization">UAC file and registry virtualization: 0 not allowed, 1 disabled, 2 enabled, -1 unknown.</param>
+    /// <param name="UserSid">SID of the token user; empty when the token cannot be read.</param>
     internal sealed record Facts(string? Path, string Description, string Company, string Version, string CommandLine, string User,
-        ushort Machine = 0, int Elevated = -1, int Virtualization = -1);
+        ushort Machine = 0, int Elevated = -1, int Virtualization = -1, string UserSid = "");
 
     internal static Facts Read(ProcessKey key)
     {
@@ -229,7 +230,8 @@ internal static partial class ProcessFacts
                     virtualization = allowed == 0 ? 0 : enabled != 0 ? 2 : 1;
             }
         }
-        return new Facts(path, description, company, version, CommandLine(process), User(process), Machine(process), elevated, virtualization);
+        var (user, userSid) = UserIdentity(process);
+        return new Facts(path, description, company, version, CommandLine(process), user, Machine(process), elevated, virtualization, userSid);
     }
 
     /// <summary>Command line of the exact process generation; empty when the process is gone, was reused or cannot be opened.</summary>
@@ -352,12 +354,12 @@ internal static partial class ProcessFacts
         return "";
     }
 
-    private static string User(SafeProcessHandle process)
+    private static (string Name, string Sid) UserIdentity(SafeProcessHandle process)
     {
-        if (!OpenProcessToken(process, 8, out var token)) return "";
+        if (!OpenProcessToken(process, 8, out var token)) return ("", "");
         using (token) {
-            try { using var identity = new WindowsIdentity(token.DangerousGetHandle()); return identity.Name; }
-            catch (Exception error) when (error is SystemException) { return ""; }
+            try { using var identity = new WindowsIdentity(token.DangerousGetHandle()); return (identity.Name, identity.User?.Value ?? ""); }
+            catch (Exception error) when (error is SystemException) { return ("", ""); }
         }
     }
 

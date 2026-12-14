@@ -236,6 +236,7 @@ public sealed partial class MainWindow
         ProcessNames.Mode = ProcessNames.Parse(saved.GetValueOrDefault("name"));
         ProcessPanel.Enabled = ProcessPanel.Parse(saved.GetValueOrDefault(ProcessPanel.SessionKey));
         ProcessLeaks.Enabled = ProcessLeaks.Parse(saved.GetValueOrDefault(ProcessLeaks.SessionKey));
+        RestoreFindSession(saved);
         var mode = saved.GetValueOrDefault("mode") switch { "active" => ProcessMode.Active, "tree" => ProcessMode.Tree, _ => ProcessMode.All };
         if (SessionState.Numbers(saved.GetValueOrDefault("sort")) is [int column, int reverse and (0 or 1)] && column >= 0 && column < processTable.Columns.Items.Count)
             model.RestoreProcessNavigation(mode, "", column, reverse == 1, null);
@@ -280,6 +281,7 @@ public sealed partial class MainWindow
             ["startup"] = StartupColumnsText(startupColumns)
         };
         values["name"] = ProcessNames.Text(ProcessNames.Mode);
+        SaveFindSession(values);
         values["connections"] = ConnectionTable.SessionText(connectionFilter, connectionsSortColumn, connectionsSortDescending);
         values[ProcessPanel.SessionKey] = ProcessPanel.Text(ProcessPanel.Enabled);
         values[ProcessLeaks.SessionKey] = ProcessLeaks.Text(ProcessLeaks.Enabled);

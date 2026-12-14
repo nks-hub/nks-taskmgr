@@ -2,3 +2,7 @@
 Nalezeno podle cesty programu	Found by program path
 Nalezeno podle hostovaných služeb	Found by hosted services
 Nalezeno podle názvu okna	Found by window title
+Bez systémových	Without system
+Skrýt systémové procesy	Hide system processes
+Skryje procesy relace 0 a systémových účtů. Součty v záhlaví zůstávají za celý systém.	Hides processes of session 0 and of system accounts. The totals in the header stay those of the whole system.
+skryto systémových: {0}	system processes hidden: {0}

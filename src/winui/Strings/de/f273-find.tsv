@@ -2,3 +2,7 @@
 Nalezeno podle cesty programu	Gefunden über den Programmpfad
 Nalezeno podle hostovaných služeb	Gefunden über gehostete Dienste
 Nalezeno podle názvu okna	Gefunden über den Fenstertitel
+Bez systémových	Ohne System
+Skrýt systémové procesy	Systemprozesse ausblenden
+Skryje procesy relace 0 a systémových účtů. Součty v záhlaví zůstávají za celý systém.	Blendet Prozesse der Sitzung 0 und von Systemkonten aus. Die Summen in der Kopfzeile bleiben die des gesamten Systems.
+skryto systémových: {0}	Systemprozesse ausgeblendet: {0}

@@ -382,6 +382,20 @@ public sealed partial class MonitorModel : IDisposable
     private bool SearchWide(bool described) => query.Length > 0 && (!ProcessSearch.IsPidQuery(query)
         || !processes.Values.Any(row => ProcessNames.Matches(described ? row.Description : "", row.Name, row.PidText, query)));
 
+    private bool hideSystem;
+    private int hiddenSystem;
+    /// <summary>Live system processes the table leaves out while <see cref="SetHideSystem"/> is on; 0 otherwise.</summary>
+    internal int HiddenSystemCount { get; private set; }
+    internal bool HideSystem => hideSystem;
+    /// <summary>Leaves processes of session 0 and of the system accounts out of the process table; the model and the totals keep them.</summary>
+    internal void SetHideSystem(bool value) { if (hideSystem == value) return; hideSystem = value; held = false; Rebuild(true); }
+    private bool HideSystemRow(ProcessRow row)
+    {
+        if (!ProcessVisibility.IsSystem(row)) return false;
+        if (!row.Ended) ++hiddenSystem;
+        return true;
+    }
+
     /// <summary>Filters the rows again after a source of the search (hosted services, window titles) arrived.</summary>
     internal void RefilterSearch() { if (query.Length > 0) Rebuild(true); }
 
@@ -397,10 +411,11 @@ public sealed partial class MonitorModel : IDisposable
 
     private List<ProcessRow> Ordered()
     {
-        bool described = NamesDescribed, wide = SearchWide(described);
+        bool described = NamesDescribed, wide = SearchWide(described), hide = hideSystem && Mode != ProcessMode.Applications;
+        hiddenSystem = 0;
         if (query.Length == 0 && searchMarked) { foreach (var row in processes.Values) row.SetSearchHit(SearchHit.None, ProcessVisualUpdates); searchMarked = false; }
         IEnumerable<ProcessRow> result = processes.Values.Where(row =>
-            (Mode != ProcessMode.Active || (row.Cpu.State == SampleState.Valid && row.Cpu.Value > 0)
+            (!hide || !HideSystemRow(row)) && (Mode != ProcessMode.Active || (row.Cpu.State == SampleState.Valid && row.Cpu.Value > 0)
                 || (row.ReadIo.State == SampleState.Valid && row.ReadIo.Value > 0) || (row.WriteIo.State == SampleState.Valid && row.WriteIo.Value > 0))
             && (Mode != ProcessMode.Applications || Applications.Contains(row))
             && (query.Length == 0 || SearchMatch(row, described, wide)));
@@ -420,6 +435,7 @@ public sealed partial class MonitorModel : IDisposable
             _ => (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name)
         };
         var rows = result.ToList();
+        HiddenSystemCount = hiddenSystem;
         rows.Sort((a, b) => {
             int order = comparison(a, b); if (order != 0) return descending ? -order : order;
             order = a.Key.Pid.CompareTo(b.Key.Pid); return order != 0 ? order : a.Key.Generation.CompareTo(b.Key.Generation);
