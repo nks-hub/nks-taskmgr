@@ -172,7 +172,8 @@ internal static class ProcessNetwork
         Require(listed == (model.DiskSource == ProcessDiskSource.Snapshot) && listed == (own.ReadIo.Source == MetricSource.ProcessExtension)
             && listed == (own.WriteIo.Source == MetricSource.ProcessExtension), "The read and write rates of the own process do not come from the source in use.");
         Require(!listed || model.NetworkSource != ProcessNetworkSource.Handles, "Process handles were read for the network although the system snapshot lists it.");
-        Require(listed ? own.Extension.ContextSwitches > 0 : own.ExtraText(switches) == "—" && own.ExtraSortValue(switches) < 0,
+        // The checks before this one can take long enough for the sample to count as stale, and the cell then says so.
+        Require(listed ? own.Extension.ContextSwitches > 0 : (own.Stale || own.ExtraText(switches) == "—") && own.ExtraSortValue(switches) < 0,
             "The context switches of the own process do not follow its snapshot entry.");
     }
 
