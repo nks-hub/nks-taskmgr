@@ -83,7 +83,7 @@ public sealed partial class ChartView
 
     /// <summary>A moment of the chart as the readout names it: date and time for a long window, time to the millisecond otherwise.</summary>
     private string Clock(long monotonicNs) => longRange is { } history ? history.Moment(monotonicNs)
-        : DateTime.Now.AddTicks(-(NativeMonitor.MonotonicNowNs - monotonicNs) / 100).ToString("HH:mm:ss.fff");
+        : DateTime.Now.AddTicks(-(NativeMonitor.MonotonicNowNs - monotonicNs) / 100).ToString(Loc.Culture.DateTimeFormat.LongTimePattern.Replace("ss", "ss.fff", StringComparison.Ordinal), Loc.Culture);
 
     /// <summary>How far back a moment lies, in the units that fit the window.</summary>
     private string Ago(long monotonicNs) => longRange is null ? Loc.F("před {0} s", Display.Number(Math.Max(0, (now - monotonicNs) / 1_000_000_000d), ""))
