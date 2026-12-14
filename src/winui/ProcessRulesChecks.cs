@@ -11,7 +11,7 @@ internal static partial class ProcessRules
     internal static void Check()
     {
         IReadOnlySet<string> own = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "nks-gui.exe", "nks-helper.exe" };
-        CheckForms(own); CheckChoice(); CheckFile(own); CheckDisk(own); CheckEngine(own); CheckBackground(own);
+        CheckForms(own); CheckChoice(); CheckFile(own); CheckDisk(own); CheckCopies(own); CheckEngine(own); CheckBackground(own);
     }
 
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
@@ -144,9 +144,10 @@ internal static partial class ProcessRules
         string[] Lines() => disk.Split(Environment.NewLine);
         var store = new ProcessRuleStore(() => new(readable ? Lines() : [], !readable), text => { ++writes; if (writable) disk = text; return writable; }, () => own, () => time);
         store.Changed += () => ++changes;
-        store.Load(new(Lines(), false));
-        // A read that finishes late must not replace the list.
-        store.Load(new([], false));
+        int began = store.Revision;
+        store.Load(new(Lines(), false), began);
+        // A read that began before the list was read must not replace it.
+        store.Load(new([], false), began);
         Require(store.Loaded && !store.Unreadable && store.Rules is [{ Name: "demo.exe", Id: > 0 }] && store.Skipped == 1 && changes == 1 && writes == 0,
             "The lines read at start did not become the list.");
         int first = store.Rules[0].Id;
@@ -176,7 +177,7 @@ internal static partial class ProcessRules
 
         string other = "kept";
         var locked = new ProcessRuleStore(() => new(readable ? other.Split(Environment.NewLine) : [], !readable), text => { other = text; return true; }, () => own, () => time);
-        readable = false; locked.Load(new([], true));
+        readable = false; locked.Load(new([], true), locked.Revision);
         Require(locked.Unreadable && !locked.Loaded && locked.Add(Rule(0, "demo")) == RuleProblem.Unsaved && !locked.Remove(1) && locked.Rules.Count == 0 && other == "kept",
             "A file that could not be read was replaced.");
         readable = true;
@@ -187,7 +188,7 @@ internal static partial class ProcessRules
         Require(locked.Add(Rule(0, "second")) == RuleProblem.Unsaved && locked.Unreadable && locked.Loaded && locked.Rules is [{ Name: "demo.exe" }],
             "A file that could not be read for a moment took the rules at work away.");
         readable = true;
-        locked.Load(new(other.Split(Environment.NewLine), false));
+        locked.Load(new(other.Split(Environment.NewLine), false), locked.Revision);
         Require(!locked.Unreadable && locked.Rules is [{ Name: "demo.exe" }], "A later read did not bring the rules back.");
 
         // A QA or diagnostic launch has no file. Its list lives in memory, and every change starts from that list.
@@ -208,6 +209,43 @@ internal static partial class ProcessRules
         for (int i = unstored.Rules.Count; i < MaximumRules; ++i) Require(unstored.Add(Rule(0, "m" + i)) == RuleProblem.None, "A rule within the limit was refused without a file.");
         Require(unstored.Add(Rule(0, "last")) == RuleProblem.Full && unstored.Rules.Count == MaximumRules && unstored.Skipped == 0 && !touched,
             "A list without a file took more rules than it may hold, or a file was written for it.");
+
+        // The other running copy of the application saves a change: the file is no longer the one the list was read from.
+        string shared = Serialize([Rule(0, "demo"), Rule(0, "gone")]); var look = new RuleFileStamp(true, true, 1, (ulong)shared.Length); bool held = false, still = false; int looks = 0;
+        RuleFile Shared() => held ? new([], true) : new(shared.Split(Environment.NewLine), false, look);
+        // A file saved twice within one step of the file system's clock, with the same length, looks the same both times.
+        void Save(string text) { shared = text; if (!still) look = new(true, true, look.Written + 1, (ulong)text.Length); }
+        var watched = new ProcessRuleStore(Shared, text => { Save(text); return true; }, () => own, () => time, () => { ++looks; return look; });
+        Require(!watched.Outdated() && looks == 0, "A list that was not read yet asked for its file.");
+        watched.Load(Shared(), watched.Revision);
+        int demo = watched.Rules[0].Id, gone = watched.Rules[1].Id;
+        Require(!watched.Outdated() && !watched.Outdated() && looks == 2 && watched.Rules.Count == 2, "A file that did not change reads as changed, or each look is not one question.");
+        Save(Serialize([Rule(0, "demo"), Rule(0, "fresh") with { Since = 950 }]));
+        held = true;
+        Require(watched.Outdated(), "A file the other copy saved does not read as changed.");
+        watched.Load(Shared(), watched.Revision);
+        Require(watched.Unreadable && watched.Outdated() && watched.Rules is [{ Name: "demo.exe" }, { Name: "gone.exe" }] && watched.Rules[1].Id == gone,
+            "A changed file that could not be read took the rules at work away, or is not read again.");
+        held = false;
+        watched.Load(Shared(), watched.Revision);
+        Require(!watched.Unreadable && !watched.Outdated() && watched.Rules is [{ Name: "demo.exe" }, { Name: "fresh.exe", Since: 950 }] && watched.Rules[0].Id == demo
+            && watched.Rules[1].Id != gone, "The change the other copy saved did not become the list, or a rule that stayed lost its id.");
+        var answer = look;
+        look = default;
+        Require(!watched.Outdated(), "A look at the file that failed reads as a change.");
+        look = answer;
+        // A change of this copy's own is read back, whatever the file looks like, and a read that began before it is dropped.
+        int before = watched.Revision; var early = Shared();
+        still = true;
+        Require(watched.SetEnabled(demo, false) && watched.Outdated(), "The file this copy saved is not read back.");
+        still = false;
+        watched.Load(early, before);
+        Require(watched.Rules[0] is { Enabled: false } && watched.Outdated(), "A read that began before a change replaced it.");
+        watched.Load(Shared(), watched.Revision);
+        Require(!watched.Outdated() && watched.Rules is [{ Name: "demo.exe", Enabled: false }, { Name: "fresh.exe" }] && watched.Rules[0].Id == demo, "The file this copy saved was not read back as it is.");
+        Require(SameLine(Rule(1, "demo"), Rule(1, "demo") with { Enabled = false, Since = 5 }) && !SameLine(Rule(1, "demo"), Rule(2, "demo"))
+            && !SameLine(Rule(1, "demo"), Rule(1, "demo", priority: 0x80)) && !SameLine(Rule(1, "demo"), Rule(1, "demo", CheckPath)),
+            "A line of the list is kept for a rule that reads differently, or built again for one that was only switched.");
 
         Require(ParseSeen(SeenText(133_000_000_000_000_000)) == 133_000_000_000_000_000 && SeenText(7) == "7" && ParseSeen(null) == 0 && ParseSeen("") == 0 && ParseSeen("-1") == 0
             && ParseSeen("1x") == 0 && ParseSeen(" 5") == 0, "The time the last run looked at the processes did not survive the session, or a damaged one was taken.");
@@ -233,6 +271,75 @@ internal static partial class ProcessRules
             File.WriteAllText(Path.Combine(folder, "Demo.exe"), "");
             Require(FinalPath(Path.Combine(folder.ToUpperInvariant(), "DEMO.EXE")) is { } final && final.EndsWith(@"\Demo.exe", StringComparison.Ordinal) && NormalizePath(final) == final
                 && FinalPath(Path.Combine(folder, "missing.exe")) is null, "A typed path was not resolved to the name Windows gives its file.");
+        } finally { Directory.Delete(folder, true); }
+    }
+
+    /// <summary>
+    /// Two copies of the application on one rules file, in a folder of their own under the temporary one: what one saves,
+    /// the other finds by a look at the file and hands to its engine.
+    /// </summary>
+    private static void CheckCopies(IReadOnlySet<string> own)
+    {
+        static ProcessSeen Seen(uint pid, string name) => new(new(new(1, 2), pid, GenerationKind.CreationTime, 200), 0, name, 200);
+        string folder = Path.Combine(Path.GetTempPath(), "nks-rules-copies-" + Environment.ProcessId + "-" + Environment.TickCount64);
+        Directory.CreateDirectory(folder);
+        try {
+            string file = Path.Combine(folder, FileName);
+            var sent = new List<string>();
+            var host = new RuleHost((request, cancellation) => {
+                sent.Add(string.Join(',', request.Targets.Select(target => target.Key.Pid)));
+                return Task.FromResult(new ProcessActionsBatch(request.Command, ProcessActionFrame.Results, 0,
+                    [.. request.Targets.Select(target => new ProcessActionResult(target, target.Created100ns, ProcessActionOutcome.Applied, ProcessActionReason.None, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))],
+                    DateTimeOffset.UnixEpoch) { Accepted = true });
+            }, key => (CheckPath, false), (key, image, cancellation) => Task.FromResult(new RulePublisher(RulePublisherState.None, "")), key => false, () => own, () => 0, () => 1_000_000);
+            using var engine = new ProcessRuleEngine(host, 4242, background: false);
+            var here = ProcessRuleStore.Open(file, SettingsFile.Write, () => own, () => 100);
+            var there = ProcessRuleStore.Open(file, SettingsFile.Write, () => own, () => 100);
+            here.Changed += () => engine.SetRules(here.Rules);
+            void Read(ProcessRuleStore store) => store.Load(ProcessRuleStore.ReadFile(file), store.Revision);
+
+            Require(Stamp(file) == new RuleFileStamp(true, false, 0, 0) && !here.Outdated(), "A missing rules file was not told to be missing.");
+            Read(here); Read(there);
+            Require(here.Loaded && !here.Outdated() && !there.Outdated(), "A file that is still missing reads as changed.");
+            Require(there.Add(Rule(0, "kept")) == RuleProblem.None && there.Add(Rule(0, "removed")) == RuleProblem.None && here.Outdated() && here.Rules.Count == 0,
+                "The first rules the other copy saved do not read as a change.");
+            Require(Stamp(file) is { Known: true, Exists: true } told && told.Length == (ulong)new FileInfo(file).Length
+                && told.Written == (ulong)File.GetLastWriteTimeUtc(file).ToFileTimeUtc(), "The look at the file tells another length or time than the file has.");
+            Read(here);
+            engine.Observe([Seen(100, "kept.exe"), Seen(104, "removed.exe")]);
+            int kept = here.Rules[0].Id, removed = here.Rules[1].Id;
+            Require(!here.Outdated() && here.Rules is [{ Name: "kept.exe" }, { Name: "removed.exe" }] && sent is ["100", "104"] && engine.Counts(removed).Applied == 1,
+                "The rules the other copy saved were not read, or not applied.");
+
+            // The other copy removes the rule for one program and adds a rule for another, while a third program holds the file.
+            Require(there.Remove(there.Rules[1].Id) && there.Add(Rule(0, "added")) == RuleProblem.None && here.Outdated(), "A change the other copy saved does not read as one.");
+            using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) {
+                Read(here);
+                Require(here.Unreadable && here.Outdated() && here.Rules is [{ Name: "kept.exe" }, { Name: "removed.exe" }], "A changed file that is held took the rules at work away, or is not read again.");
+            }
+            Read(here);
+            Require(!here.Unreadable && !here.Outdated() && here.Rules is [{ Name: "kept.exe" }, { Name: "added.exe" }] && here.Rules[0].Id == kept
+                && engine.Counts(kept) == new RuleCounts(1, 0, 0, "") && engine.Counts(removed) == new RuleCounts(0, 0, 0, ""),
+                "The change the other copy saved did not reach the list, a rule that stayed lost its counts, or a removed one kept them.");
+            engine.Observe([Seen(100, "kept.exe"), Seen(104, "removed.exe"), Seen(108, "removed.exe"), Seen(112, "added.exe")]);
+            Require(sent is ["100", "104", "112"] && engine.Counts(here.Rules[1].Id).Applied == 1, "A removed rule was applied in the next snapshot, or the new rule was not.");
+
+            // A change of this copy's own is read back by both copies; the text saved again at another time is a change as well.
+            Require(here.SetEnabled(kept, false) && here.Outdated() && there.Outdated(), "The file this copy saved is not read back.");
+            Read(here); Read(there);
+            Require(!here.Outdated() && !there.Outdated() && there.Rules is [{ Name: "kept.exe", Enabled: false }, { Name: "added.exe" }] && here.Rules[0].Id == kept,
+                "The two copies do not hold the same list after each read the file.");
+            File.SetLastWriteTimeUtc(file, File.GetLastWriteTimeUtc(file).AddSeconds(2));
+            Require(here.Outdated(), "A file written at another time with the same length does not read as changed.");
+            Read(here);
+            int began = here.Revision; var early = ProcessRuleStore.ReadFile(file);
+            Require(!here.Outdated() && here.Add(Rule(0, "late")) == RuleProblem.None, "A rule was not added to a file read a moment ago.");
+            here.Load(early, began);
+            Require(here.Rules is [_, _, { Name: "late.exe" }] && here.Outdated(), "A read that began before a change of this copy's own replaced it.");
+            File.Delete(file);
+            Require(there.Outdated(), "A file that was removed does not read as changed.");
+            Read(there);
+            Require(!there.Unreadable && !there.Outdated() && there.Rules.Count == 0, "A file that was removed is not an empty list.");
         } finally { Directory.Delete(folder, true); }
     }
 

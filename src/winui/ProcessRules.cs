@@ -20,8 +20,17 @@ internal readonly record struct RulePublisher(RulePublisherState State, string N
 /// <summary>What happened to the processes a rule was chosen for since the application started, and why the last one was not reached.</summary>
 internal readonly record struct RuleCounts(int Applied, int Denied, int Failed, string LastReason);
 
-/// <summary>The lines of the rules file; unreadable when the file exists and could not be read whole, so it must not be replaced.</summary>
-internal sealed record RuleFile(string[] Lines, bool Unreadable);
+/// <summary>
+/// What Windows says of the rules file without opening it: whether the file is there, when it was last written and how
+/// long it is. A look that failed for another reason than a missing file is not known.
+/// </summary>
+internal readonly record struct RuleFileStamp(bool Known, bool Exists, ulong Written, ulong Length);
+
+/// <summary>
+/// The lines of the rules file and the look at the file taken before they were read; unreadable when the file exists and
+/// could not be read whole, so it must not be replaced.
+/// </summary>
+internal sealed record RuleFile(string[] Lines, bool Unreadable, RuleFileStamp Stamp = default);
 
 /// <summary>
 /// One rule for processes: the program it names and what it sets on a process of that program. An empty path or publisher
@@ -188,6 +197,30 @@ internal static partial class ProcessRules
 
     [System.Runtime.InteropServices.LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW")]
     private static unsafe partial uint GetFinalPathNameByHandle(SafeFileHandle file, char* name, uint length, uint flags);
+
+    /// <summary>
+    /// Asks Windows by the path alone when a file was last written and how long it is. That is one query of the file's
+    /// attributes: no handle is opened and nothing of the file is read.
+    /// </summary>
+    internal static RuleFileStamp Stamp(string path)
+    {
+        if (GetFileAttributesEx(path, 0, out var found))
+            return new(true, true, (ulong)found.WrittenHigh << 32 | found.WrittenLow, (ulong)found.LengthHigh << 32 | found.LengthLow);
+        // ERROR_FILE_NOT_FOUND and ERROR_PATH_NOT_FOUND: no such file is an answer as well.
+        return System.Runtime.InteropServices.Marshal.GetLastPInvokeError() is 2 or 3 ? new(true, false, 0, 0) : default;
+    }
+
+    /// <summary>WIN32_FILE_ATTRIBUTE_DATA, each 64-bit value in the two halves Windows writes.</summary>
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct FileAttributeData
+    {
+        public uint Attributes, CreatedLow, CreatedHigh, AccessedLow, AccessedHigh, WrittenLow, WrittenHigh, LengthHigh, LengthLow;
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("kernel32.dll", EntryPoint = "GetFileAttributesExW", SetLastError = true,
+        StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool GetFileAttributesEx(string name, int level, out FileAttributeData data);
 
     /// <summary>
     /// Reads a list of logical processors such as "0-3,6". With <paramref name="groups"/> an entry may name its processor
@@ -399,6 +432,13 @@ internal static partial class ProcessRules
 
     internal static string CountsText(RuleCounts counts) => Loc.F("Použito {0} · odmítnuto {1} · selhalo {2}", counts.Applied, counts.Denied, counts.Failed)
         + (counts.LastReason.Length > 0 ? " · " + counts.LastReason : "");
+
+    /// <summary>
+    /// True when a line of the list built for one rule shows the other as it is: the same rule of this run with the same
+    /// words. A rule another copy of the application made again with another setting keeps its id, not its words.
+    /// </summary>
+    internal static bool SameLine(ProcessRule shown, ProcessRule current) => shown.Id == current.Id && ConditionText(shown) == ConditionText(current)
+        && ActionText(shown) == ActionText(current);
 }
 
 /// <summary>
@@ -409,11 +449,26 @@ internal static partial class ProcessRules
 /// in memory until the application ends, where rules are added, switched and removed like in a stored one. A rule that is
 /// added or switched on is marked with the time of <paramref name="now"/>, a UTC file time. UI thread only, except
 /// <see cref="ReadFile"/>.
+///
+/// Two copies of the application may run at once, one of them as administrator, and both keep this file. A copy learns
+/// of a change the other one saved from <see cref="Outdated"/>, which its owner asks once a second: the answer of
+/// <paramref name="stamp"/> is compared with the one taken before the list was read. The owner then reads the file off the
+/// UI thread and hands it to <see cref="Load"/>.
+/// - A file that cannot be read at that moment leaves the rules at work and the remembered answer as it was, so the file
+///   still reads as changed and is read again.
+/// - A change of this copy's own forgets the remembered answer instead of asking for a new one, and the file is read
+///   back. An answer asked after the write could belong to a file the other copy saved right after it, whose rules would
+///   then never be read.
+/// - Two changes that leave the file with the same length within one step of the file system's clock read as one; the
+///   second one is found with the next change of the file.
 /// </summary>
-internal sealed class ProcessRuleStore(Func<RuleFile>? read, Func<string, bool>? write, Func<IReadOnlySet<string>> ownNames, Func<ulong> now)
+internal sealed class ProcessRuleStore(Func<RuleFile>? read, Func<string, bool>? write, Func<IReadOnlySet<string>> ownNames, Func<ulong> now,
+    Func<RuleFileStamp>? stamp = null)
 {
     private List<ProcessRule> rules = [];
     private int nextId = 1;
+    // What Windows said of the file before the list was read from it; not known after a change of this copy's own.
+    private RuleFileStamp seen;
 
     internal IReadOnlyList<ProcessRule> Rules => rules;
     /// <summary>Lines of the file that were not rules; they leave the file with the next saved change.</summary>
@@ -422,6 +477,8 @@ internal sealed class ProcessRuleStore(Func<RuleFile>? read, Func<string, bool>?
     internal bool Loaded { get; private set; } = read is null;
     /// <summary>True while the last read failed. The rules of the last good read stay at work and no change is saved.</summary>
     internal bool Unreadable { get; private set; }
+    /// <summary>Counts the times the list was read or changed. A read made elsewhere is taken only if none happened meanwhile.</summary>
+    internal int Revision { get; private set; }
     internal event Action? Changed;
 
     /// <summary>
@@ -429,16 +486,25 @@ internal sealed class ProcessRuleStore(Func<RuleFile>? read, Func<string, bool>?
     /// a new text, or with null on no file at all.
     /// </summary>
     internal static ProcessRuleStore Open(string? file, Func<string, string, bool> write, Func<IReadOnlySet<string>> ownNames, Func<ulong> now)
-        => file is null ? new(null, null, ownNames, now) : new(() => ReadFile(file), text => write(file, text), ownNames, now);
+        => file is null ? new(null, null, ownNames, now) : new(() => ReadFile(file), text => write(file, text), ownNames, now, () => ProcessRules.Stamp(file));
+
+    /// <summary>
+    /// True when the file is not the one the list was read from: another copy of the application saved a change, or this
+    /// one did and has not read the file back. One query of the file's attributes; false when that query fails, for a
+    /// store without a file and before the first read.
+    /// </summary>
+    internal bool Outdated() => Loaded && stamp is not null && stamp() is { Known: true } current && current != seen;
 
     /// <summary>
     /// Reads the file without parsing it; safe off the UI thread. The size is asked of the handle the text is read through
     /// and no more than that is read, so a link put in place of the file cannot make the application read without end.
+    /// The file is looked at before it is read: one that changes in between reads as changed once more.
     /// </summary>
     internal static RuleFile ReadFile(string path)
     {
+        var look = ProcessRules.Stamp(path);
         try {
-            if (!File.Exists(path)) return new([], false);
+            if (!File.Exists(path)) return new([], false, look);
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (stream.Length <= ProcessRules.MaximumFileBytes) {
                 using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -449,7 +515,7 @@ internal sealed class ProcessRuleStore(Func<RuleFile>? read, Func<string, bool>?
                     var lines = new List<string>();
                     using var split = new StringReader(new string(text, 0, length));
                     while (split.ReadLine() is { } line) lines.Add(line);
-                    return new([.. lines], false);
+                    return new([.. lines], false, look);
                 }
             }
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
@@ -457,12 +523,13 @@ internal sealed class ProcessRuleStore(Func<RuleFile>? read, Func<string, bool>?
     }
 
     /// <summary>
-    /// Takes a read made off the UI thread, at start or after one that failed. A read that finishes after the list was
-    /// already read is dropped: the user may have changed the list meanwhile.
+    /// Takes a read made off the UI thread: at start, after one that failed, or of a file found changed.
+    /// <paramref name="revision"/> is <see cref="Revision"/> at the moment the read began. A read that finishes after the
+    /// list was read or changed here is dropped, since it may be older than the list.
     /// </summary>
-    internal void Load(RuleFile file)
+    internal void Load(RuleFile file, int revision)
     {
-        if (!Loaded || Unreadable) Take(file);
+        if (revision == Revision) Take(file);
     }
 
     private void Take(RuleFile file)
@@ -476,7 +543,7 @@ internal sealed class ProcessRuleStore(Func<RuleFile>? read, Func<string, bool>?
                 var rule = parsed[i];
                 parsed[i] = rule with { Id = rules.Find(known => ProcessRules.SameCondition(known, rule))?.Id ?? nextId++ };
             }
-            rules = parsed; Skipped = skipped; Loaded = true;
+            rules = parsed; Skipped = skipped; Loaded = true; seen = file.Stamp; ++Revision;
         }
         Changed?.Invoke();
     }
@@ -508,7 +575,7 @@ internal sealed class ProcessRuleStore(Func<RuleFile>? read, Func<string, bool>?
     private bool Replace(List<ProcessRule> next)
     {
         if (write is not null && !write(ProcessRules.Serialize(next))) return false;
-        rules = next; Skipped = 0;
+        rules = next; Skipped = 0; seen = default; ++Revision;
         Changed?.Invoke();
         return true;
     }

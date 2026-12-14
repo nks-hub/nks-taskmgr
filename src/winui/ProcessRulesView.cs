@@ -84,27 +84,36 @@ public sealed partial class MainWindow
         Closed += (_, _) => { rulesClosed = true; engine.Dispose(); ruleActionsClient.Dispose(); };
     }
 
-    /// <summary>Reads the rules file on another thread and hands the result to the store on this one.</summary>
+    /// <summary>
+    /// Reads the rules file on another thread and hands the result to the store on this one. The store drops a read the
+    /// user's own change overtook; the file then reads as changed and is read once more.
+    /// </summary>
     private void ReadRuleFile()
     {
         if (ruleStore is not { } store || ruleFileRead is not { } read || ruleReading) return;
-        ruleReading = true; ruleRetryAt = Environment.TickCount64 + 30_000;
+        ruleReading = true;
+        int revision = store.Revision;
         var queue = DispatcherQueue;
         _ = Task.Run(read).ContinueWith(task => queue.TryEnqueue(() => {
             ruleReading = false;
-            if (!rulesClosed) store.Load(task.IsCompletedSuccessfully ? task.Result : new([], true));
+            if (rulesClosed) return;
+            store.Load(task.IsCompletedSuccessfully ? task.Result : new([], true), revision);
+            if (store.Unreadable) ruleRetryAt = Environment.TickCount64 + 30_000;
         }), TaskScheduler.Default);
     }
 
     /// <summary>
     /// Runs on every tick. The engine looks at the process list only when a new process frame arrived, and not before the
-    /// rules were read. A file that another program held is read again twice a minute.
+    /// rules were read. Once a second the file is asked whether it still is the one the rules were read from, which costs
+    /// one query of its attributes; that is how a change saved by the other running copy of the application gets here, to
+    /// the engine and to the list on the settings page. A file that another program held is read again twice a minute.
     /// </summary>
     private void FollowProcessRules()
     {
         if (ruleStore is not { } store || ruleEngine is not { } engine) return;
         if (store.Loaded) engine.Observe(model);
-        if (store.Unreadable && !ruleReading && Environment.TickCount64 >= ruleRetryAt) ReadRuleFile();
+        if (!secondTick || ruleReading || ruleFileRead is null) return;
+        if (store.Unreadable ? Environment.TickCount64 >= ruleRetryAt : store.Outdated()) ReadRuleFile();
     }
 
     /// <summary>Hands the engine the time up to which the last run of the application looked at the processes.</summary>
@@ -179,15 +188,15 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Shows the rules of the store. Lines are built again only when a rule was added or removed; a switched rule keeps its
-    /// line, so the focus stays on the switch.
+    /// Shows the rules of the store. Lines are built again only when a rule was added or removed, or reads differently
+    /// after the other copy of the application changed it; a switched rule keeps its line, so the focus stays on the switch.
     /// </summary>
     private void ShowRuleLines()
     {
         if (ruleStore is not { } store || ruleLinesHost is not { } host || ruleNote is not { } note) return;
         var rules = store.Rules;
         bool same = ruleLines.Count == rules.Count;
-        for (int i = 0; same && i < rules.Count; ++i) same = ruleLines[i].Rule.Id == rules[i].Id;
+        for (int i = 0; same && i < rules.Count; ++i) same = ProcessRules.SameLine(ruleLines[i].Rule, rules[i]);
         if (!same) {
             host.Children.Clear(); ruleLines.Clear();
             foreach (var rule in rules) {
