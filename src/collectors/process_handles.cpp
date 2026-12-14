@@ -267,12 +267,12 @@ void readProcessOwners(const ProcessDetailsRequest& request, ProcessDetailsResul
             if (!pids.insert(id.pid).second) { nativeFailure(result, STATUS_DATA_ERROR); return; }
             if (sequence) {
                 const auto first = sequenceAt(before, id.pid), second = sequenceAt(after, id.pid);
-                if (!first || first != second) { result.flags |= details::partialMetrics; continue; }
+                if (!first || first != second) { result.flags |= details::partialMetrics; result.ownersUnverified += id.pid ? 1u : 0u; continue; }
                 id.generationKind = GenerationKind::sequenceNumber; id.generation = first;
             }
             if (!id.pid || !id.generation || id.boot != request.target.boot
                 || (id.generationKind != GenerationKind::creationTime && id.generationKind != GenerationKind::sequenceNumber)) {
-                result.flags |= details::partialMetrics; continue;
+                result.flags |= details::partialMetrics; result.ownersUnverified += id.pid ? 1u : 0u; continue;
             }
             const auto rowBytes = sizeof(details::Owner) + process.name.size() * sizeof(wchar_t);
             if (process.name.size() > details::maximumStringChars || rowBytes > details::maximumResponsePayload - payload

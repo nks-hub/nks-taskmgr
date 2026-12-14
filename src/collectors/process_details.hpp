@@ -71,6 +71,9 @@ struct ProcessDetailsResult {
     std::vector<details::HandleEntry> handles;
     std::optional<ProcessHandleDetail> handleInfo;
     std::vector<ProcessOwnerDetail> owners;
+    /// Processes left out of owners because their identity could not be verified. The idle process (PID 0) is left out
+    /// too but not counted: it never has an identity and holds no handles.
+    std::uint32_t ownersUnverified{};
     std::vector<ProcessApplicationDetail> applications;
     std::vector<RestartManagerDetail> restartManager;
 };

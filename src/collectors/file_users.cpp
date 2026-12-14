@@ -395,7 +395,7 @@ void readRestartManager(const ProcessDetailsRequest& request, ProcessDetailsResu
         result.state = census.state != details::ResultState::ok ? census.state : details::ResultState::error;
         result.win32Error = census.win32Error; result.ntStatus = census.ntStatus; return;
     }
-    if (census.flags & details::partialMetrics) result.flags |= details::partialMetrics;
+    if (census.ownersUnverified) result.flags |= details::partialMetrics;
     result.restartManager.reserve(count);
     for (UINT i = 0; i < count; ++i) {
         const auto& info = found[i];
@@ -457,7 +457,7 @@ details::ResultState scanFileUsers(const ProcessDetailsRequest& request, FileUse
         auto& progress = shared.progress;
         progress.targetsMissing = missing; progress.targetsUnopened = unopened;
         progress.processesTotal = static_cast<std::uint32_t>(census.owners.size());
-        if (census.flags & details::partialMetrics) progress.flags |= details::fileUsersCensusPartial;
+        if (census.ownersUnverified) progress.flags |= details::fileUsersCensusPartial;
         if (!targets.empty() && !fileType) progress.flags |= details::fileUsersTypeUnknown;
         if (!targets.empty()) progress.phase = static_cast<std::uint32_t>(details::FileUsersPhase::scanning);
     }

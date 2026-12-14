@@ -26,12 +26,14 @@ protected:
 /// Looks through the file handles of every process, or of scopePid alone, for the targets of the request.
 ///
 /// The scan publishes the handle it is about to examine before it asks the system anything about it, and a second
-/// thread sends that position every 100 ms together with the findings made so far. A query on a file object that is
-/// busy with synchronous I/O never returns, so the reader of the frames is the one that notices a position that does
-/// not move, ends this process and starts another scan behind that position. Nothing here waits on its own:
-/// - the computer sleeps: both threads stop together and the position continues where it was;
-/// - the process is suspended: no frame is sent, so the reader sees silence, not a position that stands still;
-/// - a frame cannot be written: the sink reports it and the scan ends, the reader has gone;
+/// thread sends that position every 100 ms with the time of this process's own clock and the findings made so far.
+/// A query on a file object that is busy with synchronous I/O never returns, so the reader of the frames is the one
+/// that notices a position that does not move, ends this process and starts another scan behind that position.
+/// Nothing here measures time against a limit of its own:
+/// - the computer sleeps: both threads stop together and continue where they were; the reader counts at most 250 ms
+///   for the step between two frames, so the hours on the clock give no position up;
+/// - the process is suspended: no frame is sent, so the reader sees silence and not a position that stands still;
+/// - a frame cannot be written: the sink reports it (the worker's sink ends the process), because the reader has gone;
 /// - the reader's own limit ends first: it ends the process, which needs no cooperation from the scan thread.
 ///
 /// Returns ok after the last frame; any other state means that no last frame was sent.

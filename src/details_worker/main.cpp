@@ -240,6 +240,34 @@ private:
     Payload payload;
 };
 
+/// Turns the debug privilege on for the time of a scan when the token holds it, which is the case for an elevated
+/// administrator: processes of other users and of the system can then be opened. Any other token stays as it is.
+class DebugPrivilege {
+public:
+    DebugPrivilege()
+    {
+        TOKEN_PRIVILEGES wanted{};
+        wanted.PrivilegeCount = 1; wanted.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+        DWORD size = sizeof(previous);
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) { token = nullptr; return; }
+        // The call succeeds even when the token lacks the privilege; the last error tells whether anything changed.
+        if (!LookupPrivilegeValueW(nullptr, SE_DEBUG_NAME, &wanted.Privileges[0].Luid)
+            || !AdjustTokenPrivileges(token, FALSE, &wanted, sizeof(previous), &previous, &size) || GetLastError() != ERROR_SUCCESS) previous.PrivilegeCount = 0;
+    }
+    ~DebugPrivilege()
+    {
+        if (!token) return;
+        // Only what the constructor changed is put back.
+        if (previous.PrivilegeCount) AdjustTokenPrivileges(token, FALSE, &previous, 0, nullptr, nullptr);
+        CloseHandle(token);
+    }
+    DebugPrivilege(const DebugPrivilege&) = delete;
+    DebugPrivilege& operator=(const DebugPrivilege&) = delete;
+private:
+    HANDLE token{};
+    TOKEN_PRIVILEGES previous{};
+};
+
 int serveRequest(HANDLE input, HANDLE output, bool server)
 {
     nks::details::Request request{};
@@ -267,6 +295,7 @@ int serveRequest(HANDLE input, HANDLE output, bool server)
             // The scan sends its own frames; only a failure is answered below, as a last frame without data.
             FrameSink sink(output, response);
             nks::ProcessDetailsResult failure;
+            const DebugPrivilege privilege;
             response.state = nks::scanFileUsers(detail, sink, failure);
             if (response.state == nks::details::ResultState::ok) return 0;
             response.win32Error = failure.win32Error; response.ntStatus = failure.ntStatus;
