@@ -345,7 +345,7 @@ public sealed partial class MainWindow : Window
             button.Height = 44; button.HorizontalAlignment = HorizontalAlignment.Stretch; button.FontSize = 11; button.BorderThickness = new Thickness(0);
             button.Padding = new Thickness(4, 0, 4, 0);
             var content = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
-            string name = button == connectionsNav ? Loc.T("Spojení a porty") : button == startupNav ? Loc.T("Po spuštění") : button == appHistoryNav ? Loc.T("Historie aplikací") : button == usersNav ? Loc.T("Uživatelé") : button == applicationNav ? Loc.T("Aplikace") : button == performanceNav ? Loc.T("Výkon") : button == servicesNav ? Loc.T("Služby") : button == hardwareNav ? Loc.T("Sestava") : Loc.T("Procesy");
+            string name = button == connectionsNav ? Loc.T("Spojení a porty") : button == startupNav ? Loc.T("Po spuštění") : button == appHistoryNav ? Loc.T("Historie") : button == usersNav ? Loc.T("Uživatelé") : button == applicationNav ? Loc.T("Aplikace") : button == performanceNav ? Loc.T("Výkon") : button == servicesNav ? Loc.T("Služby") : button == hardwareNav ? Loc.T("Sestava") : Loc.T("Procesy");
             AutomationProperties.SetName(button, name);
             content.Children.Add(button == startupNav || button == appHistoryNav || button == connectionsNav
                 ? new SymbolIcon(button == startupNav ? Symbol.Play : button == appHistoryNav ? Symbol.Clock : Symbol.Globe) { Width = 20, Height = 20, Foreground = Display.Brush(0x95a4ad) }
@@ -538,7 +538,7 @@ public sealed partial class MainWindow : Window
             try { servicesModel = new ServiceModel(); } catch (NativeMonitorException) when (connections) { }
             if (servicesModel is not null && SessionState.Numbers(savedServices) is [int filter, int column, int reverse and (0 or 1)]) servicesModel.Restore(filter, column, reverse == 1);
         }
-        heading.Text = connections ? Loc.T("Spojení a porty") : startup ? Loc.T("Po spuštění") : appHistory ? Loc.T("Historie aplikací") : hardware ? Loc.T("Sestava") : services ? Loc.T("Služby") : performance ? Loc.T("Výkon") : applications ? Loc.T("Aplikace") : Loc.T("Procesy");
+        heading.Text = connections ? Loc.T("Spojení a porty") : startup ? Loc.T("Po spuštění") : appHistory ? Loc.T("Historie") : hardware ? Loc.T("Sestava") : services ? Loc.T("Služby") : performance ? Loc.T("Výkon") : applications ? Loc.T("Aplikace") : Loc.T("Procesy");
         heading.Visibility = services || hardware || startup || appHistory || connections ? Visibility.Visible : Visibility.Collapsed;
         model.SetResourceViewVisible(performance);
         performancePage.Visibility = performance ? Visibility.Visible : Visibility.Collapsed;
@@ -801,6 +801,7 @@ public sealed partial class MainWindow : Window
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
             WinUiChecks.ContextMenus(); LaunchArguments.Check(); ElevationPreference.Check(); SessionState.Check(); ProcessSockets.Check(); StartupImpact.Check(); WaitChain.Check(); ProcessGpu.Check(); ProcessEnergy.Check(); SystemFacts.Check(); HardwareInventory.Check(); TrayIcon.Check(); AppHistory.Check();
+            HistoryResourcesChecks.Check();
             ProcessRules.Check(); CheckRuleSources();
             ProcessLeaks.Check();
             FileUsersChecks.Check();

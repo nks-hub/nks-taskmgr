@@ -241,6 +241,8 @@ public sealed partial class MainWindow
             model.RestoreProcessNavigation(mode, "", column, reverse == 1, null);
         else if (mode != ProcessMode.All) model.SetMode(mode);
         rangeSeconds = HistoryRange.Parse(saved.GetValueOrDefault("range"));
+        historyPageShowsResources = saved.GetValueOrDefault("historypage") != HistoryPageAppsName;
+        historyPagePeriodWanted = HistoryWindow.Parse(saved.GetValueOrDefault("historyperiod"));
         if (SessionState.Numbers(saved.GetValueOrDefault("cpu")) is [int cpu and >= 0 and <= 2]) cpuMode = cpu;
         if (saved.GetValueOrDefault("top") == "1") windowPresenter.IsAlwaysOnTop = true;
         if (saved.GetValueOrDefault("tray") == "1") SetTrayEnabled(true);
@@ -283,6 +285,8 @@ public sealed partial class MainWindow
         values[ProcessLeaks.SessionKey] = ProcessLeaks.Text(ProcessLeaks.Enabled);
         DiskHealth.Save(values);
         historySettings.Save(values);
+        values["historypage"] = historyPageShowsResources ? HistoryPageResourcesName : HistoryPageAppsName;
+        values["historyperiod"] = historyPagePeriodWanted.ToString(CultureInfo.InvariantCulture);
         if (servicesModel is { } services)
             values["services"] = FormattableString.Invariant($"{(int)services.Filter},{services.SortColumn},{(services.SortDescending ? 1 : 0)}");
         else if (savedServices is { Length: <= 32 } previous && !previous.AsSpan().ContainsAny('\r', '\n')) values["services"] = previous;

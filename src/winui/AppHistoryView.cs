@@ -31,6 +31,9 @@ public sealed partial class MainWindow
     private readonly Button appHistoryNav = Button(Loc.T("Historie")), appHistoryReload = Button(Loc.T("Obnovit")),
         appHistoryReset = Button(Loc.T("Odstranit historii využití"));
     private readonly Grid appHistoryPage = new();
+    private readonly StackPanel appHistoryInfo = new() { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+    private readonly StackPanel appHistoryCommands = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+    private Border appHistoryCard = new();
     private readonly ListView appHistoryList = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0), BorderThickness = new Thickness(0) };
     private readonly TextBlock appHistorySince = Label("", 11, 0x95a4ad), appHistoryStatus = Label("", 11, 0x95a4ad), appHistoryEmpty = Label("", 12, 0x95a4ad);
     private readonly List<Button> appHistoryHeaders = [];
@@ -44,16 +47,24 @@ public sealed partial class MainWindow
 
     private void BuildAppHistory()
     {
-        ToolTipService.SetToolTip(appHistoryNav, Loc.T("Využití procesoru a sítě po aplikacích za posledních 30 dní"));
+        ToolTipService.SetToolTip(appHistoryNav, Loc.T("Zaznamenaná historie prostředků a využití po aplikacích"));
         appHistoryNav.Click += (_, _) => ShowView(DesktopView.AppHistory);
         appHistoryPage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) }); appHistoryPage.RowDefinitions.Add(new RowDefinition());
         var toolbar = new Grid { ColumnSpacing = 8 };
         toolbar.ColumnDefinitions.Add(new ColumnDefinition()); toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var text in new[] { appHistorySince, appHistoryStatus }) { text.VerticalAlignment = VerticalAlignment.Center; left.Children.Add(text); }
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, VerticalAlignment = VerticalAlignment.Center };
+        var pages = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (button, resources, id, tip) in new[] { (historyPageResourcesButton, true, "history-page-resources", Loc.T("Zaznamenané využití prostředků v čase a procesy vybraného okamžiku")),
+                     (historyPageAppsButton, false, "history-page-apps", Loc.T("Využití procesoru a sítě po aplikacích za posledních 30 dní")) }) {
+            button.Height = 28; button.Click += (_, _) => ChooseHistoryPage(resources); pages.Children.Add(button);
+            AutomationProperties.SetAutomationId(button, id); ToolTipService.SetToolTip(button, tip);
+        }
+        left.Children.Add(pages);
+        foreach (var text in new[] { appHistorySince, appHistoryStatus }) { text.VerticalAlignment = VerticalAlignment.Center; appHistoryInfo.Children.Add(text); }
+        left.Children.Add(appHistoryInfo);
         AutomationProperties.SetAutomationId(appHistorySince, "apphistory-since"); AutomationProperties.SetAutomationId(appHistoryStatus, "apphistory-status");
         toolbar.Children.Add(left);
-        var commands = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        var commands = appHistoryCommands;
         foreach (var button in new[] { appHistoryReset, appHistoryReload }) { button.Height = 28; commands.Children.Add(button); }
         appHistoryReload.Click += (_, _) => ReloadAppHistory();
         appHistoryReset.Click += (_, _) => {
@@ -93,7 +104,8 @@ public sealed partial class MainWindow
         appHistoryEmpty.TextWrapping = TextWrapping.Wrap; appHistoryEmpty.IsHitTestVisible = false;
         AutomationProperties.SetAutomationId(appHistoryEmpty, "apphistory-empty");
         Grid.SetRow(appHistoryEmpty, 1); table.Children.Add(appHistoryEmpty);
-        var card = Card(table); Grid.SetRow(card, 1); appHistoryPage.Children.Add(card);
+        var card = appHistoryCard = Card(table); Grid.SetRow(card, 1); appHistoryPage.Children.Add(card);
+        var resourcesPage = BuildHistoryResources(); Grid.SetRow(resourcesPage, 1); appHistoryPage.Children.Add(resourcesPage);
         appHistoryPage.Visibility = Visibility.Collapsed; page.Children.Add(appHistoryPage);
     }
 
@@ -101,7 +113,7 @@ public sealed partial class MainWindow
     {
         appHistoryPage.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         MarkNavigation(appHistoryNav, visible);
-        if (visible) ReloadAppHistory();
+        if (visible) ApplyHistoryPage(); else StopHistoryResources();
     }
 
     /// <summary>

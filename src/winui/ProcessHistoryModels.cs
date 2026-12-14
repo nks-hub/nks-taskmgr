@@ -1,6 +1,3 @@
-using System.Collections.ObjectModel;
-using System.Collections.Specialized;
-using System.ComponentModel;
 using NksTaskMgr.Native;
 
 namespace NksTaskMgr.WinUI;
@@ -48,33 +45,9 @@ internal sealed class ProcessHistorySummary(ProcessHistorySample first)
 
 public sealed partial class ProcessHistoryRow
 {
-    /// <summary>The sample from memory behind the row; null for a row read from the history on disk.</summary>
+    /// <summary>The sample from memory behind the row.</summary>
     internal ProcessHistorySample? Sample { get; }
     internal ProcessHistorySummary? Summary { get; }
-    /// <summary>The record from the history on disk behind the row, with the metrics its values are listed by.</summary>
-    internal HistoryProcessRecord? Stored { get; }
-    internal ushort[] StoredMetrics { get; } = [];
-
-    /// <summary>
-    /// A process read from the history on disk: for a moment its averages over one frame, for a stretch its averages and
-    /// highest samples. Read and write are stored apart, so the highest I/O is a lower bound: the larger of the two.
-    /// </summary>
-    internal ProcessHistoryRow(HistoryProcessRecord record, ushort[] metrics, bool point, string time)
-    {
-        Stored = record; StoredMetrics = metrics; NameText = record.Name; PidText = record.Identity.Pid.ToString(); TimeText = time;
-        double? Average(int metric) => HistoryProcesses.Value(record, metrics, metric);
-        double? Peak(int metric) => HistoryProcesses.Value(record, metrics, metric, true);
-        string Text(int metric, double scale, string unit, int decimals) => Average(metric) is not { } average ? "—"
-            : point ? Display.Number(average / scale, unit, decimals)
-            : Display.Number(average / scale, "", decimals) + " / " + Display.Number((Peak(metric) ?? average) / scale, unit, decimals);
-        CpuText = Text(HistoryDisk.Cpu, 1, " %", 1); MemoryText = Text(HistoryDisk.WorkingSet, 1048576, " MiB", point ? 1 : 0);
-        NetworkText = point ? Average(HistoryDisk.Network) is { } network ? ProcessNetworkRate.Text(network) : "—" : Text(HistoryDisk.Network, 125000, " Mb/s", 2);
-        // As in the history from memory, a sum of read and write needs both: a missing one must not pass for zero.
-        IoText = Average(HistoryDisk.Read) is not { } read || Average(HistoryDisk.Write) is not { } write ? Loc.T("I/O nedostupné")
-            : point ? Display.Number((read + write) / 1048576d, " MiB/s", 2)
-            : Display.Number((read + write) / 1048576d, "", 2) + " / ≥ "
-                + Display.Number(Math.Max(Peak(HistoryDisk.Read) ?? read, Peak(HistoryDisk.Write) ?? write) / 1048576d, " MiB/s", 2);
-    }
 
     internal ProcessHistoryRow(ProcessHistorySample sample)
     {
@@ -101,15 +74,4 @@ public sealed partial class ProcessHistoryRow
     public string IoText { get; }
     public string NetworkText { get; }
     public string TimeText { get; }
-}
-
-[WinRT.GeneratedWinRTExposedType]
-public sealed partial class ProcessHistoryRows : ObservableCollection<ProcessHistoryRow>
-{
-    internal void Replace(IEnumerable<ProcessHistoryRow> rows)
-    {
-        Items.Clear(); foreach (var row in rows) Items.Add(row);
-        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count))); OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
-        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
-    }
 }

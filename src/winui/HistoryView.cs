@@ -69,6 +69,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void FollowHistory()
     {
+        PumpHistoryResources();
         if (historyClosed || historyDisk is not { } disk) return;
         historyRanges.FollowClock();
         if (disk.Opened is { } store && !ReferenceEquals(store, historyAttached)) {
@@ -129,7 +130,7 @@ public sealed partial class MainWindow
         try {
             var result = await disk.DeleteAll();
             if (historyClosed) return;
-            historyRanges.Reset();
+            historyRanges.Reset(); ResetHistoryResources();
             Note(result.FailedFiles == 0 ? Loc.T("Zaznamenaná historie je smazaná.") : Loc.F("Část historie se smazat nepodařila: souborů, které drží jiný program, je {0}.", result.FailedFiles));
         } catch (Exception) {
             // The store closed or refused; the state line tells what is left.
@@ -150,32 +151,16 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Shows the processes of the chosen moment or stretch: from memory while memory still holds its start, otherwise from
-    /// the history on disk. A store that can be read need not have recorded the stretch, so the window also gets what
-    /// memory holds of it and shows that when the disk has nothing. Times are on the monotonic clock of the graphs.
+    /// Opens the Prostředky page of Historie at the chosen moment or stretch. Times are on the monotonic clock of the graphs and
+    /// are turned to the wall clock the store stamps its frames with: a long window is drawn on the wall clock of its pass, a
+    /// window from memory shows monotonic time, and the store stamped such a moment with the clock as it stood then.
     /// </summary>
     private void ShowHistoricalProcesses(long start, long end)
     {
-        var selection = model.SelectProcessHistory(start, end);
-        bool disk = historyDisk?.State.Readable == true;
-        var source = HistoryMoment.Source(start, selection.RetainedFrames > 0, selection.FirstRetainedNs, MonitorModel.StaleAfterNs, disk);
-        bool memory = source == HistoryMomentSource.Memory;
-        string system = start == end || !memory && selection.FrameCount == 0 ? "" : SystemSummary(start, end);
-        if (historicalProcessesWindow is null) {
-            var window = new HistoricalProcessesWindow(selection, memory ? system : "", processTimeline); historicalProcessesWindow = window;
-            window.Closed += (_, _) => { if (ReferenceEquals(historicalProcessesWindow, window)) historicalProcessesWindow = null; };
-        } else if (memory) historicalProcessesWindow.ShowSelection(selection, system);
-        if (source == HistoryMomentSource.Disk) {
-            bool longRange = HistoryRange.IsLong(rangeSeconds);
-            // A point of a long window stands for a whole bucket, so the frame may lie that far before the cursor.
-            long tolerance = Math.Max(60_000, longRange ? historyRanges.StepNs / 1_000_000 : 0);
-            // A long window is drawn on the wall clock of its pass and read back by the same. A window from memory shows
-            // monotonic time, and the store stamped such a moment with the wall clock as it stood then.
-            long from = longRange ? historyRanges.WallMs(start) : historyRanges.StampMs(start);
-            long to = start == end ? from : longRange ? historyRanges.WallMs(end) : historyRanges.StampMs(end);
-            historicalProcessesWindow.ShowStored(historyDisk!, from, to, tolerance, selection, system);
-        }
-        historicalProcessesWindow.Activate();
+        bool longRange = HistoryRange.IsLong(rangeSeconds);
+        long from = longRange ? historyRanges.WallMs(start) : historyRanges.StampMs(start);
+        long to = start == end ? from : longRange ? historyRanges.WallMs(end) : historyRanges.StampMs(end);
+        ShowHistoryResources(from, to);
     }
 
     /// <summary>Checks what joins the history on disk to the window: the samples of processes, the settings rows and the choices of the window of the graphs.</summary>

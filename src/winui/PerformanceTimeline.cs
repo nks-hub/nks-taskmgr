@@ -11,7 +11,6 @@ public sealed partial class MainWindow
     private readonly Button historicalProcessesButton = Button(Loc.T("Procesy v čase…"));
     private readonly TextBlock timelineSelection = Label("", 11, 0x95a4ad);
     private readonly Grid performanceTimelinePanel = new() { ColumnSpacing = 8, Margin = new Thickness(0, 6, 0, 0) };
-    private HistoricalProcessesWindow? historicalProcessesWindow;
 
     private FrameworkElement BuildPerformanceTimeline()
     {
@@ -32,10 +31,7 @@ public sealed partial class MainWindow
         performanceTimeline.Changed += PerformanceTimelineChanged;
         panel.Children.Add(timelineSelection);
         Grid.SetColumn(historicalProcessesButton, 1); panel.Children.Add(historicalProcessesButton);
-        Closed += (_, _) => {
-            performanceTimeline.Changed -= PerformanceTimelineChanged;
-            historicalProcessesWindow?.Close();
-        };
+        Closed += (_, _) => performanceTimeline.Changed -= PerformanceTimelineChanged;
         RefreshTimelineSelection();
         return panel;
     }
@@ -54,18 +50,6 @@ public sealed partial class MainWindow
         // The row appears only once a time is pinned; how to pin is in the range buttons' tooltip.
         var visibility = timelineSelection.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (performanceTimelinePanel.Visibility != visibility) performanceTimelinePanel.Visibility = visibility;
-    }
-
-    /// <summary>Whole-system CPU and RAM over the range, from the same resource history the charts draw.</summary>
-    private string SystemSummary(long start, long end)
-    {
-        var parts = new List<string>(2);
-        foreach (var row in model.Resources) {
-            if (row.Kind is not (ResourceKind.Cpu or ResourceKind.Memory) || row.History.Summary(start, end) is not { } value) continue;
-            bool memory = row.Kind == ResourceKind.Memory; double scale = memory ? 1073741824 : 1;
-            parts.Add((memory ? "RAM " : "CPU ") + Display.Number(value.Average / scale, "", 1) + " / " + Display.Number(value.Peak / scale, memory ? " GiB" : " %", 1));
-        }
-        return parts.Count == 0 ? "" : Loc.F("Systém Ø / max: {0}", string.Join("  ·  ", parts));
     }
 
     private void OpenHistoricalProcesses()
