@@ -98,18 +98,16 @@ public sealed partial class ChartView
         else if (args.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.Home or VirtualKey.End) {
             if (!HistoryBounds(out long start, out long end)) return;
             long current = Math.Clamp(cursorTime ?? end, start, end);
+            // One sample at a time; in a long window one bucket.
+            long step = longRange?.StepNs ?? 1_000_000_000L;
             long time = args.Key == VirtualKey.Home ? start : args.Key == VirtualKey.End ? end : args.Key == VirtualKey.Left
-                ? current - Math.Min(1_000_000_000L, current - start) : current + Math.Min(1_000_000_000L, end - current);
+                ? current - Math.Min(step, current - start) : current + Math.Min(step, end - current);
             EffectiveTimeline.Navigate(timelineOwner, time);
         } else return;
         args.Handled = true;
     }
 
     private void HideCursor() => cursor.Visibility = readout.Visibility = Visibility.Collapsed;
-
-    // Chart times are monotonic; the readout shows the matching local clock time.
-    private static string Clock(long monotonicNs)
-        => DateTime.Now.AddTicks(-(NativeMonitor.MonotonicNowNs - monotonicNs) / 100).ToString("HH:mm:ss.fff");
 
     private void UpdateCursor()
     {
@@ -122,20 +120,21 @@ public sealed partial class ChartView
             HideCursor(); AutomationProperties.SetHelpText(this, Loc.F("Vybraný čas {0} je mimo zobrazenou historii tohoto grafu.", Clock(time))); return;
         }
         var sample = series?.At(time);
-        string Value((long Time, Metric Value)? item) => item is null ? Loc.T("Bez vzorku") : item.Value.Value.State == SampleState.Valid ? Format(item.Value.Value.Value) : Display.Metric(item.Value.Value, "");
-        string text = primaryName + ": " + Value(sample);
-        if (secondary is not null) text += "\n" + secondaryName + ": " + Value(secondary.At(time));
+        string text = primaryName + ": " + Reading(series, time, sample);
+        if (secondary is not null) text += "\n" + secondaryName + ": " + Reading(secondary, time, secondary.At(time));
         if (overlays.Count > 0) {
-            var readings = overlays.Select(item => (item.Name, Sample: item.History.At(time))).Append((primaryName, sample))
-                .OrderByDescending(item => item.Item2?.Value.State == SampleState.Valid ? item.Item2.Value.Value.Value : -1).Take(5);
-            text = string.Join("\n", readings.Select(item => item.Item1 + ": " + Value(item.Item2)));
+            var readings = overlays.Select((item, index) => (item.Name, Series: overlaySeries[index], Sample: overlaySeries[index].At(time))).Append((primaryName, series!, sample))
+                .OrderByDescending(item => item.Item3?.Value.State == SampleState.Valid ? item.Item3.Value.Value.Value : -1).Take(5);
+            text = string.Join("\n", readings.Select(item => item.Item1 + ": " + Reading(item.Item2, time, item.Item3)));
             if (overlays.Count >= 5) text += "\n" + Loc.F("5 nejvytíženějších z {0}", overlays.Count + 1);
         }
-        text += "\n" + Loc.F("před {0} s", Display.Number(Math.Max(0, (now - (sample?.Time ?? time)) / 1_000_000_000d), "")) + " · " + (pinned ? Loc.T("připnuto") : Loc.T("kliknutím připnout"));
-        if (sample is { } observed) text += "\n" + Loc.F("Zdroj primárního vzorku: {0}", MeasurementText.Source(observed.Value.Source));
+        text += "\n" + Ago(sample?.Time ?? time) + " · " + (pinned ? Loc.T("připnuto") : Loc.T("kliknutím připnout"));
+        // A point of a long window is an average over many samples, which have no single source.
+        if (sample is { } observed && longRange is null) text += "\n" + Loc.F("Zdroj primárního vzorku: {0}", MeasurementText.Source(observed.Value.Source));
         text += "\n" + Loc.F("Čas: {0}", Clock(sample?.Time ?? time));
         if (EffectiveTimeline.Interval is { } range)
-            text += "\n" + Loc.F("Úsek: {0} – {1} · {2}", Clock(range.StartNs), Clock(range.EndNs), Display.Number(range.DurationNs / 1_000_000_000d, " s"));
+            text += "\n" + Loc.F("Úsek: {0} – {1} · {2}", Clock(range.StartNs), Clock(range.EndNs),
+                longRange is null ? Display.Number(range.DurationNs / 1_000_000_000d, " s") : HistoryRange.Duration(range.DurationNs / 1_000_000));
         else if (EffectiveTimeline.State.RangeAnchorNs is { } anchor)
             text += "\n" + Loc.F("První konec: {0} · Shift+klik nebo Shift+Enter vybere druhý.", Clock(anchor));
         AutomationProperties.SetHelpText(this, text);
@@ -144,8 +143,8 @@ public sealed partial class ChartView
         cursor.Visibility = Visibility.Visible;
         if (!EffectiveTimeline.IsSource(timelineOwner) && FocusState != FocusState.Keyboard) { readout.Visibility = Visibility.Collapsed; return; }
         bool compact = canvas.ActualHeight < 140;
-        reading.Text = compact ? primaryName + ": " + Value(sample)
-            + (secondary is null ? "" : " · " + secondaryName + ": " + Value(secondary.At(time))) + (pinned ? " · " + Loc.T("připnuto") : "") : text;
+        reading.Text = compact ? primaryName + ": " + Reading(series, time, sample)
+            + (secondary is null ? "" : " · " + secondaryName + ": " + Reading(secondary, time, secondary.At(time))) + (pinned ? " · " + Loc.T("připnuto") : "") : text;
         reading.MaxLines = compact ? secondary is null ? 1 : 2 : 6; reading.FontSize = 11;
         reading.TextTrimming = TextTrimming.CharacterEllipsis;
         readout.Padding = compact ? new Thickness(4, 1, 4, 1) : new Thickness(8, 5, 8, 5);

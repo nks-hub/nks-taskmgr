@@ -7,10 +7,14 @@ public sealed partial class MonitorModel
     private sealed record CollectedSeries(HistoryChannel Channel, string Resource, string Detail, string Name,
         uint Group, uint Index, HistorySeries History);
     private readonly Dictionary<uint, CollectedSeries> collectedSeries = [];
+    private readonly Dictionary<HistorySeries, HistorySeriesKey> storedKeys = new(ReferenceEqualityComparer.Instance);
     private ulong historySequence, historyLost, historyErrors;
     private bool historyUnavailable, collectedBindingsDirty = true;
     public string HistoryWarning => historyUnavailable ? Loc.T("Historie je nedostupná")
         : historyLost != 0 || historyErrors != 0 ? Loc.F("Historie: {0:N0} neuchovaných vzorků, {1:N0} chyb", historyLost, historyErrors) : "";
+
+    /// <summary>The identity under which the history on disk keeps a series the charts draw; null for a series that is not recorded.</summary>
+    internal HistorySeriesKey? StoredKey(HistorySeries series) => storedKeys.TryGetValue(series, out var key) ? key : null;
 
     private unsafe bool ReadCollectedHistory()
     {
@@ -40,6 +44,7 @@ public sealed partial class MonitorModel
             var series = new CollectedSeries(definition.Channel, definition.ResourceId.Copy(), definition.DetailId.Copy(),
                 definition.Name.Copy(), definition.Group, definition.Index, new HistorySeries());
             collectedSeries.Add(definition.Id, series);
+            storedKeys[series.History] = new(series.Channel, series.Group, series.Index, series.Resource, series.Detail);
             gapDiagnostics?.Define(definition.Id, series.Channel, series.Resource, series.Group, series.Index);
             collectedBindingsDirty = true;
         }

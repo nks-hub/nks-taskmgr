@@ -1,13 +1,15 @@
 using System.Globalization;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using NksTaskMgr.Native;
 
 namespace NksTaskMgr.WinUI;
 
-/// <summary>The history on disk in the main window: its settings and the store behind them.</summary>
+/// <summary>The history on disk in the main window: its settings, the store behind them and the long windows of the graphs.</summary>
 public sealed partial class MainWindow
 {
     private const string HistoryStateRow = "history-delete";
+    private readonly HistoryRanges historyRanges = new();
     private HistorySettings historySettings = HistorySettings.Parse(SessionState.Read());
     private HistoryDisk? historyDisk;
     private NativeHistoryStore? historyAttached;
@@ -17,7 +19,7 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// Adds the Historie section and opens the store beside the session file. A QA or diagnostic launch never opens it, as
-    /// it never writes the session.
+    /// it never writes the session; its graphs then draw long windows from memory alone.
     /// </summary>
     private void RegisterHistorySettings()
     {
@@ -39,9 +41,11 @@ public sealed partial class MainWindow
             Loc.T("Smazat…"), () => DeleteHistory()) {
             SentenceId = "settings-history-state", Opened = () => RefreshHistoryState(), Available = () => historyDisk?.State is { Readable: true, Info.Days: > 0 }
         });
+        historyRanges.KeyOf = series => model.StoredKey(series);
+        performanceTimeline.History = historyRanges;
         if (SessionState.Enabled) {
             historyDisk = new HistoryDisk(Path.Combine(SessionState.Folder, "history"), historySettings);
-            model.HistoryDisk = historyDisk;
+            historyRanges.Disk = model.HistoryDisk = historyDisk;
         } else SetSettingNote(HistoryStateRow, HistoryDiskState.Absent.Text());
         Closed += (_, _) => CloseHistory();
     }
@@ -59,8 +63,8 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Runs on every tick and never waits for the disk: attaches the store to the monitor once the worker has opened it
-    /// and shows a new state under the settings row.
+    /// Runs on every tick and never waits for the disk: attaches the store to the monitor once the worker has opened it,
+    /// shows a new state under the settings row and takes in what the worker read for the graphs.
     /// </summary>
     private void FollowHistory()
     {
@@ -79,6 +83,7 @@ public sealed partial class MainWindow
         }
         // The line counts down to the next attempt to write and grows with what is stored, so it is read again while it is on screen.
         if (settingsOpen && secondTick && Environment.TickCount64 - historyStateAt >= 5000) RefreshHistoryState();
+        if (historyRanges.Poll() && performance && !WindowResting) RefreshPerformance();
     }
 
     /// <summary>
@@ -111,6 +116,7 @@ public sealed partial class MainWindow
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
             var result = await disk.DeleteAll();
             if (historyClosed) return;
+            historyRanges.Reset();
             Note(result.FailedFiles == 0 ? Loc.T("Zaznamenaná historie je smazaná.") : Loc.F("Část historie se smazat nepodařila: souborů, které drží jiný program, je {0}.", result.FailedFiles));
         } catch (Exception) {
             // Another dialog was already open, the window is closing, or the store refused; the state line tells what is left.
@@ -118,7 +124,7 @@ public sealed partial class MainWindow
         } finally { shortcutsOpen = false; }
     }
 
-    /// <summary>Checks what joins the history on disk to the window: the samples of processes and the settings rows.</summary>
+    /// <summary>Checks what joins the history on disk to the window: the samples of processes, the settings rows and the choices of the window of the graphs.</summary>
     private void CheckHistoryWiring()
     {
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
@@ -152,10 +158,14 @@ public sealed partial class MainWindow
             && rows[2] is ChoiceSetting { Default: "2048", ControlId: "settings-history-size" } size && size.Options.Any(option => option.Id == size.Get())
             && rows[3] is ButtonSetting { ControlId: "settings-history-delete", SentenceId: "settings-history-state" },
             "The Historie section lacks a row, a default or an automation id.");
+        Require(rangeButtons.Count == HistoryRange.Seconds.Length
+            && rangeButtons.Select(button => AutomationProperties.GetAutomationId(button)).SequenceEqual(HistoryRange.Seconds.Select(seconds => HistoryRange.Id(seconds)))
+            && rangeButtons.Select(button => button.Content?.ToString()).SequenceEqual(HistoryRange.Seconds.Select(seconds => HistoryRange.Label(seconds))),
+            "The graphs do not offer every window, in order, under its automation id.");
         // A QA launch, as this one, never opens the store; the state line then says so.
-        Require((historyDisk is null) == !SessionState.Enabled && ReferenceEquals(model.HistoryDisk, historyDisk)
+        Require(ReferenceEquals(performanceTimeline.History, historyRanges) && (historyDisk is null) == !SessionState.Enabled && ReferenceEquals(model.HistoryDisk, historyDisk)
             && (historyDisk is not null || settingNotes.GetValueOrDefault(HistoryStateRow) == HistoryDiskState.Absent.Text()),
             "The history on disk was opened by a launch that must not, or its state is not shown.");
-        App.Trace($"History on disk passed: settings, state line, a store of its own; open={historyDisk is not null}");
+        App.Trace($"History on disk passed: windows, join of disk and memory, gaps, settings, a store of its own; open={historyDisk is not null}");
     }
 }

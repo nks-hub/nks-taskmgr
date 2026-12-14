@@ -18,7 +18,7 @@ public sealed partial class ChartView
     private string primaryName = Loc.T("Využití"), secondaryName = Loc.T("Odesílání");
     private bool axes = true;
     private readonly record struct ChartConfiguration(string Name, ChartUnit Unit, bool Axes, string SecondaryName, bool Interactive);
-    private readonly record struct AxisState(ChartUnit Unit, double Maximum, int Seconds, bool Secondary, string PrimaryName, string SecondaryName);
+    private readonly record struct AxisState(ChartUnit Unit, double Maximum, int Seconds, bool Secondary, string PrimaryName, string SecondaryName, long StartMinute, string? Notice);
     private ChartConfiguration? configuration;
     private AxisState? axisState;
 
@@ -71,12 +71,15 @@ public sealed partial class ChartView
     private void UpdateAxes()
     {
         if (!axes) return;
-        var next = new AxisState(unit, maximum, seconds, secondary is not null, primaryName, secondaryName);
+        // A long window names the moment of its left edge, to the minute; a read that failed says so in place of the legend.
+        long left = now - seconds * 1_000_000_000L;
+        var next = new AxisState(unit, maximum, seconds, secondary is not null, primaryName, secondaryName,
+            longRange is { } history ? HistoryRange.FloorDivide(history.WallMs(left), 60_000) : 0, longRange?.Notice(timelineOwner));
         if (axisState == next) return;
         SetAxisText(upper, Format(maximum)); SetAxisText(middle, Format(maximum / 2)); SetAxisText(lower, Format(0));
-        SetAxisText(startTime, seconds >= 60 ? seconds / 60 + " min" : seconds + " s");
+        SetAxisText(startTime, longRange is { } range ? HistoryRange.Label(seconds) + " · " + range.Moment(left, false) : seconds >= 60 ? seconds / 60 + " min" : seconds + " s");
         SetAxisText(endTime, Loc.T("nyní"));
-        SetAxisText(legend, secondary is not null ? primaryName + " · " + secondaryName : "");
+        SetAxisText(legend, next.Notice ?? (secondary is not null ? primaryName + " · " + secondaryName : ""));
         axisState = next;
     }
 

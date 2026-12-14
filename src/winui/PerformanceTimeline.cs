@@ -47,7 +47,8 @@ public sealed partial class MainWindow
         var state = performanceTimeline.State;
         historicalProcessesButton.IsEnabled = state.IsPinned && state.CursorTimeNs is not null || performanceTimeline.Interval is not null;
         timelineSelection.Text = performanceTimeline.Interval is { } interval
-            ? Loc.F("Vybraný úsek {0} · historický pohled", Display.Number(interval.DurationNs / 1_000_000_000d, " s"))
+            ? Loc.F("Vybraný úsek {0} · historický pohled", HistoryRange.IsLong(rangeSeconds) ? HistoryRange.Duration(interval.DurationNs / 1_000_000)
+                : Display.Number(interval.DurationNs / 1_000_000_000d, " s"))
             : state.RangeAnchorNs is not null ? Loc.T("První hranice úseku · Shift+klik nastaví druhou.")
             : state.IsPinned ? Loc.T("Připnutý čas · historický pohled") : "";
         // The row appears only once a time is pinned; how to pin is in the range buttons' tooltip.

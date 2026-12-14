@@ -65,8 +65,11 @@ public sealed partial class MainWindow
         scaleChoice.Click += (_, _) => SetPerformanceAutomaticScale(scaleChoice.IsChecked == true);
         ToolTipService.SetToolTip(scaleChoice, Loc.T("Automaticky podle uložených vzorků. Vypnuto: 0–100 %, kapacita paměti nebo rychlost připojení."));
         chartControls.Children.Add(scaleChoice);
-        foreach (int seconds in new[] { 60, 600 }) {
-            var button = Choice(seconds == 60 ? "60 s" : "10 min"); CompactPerformanceChoice(button); rangeButtons.Add(button);
+        foreach (int seconds in HistoryRange.Seconds) {
+            var button = Choice(HistoryRange.Label(seconds)); CompactPerformanceChoice(button); rangeButtons.Add(button);
+            AutomationProperties.SetAutomationId(button, HistoryRange.Id(seconds));
+            // "3 h" and "7 d" read badly aloud; the two short windows keep the names they always had.
+            if (HistoryRange.IsLong(seconds)) AutomationProperties.SetName(button, HistoryRange.Name(seconds));
             button.Click += (_, _) => { rangeSeconds = seconds; RefreshPerformance(); }; chartControls.Children.Add(button);
         }
         resourceEyebrow.FontSize = 10; resourceEyebrow.VerticalAlignment = VerticalAlignment.Center;
@@ -135,13 +138,18 @@ public sealed partial class MainWindow
         performanceReading.HorizontalAlignment = stackedHeading ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         performanceHeading.RowSpacing = stackedHeading ? 3 : 0;
         bool inHeading = ReferenceEquals(chartControlsHost, performanceHeading);
-        bool stackedToolbar = inHeading ? stackedHeading : performanceDetailWidth < 560;
-        Grid.SetRowSpan(performanceHeadingText, inHeading && !stackedHeading ? 2 : 1);
-        Grid.SetRow(chartControls, inHeading ? stackedHeading ? 2 : 1 : stackedToolbar ? 1 : 0); Grid.SetColumn(chartControls, stackedToolbar ? 0 : 1);
+        // Five windows and the scale switch are wider than the title or the CPU views leave room for in a narrow detail.
+        bool stackedToolbar = performanceDetailWidth < (inHeading ? 520 : 600);
+        Grid.SetRowSpan(performanceHeadingText, inHeading && !stackedToolbar ? 2 : 1);
+        Grid.SetRow(chartControls, inHeading ? stackedToolbar ? 2 : 1 : stackedToolbar ? 1 : 0); Grid.SetColumn(chartControls, stackedToolbar ? 0 : 1);
         Grid.SetColumnSpan(chartControls, stackedToolbar ? 2 : 1);
         chartControls.HorizontalAlignment = stackedToolbar ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         chartControls.Margin = inHeading ? new Thickness(0, 4, 0, 6) : new Thickness(0);
         chartControls.Orientation = cpuModes.Orientation = performanceDetailWidth < 240 ? Orientation.Vertical : Orientation.Horizontal;
+        // The summary window can get narrower than all the choices; the long windows then stay in the menu of the graph.
+        var longChoices = performanceDetailWidth < 380 ? Visibility.Collapsed : Visibility.Visible;
+        for (int i = 0; i < rangeButtons.Count; ++i)
+            if (HistoryRange.IsLong(HistoryRange.Seconds[i]) && rangeButtons[i].Visibility != longChoices) rangeButtons[i].Visibility = longChoices;
         Grid.SetRow(historicalProcessesButton, stackedHeading ? 1 : 0); Grid.SetColumn(historicalProcessesButton, stackedHeading ? 0 : 1);
         Grid.SetColumnSpan(historicalProcessesButton, stackedHeading ? 2 : 1);
         historicalProcessesButton.HorizontalAlignment = stackedHeading ? HorizontalAlignment.Left : HorizontalAlignment.Right;

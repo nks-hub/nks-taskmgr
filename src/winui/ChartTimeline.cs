@@ -61,20 +61,22 @@ public sealed partial class ChartView
         else EffectiveTimeline.Leave(timelineOwner);
         ApplyTimeline();
     }
-    private long TimeAt(double x) => Math.Max(0, renderedAt
+    // A long window can reach before the start of the monotonic clock, where times are negative.
+    private long EarliestTime => longRange is null ? 0 : long.MinValue;
+    private long TimeAt(double x) => Math.Max(EarliestTime, renderedAt
         - (long)((1 - Math.Clamp(x / Math.Max(1, canvas.ActualWidth), 0, 1)) * seconds * 1_000_000_000d));
     private bool InPlot(Point point) => point.X >= 0 && point.X <= canvas.ActualWidth
         && point.Y >= 0 && point.Y <= canvas.ActualHeight && canvas.ActualWidth > 0 && canvas.ActualHeight > 0;
     private bool HistoryBounds(out long start, out long end)
     {
-        long first = long.MaxValue, last = 0;
+        long first = long.MaxValue, last = long.MinValue;
         void Include(HistorySeries? value) {
             if (value is null || value.Count == 0) return;
             first = Math.Min(first, value.FirstTime); last = Math.Max(last, value.LastTime);
         }
         Include(series); Include(secondary);
-        foreach (var overlay in overlays) Include(overlay.History);
-        start = Math.Max(first, Math.Max(0, renderedAt - seconds * 1_000_000_000L)); end = Math.Min(last, renderedAt);
+        foreach (var overlay in overlaySeries) Include(overlay);
+        start = Math.Max(first, Math.Max(EarliestTime, renderedAt - seconds * 1_000_000_000L)); end = Math.Min(last, renderedAt);
         return start <= end;
     }
     private void HideInterval() => intervalBand.Visibility = intervalStart.Visibility = intervalEnd.Visibility = Visibility.Collapsed;

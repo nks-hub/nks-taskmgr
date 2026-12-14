@@ -18,9 +18,12 @@ public sealed class ChartTimelineChangedEventArgs(ChartTimelineState state) : Ev
 }
 
 // A timeline belongs to its views' UI thread. It never queries a current process or a clock.
+// Times are on the monotonic clock; a moment before the start of that clock, which a long window reaches, is negative.
 public sealed class SharedChartTimeline
 {
     private object? hoverOwner;
+    /// <summary>Where the charts on this timeline get their lines for a window longer than memory holds; null leaves them with memory alone.</summary>
+    internal HistoryRanges? History { get; set; }
     public ChartTimelineState State { get; private set; }
     public ChartTimelineRange? Interval => State.Interval;
     public event EventHandler<ChartTimelineChangedEventArgs>? Changed;
@@ -31,12 +34,11 @@ public sealed class SharedChartTimeline
 
     public void SetCursor(long? timeNs, bool pinned = false)
     {
-        Validate(timeNs); hoverOwner = null;
+        hoverOwner = null;
         Publish(new(timeNs, timeNs is not null && pinned, null, null));
     }
     public void SetRange(long startNs, long endNs)
     {
-        Validate(startNs); Validate(endNs);
         if (startNs == endNs) throw new ArgumentException("Konce intervalu musí být různé.");
         hoverOwner = null; Publish(new(endNs, true, startNs, endNs));
     }
@@ -45,7 +47,6 @@ public sealed class SharedChartTimeline
 
     internal void Hover(object owner, long timeNs)
     {
-        Validate(timeNs);
         if (State.IsPinned) return;
         hoverOwner = owner; Publish(State with { CursorTimeNs = timeNs, SourceOwner = owner });
     }
@@ -59,25 +60,25 @@ public sealed class SharedChartTimeline
     internal void Focus(object owner) => Publish(State with { SourceOwner = owner });
     internal void SelectCursor(object owner, long timeNs, bool pinned)
     {
-        Validate(timeNs); hoverOwner = pinned ? null : owner;
+        hoverOwner = pinned ? null : owner;
         Publish(new(timeNs, pinned, null, null) { SourceOwner = owner });
     }
     internal void Navigate(object owner, long timeNs)
     {
-        Validate(timeNs); hoverOwner = null;
+        hoverOwner = null;
         // The first endpoint survives keyboard navigation until Shift+Enter picks the second.
         Publish(new(timeNs, true, State.RangeEndNs is null ? State.RangeAnchorNs : null, null) { SourceOwner = owner });
     }
     internal void SelectRangePoint(object owner, long timeNs)
     {
-        Validate(timeNs); hoverOwner = null;
+        hoverOwner = null;
         if (State.RangeAnchorNs is not { } start || State.RangeEndNs is not null)
             Publish(new(timeNs, true, timeNs, null) { SourceOwner = owner });
         else Publish(new(timeNs, true, start, timeNs == start ? null : timeNs) { SourceOwner = owner });
     }
     internal void Drag(object owner, long startNs, long endNs)
     {
-        Validate(startNs); Validate(endNs); hoverOwner = null;
+        hoverOwner = null;
         Publish(new(endNs, true, startNs, endNs == startNs ? null : endNs) { SourceOwner = owner });
     }
     private void Publish(ChartTimelineState value)
@@ -88,9 +89,5 @@ public sealed class SharedChartTimeline
         var args = new ChartTimelineChangedEventArgs(value);
         Changed?.Invoke(this, args);
         if (rangeChanged) RangeChanged?.Invoke(this, args);
-    }
-    private static void Validate(long? timeNs)
-    {
-        if (timeNs < 0) throw new ArgumentOutOfRangeException(nameof(timeNs));
     }
 }

@@ -239,7 +239,7 @@ public sealed partial class MainWindow
         if (SessionState.Numbers(saved.GetValueOrDefault("sort")) is [int column, int reverse and (0 or 1)] && column >= 0 && column < processTable.Columns.Items.Count)
             model.RestoreProcessNavigation(mode, "", column, reverse == 1, null);
         else if (mode != ProcessMode.All) model.SetMode(mode);
-        if (saved.GetValueOrDefault("range") == "600") rangeSeconds = 600;
+        rangeSeconds = HistoryRange.Parse(saved.GetValueOrDefault("range"));
         if (SessionState.Numbers(saved.GetValueOrDefault("cpu")) is [int cpu and >= 0 and <= 2]) cpuMode = cpu;
         if (saved.GetValueOrDefault("top") == "1") windowPresenter.IsAlwaysOnTop = true;
         if (saved.GetValueOrDefault("tray") == "1") SetTrayEnabled(true);

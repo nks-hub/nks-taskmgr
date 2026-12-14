@@ -44,8 +44,7 @@ public sealed partial class MainWindow
             diskTransferScale.IsChecked = saved.Item1; diskTransferMaximum = saved.Item2;
         }
         if (diskTransferScale.IsChecked == true) {
-            long start = now - rangeSeconds * 1_000_000_000L;
-            double observed = Math.Max(resource.DiskReadHistory.Maximum(start, 1_048_576), resource.DiskWriteHistory.Maximum(start, 1_048_576));
+            double observed = Math.Max(RangeMaximum(resource.DiskReadHistory, now, 1_048_576), RangeMaximum(resource.DiskWriteHistory, now, 1_048_576));
             diskTransferMaximum = ChartView.ScaleMaximum(observed / 1_048_576, double.MaxValue) * 1_048_576;
         }
         diskTransfers.Configure(Loc.T("Čtení"), ChartUnit.BytesPerSecond, secondName: Loc.T("Zápis"));

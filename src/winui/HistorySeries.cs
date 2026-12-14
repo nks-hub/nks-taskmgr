@@ -7,12 +7,18 @@ namespace NksTaskMgr.WinUI;
 public sealed class HistorySeries
 {
     private const int Capacity = 2401;
+    internal const int MaximumPoints = Capacity;
     private long[] times = [];
     private Metric[] values = [];
     private bool[] breaks = [];
+    // Only in a series loaded with the points of a long window: the highest sample behind each point, and half its bucket.
+    private double[] peaks = [];
+    private long reach;
     private bool breakNext;
     private int first, count;
     public int Count => count;
+    /// <summary>Changes whenever the content does, so a chart knows when to draw again.</summary>
+    internal long Revision { get; private set; }
     public long LastTime => count == 0 ? 0 : times[(first + count - 1) % Capacity];
     public long FirstTime => count == 0 ? 0 : times[first];
     public Metric LastValue => count == 0 ? new Metric { State = SampleState.First } : values[(first + count - 1) % Capacity];
@@ -27,6 +33,39 @@ public sealed class HistorySeries
         else ++count;
         // The gap is judged against the refresh interval in force now, so older samples keep their lines after the interval changes.
         times[slot] = time; values[slot] = value; breaks[slot] = breakNext || previous > 0 && time - previous > MonitorModel.GapAfterNs; breakNext = false;
+        ++Revision;
+    }
+
+    /// <summary>Copies the samples, oldest first, into spans that hold at least <see cref="Count"/> items, and returns their number.</summary>
+    internal int CopyTo(Span<long> time, Span<Metric> value, Span<bool> broken)
+    {
+        for (int i = 0; i < count; ++i) {
+            int slot = (first + i) % Capacity;
+            time[i] = times[slot]; value[i] = values[slot]; broken[i] = breaks[slot];
+        }
+        return count;
+    }
+
+    /// <summary>
+    /// Replaces the content with the points of a long window: one point per bucket of <paramref name="stepNs"/>, oldest
+    /// first, each with the highest sample of its bucket. Times may lie before the start of the monotonic clock.
+    /// </summary>
+    internal void Load(ReadOnlySpan<long> time, ReadOnlySpan<Metric> value, ReadOnlySpan<double> peak, ReadOnlySpan<bool> broken, long stepNs)
+    {
+        int length = Math.Min(time.Length, Capacity);
+        if (times.Length == 0) { times = new long[Capacity]; values = new Metric[Capacity]; breaks = new bool[Capacity]; }
+        if (peaks.Length == 0) peaks = new double[Capacity];
+        time[..length].CopyTo(times); value[..length].CopyTo(values); peak[..length].CopyTo(peaks); broken[..length].CopyTo(breaks);
+        first = 0; count = length; breakNext = false; reach = Math.Max(1, stepNs / 2);
+        ++Revision;
+    }
+
+    /// <summary>The highest sample behind the point at exactly this time; null in a series of plain samples and where the point has no value.</summary>
+    internal double? Peak(long time)
+    {
+        if (reach == 0) return null;
+        int index = Array.BinarySearch(times, 0, count, time);
+        return index >= 0 && double.IsFinite(peaks[index]) ? peaks[index] : null;
     }
 
     public void BreakNext() => breakNext = true;
@@ -56,8 +95,10 @@ public sealed class HistorySeries
 
     public (long Time, Metric Value)? At(long time)
     {
-        long reach = MonitorModel.GapAfterNs / 2;
-        if (count == 0 || time < FirstTime || time > LastTime + reach) return null;
+        // A point of a long window stands for its whole bucket; a sample only for half the gap that breaks a line.
+        bool points = this.reach > 0;
+        long reach = points ? this.reach : MonitorModel.GapAfterNs / 2;
+        if (count == 0 || time < FirstTime - (points ? reach : 0) || time > LastTime + reach) return null;
         int low = 0, high = count - 1;
         while (low < high) {
             int middle = (low + high) / 2;
@@ -66,7 +107,7 @@ public sealed class HistorySeries
         int slot = (first + low) % Capacity;
         if (low > 0) {
             int previous = (slot + Capacity - 1) % Capacity;
-            if (breaks[slot] && time > times[previous] && time < times[slot]) return null;
+            if (!points && breaks[slot] && time > times[previous] && time < times[slot]) return null;
             if (Math.Abs(time - times[previous]) < Math.Abs(times[slot] - time)) slot = previous;
         }
         return Math.Abs(times[slot] - time) <= reach ? (times[slot], values[slot]) : null;

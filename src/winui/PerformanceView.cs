@@ -24,6 +24,8 @@ public sealed partial class MainWindow
         SelectPerformanceScale(resource);
         if (resourceChanged && root.ActualWidth > 0) ResizePerformanceLayout(root.ActualWidth);
         long now = model.Paused ? Math.Max(model.ProcessTime, model.ResourceTime) : NativeMonitor.MonotonicNowNs;
+        bool longRange = HistoryRange.IsLong(rangeSeconds);
+        if (longRange) historyRanges.Begin(rangeSeconds, performanceDetailWidth, now);
         uint color = Display.ResourceColor(resource.Kind);
         RefreshDeviceCount();
         resourceTitle.Text = resource.Title;
@@ -48,7 +50,7 @@ public sealed partial class MainWindow
             button.IsChecked = selected; button.Background = selected ? choiceSelected : choiceIdle;
             button.Foreground = selected ? performanceInk : performanceMuted;
         }
-        for (int i = 0; i < rangeButtons.Count; ++i) SelectChoice(rangeButtons[i], rangeSeconds == (i == 0 ? 60 : 600));
+        for (int i = 0; i < rangeButtons.Count; ++i) SelectChoice(rangeButtons[i], rangeSeconds == HistoryRange.Seconds[i]);
         for (int i = 0; i < cpuButtons.Count; ++i) SelectChoice(cpuButtons[i], cpuMode == i);
         SelectChoice(scaleChoice, scaleChoice.IsChecked == true);
         // Only memory needs a word: the other readings are a plain percentage or carry their arrows.
@@ -70,7 +72,8 @@ public sealed partial class MainWindow
             chart.Configure(resource.Kind == ResourceKind.Network ? Loc.T("Příjem ↓") : resource.Title,
                 memory ? ChartUnit.Bytes : resource.Kind == ResourceKind.Network ? ChartUnit.BitsPerSecond : ChartUnit.Percent,
                 secondName: cpu ? Loc.T("Čas jádra") : Loc.T("Odesílání ↑"));
-            double limit = resource.Kind == ResourceKind.Network ? scaleChoice.IsChecked == true ? ChartView.ScaleMaximum(resource.Maximum(now, rangeSeconds), double.MaxValue) : Math.Max(resource.Capacity, 1_000_000)
+            double limit = resource.Kind == ResourceKind.Network ? scaleChoice.IsChecked == true
+                    ? ChartView.ScaleMaximum(Math.Max(RangeMaximum(resource.History, now, 1_000_000), RangeMaximum(resource.Upload, now, 1_000_000)), double.MaxValue) : Math.Max(resource.Capacity, 1_000_000)
                 : resource.Kind == ResourceKind.Memory ? Math.Max(1, resource.Capacity) : 100;
             chart.Set(resource.History, resource.Kind == ResourceKind.Network || cpu && showKernelTimes ? resource.Upload : null, now, rangeSeconds, limit, color,
                 autoScale: scaleChoice.IsChecked == true && resource.Kind != ResourceKind.Network, dashedSecond: cpu);
@@ -90,7 +93,8 @@ public sealed partial class MainWindow
         memoryCompositionPanel.Visibility = memory ? Visibility.Visible : Visibility.Collapsed;
         if (memory) RefreshMemoryComposition(resource.Stale);
         double duration = resource.History.Count == 0 ? 0 : (resource.History.LastTime - resource.History.FirstTime) / 1_000_000_000d;
-        string history = Loc.F("Historie {0} · {1} vzorků · zobrazeno {2} s", Display.Number(duration, " s"), resource.History.Count, rangeSeconds)
+        string history = (longRange ? Loc.F("Zobrazeno {0}: starší část z historie na disku, nejnovější z paměti", HistoryRange.Name(rangeSeconds))
+            : Loc.F("Historie {0} · {1} vzorků · zobrazeno {2} s", Display.Number(duration, " s"), resource.History.Count, rangeSeconds))
             + "\n" + Loc.T("Kliknutím do grafu připnete čas, Shift+kliknutím vyberete úsek.");
         if (ToolTipService.GetToolTip(chartControls) as string != history) ToolTipService.SetToolTip(chartControls, history);
         string nextFacts = resource.Id + ":" + (memory ? model.Memory.State.ToString() : "") + ":" + string.Join('|', resource.HardwareFacts.Keys);
@@ -160,6 +164,14 @@ public sealed partial class MainWindow
             Fact(Loc.T("Rezervováno hardwarem"), Display.Number((model.Memory.InstalledBytes - model.Memory.PhysicalBytes) / 1048576d, " MiB"));
         ArrangePerformanceFacts();
         RefreshConsumers(cpu, memory, color, resource.Kind == ResourceKind.Disk, resource.Kind == ResourceKind.Network, resource);
+        if (longRange) historyRanges.End();
+    }
+
+    /// <summary>The highest value of a series over the shown window, also where the window reaches back into the history on disk.</summary>
+    private double RangeMaximum(HistorySeries history, long now, double minimum)
+    {
+        long start = now - rangeSeconds * 1_000_000_000L;
+        return HistoryRange.IsLong(rangeSeconds) ? historyRanges.Maximum(history, start, minimum) : history.Maximum(start, minimum);
     }
 
     /// <summary>Physical memory outside the modified, standby and free lists, as Task Manager's memory composition shows it.</summary>
@@ -279,7 +291,7 @@ public sealed partial class MainWindow
             coreOverlay.Set(model.Processors[keys[0]], null, now, rangeSeconds, 100, colors[0], area: false, autoScale: scaleChoice.IsChecked == true);
             return;
         }
-        double coreMaximum = scaleChoice.IsChecked == true ? ChartView.ScaleMaximum(keys.Select(key => model.Processors[key].Maximum(now - rangeSeconds * 1_000_000_000L, 1)).DefaultIfEmpty(1).Max(), 100) : 100;
+        double coreMaximum = scaleChoice.IsChecked == true ? ChartView.ScaleMaximum(keys.Select(key => RangeMaximum(model.Processors[key], now, 1)).DefaultIfEmpty(1).Max(), 100) : 100;
         foreach (var key in keys) {
             coreCharts[key].Height = coreHeight;
             coreLabels[key].Text = $"{key.Group}:{key.Index} · 0–" + Display.Number(coreMaximum, " %", 0);

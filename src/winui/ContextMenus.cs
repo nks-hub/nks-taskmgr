@@ -546,8 +546,8 @@ public sealed partial class MainWindow
         menu.Items.Add(speed);
         menu.Items.Add(new MenuFlyoutSeparator());
         var range = new MenuFlyoutSubItem { Text = Loc.T("Časové okno") };
-        foreach (int seconds in new[] { 60, 600 }) {
-            var item = new ToggleMenuFlyoutItem { Text = seconds == 60 ? Loc.T("60 sekund") : Loc.T("10 minut"), IsChecked = rangeSeconds == seconds };
+        foreach (int seconds in HistoryRange.Seconds) {
+            var item = new ToggleMenuFlyoutItem { Text = HistoryRange.Name(seconds), IsChecked = rangeSeconds == seconds };
             AutomationProperties.SetAutomationId(item, "context-performance-range-" + seconds);
             item.Click += (_, _) => { if (Current()) { rangeSeconds = seconds; RefreshPerformance(); } };
             range.Items.Add(item);

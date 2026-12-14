@@ -26,9 +26,11 @@ public sealed partial class ChartView : Grid
     private ChartState? rendered;
     private long renderedAt;
     private IReadOnlyList<(string Name, HistorySeries History, uint Color)> overlays = [];
+    // What each overlay is drawn from: its history from memory, or the series joined for a long window.
+    private HistorySeries[] overlaySeries = [];
     private readonly List<ShapePath> overlayPaths = [];
     private DoubleCollection? secondDashes;
-    private long[] renderedOverlayTimes = [];
+    private (HistorySeries Series, long Revision)[] renderedOverlays = [];
     // Charts in a window, so their drawn shapes can be dropped while nobody sees them.
     private static readonly List<ChartView> loaded = [];
 
@@ -36,6 +38,8 @@ public sealed partial class ChartView : Grid
     {
         if (overlays.SequenceEqual(values)) return;
         overlays = values; rendered = null;
+        overlaySeries = new HistorySeries[values.Count];
+        for (int i = 0; i < overlaySeries.Length; ++i) overlaySeries[i] = values[i].History;
         while (overlayPaths.Count < values.Count) {
             var path = new ShapePath { StrokeThickness = 1.2, IsHitTestVisible = false };
             canvas.Children.Insert(canvas.Children.Count - 2, path); overlayPaths.Add(path);
@@ -58,7 +62,7 @@ public sealed partial class ChartView : Grid
         canvas.Children.Add(areaPath); canvas.Children.Add(linePath); canvas.Children.Add(secondaryPath); Children.Add(canvas);
         Grid.SetColumn(canvas, 1);
         Children.Add(plotFrame); Grid.SetColumn(plotFrame, 1);
-        BuildAxes(); BuildInteraction();
+        BuildAxes(); BuildInteraction(); BuildGaps();
         Loaded += (_, _) => { Appearance.Changed += AppearanceChanged; if (!loaded.Contains(this)) loaded.Add(this); AppearanceChanged(); };
         Unloaded += (_, _) => { Appearance.Changed -= AppearanceChanged; loaded.Remove(this); };
         canvas.SizeChanged += (_, _) => {
@@ -75,7 +79,7 @@ public sealed partial class ChartView : Grid
 
     private void AppearanceChanged()
     {
-        paintedColor = null; rendered = null; Render();
+        paintedColor = null; rendered = null; PaintGaps(); Render();
     }
 
     /// <summary>Drops the shapes every chart has drawn, for a window nobody sees; <see cref="RestoreGeometry"/> draws them again.</summary>
@@ -104,13 +108,22 @@ public sealed partial class ChartView : Grid
     public void Set(HistorySeries? value, HistorySeries? upload, long time, int window, double limit, uint stroke, bool showGrid = true, bool area = true, bool autoScale = false,
         bool dashedSecond = false)
     {
+        // A window longer than memory holds draws series joined with the history on disk. While they are being read, the
+        // picture of the window before stays as it is; the picture of other series must not pass for these, so it goes.
+        var history = HistoryRange.IsLong(window) ? sharedTimeline?.History : null;
+        HistorySeries? asked = value, askedSecond = upload;
+        if (!ResolveSeries(history, ref value, ref upload)) {
+            if (!ReferenceEquals(asked, drawnFrom) || !ReferenceEquals(askedSecond, drawnFromSecond)) ClearPicture();
+            return;
+        }
+        drawnFrom = asked; drawnFromSecond = askedSecond; longRange = history;
         secondaryPath.StrokeDashArray = dashedSecond ? secondDashes ??= [4, 2] : null;
         if (!ReferenceEquals(series, value) || !ReferenceEquals(secondary, upload)) SeriesChanged();
         series = value; secondary = upload; now = time; seconds = Math.Max(1, window); maximum = limit; color = stroke; grid = showGrid; filled = area;
         if (autoScale) {
             long start = time - window * 1_000_000_000L;
             double observed = Math.Max(value?.Maximum(start, limit / 100) ?? 0, upload?.Maximum(start, limit / 100) ?? 0);
-            foreach (var overlay in overlays) observed = Math.Max(observed, overlay.History.Maximum(start, limit / 100));
+            foreach (var overlay in overlaySeries) observed = Math.Max(observed, overlay.Maximum(start, limit / 100));
             maximum = ScaleMaximum(observed, limit);
         }
         UpdateAxes();
@@ -121,19 +134,20 @@ public sealed partial class ChartView : Grid
     {
         double width = canvas.ActualWidth, height = canvas.ActualHeight;
         if (width <= 0 || height <= 0) return;
-        var state = new ChartState(series, secondary, series?.LastTime ?? 0, secondary?.LastTime ?? 0, seconds, width, height, maximum, color, grid, filled);
-        bool overlayChanged = renderedOverlayTimes.Length != overlays.Count;
-        for (int i = 0; !overlayChanged && i < overlays.Count; ++i) overlayChanged = renderedOverlayTimes[i] != overlays[i].History.LastTime;
+        var state = new ChartState(series, secondary, series?.Revision ?? 0, secondary?.Revision ?? 0, seconds, width, height, maximum, color, grid, filled);
+        bool overlayChanged = renderedOverlays.Length != overlaySeries.Length;
+        for (int i = 0; !overlayChanged && i < overlaySeries.Length; ++i)
+            overlayChanged = !ReferenceEquals(renderedOverlays[i].Series, overlaySeries[i]) || renderedOverlays[i].Revision != overlaySeries[i].Revision;
         if (rendered == state && !overlayChanged && now >= renderedAt && now - renderedAt < 1_000_000_000) return;
         rendered = state; renderedAt = now;
-        if (renderedOverlayTimes.Length != overlays.Count) renderedOverlayTimes = new long[overlays.Count];
-        for (int i = 0; i < overlays.Count; ++i) renderedOverlayTimes[i] = overlays[i].History.LastTime;
+        if (renderedOverlays.Length != overlaySeries.Length) renderedOverlays = new (HistorySeries, long)[overlaySeries.Length];
+        for (int i = 0; i < overlaySeries.Length; ++i) renderedOverlays[i] = (overlaySeries[i], overlaySeries[i].Revision);
         foreach (var line in horizontal) line.Visibility = grid ? Visibility.Visible : Visibility.Collapsed;
         foreach (var line in vertical) line.Visibility = grid ? Visibility.Visible : Visibility.Collapsed;
         if (series is null) {
             areaPath.Data = linePath.Data = secondaryPath.Data = null;
             foreach (var path in overlayPaths) path.Data = null;
-            ApplyTimeline(); return;
+            UpdateGaps(); ApplyTimeline(); return;
         }
         if (paintedColor != color) {
             var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
@@ -147,7 +161,7 @@ public sealed partial class ChartView : Grid
         linePath.Data = series.Build(width, height, now, seconds, maximum);
         secondaryPath.Visibility = secondary is null ? Visibility.Collapsed : Visibility.Visible;
         secondaryPath.Data = secondary?.Build(width, height, now, seconds, maximum);
-        for (int i = 0; i < overlays.Count; ++i) overlayPaths[i].Data = overlays[i].History.Build(width, height, now, seconds, maximum);
-        ApplyTimeline();
+        for (int i = 0; i < overlaySeries.Length; ++i) overlayPaths[i].Data = overlaySeries[i].Build(width, height, now, seconds, maximum);
+        UpdateGaps(); ApplyTimeline();
     }
 }
