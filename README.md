@@ -61,7 +61,7 @@ Optional build parameters:
 - `-SentryDsn` enables crash reports through Sentry; without it the SDK is not included.
 - `-SigningCertificateThumbprint` and `-SignTool` sign the NKS binaries and setup and pin the broker and updater to that publisher key.
 
-See [docs/building.md](docs/building.md) for all build, packaging and signing options.
+See [docs/building.md](docs/building.md) for all build, packaging and signing options, and [docs/releasing.md](docs/releasing.md) for how a release is made and what to do after a bad one.
 
 ## Screenshots
 
