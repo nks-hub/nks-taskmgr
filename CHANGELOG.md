@@ -4,6 +4,17 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## Unreleased
+
+### New
+
+- History, page Resources: the recorded history in one place. A graph of the chosen quantity, below it a strip of the whole period (1 hour to 30 days) with a frame that can be moved and resized, and the processes of the chosen moment or stretch. Drag over the graph to select a stretch, "Zoom to selection" narrows the view to it, and the line above tells its average and peak. A third choice lists the processes that started and ended in it. This replaces the separate window "Processes at a time".
+
+### Changed
+
+- The menu of a process keeps ending the process, its details and its file location at the top; state and priority, investigation and copying are in submenus. The menus in Performance are shorter in the same way.
+- Connections and ports: one row of filters (All, Listening, Connected, UDP), the searched port or text is highlighted, a row without a remote end shows a dash, and the row menu offers closing the connection, ending the process and copying either address directly.
+
 ## 0.2.26 (2026-12-14)
 
 ### New

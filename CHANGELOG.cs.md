@@ -4,6 +4,17 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## Nevydáno
+
+### Nové
+
+- Historie, stránka Prostředky: zaznamenaná historie na jednom místě. Graf zvolené veličiny, pod ním pruh celého období (1 hodina až 30 dní) s rámečkem, který jde posouvat a roztahovat, a procesy vybraného okamžiku nebo úseku. Úsek vyberete tažením v grafu, „Přiblížit na výběr“ zúží zobrazení na něj a řádek nad grafem řekne jeho průměr a maximum. Třetí volba vypíše procesy, které se v něm spustily a skončily. Nahrazuje samostatné okno „Procesy v čase“.
+
+### Změněno
+
+- Nabídka procesu má nahoře jen ukončení, podrobnosti a umístění souboru; běh a priorita, prozkoumání a kopírování jsou v podnabídkách. Stejně se zkrátily nabídky ve Výkonu.
+- Spojení a porty: jedna řada filtrů (Vše, Naslouchá, Připojeno, UDP), hledaný port nebo text je zvýrazněný, řádek bez vzdáleného konce ukazuje pomlčku a nabídka řádku rovnou nabízí zavření spojení, ukončení procesu a kopírování obou adres.
+
 ## 0.2.26 (14. 12. 2026)
 
 ### Nové
