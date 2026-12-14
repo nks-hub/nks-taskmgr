@@ -297,23 +297,33 @@ internal sealed partial class UpdateWindow : Window
         onlineBusy = true; onlineAction.IsEnabled = false; onlineStatus.Text = Loc.T("Hledám novou verzi na GitHubu…");
         try {
             var current = OnlineUpdate.CurrentVersion() ?? throw new InvalidDataException(Loc.T("Verzi této aplikace nelze zjistit."));
-            onlineRelease = await OnlineUpdate.FindNewerAsync(current, CancellationToken.None);
-            if (closed) return;
-            if (onlineRelease is not { } release) {
-                onlineStatus.Text = Loc.F("Máte nejnovější vydanou verzi {0}.", current); onlineAction.Content = Loc.T("Zkontrolovat znovu");
-            } else if (!CanInstallOnline) {
-                onlineStatus.Text = Loc.F("K dispozici je verze {0}.", release.Version) + " " + (OnlineUpdate.Kind == InstallKind.Portable
-                    ? Loc.T("Přenosnou kopii nahraďte obsahem nového balíčku ZIP.") : Loc.T("Toto sestavení nemá ověřitelný podpis vydavatele, novou verzi nainstalujte ručně."));
-                onlineAction.Content = Loc.T("Otevřít stránku vydání");
-            } else {
-                onlineStatus.Text = Loc.F("K dispozici je verze {0}. Instalátor se stáhne z GitHubu, ověří se jeho podpis NKS a nainstaluje se ve stejném režimu jako tato kopie.", release.Version);
-                onlineAction.Content = Loc.F("Stáhnout a nainstalovat {0}", release.Version);
-            }
+            var answer = await OnlineUpdate.CheckAsync(current, CancellationToken.None);
+            var withdrawn = await DiscardWithdrawnAsync(answer);
+            if (!closed) ShowChannel(answer, current, withdrawn);
         } catch (Exception error) when (error is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
             or InvalidDataException or KeyNotFoundException or InvalidOperationException or IOException or UriFormatException) {
             onlineRelease = null;
             if (!closed) { onlineStatus.Text = Loc.F("Kontrola na GitHubu selhala: {0}", Bound(error.Message)); onlineAction.Content = Loc.T("Zkontrolovat znovu"); }
         } finally { onlineBusy = false; if (!closed) onlineAction.IsEnabled = true; }
+    }
+
+    private static Task<List<Version>> DiscardWithdrawnAsync(ChannelAnswer answer) =>
+        answer.Offered is { } offered ? Task.Run(() => OnlineUpdate.DiscardWithdrawn(offered)) : Task.FromResult(new List<Version>());
+
+    /// <summary>Shows what the channel offers and keeps a newer release for the action button.</summary>
+    private void ShowChannel(ChannelAnswer answer, Version current, List<Version> withdrawn)
+    {
+        onlineRelease = answer.Newer;
+        if (answer.Newer is not { } release) {
+            onlineStatus.Text = OnlineUpdate.NothingNewerText(answer.Offered, current, withdrawn); onlineAction.Content = Loc.T("Zkontrolovat znovu");
+        } else if (!CanInstallOnline) {
+            onlineStatus.Text = Loc.F("K dispozici je verze {0}.", release.Version) + " " + (OnlineUpdate.Kind == InstallKind.Portable
+                ? Loc.T("Přenosnou kopii nahraďte obsahem nového balíčku ZIP.") : Loc.T("Toto sestavení nemá ověřitelný podpis vydavatele, novou verzi nainstalujte ručně."));
+            onlineAction.Content = Loc.T("Otevřít stránku vydání");
+        } else {
+            onlineStatus.Text = Loc.F("K dispozici je verze {0}. Instalátor se stáhne z GitHubu, ověří se jeho podpis NKS a nainstaluje se ve stejném režimu jako tato kopie.", release.Version);
+            onlineAction.Content = Loc.F("Stáhnout a nainstalovat {0}", release.Version);
+        }
     }
 
     private async Task InstallOnlineAsync(OnlineRelease release)
@@ -335,6 +345,15 @@ internal sealed partial class UpdateWindow : Window
             var progress = new Progress<double>(value => { if (!closed) onlineStatus.Text = Loc.F("Stahuji instalátor… {0} %", (int)(value * 100)); });
             string setup = await OnlineUpdate.DownloadAsync(release, progress, cancellation.Token);
             if (closed) return;
+            // A release withdrawn after it was found can still be downloaded, so the channel is asked again before its setup starts.
+            var current = OnlineUpdate.CurrentVersion() ?? throw new InvalidDataException(Loc.T("Verzi této aplikace nelze zjistit."));
+            var answer = await OnlineUpdate.CheckAsync(current, cancellation.Token);
+            if (answer.Newer?.Version != release.Version) {
+                var withdrawn = await DiscardWithdrawnAsync(answer);
+                if (!closed) ShowChannel(answer, current, withdrawn);
+                return;
+            }
+            if (closed) return;
             onlineStatus.Text = Loc.T("Ověřuji podpis instalátoru…");
             if (!await Task.Run(() => OnlineUpdate.Start(setup, release.Version, kind))) {
                 onlineStatus.Text = Loc.T("Spuštění instalátoru bylo odmítnuto. Aplikace zůstává otevřená."); return;
@@ -342,7 +361,8 @@ internal sealed partial class UpdateWindow : Window
             onlineStatus.Text = Loc.T("Instalátor běží, aplikace se zavírá.");
             requestShutdown();
         } catch (Exception error) when (error is HttpRequestException or TaskCanceledException or OperationCanceledException or InvalidDataException
-            or IOException or Win32Exception or UnauthorizedAccessException or InvalidOperationException or CryptographicException) {
+            or IOException or Win32Exception or UnauthorizedAccessException or InvalidOperationException or CryptographicException
+            or System.Text.Json.JsonException or KeyNotFoundException or UriFormatException) {
             if (!closed) onlineStatus.Text = Loc.F("Aktualizaci nelze dokončit: {0}", Bound(error.Message));
         } finally { onlineBusy = false; if (!closed) onlineAction.IsEnabled = true; }
     }

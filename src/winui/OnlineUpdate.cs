@@ -10,6 +10,9 @@ namespace NksTaskMgr.WinUI;
 /// <summary>A newer release published on GitHub with its setup asset.</summary>
 internal sealed record OnlineRelease(Version Version, Uri SetupUrl, long Size, Uri Page);
 
+/// <summary>What the release channel offers now: its version, and its setup when that version is newer than the installed one.</summary>
+internal sealed record ChannelAnswer(Version? Offered, OnlineRelease? Newer);
+
 /// <summary>How this copy was installed, which decides how its setup runs.</summary>
 internal enum InstallKind { Machine, User, Portable }
 
@@ -44,21 +47,29 @@ internal static partial class OnlineUpdate
     }
 
     /// <summary>The latest release when it is newer than <paramref name="current"/>, otherwise null.</summary>
-    internal static async Task<OnlineRelease?> FindNewerAsync(Version current, CancellationToken cancellation)
+    internal static async Task<OnlineRelease?> FindNewerAsync(Version current, CancellationToken cancellation) => (await CheckAsync(current, cancellation)).Newer;
+
+    internal static async Task<ChannelAnswer> CheckAsync(Version current, CancellationToken cancellation)
     {
         using var response = await http.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest", cancellation);
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync(cancellation);
         using var json = await JsonDocument.ParseAsync(stream, default, cancellation);
-        return Parse(json.RootElement, current);
+        return new(OfferedVersion(json.RootElement), Parse(json.RootElement, current));
+    }
+
+    /// <summary>The version of a published release; null for a draft, a prerelease and a tag that is not a version.</summary>
+    internal static Version? OfferedVersion(JsonElement release)
+    {
+        if (release.GetProperty("draft").GetBoolean() || release.GetProperty("prerelease").GetBoolean()) return null;
+        string tag = release.GetProperty("tag_name").GetString() ?? "";
+        return tag.StartsWith('v') ? ParseVersion(tag[1..]) : null;
     }
 
     internal static OnlineRelease? Parse(JsonElement release, Version current)
     {
-        if (release.GetProperty("draft").GetBoolean() || release.GetProperty("prerelease").GetBoolean()) return null;
+        if (OfferedVersion(release) is not { } version || version <= current) return null;
         string tag = release.GetProperty("tag_name").GetString() ?? "";
-        var version = tag.StartsWith('v') ? ParseVersion(tag[1..]) : null;
-        if (version is null || version <= current) return null;
         foreach (var asset in release.GetProperty("assets").EnumerateArray()) {
             var match = SetupName().Match(asset.GetProperty("name").GetString() ?? "");
             if (!match.Success || ParseVersion(match.Groups[1].Value) != version) continue;
@@ -72,10 +83,46 @@ internal static partial class OnlineUpdate
         throw new InvalidDataException(Loc.F("Vydání {0} nemá instalátor pro Windows x64.", tag));
     }
 
+    private static string DownloadFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NksTaskMgr", "Downloads");
+
+    /// <summary>The version in the name of a downloaded setup; null for any other file name.</summary>
+    internal static Version? SetupVersion(string name) => SetupName().Match(name) is { Success: true } match ? ParseVersion(match.Groups[1].Value) : null;
+
+    internal static List<Version> DiscardWithdrawn(Version offered) => DiscardWithdrawn(DownloadFolder, offered);
+
+    /// <summary>
+    /// Deletes the downloaded setups of versions above <paramref name="offered"/> and returns the versions that are gone,
+    /// in ascending order. The channel moves only to higher versions, so a setup above it belongs to a withdrawn release.
+    /// A file that cannot be deleted stays and is not reported.
+    /// </summary>
+    internal static List<Version> DiscardWithdrawn(string folder, Version offered)
+    {
+        var gone = new List<Version>();
+        try {
+            if (!Directory.Exists(folder)) return gone;
+            // Held as in DownloadAsync: an elevated copy must not delete through a folder swapped for a junction.
+            using var rootGuard = SettingsFile.Hold(Path.GetDirectoryName(folder)!);
+            using var guard = SettingsFile.Hold(folder);
+            foreach (string path in Directory.EnumerateFiles(folder, "*-setup.exe")) {
+                if (SetupVersion(Path.GetFileName(path)) is not { } version || version <= offered) continue;
+                try { File.Delete(path); if (!gone.Contains(version)) gone.Add(version); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            }
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        gone.Sort();
+        return gone;
+    }
+
+    /// <summary>What the Updates window says when the channel offers nothing newer than the installed version.</summary>
+    internal static string NothingNewerText(Version? offered, Version current, IReadOnlyList<Version> withdrawn) =>
+        offered is not null && withdrawn.Count > 0 ? Loc.F("GitHub teď nabízí verzi {0}, nainstalovanou nebo starší. Stažený instalátor verze {1} je smazaný.", offered, withdrawn[^1])
+        : offered is not null && offered < current ? Loc.F("GitHub teď nabízí verzi {0}, starší než nainstalovaná {1}.", offered, current)
+        : Loc.F("Máte nejnovější vydanou verzi {0}.", current);
+
     /// <summary>Downloads the setup into the user's profile; the file is trusted only after <see cref="Start"/> verifies it.</summary>
     internal static async Task<string> DownloadAsync(OnlineRelease release, IProgress<double> progress, CancellationToken cancellation)
     {
-        string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NksTaskMgr"), folder = Path.Combine(root, "Downloads");
+        string folder = DownloadFolder, root = Path.GetDirectoryName(folder)!;
         // The parent is held first: holding only Downloads would not notice NksTaskMgr itself swapped for a junction.
         Directory.CreateDirectory(root);
         using var rootGuard = SettingsFile.Hold(root);
