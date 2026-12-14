@@ -637,6 +637,7 @@ public sealed partial class MainWindow : Window
             if (model.RefreshProcessNames() && view == DesktopView.Processes) RefreshProcesses();
             processTable.SetHeld(model.Held);
             processTimeline.Observe(model);
+            FollowProcessRules();
             if (!minimized) {
                 bool canExport = !exporting && model.ProcessTime > 0;
                 if (exportSnapshot.IsEnabled != canExport) exportSnapshot.IsEnabled = canExport;

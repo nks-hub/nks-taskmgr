@@ -43,6 +43,8 @@ internal abstract record SettingRow(string Key, SettingSection Section, string T
     /// <summary>Automation id and label of the reset button, for a row where the default has a name of its own.</summary>
     internal string? ResetId { get; init; }
     internal string? ResetLabel { get; init; }
+    /// <summary>Builds what the row shows under its sentence over its whole width, for a setting that is a list.</summary>
+    internal Func<FrameworkElement>? Below { get; init; }
     internal string ControlId => AutomationId ?? "settings-" + Key;
     internal virtual bool HasDefault => false;
     internal virtual bool AtDefault => true;
@@ -402,6 +404,12 @@ public sealed partial class MainWindow
             // The button hides once the value is back at its default, so the focus moves to the control first.
             reset.Click += (_, _) => { control.Focus(FocusState.Programmatic); row.Reset(); RefreshSettings(); };
             Grid.SetColumn(reset, 2); line.Children.Add(reset);
+        }
+        if (row.Below is { } build) {
+            // The first row keeps the height the texts and the control have in a row without a list.
+            line.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = 36 }); line.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var below = build();
+            Grid.SetRow(below, 1); Grid.SetColumnSpan(below, 3); line.Children.Add(below);
         }
         return new SettingRowView(row, line, control, description, reset, SettingsSearch.Haystack(row), refresh);
     }

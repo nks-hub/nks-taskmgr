@@ -52,22 +52,36 @@ internal static partial class ProcessIcons
     }
 
     /// <summary>Image path of the exact process generation, or null when it ended, was reused or is not readable.</summary>
-    internal static unsafe string? ImagePath(ProcessKey key)
+    internal static string? ImagePath(ProcessKey key) => ImagePath(key, out _);
+
+    /// <summary>
+    /// Image path of the exact process generation. <paramref name="gone"/> tells a process that ended, or whose PID belongs to
+    /// another process now, from one that only cannot be read.
+    /// </summary>
+    internal static unsafe string? ImagePath(ProcessKey key, out bool gone)
     {
+        gone = false;
         if (key.Kind is not (GenerationKind.CreationTime or GenerationKind.SequenceNumber) || key.Generation == 0 || key.Boot.IsEmpty) return null;
         using var process = OpenProcess(0x1000, false, key.Pid);
-        if (process.IsInvalid) return null;
+        // Windows answers a PID that no process has with ERROR_INVALID_PARAMETER.
+        if (process.IsInvalid) { gone = Marshal.GetLastPInvokeError() == 87; return null; }
         var identity = NativeMonitor.QueryProcessIdentity(process, key.Kind);
-        if (identity.State != SampleState.Valid || identity.Boot != key.Boot || identity.Pid != key.Pid
-            || identity.Kind != key.Kind || identity.Generation != key.Generation) return null;
+        if (identity.State != SampleState.Valid) { gone = Exited(process); return null; }
+        if (identity.Boot != key.Boot || identity.Pid != key.Pid || identity.Kind != key.Kind || identity.Generation != key.Generation) { gone = true; return null; }
         char[] buffer = new char[32768]; uint length = (uint)buffer.Length;
-        fixed (char* pathBuffer = buffer) if (!QueryFullProcessImageName(process, 0, pathBuffer, ref length)) return null;
+        fixed (char* pathBuffer = buffer) if (!QueryFullProcessImageName(process, 0, pathBuffer, ref length)) { gone = Exited(process); return null; }
         return new string(buffer, 0, (int)length);
     }
 
-    [LibraryImport("kernel32.dll", EntryPoint = "OpenProcess")]
+    // 259 is STILL_ACTIVE.
+    private static bool Exited(SafeProcessHandle process) => GetExitCodeProcess(process, out uint code) && code != 259;
+
+    [LibraryImport("kernel32.dll", EntryPoint = "OpenProcess", SetLastError = true)]
     private static partial SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);
     [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static unsafe partial bool QueryFullProcessImageName(SafeProcessHandle process, uint flags, char* path, ref uint length);
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetExitCodeProcess(SafeProcessHandle process, out uint code);
 }

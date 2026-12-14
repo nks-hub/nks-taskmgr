@@ -180,6 +180,9 @@ public sealed partial class MainWindow
                     if (ActionsAvailable() && (!singleOnly || snapshot.Count == 1)) await StartProcessActionAsync(command);
                 }));
         }
+        menu.Items.Add(ContextItem(Loc.T("Vytvořit pravidlo pro tento program…"), "context-process-rule", single is not null && RuleSource(single), () => {
+            if (Current() && snapshot.Single is { } row && RuleSource(row)) CreateRuleFor(row);
+        }));
         // shortcut: an elevated copy would start the shell elevated, so the restart is offered only without elevation; use the Restart Manager when that is needed.
         if (single is not null && !RunningElevated && string.Equals(single.Name, "explorer.exe", StringComparison.OrdinalIgnoreCase) && InOwnSession(single.Key.Pid))
             menu.Items.Add(ContextItem(Loc.T("Restartovat Průzkumníka…"), "context-process-restart-shell", ActionsAvailable(), async () => {
