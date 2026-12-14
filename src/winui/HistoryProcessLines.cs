@@ -104,7 +104,13 @@ public sealed partial class HistoryProcessLine
     /// <param name="physicalBytes">Installed memory, for the tint of the memory cell; 0 when it is not known.</param>
     internal HistoryProcessLine(HistoryProcessRecord record, ushort[] metrics, bool point, ulong physicalBytes, bool heatMap)
         : this(new ProcessKey(record.Identity.Boot, record.Identity.Pid, record.Identity.Kind, record.Identity.Generation), record.Name, record.Identity.Pid, StoredValues(record, metrics),
-            point, physicalBytes, heatMap, Loc.T("Průměr za snímek"), HistoryRange.Duration((long)Math.Min(record.PresenceMs, long.MaxValue)), (int)record.Samples) { }
+            point, physicalBytes, heatMap, Loc.T("Průměr za snímek"), HistoryRange.Duration((long)Math.Min(record.PresenceMs, long.MaxValue)), (int)record.Samples)
+    {
+        // What the cells sum up or leave out: private memory beside the working set, reading and writing apart.
+        string Part(string name, int metric, string unit, int decimals) => HistoryProcesses.Value(record, metrics, metric) is { } value ? "\n" + name + ": " + Display.Number(value / 1048576, unit, decimals) : "";
+        MemoryTip += Part(Loc.T("Soukromá paměť"), HistoryDisk.PrivateBytes, " MiB", 0);
+        DiskTip += Part(Loc.T("Čtení I/O"), HistoryDisk.Read, " MiB/s", 2) + Part(Loc.T("Zápis I/O"), HistoryDisk.Write, " MiB/s", 2);
+    }
 
     /// <summary>A process of the memory of the application: for a moment one sample, for a stretch its averages and highest samples.</summary>
     internal HistoryProcessLine(HistoryMemoryRow row, bool point, ulong physicalBytes, bool heatMap)
