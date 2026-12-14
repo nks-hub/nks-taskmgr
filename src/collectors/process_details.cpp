@@ -177,14 +177,16 @@ ProcessDetailsResult readProcessDetails(const ProcessDetailsRequest& request)
         if (result.state != details::ResultState::ok) result.signature.reset();
         return result;
     }
-    if (request.command == details::Command::owners || request.command == details::Command::applications) {
+    if (request.command == details::Command::owners || request.command == details::Command::applications
+        || request.command == details::Command::restartManager) {
         if (request.target.boot.empty() || request.target.pid || request.target.generation
             || (request.target.generationKind != GenerationKind::creationTime && request.target.generationKind != GenerationKind::sequenceNumber)) {
             result.state = details::ResultState::invalidRequest; return result;
         }
         if (request.command == details::Command::owners) readProcessOwners(request, result);
+        else if (request.command == details::Command::restartManager) readRestartManager(request, result);
         else readProcessApplications(request, result);
-        if (result.state != details::ResultState::ok) { result.owners.clear(); result.applications.clear(); }
+        if (result.state != details::ResultState::ok) { result.owners.clear(); result.applications.clear(); result.restartManager.clear(); }
         return result;
     }
     if (request.target.boot.empty() || !request.target.generation || (request.target.generationKind != GenerationKind::creationTime

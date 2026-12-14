@@ -1,5 +1,6 @@
 #include "protocol.hpp"
 #include "core/helper_policy.hpp"
+#include "collectors/file_users.hpp"
 #include "collectors/process_details.hpp"
 #include <windows.h>
 #include <cstring>
@@ -58,6 +59,28 @@ bool signatureCommand(nks::details::Command command)
     return command == nks::details::Command::signature || command == nks::details::Command::fileSignature;
 }
 
+bool pathList(nks::details::Command command)
+{
+    return command == nks::details::Command::restartManager || command == nks::details::Command::fileUsers;
+}
+
+/// Reads count paths, each a character count followed by its UTF-16 text, that fill the payload from offset to its end.
+bool readPaths(const std::vector<std::byte>& payload, std::size_t offset, std::uint32_t count, std::vector<std::wstring>& paths)
+{
+    paths.reserve(count);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        std::uint32_t chars{};
+        if (payload.size() - offset < sizeof(chars)) return false;
+        std::memcpy(&chars, payload.data() + offset, sizeof(chars)); offset += sizeof(chars);
+        if (!chars || chars > nks::details::maximumStringChars || (payload.size() - offset) / sizeof(wchar_t) < chars) return false;
+        std::wstring path(chars, L'\0');
+        std::memcpy(path.data(), payload.data() + offset, chars * sizeof(wchar_t)); offset += chars * sizeof(wchar_t);
+        if (!validText(path)) return false;
+        paths.push_back(std::move(path));
+    }
+    return offset == payload.size();
+}
+
 bool requestData(const nks::details::Request& header, const std::vector<std::byte>& payload, nks::ProcessDetailsRequest& request)
 {
     if (header.reserved || header.generationKind < 1 || header.generationKind > 2
@@ -66,6 +89,19 @@ bool requestData(const nks::details::Request& header, const std::vector<std::byt
     request.command = header.command;
     if (header.command == nks::details::Command::owners || header.command == nks::details::Command::applications)
         return !header.pid && !header.generation && payload.empty();
+    if (header.command == nks::details::Command::restartManager) {
+        std::uint32_t count{};
+        if (header.pid || header.generation || payload.size() < sizeof(count)) return false;
+        std::memcpy(&count, payload.data(), sizeof(count));
+        return count && count <= nks::details::maximumRestartManagerFiles && readPaths(payload, sizeof(count), count, request.paths);
+    }
+    if (header.command == nks::details::Command::fileUsers) {
+        auto& options = request.fileUsers;
+        if (header.pid || header.generation || payload.size() < sizeof(options)) return false;
+        std::memcpy(&options, payload.data(), sizeof(options));
+        return !options.reserved && options.targetCount && options.targetCount <= nks::details::maximumFileUserTargets
+            && readPaths(payload, sizeof(options), options.targetCount, request.paths);
+    }
     if (header.command == nks::details::Command::fileSignature) {
         std::uint32_t chars{};
         if (header.pid || header.generation || payload.size() < 4) return false;
@@ -153,6 +189,16 @@ void responseData(nks::details::Response& header, const nks::ProcessDetailsResul
                 static_cast<std::uint32_t>(owner.name.size()), 0};
             payload.append(row); payload.text(owner.name);
         }
+    } else if (header.command == nks::details::Command::restartManager) {
+        if (result.restartManager.size() > nks::details::maximumRestartManagerProcesses) throw std::length_error("Invalid Restart Manager count");
+        header.rowCount = static_cast<std::uint32_t>(result.restartManager.size());
+        for (const auto& found : result.restartManager) {
+            nks::details::RestartManagerProcess row{found.identity.pid, static_cast<std::uint32_t>(found.identity.generationKind), found.identity.generation,
+                found.started100ns, found.applicationType, found.status, found.session, found.restartable ? 1u : 0u,
+                static_cast<std::uint32_t>(found.name.size()), static_cast<std::uint32_t>(found.application.size()),
+                static_cast<std::uint32_t>(found.service.size()), 0};
+            payload.append(row); payload.text(found.name); payload.text(found.application); payload.text(found.service);
+        }
     } else if (header.command == nks::details::Command::applications) {
         if (result.applications.size() > nks::details::maximumApplications) throw std::length_error("Invalid application count");
         header.rowCount = static_cast<std::uint32_t>(result.applications.size());
@@ -167,13 +213,41 @@ void responseData(nks::details::Response& header, const nks::ProcessDetailsResul
     header.payloadBytes = static_cast<std::uint32_t>(payload.bytes.size());
 }
 
+/// Writes the frames of a file users scan. When a frame cannot be written nobody reads this worker any more; the scan
+/// thread may be blocked in the system for good, so the process ends itself at once.
+class FrameSink final : public nks::FileUsersSink {
+public:
+    FrameSink(HANDLE output, const nks::details::Response& header) : output(output), header(header) {}
+    bool frame(const nks::details::FileUsersProgress& progress, std::span<const nks::FileUserFinding> rows, bool last) override
+    {
+        payload.bytes.clear();
+        payload.append(progress);
+        for (const auto& found : rows) {
+            nks::details::FileUserRow row{found.identity.pid, static_cast<std::uint32_t>(found.identity.generationKind), found.identity.generation,
+                found.handle, found.grantedAccess, found.typeIndex, found.match, found.target,
+                static_cast<std::uint32_t>(found.name.size()), static_cast<std::uint32_t>(found.path.size()), found.fingerprint};
+            payload.append(row); payload.text(found.name); payload.text(found.path);
+        }
+        auto frame = header;
+        frame.state = nks::details::ResultState::ok; frame.flags = last ? 0 : nks::details::moreFrames;
+        frame.rowCount = static_cast<std::uint32_t>(rows.size()); frame.payloadBytes = static_cast<std::uint32_t>(payload.bytes.size());
+        if (!writeAll(output, &frame, sizeof(frame)) || !writeAll(output, payload.bytes.data(), frame.payloadBytes)) TerminateProcess(GetCurrentProcess(), 4);
+        return true;
+    }
+private:
+    HANDLE output;
+    nks::details::Response header;
+    Payload payload;
+};
+
 int serveRequest(HANDLE input, HANDLE output, bool server)
 {
     nks::details::Request request{};
     bool ended = false;
     if (!readAll(input, &request, sizeof(request), &ended)) return ended && server ? 1 : 3;
     if (request.magicValue != nks::details::magic
-        || request.protocolVersion != nks::details::version || request.payloadBytes > nks::details::maximumRequestPayload) return 3;
+        || request.protocolVersion != nks::details::version
+        || request.payloadBytes > (pathList(request.command) ? nks::details::maximumPathListPayload : nks::details::maximumRequestPayload)) return 3;
     nks::details::Response response{};
     response.command = request.command; response.requestId = request.requestId;
     response.bootLow = request.bootLow; response.bootHigh = request.bootHigh;
@@ -189,13 +263,21 @@ int serveRequest(HANDLE input, HANDLE output, bool server)
         }
         nks::ProcessDetailsRequest detail;
         if (!requestData(request, bytes, detail)) response.state = nks::details::ResultState::invalidRequest;
-        else {
+        else if (request.command == nks::details::Command::fileUsers) {
+            // The scan sends its own frames; only a failure is answered below, as a last frame without data.
+            FrameSink sink(output, response);
+            nks::ProcessDetailsResult failure;
+            response.state = nks::scanFileUsers(detail, sink, failure);
+            if (response.state == nks::details::ResultState::ok) return 0;
+            response.win32Error = failure.win32Error; response.ntStatus = failure.ntStatus;
+        } else {
             const auto result = nks::readProcessDetails(detail);
             Payload payload; responseData(response, result, payload); bytes = std::move(payload.bytes);
         }
     } catch (const std::bad_alloc&) { response.state = nks::details::ResultState::error; response.win32Error = ERROR_NOT_ENOUGH_MEMORY; }
     catch (const std::length_error&) { response.state = nks::details::ResultState::limitExceeded; response.win32Error = ERROR_INSUFFICIENT_BUFFER; }
     catch (const std::invalid_argument&) { response.state = nks::details::ResultState::error; response.win32Error = ERROR_NO_UNICODE_TRANSLATION; }
+    catch (const std::runtime_error&) { response.state = nks::details::ResultState::error; response.win32Error = ERROR_GEN_FAILURE; }
     if (response.state != nks::details::ResultState::ok) {
         response.payloadBytes = response.rowCount = 0; bytes.clear();
         response.flags = signatureCommand(response.command) ? nks::details::diskFile : 0;

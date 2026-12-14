@@ -1,0 +1,51 @@
+#pragma once
+
+#include "process_details.hpp"
+#include <span>
+#include <string_view>
+
+namespace nks {
+
+/// One open handle that refers to a target of a file users scan.
+struct FileUserFinding {
+    ProcessIdentity identity;
+    std::wstring name, path;
+    std::uint64_t handle{};
+    std::uint32_t grantedAccess{}, typeIndex{}, match{}, target{};
+    details::HandleFingerprint fingerprint;
+};
+
+/// Receives the frames of one scan. False means that nobody reads them any more and ends the scan.
+class FileUsersSink {
+public:
+    virtual bool frame(const details::FileUsersProgress& progress, std::span<const FileUserFinding> rows, bool last) = 0;
+protected:
+    ~FileUsersSink() = default;
+};
+
+/// Looks through the file handles of every process, or of scopePid alone, for the targets of the request.
+///
+/// The scan publishes the handle it is about to examine before it asks the system anything about it, and a second
+/// thread sends that position every 100 ms together with the findings made so far. A query on a file object that is
+/// busy with synchronous I/O never returns, so the reader of the frames is the one that notices a position that does
+/// not move, ends this process and starts another scan behind that position. Nothing here waits on its own:
+/// - the computer sleeps: both threads stop together and the position continues where it was;
+/// - the process is suspended: no frame is sent, so the reader sees silence, not a position that stands still;
+/// - a frame cannot be written: the sink reports it and the scan ends, the reader has gone;
+/// - the reader's own limit ends first: it ends the process, which needs no cooperation from the scan thread.
+///
+/// Returns ok after the last frame; any other state means that no last frame was sent.
+details::ResultState scanFileUsers(const ProcessDetailsRequest& request, FileUsersSink& sink, ProcessDetailsResult& failure);
+
+/// How a handle name relates to a target: fileUserMatchPath for the target itself (or one of its streams),
+/// fileUserMatchUnder for something below a directory target, 0 otherwise. Both names are device paths.
+std::uint32_t matchFileUserName(std::wstring_view name, std::wstring_view target, bool directory) noexcept;
+
+/// The device part of a device path ("\Device\HarddiskVolume3"), empty when the path has none.
+std::wstring_view fileUserVolume(std::wstring_view name) noexcept;
+
+/// The handle a process keeps on its current directory, 0 when it cannot be read. The value comes from the process
+/// parameters, which are not a documented interface, so a caller trusts it only for a handle it found in the handle table.
+std::uint64_t readCurrentDirectoryHandle(HANDLE process) noexcept;
+
+}

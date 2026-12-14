@@ -278,7 +278,7 @@ void readProcessOwners(const ProcessDetailsRequest& request, ProcessDetailsResul
             if (process.name.size() > details::maximumStringChars || rowBytes > details::maximumResponsePayload - payload
                 || result.owners.size() == details::maximumOwners) { result.state = details::ResultState::limitExceeded; return; }
             payload += rowBytes;
-            result.owners.push_back({id, std::move(process.name)});
+            result.owners.push_back({id, std::move(process.name), process.created100ns});
         }
         if (!verifyBoot(request, result)) { result.owners.clear(); return; }
         if (result.owners.empty()) { result.state = details::ResultState::unavailable; return; }

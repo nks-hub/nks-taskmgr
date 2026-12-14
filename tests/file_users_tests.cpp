@@ -1,0 +1,607 @@
+#include <windows.h>
+#include "collectors/file_users.hpp"
+#include "collectors/process_identity.hpp"
+#include "details_worker/protocol.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+using namespace nks::details;
+
+void require(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
+
+std::uint64_t handleValue(HANDLE handle) { return static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(handle)); }
+
+struct Handle {
+    HANDLE value{};
+    Handle() = default;
+    explicit Handle(HANDLE handle) : value(handle == INVALID_HANDLE_VALUE ? nullptr : handle) {}
+    Handle(const Handle&) = delete;
+    Handle& operator=(const Handle&) = delete;
+    ~Handle() { reset(); }
+    void reset() { if (value) CloseHandle(value); value = nullptr; }
+    explicit operator bool() const { return value != nullptr; }
+};
+
+std::filesystem::path selfPath()
+{
+    std::array<wchar_t, 32768> module{};
+    require(GetModuleFileNameW(nullptr, module.data(), static_cast<DWORD>(module.size())) != 0, "Test path unavailable");
+    return module.data();
+}
+
+/// A temporary folder of this test run; everything in it goes away with it.
+struct Folder {
+    std::filesystem::path root;
+    Folder()
+    {
+        std::array<wchar_t, MAX_PATH + 1> temporary{};
+        const auto length = GetTempPathW(static_cast<DWORD>(temporary.size()), temporary.data());
+        require(length != 0 && length < temporary.size(), "Temporary folder unavailable");
+        root = std::filesystem::path(temporary.data()) / (L"nks-file-users-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64()));
+        require(std::filesystem::create_directory(root), "Test folder was not created");
+    }
+    ~Folder() { std::error_code ignored; std::filesystem::remove_all(root, ignored); }
+};
+
+/// One details worker with its pipes, in a job that ends it with the test.
+struct Worker {
+    Handle input, output, job, process, thread;
+    std::vector<std::byte> received;
+    bool ended{};
+
+    explicit Worker(bool suspended = false)
+    {
+        SECURITY_ATTRIBUTES security{sizeof(security), nullptr, TRUE};
+        HANDLE childInput{}, childOutput{}, ownInput{}, ownOutput{};
+        require(CreatePipe(&childInput, &ownInput, &security, 0) != FALSE, "Input pipe failed");
+        input.value = ownInput;
+        Handle inheritedInput(childInput);
+        require(CreatePipe(&ownOutput, &childOutput, &security, 0) != FALSE, "Output pipe failed");
+        output.value = ownOutput;
+        Handle inheritedOutput(childOutput);
+        SetHandleInformation(input.value, HANDLE_FLAG_INHERIT, 0);
+        SetHandleInformation(output.value, HANDLE_FLAG_INHERIT, 0);
+        job.value = CreateJobObjectW(nullptr, nullptr);
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        require(job && SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)), "Job limits failed");
+        const auto path = selfPath().parent_path() / L"nks-details-worker.exe";
+        auto command = L"\"" + path.wstring() + L"\" --stdio";
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup); startup.dwFlags = STARTF_USESTDHANDLES;
+        startup.hStdInput = childInput; startup.hStdOutput = childOutput; startup.hStdError = childOutput;
+        PROCESS_INFORMATION created{};
+        require(CreateProcessW(path.c_str(), command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED,
+            nullptr, nullptr, &startup, &created) != FALSE, "Details worker did not start");
+        process.value = created.hProcess; thread.value = created.hThread;
+        if (!AssignProcessToJobObject(job.value, process.value)) { TerminateProcess(process.value, 1); require(false, "Worker job assignment failed"); }
+        if (!suspended) resume();
+    }
+    ~Worker() { if (process) { TerminateProcess(process.value, 1); WaitForSingleObject(process.value, 5000); } }
+
+    void resume() { if (thread) { ResumeThread(thread.value); thread.reset(); } }
+
+    /// Sends the only request of a one-shot worker and closes its input, which the worker waits for.
+    void send(const std::vector<std::byte>& request)
+    {
+        DWORD sent{};
+        require(WriteFile(input.value, request.data(), static_cast<DWORD>(request.size()), &sent, nullptr) && sent == request.size(), "Request write failed");
+        input.reset();
+    }
+
+    /// Moves what the worker has written so far into the buffer without waiting for more.
+    void poll()
+    {
+        for (;;) {
+            DWORD available{};
+            if (!PeekNamedPipe(output.value, nullptr, 0, nullptr, &available, nullptr)) { ended = true; return; }
+            if (!available) return;
+            const auto size = received.size();
+            received.resize(size + available);
+            DWORD read{};
+            if (!ReadFile(output.value, received.data() + size, available, &read, nullptr)) { received.resize(size); ended = true; return; }
+            received.resize(size + read);
+        }
+    }
+
+    /// Takes the next complete frame out of the buffer.
+    bool frame(Response& header, std::vector<std::byte>& payload)
+    {
+        if (received.size() < sizeof(header)) return false;
+        std::memcpy(&header, received.data(), sizeof(header));
+        require(header.magicValue == magic && header.protocolVersion == version && header.payloadBytes <= maximumResponsePayload, "Invalid frame header");
+        if (received.size() - sizeof(header) < header.payloadBytes) return false;
+        payload.assign(received.begin() + sizeof(header), received.begin() + sizeof(header) + header.payloadBytes);
+        received.erase(received.begin(), received.begin() + sizeof(header) + header.payloadBytes);
+        return true;
+    }
+
+    /// Waits for one frame; no wait here comes near the limit of the whole test.
+    void wait(Response& header, std::vector<std::byte>& payload, DWORD limitMs)
+    {
+        const auto began = GetTickCount64();
+        for (;;) {
+            poll();
+            if (frame(header, payload)) return;
+            require(!ended, "The worker ended without an answer");
+            require(GetTickCount64() - began < limitMs, "The worker did not answer in time");
+            Sleep(10);
+        }
+    }
+
+    bool exited(DWORD limitMs) { return WaitForSingleObject(process.value, limitMs) == WAIT_OBJECT_0; }
+};
+
+struct Identity {
+    nks::ProcessIdentity own;
+};
+
+Identity ownIdentity()
+{
+    // The same preference as the application: sequence numbers where the system has them.
+    auto found = nks::queryProcessIdentity(GetCurrentProcess(), nks::GenerationKind::sequenceNumber);
+    if (found.state != nks::SampleState::valid) found = nks::queryProcessIdentity(GetCurrentProcess(), nks::GenerationKind::creationTime);
+    require(found.state == nks::SampleState::valid && !found.identity.boot.empty() && found.identity.pid == GetCurrentProcessId(), "Own identity unavailable");
+    return {found.identity};
+}
+
+template<class T> void append(std::vector<std::byte>& bytes, const T& value)
+{
+    const auto* at = reinterpret_cast<const std::byte*>(&value);
+    bytes.insert(bytes.end(), at, at + sizeof(value));
+}
+
+void appendPath(std::vector<std::byte>& bytes, std::wstring_view path)
+{
+    append(bytes, static_cast<std::uint32_t>(path.size()));
+    const auto* at = reinterpret_cast<const std::byte*>(path.data());
+    bytes.insert(bytes.end(), at, at + path.size() * sizeof(wchar_t));
+}
+
+std::vector<std::byte> framed(const Identity& identity, Command command, const std::vector<std::byte>& payload)
+{
+    Request header;
+    header.command = command; header.payloadBytes = static_cast<std::uint32_t>(payload.size()); header.requestId = 7;
+    header.bootLow = identity.own.boot.low; header.bootHigh = identity.own.boot.high;
+    header.generationKind = static_cast<std::uint32_t>(identity.own.generationKind);
+    std::vector<std::byte> bytes;
+    append(bytes, header);
+    bytes.insert(bytes.end(), payload.begin(), payload.end());
+    return bytes;
+}
+
+std::vector<std::byte> restartManagerRequest(const Identity& identity, const std::vector<std::wstring>& files)
+{
+    std::vector<std::byte> payload;
+    append(payload, static_cast<std::uint32_t>(files.size()));
+    for (const auto& file : files) appendPath(payload, file);
+    return framed(identity, Command::restartManager, payload);
+}
+
+std::vector<std::byte> fileUsersRequest(const Identity& identity, const std::vector<std::wstring>& targets, std::uint32_t scope,
+    std::uint32_t resumePid = 0, std::uint64_t resumeHandle = 0)
+{
+    std::vector<std::byte> payload;
+    FileUsersRequest options;
+    options.targetCount = static_cast<std::uint32_t>(targets.size()); options.scopePid = scope;
+    options.resumePid = resumePid; options.resumeHandle = resumeHandle;
+    append(payload, options);
+    for (const auto& target : targets) appendPath(payload, target);
+    return framed(identity, Command::fileUsers, payload);
+}
+
+std::wstring text(const std::vector<std::byte>& payload, std::size_t& offset, std::uint32_t chars)
+{
+    require(chars <= maximumStringChars && (payload.size() - offset) / sizeof(wchar_t) >= chars, "A text runs past its frame");
+    std::wstring value(chars, L'\0');
+    std::memcpy(value.data(), payload.data() + offset, chars * sizeof(wchar_t));
+    offset += chars * sizeof(wchar_t);
+    return value;
+}
+
+struct RestartRow { RestartManagerProcess row; std::wstring name, application, service; };
+
+struct RestartAnswer {
+    ResultState state{};
+    std::uint32_t error{};
+    std::vector<RestartRow> rows;
+};
+
+RestartAnswer restartManager(const Identity& identity, const std::vector<std::wstring>& files)
+{
+    Worker worker;
+    const auto request = restartManagerRequest(identity, files);
+    worker.send(request);
+    Response header; std::vector<std::byte> payload;
+    worker.wait(header, payload, 20'000);
+    require(header.command == Command::restartManager && header.requestId == 7 && (header.flags & ~partialMetrics) == 0, "Restart Manager answer has another shape");
+    RestartAnswer answer{header.state, header.win32Error, {}};
+    if (header.state != ResultState::ok) { require(!header.payloadBytes && !header.rowCount, "A failed answer carries data"); return answer; }
+    std::size_t offset = 0;
+    for (std::uint32_t i = 0; i < header.rowCount; ++i) {
+        RestartRow found;
+        require(payload.size() - offset >= sizeof(found.row), "A Restart Manager row runs past its frame");
+        std::memcpy(&found.row, payload.data() + offset, sizeof(found.row)); offset += sizeof(found.row);
+        found.name = text(payload, offset, found.row.nameChars); found.application = text(payload, offset, found.row.applicationChars);
+        found.service = text(payload, offset, found.row.serviceChars);
+        require(!found.row.reserved && found.row.generationKind <= 2 && (found.row.generationKind != 0) == (found.row.generation != 0), "A Restart Manager row is malformed");
+        answer.rows.push_back(std::move(found));
+    }
+    require(offset == payload.size(), "The Restart Manager answer has trailing data");
+    require(worker.exited(5000), "The one-shot worker stayed after its answer");
+    return answer;
+}
+
+struct UserRow { FileUserRow row; std::wstring name, path; };
+
+struct Scan {
+    ResultState state{ResultState::ok};
+    std::vector<UserRow> rows;
+    std::vector<std::pair<std::uint32_t, std::uint64_t>> skipped;
+    FileUsersProgress last;
+    unsigned frames{}, runs{};
+    bool finished{}, capped{};
+};
+
+constexpr std::uint64_t skipProcess = ~std::uint64_t{};
+constexpr std::uint64_t stallMs = 500, largestBeatMs = 250;
+
+/// Runs a scan the way the application does: a position that stands still for 500 ms of the worker's own time ends that
+/// worker and the next one continues behind it. A worker that is silent is not counted as standing still.
+Scan scan(const Identity& identity, const std::vector<std::wstring>& targets, std::uint32_t scope, std::uint64_t budgetMs,
+    DWORD suspendedMs = 0)
+{
+    Scan result;
+    std::uint32_t resumePid = 0; std::uint64_t resumeHandle = 0;
+    const auto began = GetTickCount64();
+    for (;;) {
+        Worker worker(suspendedMs != 0);
+        ++result.runs;
+        worker.send(fileUsersRequest(identity, targets, scope, resumePid, resumeHandle));
+        if (suspendedMs) {
+            Sleep(suspendedMs);
+            worker.poll();
+            require(worker.received.empty() && !worker.ended, "A suspended worker sent a frame");
+            worker.resume(); suspendedMs = 0;
+        }
+        bool any = false, restart = false;
+        std::uint32_t positionPid = 0; std::uint64_t positionHandle = 0, positionMs = 0, stalled = 0;
+        while (!restart) {
+            worker.poll();
+            Response header; std::vector<std::byte> payload;
+            while (worker.frame(header, payload)) {
+                ++result.frames;
+                require(header.command == Command::fileUsers && header.requestId == 7 && (header.flags & ~moreFrames) == 0, "A scan frame has another shape");
+                if (header.state != ResultState::ok) {
+                    require(!header.payloadBytes && !header.rowCount && !header.flags, "A failed scan frame carries data");
+                    result.state = header.state; result.finished = true; return result;
+                }
+                FileUsersProgress progress;
+                require(payload.size() >= sizeof(progress), "A scan frame has no progress");
+                std::memcpy(&progress, payload.data(), sizeof(progress));
+                std::size_t offset = sizeof(progress);
+                for (std::uint32_t i = 0; i < header.rowCount; ++i) {
+                    UserRow found;
+                    require(payload.size() - offset >= sizeof(found.row), "A scan row runs past its frame");
+                    std::memcpy(&found.row, payload.data() + offset, sizeof(found.row)); offset += sizeof(found.row);
+                    found.name = text(payload, offset, found.row.nameChars); found.path = text(payload, offset, found.row.pathChars);
+                    require(found.row.pid && found.row.generation && (found.row.generationKind == 1 || found.row.generationKind == 2)
+                        && found.row.handle && found.row.match && (found.row.match & ~15u) == 0 && found.row.target < targets.size(), "A scan row is malformed");
+                    result.rows.push_back(std::move(found));
+                }
+                require(offset == payload.size(), "A scan frame has trailing data");
+                require(progress.phase >= 1 && progress.phase <= 3 && progress.helperMs >= positionMs, "The progress of a scan went backwards");
+                // Within one worker the scan only moves forward through the processes and their handles.
+                require(!any || progress.positionPid > positionPid || (progress.positionPid == positionPid && progress.positionHandle >= positionHandle),
+                    "The position of a scan went backwards");
+                const bool moved = !any || progress.positionPid != positionPid || progress.positionHandle != positionHandle;
+                if (moved || !progress.positionPid) stalled = 0;
+                else stalled += std::min<std::uint64_t>(progress.helperMs - positionMs, largestBeatMs);
+                any = true; positionPid = progress.positionPid; positionHandle = progress.positionHandle; positionMs = progress.helperMs;
+                result.last = progress;
+                if (!(header.flags & moreFrames)) {
+                    require(progress.phase == static_cast<std::uint32_t>(FileUsersPhase::finished), "The last frame is not marked finished");
+                    require(worker.exited(5000), "The worker stayed after its last frame");
+                    result.finished = true; return result;
+                }
+            }
+            if (stalled >= stallMs) {
+                require(TerminateProcess(worker.process.value, 9) != FALSE && worker.exited(3000), "A worker blocked on a handle did not end");
+                result.skipped.emplace_back(positionPid, positionHandle);
+                resumePid = positionPid; resumeHandle = positionHandle ? positionHandle : skipProcess;
+                restart = true;
+            } else if (GetTickCount64() - began >= budgetMs) {
+                require(TerminateProcess(worker.process.value, 9) != FALSE && worker.exited(3000), "A worker over the caller's limit did not end");
+                result.capped = true; return result;
+            } else {
+                require(!worker.ended, "The worker ended without a last frame");
+                Sleep(10);
+            }
+        }
+    }
+}
+
+bool endsWith(std::wstring_view value, std::wstring_view tail)
+{
+    return value.size() >= tail.size()
+        && CompareStringOrdinal(value.data() + value.size() - tail.size(), static_cast<int>(tail.size()), tail.data(), static_cast<int>(tail.size()), TRUE) == CSTR_EQUAL;
+}
+
+const UserRow* rowOf(const Scan& found, std::uint32_t pid, std::uint64_t handle)
+{
+    const auto at = std::find_if(found.rows.begin(), found.rows.end(), [&](const auto& row) { return row.row.pid == pid && row.row.handle == handle; });
+    return at == found.rows.end() ? nullptr : &*at;
+}
+
+Handle openShared(const std::filesystem::path& path, DWORD disposition, DWORD flags = FILE_ATTRIBUTE_NORMAL)
+{
+    return Handle(CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr, disposition, flags, nullptr));
+}
+
+void names()
+{
+    const std::wstring_view file = L"\\Device\\HarddiskVolume9\\data\\report.txt", folder = L"\\Device\\HarddiskVolume9\\data";
+    require(nks::matchFileUserName(file, file, false) == fileUserMatchPath, "A file does not match its own name");
+    require(nks::matchFileUserName(L"\\DEVICE\\harddiskvolume9\\DATA\\Report.TXT", file, false) == fileUserMatchPath, "Names are compared with their case");
+    require(nks::matchFileUserName(L"\\Device\\HarddiskVolume9\\data\\report.txt:notes:$DATA", file, false) == fileUserMatchPath, "A stream is not part of its file");
+    require(nks::matchFileUserName(L"\\Device\\HarddiskVolume9\\data\\report.txt.bak", file, false) == 0, "A longer file name matched");
+    require(nks::matchFileUserName(L"\\Device\\HarddiskVolume9\\data\\report.txt\\x", file, false) == 0, "Something below a file matched");
+    require(nks::matchFileUserName(file, folder, true) == fileUserMatchUnder, "A file below a folder is not found");
+    require(nks::matchFileUserName(folder, folder, true) == fileUserMatchPath, "A folder does not match its own name");
+    require(nks::matchFileUserName(L"\\Device\\HarddiskVolume9\\database\\x", folder, true) == 0, "A folder with a longer name matched");
+    require(nks::matchFileUserName(L"\\Device\\HarddiskVolume9\\dat", folder, true) == 0 && nks::matchFileUserName(file, L"", true) == 0, "A shorter or empty name matched");
+    require(nks::fileUserVolume(file) == L"\\Device\\HarddiskVolume9" && nks::fileUserVolume(L"\\Device\\HarddiskVolume9") == L"\\Device\\HarddiskVolume9"
+        && nks::fileUserVolume(L"\\Device\\Mup\\server\\share\\x") == L"\\Device\\Mup", "The device of a path is cut at the wrong place");
+    require(nks::fileUserVolume(L"X:\\data").empty() && nks::fileUserVolume(L"\\Device\\").empty() && nks::fileUserVolume(L"\\Device\\\\x").empty(),
+        "A path without a device has one");
+}
+
+void rejectedRequests(const Identity& identity, const std::wstring& file)
+{
+    const auto answer = [&](std::vector<std::byte> request) {
+        Worker worker;
+        worker.send(request);
+        Response header; std::vector<std::byte> payload;
+        worker.wait(header, payload, 10'000);
+        require(payload.empty() && !header.rowCount && !header.flags, "A refused request was answered with data");
+        return header.state;
+    };
+    const auto patched = [](std::vector<std::byte> request, std::size_t offset, std::uint32_t value) {
+        std::memcpy(request.data() + sizeof(Request) + offset, &value, sizeof(value)); return request;
+    };
+    const auto users = fileUsersRequest(identity, {file}, GetCurrentProcessId());
+    require(answer(patched(users, offsetof(FileUsersRequest, targetCount), 0)) == ResultState::invalidRequest, "A scan without targets was accepted");
+    require(answer(patched(users, offsetof(FileUsersRequest, targetCount), 2)) == ResultState::invalidRequest, "A scan with a missing target was accepted");
+    require(answer(patched(users, offsetof(FileUsersRequest, reserved), 1)) == ResultState::invalidRequest, "Reserved scan data was accepted");
+    require(answer(patched(users, sizeof(FileUsersRequest), static_cast<std::uint32_t>(file.size() + 1))) == ResultState::invalidRequest, "A path past the request was accepted");
+    auto broken = users; broken[sizeof(Request) + sizeof(FileUsersRequest) + 4] = std::byte{}; broken[sizeof(Request) + sizeof(FileUsersRequest) + 5] = std::byte{};
+    require(answer(broken) == ResultState::invalidRequest, "A path with a NUL was accepted");
+    const auto missing = scan(identity, {L"relative\\name.txt"}, GetCurrentProcessId(), 20'000);
+    require(missing.finished && missing.state == ResultState::ok && missing.rows.empty() && missing.last.targetsMissing == 1, "A relative path was searched");
+    const auto manager = restartManagerRequest(identity, {file});
+    require(answer(patched(manager, 0, 0)) == ResultState::invalidRequest, "A Restart Manager request without files was accepted");
+    require(answer(patched(manager, 0, maximumRestartManagerFiles + 1)) == ResultState::invalidRequest, "Too many Restart Manager files were accepted");
+    auto trailing = manager; trailing.push_back(std::byte{}); trailing.push_back(std::byte{});
+    const std::uint32_t longer = static_cast<std::uint32_t>(trailing.size() - sizeof(Request));
+    std::memcpy(trailing.data() + offsetof(Request, payloadBytes), &longer, sizeof(longer));
+    require(answer(trailing) == ResultState::invalidRequest, "Data after the last path was accepted");
+}
+
+int hold()
+{
+    // The parent closes its end of the pipe when the test is over.
+    char byte{}; DWORD read{};
+    while (ReadFile(GetStdHandle(STD_INPUT_HANDLE), &byte, 1, &read, nullptr) && read) {}
+    return 0;
+}
+
+/// A copy of this test that waits in a folder as its current directory.
+struct Holder {
+    Handle input, job, process;
+    explicit Holder(const std::filesystem::path& directory)
+    {
+        SECURITY_ATTRIBUTES security{sizeof(security), nullptr, TRUE};
+        HANDLE childInput{}, ownInput{};
+        require(CreatePipe(&childInput, &ownInput, &security, 0) != FALSE, "Holder pipe failed");
+        input.value = ownInput;
+        Handle inherited(childInput);
+        SetHandleInformation(input.value, HANDLE_FLAG_INHERIT, 0);
+        job.value = CreateJobObjectW(nullptr, nullptr);
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        require(job && SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)), "Holder job failed");
+        const auto path = selfPath();
+        auto command = L"\"" + path.wstring() + L"\" --hold";
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup); startup.dwFlags = STARTF_USESTDHANDLES; startup.hStdInput = childInput;
+        PROCESS_INFORMATION created{};
+        require(CreateProcessW(path.c_str(), command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED,
+            nullptr, directory.c_str(), &startup, &created) != FALSE, "Holder did not start");
+        process.value = created.hProcess;
+        Handle thread(created.hThread);
+        if (!AssignProcessToJobObject(job.value, process.value)) { TerminateProcess(process.value, 1); require(false, "Holder job assignment failed"); }
+        ResumeThread(thread.value);
+    }
+    ~Holder() { input.reset(); if (process && WaitForSingleObject(process.value, 3000) != WAIT_OBJECT_0) { TerminateProcess(process.value, 1); WaitForSingleObject(process.value, 3000); } }
+    std::uint32_t pid() const { return GetProcessId(process.value); }
+};
+
+DWORD WINAPI waitForRange(void* file)
+{
+    OVERLAPPED range{};
+    return LockFileEx(static_cast<HANDLE>(file), LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &range) ? 0u : 1u;
+}
+
+void run()
+{
+    names();
+    const auto identity = ownIdentity();
+    const auto own = GetCurrentProcessId();
+    Folder folder;
+    const auto held = folder.root / L"held.txt", link = folder.root / L"link.txt", absent = folder.root / L"absent.bin";
+    const auto work = folder.root / L"work", busy = folder.root / L"busy.bin";
+    auto file = openShared(held, CREATE_NEW);
+    require(static_cast<bool>(file), "The held file was not created");
+    rejectedRequests(identity, held.wstring());
+
+    // A file this process holds open is found by both sources.
+    auto began = GetTickCount64();
+    const auto manager = restartManager(identity, {held.wstring()});
+    const auto managerMs = GetTickCount64() - began;
+    require(manager.state == ResultState::ok, "The Restart Manager refused a plain file");
+    const auto reported = std::find_if(manager.rows.begin(), manager.rows.end(), [&](const auto& row) { return row.row.pid == own; });
+    require(reported != manager.rows.end(), "The Restart Manager did not report the process that holds the file");
+    require(reported->row.generationKind == static_cast<std::uint32_t>(identity.own.generationKind) && reported->row.generation == identity.own.generation
+        && reported->row.started100ns != 0 && endsWith(reported->name, selfPath().filename().wstring()), "The Restart Manager row names another process lifetime");
+    auto found = scan(identity, {held.wstring()}, own, 20'000);
+    require(found.finished && found.state == ResultState::ok && found.skipped.empty(), "The scan of the own process did not finish");
+    auto row = rowOf(found, own, handleValue(file.value));
+    require(row && row->row.match == fileUserMatchPath && row->row.generationKind == static_cast<std::uint32_t>(identity.own.generationKind)
+        && row->row.generation == identity.own.generation && endsWith(row->path, L"\\held.txt") && endsWith(row->name, selfPath().filename().wstring()),
+        "The handle scan did not find the held file");
+    require(row->row.fingerprint.kind == static_cast<std::uint32_t>(FingerprintKind::file) || row->row.fingerprint == HandleFingerprint{},
+        "The finding carries a fingerprint of another kind");
+    require(found.rows.size() == 1 && found.last.processesDenied == 0 && found.last.targetsMissing == 0 && found.last.handlesExamined > 0,
+        "The scan of the own process reported something else as well");
+    std::cout << "held file: Restart Manager rows " << manager.rows.size() << " in " << managerMs << " ms, handles examined "
+        << found.last.handlesExamined << ", frames " << found.frames << '\n';
+
+    // A hard link is another name of the same file, so only the file ID ties the open handle to it.
+    if (CreateHardLinkW(link.c_str(), held.c_str(), nullptr)) {
+        found = scan(identity, {link.wstring()}, own, 20'000);
+        row = rowOf(found, own, handleValue(file.value));
+        if (row) {
+            require(found.finished && row->row.match == fileUserMatchFileId && endsWith(row->path, L"\\held.txt")
+                && row->row.fingerprint.kind == static_cast<std::uint32_t>(FingerprintKind::file), "The hard link was matched by something else than the file ID");
+            std::cout << "hard link: found by file ID\n";
+        } else {
+            // A file system without file IDs cannot tell; the scan must still end cleanly.
+            require(found.finished && found.state == ResultState::ok && found.rows.empty(), "The hard link scan failed");
+            std::cout << "hard link: this volume gives no file ID, check skipped\n";
+        }
+        require(DeleteFileW(link.c_str()) != FALSE, "The hard link was not removed");
+    } else std::cout << "hard link: this volume has no hard links (" << GetLastError() << "), check skipped\n";
+
+    // A path that does not exist is answered at once, without looking at any process.
+    found = scan(identity, {absent.wstring()}, 0, 20'000);
+    require(found.finished && found.state == ResultState::ok && found.rows.empty() && found.skipped.empty() && found.last.targetsMissing == 1
+        && found.last.handlesExamined == 0 && found.last.processesDenied == 0, "A missing path was not answered with a clean empty result");
+    const auto nobody = restartManager(identity, {absent.wstring()});
+    require(nobody.rows.empty(), "The Restart Manager reported a user of a missing file");
+
+    // A folder that a child process uses as its current directory.
+    require(std::filesystem::create_directory(work), "The work folder was not created");
+    {
+        Holder holder(work);
+        const auto inDirectory = [&](const auto& item) { return item.row.pid == holder.pid() && (item.row.match & fileUserMatchWorkingDirectory) != 0; };
+        // The loader opens the directory while the child starts; a child that is not that far yet is asked again.
+        for (unsigned attempt = 0; attempt < 15; ++attempt) {
+            found = scan(identity, {work.wstring()}, holder.pid(), 20'000);
+            require(found.finished && found.state == ResultState::ok, "The scan of the child did not finish");
+            if (std::any_of(found.rows.begin(), found.rows.end(), inDirectory)) break;
+            Sleep(200);
+        }
+        const auto directory = std::find_if(found.rows.begin(), found.rows.end(), inDirectory);
+        require(directory != found.rows.end() && (directory->row.match & fileUserMatchPath) != 0 && endsWith(directory->path, L"\\work"),
+            "The working directory of the child was not found");
+        found = scan(identity, {folder.root.wstring()}, holder.pid(), 20'000);
+        require(found.finished && std::any_of(found.rows.begin(), found.rows.end(), [&](const auto& item) {
+            return item.row.pid == holder.pid() && item.row.match == (fileUserMatchUnder | fileUserMatchWorkingDirectory); }),
+            "A working directory below the searched folder was not found");
+        found = scan(identity, {folder.root.wstring()}, own, 20'000);
+        require(found.finished && rowOf(found, own, handleValue(file.value)) && rowOf(found, own, handleValue(file.value))->row.match == fileUserMatchUnder,
+            "A file below the searched folder was not found");
+        std::cout << "working directory: found in child " << holder.pid() << '\n';
+    }
+    require(std::filesystem::remove(work), "The work folder stayed in use after the child ended");
+
+    // A handle busy with a blocked synchronous request never answers a question about its name. The scan must lose that
+    // one handle only: the worker is ended, the next one continues behind it and the other findings stay.
+    auto first = openShared(busy, CREATE_NEW), second = openShared(busy, OPEN_EXISTING);
+    require(first && second, "The busy file was not created");
+    OVERLAPPED range{};
+    require(LockFileEx(first.value, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &range) != FALSE, "The byte range was not locked");
+    Handle waiter(CreateThread(nullptr, 0, waitForRange, second.value, 0, nullptr));
+    require(static_cast<bool>(waiter), "The waiting thread did not start");
+    Sleep(300);
+    const auto release = [&] {
+        OVERLAPPED unlocked{};
+        UnlockFileEx(first.value, 0, 1, 0, &unlocked);
+        require(WaitForSingleObject(waiter.value, 5000) == WAIT_OBJECT_0, "The waiting thread did not end");
+    };
+    try {
+        found = scan(identity, {held.wstring(), busy.wstring()}, own, 30'000);
+        require(found.finished && found.state == ResultState::ok, "The scan with a busy handle did not finish");
+        require(rowOf(found, own, handleValue(file.value)) && rowOf(found, own, handleValue(first.value)), "A busy handle cost the other findings");
+        if (found.skipped.empty()) std::cout << "busy handle: this system answered it, the restart was not exercised\n";
+        else {
+            require(found.skipped.size() == 1 && found.skipped[0].first == own && found.skipped[0].second == handleValue(second.value) && found.runs == 2,
+                "The scan skipped something else than the busy handle");
+            require(!rowOf(found, own, handleValue(second.value)), "The skipped handle was reported");
+            std::cout << "busy handle: skipped 0x" << std::hex << found.skipped[0].second << std::dec << " after " << found.runs << " workers\n";
+        }
+
+        // A suspended worker sends nothing; silence is not a position that stands still, so nothing is skipped for it.
+        found = scan(identity, {held.wstring()}, own, 30'000, 700);
+        require(found.finished && rowOf(found, own, handleValue(file.value)) && found.skipped.size() <= 1, "A suspended worker lost the scan");
+
+        // The reader goes away while the worker is blocked: it cannot write its next frame and ends by itself.
+        Worker abandoned;
+        abandoned.send(fileUsersRequest(identity, {busy.wstring()}, own));
+        Response header; std::vector<std::byte> payload;
+        abandoned.wait(header, payload, 10'000);
+        abandoned.output.reset();
+        require(abandoned.exited(5000), "A worker nobody reads did not end");
+    } catch (...) { release(); throw; }
+    release();
+    waiter.reset(); second.reset(); first.reset();
+
+    // The whole system, with the caller's own limit as the upper bound; where it ends in time the held file is in the result.
+    began = GetTickCount64();
+    found = scan(identity, {held.wstring()}, 0, 6000);
+    require(found.capped || (found.finished && found.state == ResultState::ok && rowOf(found, own, handleValue(file.value))), "The scan of all processes lost the held file");
+    std::cout << "all processes: " << (found.capped ? "stopped at the caller's limit" : "finished") << ", workers " << found.runs << ", skipped " << found.skipped.size()
+        << ", processes " << found.last.processesDone << "/" << found.last.processesTotal << ", unreadable " << found.last.processesDenied
+        << ", handles examined in the last worker " << found.last.handlesExamined << ", " << GetTickCount64() - began << " ms\n";
+
+    // The handle read from the process parameters refers to the directory the system reports as the current one.
+    const auto directory = reinterpret_cast<HANDLE>(static_cast<std::uintptr_t>(nks::readCurrentDirectoryHandle(GetCurrentProcess())));
+    require(directory && GetFileType(directory) == FILE_TYPE_DISK, "The own current directory handle was not read");
+    Handle current(CreateFileW(L".", FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+    require(static_cast<bool>(current), "The current directory could not be opened");
+    const auto finalName = [](HANDLE handle) {
+        std::array<wchar_t, 32768> name{};
+        const auto length = GetFinalPathNameByHandleW(handle, name.data(), static_cast<DWORD>(name.size()), FILE_NAME_NORMALIZED | VOLUME_NAME_NT);
+        return std::wstring(name.data(), length < name.size() ? length : 0);
+    };
+    const auto expected = finalName(current.value);
+    require(!expected.empty() && endsWith(finalName(directory), expected) && finalName(directory).size() == expected.size(),
+        "The own current directory handle refers to another directory");
+    file.reset();
+}
+}
+
+int wmain(int count, wchar_t** arguments)
+{
+    try {
+        if (count == 2 && std::wstring_view(arguments[1]) == L"--hold") return hold();
+        run();
+        std::cout << "File users tests passed\n";
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

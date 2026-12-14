@@ -59,6 +59,7 @@ add_library(nks_native STATIC
     src/collectors/process_details.cpp
     src/collectors/process_memory.cpp
     src/collectors/process_handles.cpp
+    src/collectors/file_users.cpp
     src/collectors/process_signature.cpp
     src/collectors/boot_identity.cpp
     src/collectors/processor_query.cpp
@@ -273,6 +274,12 @@ if(BUILD_TESTING)
     # Closing a connection needs administrator rights; without them the test reports itself as skipped.
     add_test(NAME connection-close COMMAND nks-connection-close-tests)
     set_tests_properties(connection-close PROPERTIES TIMEOUT 30 SKIP_RETURN_CODE 77)
+    add_executable(nks-file-users-tests tests/file_users_tests.cpp)
+    target_link_libraries(nks-file-users-tests PRIVATE nks_native advapi32)
+    target_compile_options(nks-file-users-tests PRIVATE /W4 /WX /utf-8 /permissive-)
+    add_dependencies(nks-file-users-tests nks-details-worker)
+    add_test(NAME file-users COMMAND nks-file-users-tests)
+    set_tests_properties(file-users PROPERTIES TIMEOUT 60)
     add_executable(nks-boot-identity-tests tests/boot_identity_tests.cpp)
     target_include_directories(nks-boot-identity-tests SYSTEM PRIVATE third_party/phnt/include)
     target_compile_definitions(nks-boot-identity-tests PRIVATE PHNT_VERSION=117)

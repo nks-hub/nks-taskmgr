@@ -13,6 +13,9 @@ struct ProcessDetailsRequest {
     std::uint64_t moduleBase{};
     std::uint64_t handleValue{};
     std::wstring modulePath;
+    /// Files of a restartManager request or targets of a fileUsers request.
+    std::vector<std::wstring> paths;
+    details::FileUsersRequest fileUsers;
 };
 
 struct ProcessModuleDetail {
@@ -35,6 +38,17 @@ struct ProcessHandleDetail {
 struct ProcessOwnerDetail {
     ProcessIdentity identity;
     std::wstring name;
+    std::uint64_t created100ns{};
+};
+
+/// A process the Restart Manager reports for the registered files. The identity stays missing when the process
+/// could not be tied to a running one with the same start time.
+struct RestartManagerDetail {
+    ProcessIdentity identity;
+    std::uint64_t started100ns{};
+    std::uint32_t applicationType{}, status{}, session{};
+    bool restartable{};
+    std::wstring name, application, service;
 };
 
 struct ProcessApplicationDetail {
@@ -58,6 +72,7 @@ struct ProcessDetailsResult {
     std::optional<ProcessHandleDetail> handleInfo;
     std::vector<ProcessOwnerDetail> owners;
     std::vector<ProcessApplicationDetail> applications;
+    std::vector<RestartManagerDetail> restartManager;
 };
 
 struct DetailHandleCloser {
@@ -75,5 +90,6 @@ LONG queryObjectText(HANDLE object, bool name, std::wstring& text);
 bool readHandleFingerprint(HANDLE process, std::uint64_t value, HANDLE pinned, const std::wstring& type, details::HandleFingerprint& fingerprint);
 void readProcessOwners(const ProcessDetailsRequest& request, ProcessDetailsResult& result);
 void readProcessApplications(const ProcessDetailsRequest& request, ProcessDetailsResult& result);
+void readRestartManager(const ProcessDetailsRequest& request, ProcessDetailsResult& result);
 
 }
