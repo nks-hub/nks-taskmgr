@@ -115,7 +115,10 @@ public sealed partial class MainWindow
     {
         if (quickPanel is not null || !TrayIcon.Shown) return;
         var anchor = TrayIcon.TryGetIconRect(out var rect) ? rect : TrayIcon.CursorAnchor();
-        var panel = new QuickPanelWindow();
+        var panel = new QuickPanelWindow {
+            OpenDevice = row => { RestoreFromTray(); SelectResource(row); ShowView(DesktopView.Performance); },
+            OpenProcess = row => { RestoreFromTray(); if (model.IsCurrent(row)) RevealProcess(row); }
+        };
         quickPanel = panel;
         panel.Closed += (_, _) => { if (ReferenceEquals(quickPanel, panel)) quickPanel = null; };
         panel.Refresh(model, thresholdTracker);

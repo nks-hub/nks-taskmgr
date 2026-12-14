@@ -124,14 +124,22 @@ internal sealed class QuickPanelWindow : Window
         internal readonly TextBlock Name = Text(name, 0x95a4ad), Value = Text("", 0xe9eef0);
         internal readonly Microsoft.UI.Xaml.Shapes.Path Line = new() { StrokeThickness = 1.3, Width = GraphWidth, Height = GraphHeight, VerticalAlignment = VerticalAlignment.Center };
         internal readonly Grid Cell = new() { ColumnSpacing = 6, Height = 34 };
+        internal readonly Button Open = new() { Padding = new Thickness(0), MinHeight = 0, Height = 34, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0) };
         internal long Revision = -1, Time = -1;
         internal ResourceRow? Row;
     }
 
     private readonly ContentControl host = new() { IsTabStop = true, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, UseSystemFocusVisuals = false };
     private readonly ReadingLine[] lines;
+    private readonly TextBlock pausedNote = Text("", 0xe0b04a);
     private readonly TextBlock[] processNames = new TextBlock[3], processValues = new TextBlock[3];
     private readonly Grid[] processCells = new Grid[3];
+    private readonly Button[] processButtons = new Button[3];
+    private readonly ProcessRow?[] processRows = new ProcessRow?[3];
+    /// <summary>Asked for when a reading or a process of the panel is clicked; the panel closes first.</summary>
+    internal Action<ResourceRow>? OpenDevice { get; set; }
+    internal Action<ProcessRow>? OpenProcess { get; set; }
     private bool activated, closed;
 
     internal QuickPanelWindow()
@@ -144,6 +152,8 @@ internal sealed class QuickPanelWindow : Window
         lines = [new(ResourceKind.Cpu, ThresholdText.Name(ThresholdReading.Cpu)), new(ResourceKind.Memory, ThresholdText.Name(ThresholdReading.Memory)),
             new(ResourceKind.Disk, ThresholdText.Name(ThresholdReading.Disk)), new(ResourceKind.Gpu, "GPU")];
         var stack = new StackPanel { Spacing = 0 };
+        pausedNote.Visibility = Visibility.Collapsed; AutomationProperties.SetAutomationId(pausedNote, "quick-panel-paused");
+        stack.Children.Add(pausedNote);
         foreach (var line in lines) {
             line.Cell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(66) });
             line.Cell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(GraphWidth) });
@@ -152,8 +162,11 @@ internal sealed class QuickPanelWindow : Window
             line.Value.VerticalAlignment = VerticalAlignment.Center; line.Value.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetColumn(line.Line, 1); Grid.SetColumn(line.Value, 2);
             line.Cell.Children.Add(line.Name); line.Cell.Children.Add(line.Line); line.Cell.Children.Add(line.Value);
-            AutomationProperties.SetAutomationId(line.Cell, "quick-panel-" + line.Kind.ToString().ToLowerInvariant());
-            stack.Children.Add(line.Cell);
+            AutomationProperties.SetAutomationId(line.Open, "quick-panel-" + line.Kind.ToString().ToLowerInvariant());
+            line.Open.Content = line.Cell;
+            var opened = line;
+            line.Open.Click += (_, _) => { if (opened.Row is { } row) { Close(); OpenDevice?.Invoke(row); } };
+            stack.Children.Add(line.Open);
         }
         stack.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6), Background = Display.Brush(0x2c363d) });
         for (int i = 0; i < 3; ++i) {
@@ -162,9 +175,13 @@ internal sealed class QuickPanelWindow : Window
             var name = Text("", 0xe9eef0); var value = Text("", 0x95a4ad);
             name.VerticalAlignment = value.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(value, 1); cell.Children.Add(name); cell.Children.Add(value);
-            AutomationProperties.SetAutomationId(cell, "quick-panel-process-" + (i + 1));
-            processNames[i] = name; processValues[i] = value; processCells[i] = cell; cell.Visibility = Visibility.Collapsed;
-            stack.Children.Add(cell);
+            var button = new Button { Content = cell, Padding = new Thickness(0), MinHeight = 0, Height = 22, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0), Visibility = Visibility.Collapsed };
+            AutomationProperties.SetAutomationId(button, "quick-panel-process-" + (i + 1));
+            int place = i;
+            button.Click += (_, _) => { if (processRows[place] is { } row) { Close(); OpenProcess?.Invoke(row); } };
+            processNames[i] = name; processValues[i] = value; processCells[i] = cell; processButtons[i] = button;
+            stack.Children.Add(button);
         }
         host.Content = new Border { Padding = new Thickness(12, 10, 12, 10), BorderThickness = new Thickness(1), BorderBrush = Display.Brush(0x2c363d), Background = Display.Brush(0x171d21), Child = stack };
         AutomationProperties.SetAutomationId(host, "quick-panel");
@@ -205,6 +222,9 @@ internal sealed class QuickPanelWindow : Window
     internal void Refresh(MonitorModel model, ThresholdTracker tracker)
     {
         if (closed) return;
+        // The readings stand still while the collection is paused, which the panel says instead of passing them for live.
+        string paused = model.Paused ? Loc.T("Pozastaveno") : "";
+        if (pausedNote.Text != paused) { pausedNote.Text = paused; pausedNote.Visibility = paused.Length > 0 ? Visibility.Visible : Visibility.Collapsed; }
         foreach (var line in lines) {
             ResourceRow? best = null; double bestRank = double.NegativeInfinity;
             foreach (var row in model.AllResources) {
@@ -214,7 +234,7 @@ internal sealed class QuickPanelWindow : Window
             }
             line.Row = best;
             var visibility = best is null ? Visibility.Collapsed : Visibility.Visible;
-            if (line.Cell.Visibility != visibility) line.Cell.Visibility = visibility;
+            if (line.Open.Visibility != visibility) line.Open.Visibility = visibility;
             if (best is null) continue;
             string value = line.Kind == ResourceKind.Gpu ? best.Summary : best.Value;
             if (line.Value.Text != value) line.Value.Text = value;
@@ -231,17 +251,18 @@ internal sealed class QuickPanelWindow : Window
                 line.Line.Stroke = best.Color;
                 line.Line.Data = GraphShape.ToGeometry(best.History.BuildShape(GraphWidth, GraphHeight, time, 60, best.Maximum(time, 60)))!;
             }
-            AutomationProperties.SetName(line.Cell, line.Name.Text + ": " + value);
+            AutomationProperties.SetName(line.Open, line.Name.Text + ": " + value);
         }
         int shown = 0;
         foreach (var process in model.TopConsumers(false)) {
             if (shown >= 3) break;
             if (processNames[shown].Text != process.Name) processNames[shown].Text = process.Name;
             if (processValues[shown].Text != process.CpuText) processValues[shown].Text = process.CpuText;
-            AutomationProperties.SetName(processCells[shown], process.Name + ": " + process.CpuText);
-            if (processCells[shown].Visibility != Visibility.Visible) processCells[shown].Visibility = Visibility.Visible;
+            AutomationProperties.SetName(processButtons[shown], process.Name + ": " + process.CpuText);
+            processRows[shown] = process;
+            if (processButtons[shown].Visibility != Visibility.Visible) processButtons[shown].Visibility = Visibility.Visible;
             ++shown;
         }
-        for (; shown < 3; ++shown) if (processCells[shown].Visibility != Visibility.Collapsed) processCells[shown].Visibility = Visibility.Collapsed;
+        for (; shown < 3; ++shown) { processRows[shown] = null; if (processButtons[shown].Visibility != Visibility.Collapsed) processButtons[shown].Visibility = Visibility.Collapsed; }
     }
 }
