@@ -38,7 +38,8 @@ internal static class SettingsTransfer
     /// <summary>The table layouts a file may carry, with the words the preview uses for them.</summary>
     internal static readonly (string Key, string Title)[] LayoutKeys = [
         ("columns", Loc.T("Sloupce tabulky procesů")), ("heat", Loc.T("Barevné zvýraznění v tabulce procesů")),
-        ("values", Loc.T("Hodnoty v procentech v tabulce procesů")), ("startup", Loc.T("Sloupce stránky Po spuštění"))];
+        ("values", Loc.T("Hodnoty v procentech v tabulce procesů")), ("startup", Loc.T("Sloupce stránky Po spuštění")),
+        ("thresholds", Loc.T("Prahy zatížení")), ("devices-hidden", Loc.T("Skrytá zařízení ve Výkonu")), ("devices-order", Loc.T("Pořadí zařízení ve Výkonu"))];
 
     internal static string Write(SettingsDocument document)
     {
@@ -99,6 +100,9 @@ internal static class SettingsTransfer
         "heat" => value is "0" or "1",
         "values" => SessionState.Numbers(value) is [0 or 1, 0 or 1, 0 or 1],
         "startup" => MainWindow.StartupColumnsText(MainWindow.StartupColumnsFrom(value)) == value && !value.Contains(' '),
+        "thresholds" => ThresholdConfig.Parse(value).Serialize() == value,
+        "devices-hidden" => value.Length == 0 || DeviceLayout.Parse(value, DeviceLayout.MaxHiddenText) is not null,
+        "devices-order" => value.Length == 0 || DeviceLayout.Parse(value, DeviceLayout.MaxOrderText) is not null,
         _ => false
     };
 
@@ -174,7 +178,7 @@ public sealed partial class MainWindow
     private void RegisterTransferSettings()
     {
         settings.Add(new ButtonSetting("export-settings", TransferSection, Loc.T("Exportovat nastavení"),
-            Loc.T("Volby nastavení, rozložení tabulek, pravidla a nehlášené programy do textového souboru."), Loc.T("Exportovat…"), () => _ = ExportSettingsAsync()) {
+            Loc.T("Volby nastavení, rozložení tabulek, prahy, zařízení ve Výkonu, pravidla a nehlášené programy do textového souboru."), Loc.T("Exportovat…"), () => _ = ExportSettingsAsync()) {
             Tip = Loc.T("Soubor neobsahuje historii ani poznámky. Cesty z tohoto počítače jsou v něm jen v pravidlech a v seznamu nehlášených programů.")
         });
         settings.Add(new ButtonSetting("import-settings", TransferSection, Loc.T("Importovat nastavení"),
@@ -203,6 +207,7 @@ public sealed partial class MainWindow
 
     private string CurrentLayout(string key) => key switch {
         "columns" => processTable.Columns.Serialize(), "heat" => processTable.Columns.HeatText, "values" => processTable.Columns.PercentText,
+        "thresholds" => thresholds.Serialize(), "devices-hidden" => model.Devices.Layout.HiddenText, "devices-order" => model.Devices.Layout.OrderText,
         _ => StartupColumnsText(startupColumns)
     };
 
@@ -212,6 +217,9 @@ public sealed partial class MainWindow
             case "columns": processTable.Columns.Restore(value); break;
             case "heat": processTable.Columns.RestoreDisplay(value, null); break;
             case "values": processTable.Columns.RestoreDisplay(null, value); break;
+            case "thresholds": ApplyThresholds(ThresholdConfig.Parse(value)); break;
+            case "devices-hidden": model.RestoreDevices(value.Length == 0 ? null : value, model.Devices.Layout.OrderText); break;
+            case "devices-order": model.RestoreDevices(model.Devices.Layout.HiddenText, value.Length == 0 ? null : value); break;
             default: SetStartupColumns(StartupColumnsFrom(value)); break;
         }
     }
