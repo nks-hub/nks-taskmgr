@@ -224,7 +224,7 @@ RestartAnswer restartManager(const Identity& identity, const std::vector<std::ws
     const auto request = restartManagerRequest(identity, files);
     worker.send(request);
     Response header; std::vector<std::byte> payload;
-    worker.wait(header, payload, 20'000);
+    worker.wait(header, payload, 15'000);
     require(header.command == Command::restartManager && header.requestId == 7 && (header.flags & ~partialMetrics) == 0, "Restart Manager answer has another shape");
     RestartAnswer answer{header.state, header.win32Error, {}};
     if (header.state != ResultState::ok) { require(!header.payloadBytes && !header.rowCount, "A failed answer carries data"); return answer; }
@@ -388,7 +388,7 @@ void rejectedRequests(const Identity& identity, const std::wstring& file)
     require(answer(patched(users, sizeof(FileUsersRequest), static_cast<std::uint32_t>(file.size() + 1))) == ResultState::invalidRequest, "A path past the request was accepted");
     auto broken = users; broken[sizeof(Request) + sizeof(FileUsersRequest) + 4] = std::byte{}; broken[sizeof(Request) + sizeof(FileUsersRequest) + 5] = std::byte{};
     require(answer(broken) == ResultState::invalidRequest, "A path with a NUL was accepted");
-    const auto missing = scan(identity, {L"relative\\name.txt"}, GetCurrentProcessId(), 20'000);
+    const auto missing = scan(identity, {L"relative\\name.txt"}, GetCurrentProcessId(), 8000);
     require(missing.finished && missing.state == ResultState::ok && missing.rows.empty() && missing.last.targetsMissing == 1, "A relative path was searched");
     const auto manager = restartManagerRequest(identity, {file});
     require(answer(patched(manager, 0, 0)) == ResultState::invalidRequest, "A Restart Manager request without files was accepted");
@@ -460,12 +460,15 @@ void run()
     auto began = GetTickCount64();
     const auto manager = restartManager(identity, {held.wstring()});
     const auto managerMs = GetTickCount64() - began;
-    require(manager.state == ResultState::ok, "The Restart Manager refused a plain file");
-    const auto reported = std::find_if(manager.rows.begin(), manager.rows.end(), [&](const auto& row) { return row.row.pid == own; });
-    require(reported != manager.rows.end(), "The Restart Manager did not report the process that holds the file");
-    require(reported->row.generationKind == static_cast<std::uint32_t>(identity.own.generationKind) && reported->row.generation == identity.own.generation
-        && reported->row.started100ns != 0 && endsWith(reported->name, selfPath().filename().wstring()), "The Restart Manager row names another process lifetime");
-    auto found = scan(identity, {held.wstring()}, own, 20'000);
+    if (manager.state == ResultState::unsupported) std::cout << "Restart Manager: not available on this system, check skipped\n";
+    else {
+        require(manager.state == ResultState::ok, "The Restart Manager refused a plain file");
+        const auto reported = std::find_if(manager.rows.begin(), manager.rows.end(), [&](const auto& row) { return row.row.pid == own; });
+        require(reported != manager.rows.end(), "The Restart Manager did not report the process that holds the file");
+        require(reported->row.generationKind == static_cast<std::uint32_t>(identity.own.generationKind) && reported->row.generation == identity.own.generation
+            && reported->row.started100ns != 0 && endsWith(reported->name, selfPath().filename().wstring()), "The Restart Manager row names another process lifetime");
+    }
+    auto found = scan(identity, {held.wstring()}, own, 8000);
     require(found.finished && found.state == ResultState::ok && found.skipped.empty(), "The scan of the own process did not finish");
     auto row = rowOf(found, own, handleValue(file.value));
     require(row && row->row.match == fileUserMatchPath && row->row.generationKind == static_cast<std::uint32_t>(identity.own.generationKind)
@@ -480,7 +483,7 @@ void run()
 
     // A hard link is another name of the same file, so only the file ID ties the open handle to it.
     if (CreateHardLinkW(link.c_str(), held.c_str(), nullptr)) {
-        found = scan(identity, {link.wstring()}, own, 20'000);
+        found = scan(identity, {link.wstring()}, own, 8000);
         row = rowOf(found, own, handleValue(file.value));
         if (row) {
             require(found.finished && row->row.match == fileUserMatchFileId && endsWith(row->path, L"\\held.txt")
@@ -495,7 +498,7 @@ void run()
     } else std::cout << "hard link: this volume has no hard links (" << GetLastError() << "), check skipped\n";
 
     // A path that does not exist is answered at once, without looking at any process.
-    found = scan(identity, {absent.wstring()}, 0, 20'000);
+    found = scan(identity, {absent.wstring()}, 0, 8000);
     require(found.finished && found.state == ResultState::ok && found.rows.empty() && found.skipped.empty() && found.last.targetsMissing == 1
         && found.last.handlesExamined == 0 && found.last.processesDenied == 0, "A missing path was not answered with a clean empty result");
     const auto nobody = restartManager(identity, {absent.wstring()});
@@ -508,7 +511,7 @@ void run()
         const auto inDirectory = [&](const auto& item) { return item.row.pid == holder.pid() && (item.row.match & fileUserMatchWorkingDirectory) != 0; };
         // The loader opens the directory while the child starts; a child that is not that far yet is asked again.
         for (unsigned attempt = 0; attempt < 15; ++attempt) {
-            found = scan(identity, {work.wstring()}, holder.pid(), 20'000);
+            found = scan(identity, {work.wstring()}, holder.pid(), 8000);
             require(found.finished && found.state == ResultState::ok, "The scan of the child did not finish");
             if (std::any_of(found.rows.begin(), found.rows.end(), inDirectory)) break;
             Sleep(200);
@@ -516,11 +519,11 @@ void run()
         const auto directory = std::find_if(found.rows.begin(), found.rows.end(), inDirectory);
         require(directory != found.rows.end() && (directory->row.match & fileUserMatchPath) != 0 && endsWith(directory->path, L"\\work"),
             "The working directory of the child was not found");
-        found = scan(identity, {folder.root.wstring()}, holder.pid(), 20'000);
+        found = scan(identity, {folder.root.wstring()}, holder.pid(), 8000);
         require(found.finished && std::any_of(found.rows.begin(), found.rows.end(), [&](const auto& item) {
             return item.row.pid == holder.pid() && item.row.match == (fileUserMatchUnder | fileUserMatchWorkingDirectory); }),
             "A working directory below the searched folder was not found");
-        found = scan(identity, {folder.root.wstring()}, own, 20'000);
+        found = scan(identity, {folder.root.wstring()}, own, 8000);
         require(found.finished && rowOf(found, own, handleValue(file.value)) && rowOf(found, own, handleValue(file.value))->row.match == fileUserMatchUnder,
             "A file below the searched folder was not found");
         std::cout << "working directory: found in child " << holder.pid() << '\n';
@@ -542,7 +545,7 @@ void run()
         require(WaitForSingleObject(waiter.value, 5000) == WAIT_OBJECT_0, "The waiting thread did not end");
     };
     try {
-        found = scan(identity, {held.wstring(), busy.wstring()}, own, 30'000);
+        found = scan(identity, {held.wstring(), busy.wstring()}, own, 8000);
         require(found.finished && found.state == ResultState::ok, "The scan with a busy handle did not finish");
         require(rowOf(found, own, handleValue(file.value)) && rowOf(found, own, handleValue(first.value)), "A busy handle cost the other findings");
         if (found.skipped.empty()) std::cout << "busy handle: this system answered it, the restart was not exercised\n";
@@ -554,8 +557,13 @@ void run()
         }
 
         // A suspended worker sends nothing; silence is not a position that stands still, so nothing is skipped for it.
-        found = scan(identity, {held.wstring()}, own, 30'000, 700);
+        found = scan(identity, {held.wstring()}, own, 8000, 700);
         require(found.finished && rowOf(found, own, handleValue(file.value)) && found.skipped.size() <= 1, "A suspended worker lost the scan");
+
+        // The caller's own limit ends before the position has stood still for 500 ms: the worker is ended at once and
+        // nothing is started again.
+        found = scan(identity, {busy.wstring()}, own, 200);
+        require((found.capped && found.runs == 1 && found.skipped.empty()) || found.finished, "The caller's limit did not end the scan");
 
         // The reader goes away while the worker is blocked: it cannot write its next frame and ends by itself.
         Worker abandoned;
