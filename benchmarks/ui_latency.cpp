@@ -358,13 +358,14 @@ bool waitQuiet(Watcher& watcher, int quietMs, int limitMs, LONGLONG since)
 }
 
 struct Trial {
-    double firstMs = -1, firstSystemMs = -1, settledMs = -1, maxGapMs = 0, meanGapMs = 0;
+    double firstMs = -1, firstSystemMs = -1, settledMs = -1, maxGapMs = 0, meanGapMs = 0, startMs = 0;
     int frames = 0;
 };
 
 Trial analyse(const std::vector<FrameRecord>& frames, LONGLONG start, int minPixels, int clusterMs, double offsetMs)
 {
     Trial trial;
+    trial.startMs = toMs(start);
     std::vector<const FrameRecord*> changed;
     for (const auto& frame : frames)
         if (frame.arrival >= start && frame.changed >= static_cast<std::uint32_t>(minPixels)) changed.push_back(&frame);
@@ -427,8 +428,8 @@ RECT parseRegion(const std::string& text)
 void writeRow(std::ofstream& csv, const Options& options, const std::string& label, int repeat, bool warm, const Trial& trial)
 {
     char line[512];
-    std::snprintf(line, sizeof(line), "%s,%s,%d,%d,%.2f,%.2f,%.2f,%d,%.2f,%.2f\n", options.scenario.c_str(), label.c_str(), repeat, warm ? 1 : 0,
-        trial.firstMs, trial.firstSystemMs, trial.settledMs, trial.frames, trial.maxGapMs, trial.meanGapMs);
+    std::snprintf(line, sizeof(line), "%s,%s,%d,%d,%.2f,%.2f,%.2f,%d,%.2f,%.2f,%.3f\n", options.scenario.c_str(), label.c_str(), repeat, warm ? 1 : 0,
+        trial.firstMs, trial.firstSystemMs, trial.settledMs, trial.frames, trial.maxGapMs, trial.meanGapMs, trial.startMs);
     csv << line;
     csv.flush();
     std::fputs(line, stdout);
@@ -512,6 +513,7 @@ int runLaunch(const Options& options, const std::string& spec, std::ofstream& cs
         HWND window = nullptr;
         while (!window && toMs(nowTicks() - start) < 30000) { window = findWindow(info.dwProcessId); if (!window) Sleep(2); }
         Trial trial;
+        trial.startMs = toMs(start);
         if (window) {
             trial.firstMs = toMs(nowTicks() - start);
             std::unique_ptr<Watcher> watcher;
@@ -577,7 +579,7 @@ int main(int argc, char** argv)
     }
     if (options.out.empty() || (subjects.empty() && launch.empty())) { std::fprintf(stderr, "see the header of the source\n"); return 1; }
     std::ofstream csv(options.out, std::ios::app);
-    if (csv.tellp() == 0) csv << "scenario,subject,repeat,warm,first_ms,first_system_ms,settled_ms,frames,max_gap_ms,mean_gap_ms\n";
+    if (csv.tellp() == 0) csv << "scenario,subject,repeat,warm,first_ms,first_system_ms,settled_ms,frames,max_gap_ms,mean_gap_ms,t0_qpc_ms\n";
     try {
         return launch.empty() ? runSubjects(options, subjects, csv) : runLaunch(options, launch, csv);
     } catch (const winrt::hresult_error& error) {

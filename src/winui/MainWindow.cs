@@ -190,9 +190,11 @@ public sealed partial class MainWindow : Window
             else if (view == DesktopView.Connections) SetConnectionsQuery(search.Text);
             else if (view == DesktopView.AppHistory) SetHistoryQuery(search.Text);
             else {
+                long perfBegan = System.Diagnostics.Stopwatch.GetTimestamp();
                 processQuery = search.Text; model.SetQuery(search.Text);
                 // Tables otherwise wait for the next process frame, up to the 5 s interval.
                 if (view is DesktopView.Processes or DesktopView.Applications) RefreshProcesses();
+                PerfLog.Instance?.Source("ui.search", perfBegan);
             }
         };
         search.KeyDown += (_, args) => {

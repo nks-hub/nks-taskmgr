@@ -34,6 +34,7 @@ public sealed partial class MainWindow
         sortModelMs = Stopwatch.GetElapsedTime(start, sorted).TotalMilliseconds;
         sortHeaderMs = Stopwatch.GetElapsedTime(sorted, header).TotalMilliseconds;
         sortOverviewMs = Stopwatch.GetElapsedTime(header).TotalMilliseconds;
+        PerfLog.Instance?.Source("ui.sort", start);
     }
 
     private static async Task NextRenderedFrame()

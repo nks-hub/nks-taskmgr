@@ -75,7 +75,7 @@ internal sealed class PerfLog
     internal void Start(DispatcherQueue queue)
     {
         var assembly = typeof(App).Assembly;
-        lock (gate) pending.Append(CultureInfo.InvariantCulture, $"start,{DateTimeOffset.UtcNow:O},version={assembly.GetName().Version},processors={Environment.ProcessorCount},probe={(probe ? 1 : 0)}\n");
+        lock (gate) pending.Append(CultureInfo.InvariantCulture, $"start,{DateTimeOffset.UtcNow:O},version={assembly.GetName().Version},processors={Environment.ProcessorCount},probe={(probe ? 1 : 0)},qpc0={Ms(startedAt):F3}\n");
         writer = new Thread(WriterLoop) { IsBackground = true, Name = "perf-log" };
         writer.Start();
         if (!probe) return;
