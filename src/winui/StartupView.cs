@@ -15,6 +15,8 @@ internal sealed class StartupRow(StartupEntry entry, string? packageTitle = null
     internal StartupEntry Entry { get; } = entry;
     internal TextBlock? PublisherLabel { get; set; }
     internal TextBlock? RunningLabel { get; set; }
+    /// <summary>The program the item starts is no longer on a local disk; read off the UI thread when the list loads.</summary>
+    internal bool TargetMissing { get; set; }
     /// <summary>The switch of the row as it is drawn now; an earlier one, left over from a redraw, no longer speaks for the row.</summary>
     internal ToggleSwitch? Switch { get; set; }
     /// <summary>Key of the row's pin and note: where the item lives and its name, neither of them a translated text.</summary>
@@ -580,6 +582,18 @@ public sealed partial class MainWindow
         if (toggle.IsOn != enabled) toggle.IsOn = enabled;
     }
 
+    /// <summary>The targets of the items that are no longer files on a local disk; runs off the UI thread and leaves network paths and bare names alone.</summary>
+    private static HashSet<string> MissingStartupTargets(StartupEntry[] entries)
+    {
+        var missing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in entries) {
+            string target = entry.Target;
+            if (target.Length == 0 || missing.Contains(target) || !Path.IsPathRooted(target) || !LocalFile(target)) continue;
+            if (!File.Exists(target)) missing.Add(target);
+        }
+        return missing;
+    }
+
     private async Task LoadStartupAsync()
     {
         int generation = ++startupGeneration;
@@ -593,16 +607,17 @@ public sealed partial class MainWindow
             startupEmpty.Text = Loc.F("Seznam nelze načíst: {0}", error.Message); RefreshStartupDetail(); return;
         }
         if (generation != startupGeneration) return;
-        List<PackagedStartup.Item> packaged; Dictionary<string, StartupImpact.Usage>? impact;
-        try { (packaged, impact) = await Task.Run(() => (PackagedStartup.Read(), StartupImpact.Read())); }
+        List<PackagedStartup.Item> packaged; Dictionary<string, StartupImpact.Usage>? impact; HashSet<string> missing;
+        try { (packaged, impact, missing) = await Task.Run(() => (PackagedStartup.Read(), StartupImpact.Read(), MissingStartupTargets(entries))); }
         catch (Exception error) when (error is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException or InvalidOperationException) {
             // The classic items still show when the package inventory fails.
-            (packaged, impact) = ([], null);
+            (packaged, impact, missing) = ([], null, []);
         }
         if (generation != startupGeneration) return;
         startupRows = entries.Select(entry => new StartupRow(entry)).Concat(packaged.Select(task => new StartupRow(task.Entry, task.Title, task.Policy))).ToList();
         foreach (var row in startupRows) {
             row.Note = RowNotes.Get(row.NoteKey);
+            row.TargetMissing = row.Entry.Source != StartupSource.PackagedApp && missing.Contains(row.Entry.Target);
             if (impact is not null && row.Entry.Target.Length > 0 && impact.TryGetValue(row.Entry.Target, out var usage)) row.Measured = usage;
         }
         startupImpactReadable = impact is not null;
@@ -632,6 +647,12 @@ public sealed partial class MainWindow
                         var title = new RowTitleCell { Title = row.Title, Pinned = row.Note.Pinned, Note = row.Note.Text };
                         title.TitleLabel.FontWeight = Microsoft.UI.Text.FontWeights.Normal; title.TitleLabel.Foreground = Display.Brush(0xe9eef0);
                         name.Children.Add(icon); name.Children.Add(title); Grid.SetColumn(title, 1); Grid.SetColumn(name, i); grid.Children.Add(name);
+                        if (row.TargetMissing) {
+                            name.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                            var mark = new TextBlock { Text = Loc.T("soubor chybí"), FontFamily = UiTypography.Font, FontSize = 11, Foreground = Display.Brush(0x95a4ad), VerticalAlignment = VerticalAlignment.Center };
+                            ToolTipService.SetToolTip(mark, Loc.F("Program, který položka spouští, už na disku není: {0}", row.Entry.Target));
+                            name.Children.Add(mark); Grid.SetColumn(mark, 2);
+                        }
                         _ = SetStartupIconAsync(row, icon);
                         break;
                     case 1: row.PublisherLabel = StartupCell(grid, i, StartupPublisher(row), 0x95a4ad); break;
@@ -658,7 +679,7 @@ public sealed partial class MainWindow
             }
             ToolTipService.SetToolTip(grid, row.Entry.Command);
             item.Content = grid;
-            AutomationProperties.SetName(item, row.Title + ", " + row.StateText + ", " + row.Scope + ", " + Loc.F("dopad {0}", row.ImpactText) + RowNotes.Spoken(row.Note));
+            AutomationProperties.SetName(item, row.Title + ", " + row.StateText + ", " + row.Scope + ", " + Loc.F("dopad {0}", row.ImpactText) + (row.TargetMissing ? ", " + Loc.T("soubor chybí") : "") + RowNotes.Spoken(row.Note));
             startupList.Items.Add(item);
             if (selected == row.Entry.Source + "|" + row.Entry.Name) reselect = item;
         }
@@ -857,6 +878,10 @@ public sealed partial class MainWindow
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(new MenuFlyoutItem { Text = Loc.T("Jednorázovou položku nelze vypnout"), IsEnabled = false });
         }
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(ContextItem(Loc.T("Smazat položku…"), "context-startup-delete", BackupRules.StartupDeletable(row.Entry.Source, row.Policy) && startupRows.Contains(row),
+            async () => await DeleteStartupAsync(row)));
+        menu.Items.Add(ContextItem(Loc.T("Obnovit smazané…"), "context-startup-restore", true, async () => await RestoreDeletedAsync()));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(ContextItem(Loc.T("Otevřít umístění"), "context-startup-location", LocalFile(row.Entry.Target), () => OpenFileLocation(row.Entry.Target)));
         menu.Items.Add(ContextItem(Loc.T("Vlastnosti souboru"), "context-startup-properties", LocalFile(row.Entry.Target) && File.Exists(row.Entry.Target),

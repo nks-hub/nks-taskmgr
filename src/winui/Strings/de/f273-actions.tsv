@@ -23,3 +23,42 @@ Proces už neběží, ladění nebylo spuštěno.	Der Prozess läuft nicht mehr,
 Ladicí program byl spuštěn pro {0}.	Der Debugger wurde für {0} gestartet.
 Ladicí program se nepodařilo spustit: {0}	Der Debugger konnte nicht gestartet werden: {0}
 Ladění nelze zobrazit, je otevřený jiný dialog. Nic nebylo spuštěno.	Das Debuggen kann nicht angezeigt werden, weil ein anderer Dialog geöffnet ist. Es wurde nichts gestartet.
+Položka registru po spuštění	Autostart-Wert in der Registrierung
+Soubor ve složce Po spuštění	Datei im Autostart-Ordner
+Ovladače se tady nemažou.	Treiber werden hier nicht gelöscht.
+Patří k základním službám Windows.	Er gehört zu den grundlegenden Windows-Diensten.
+Její program je součástí Windows.	Das zugehörige Programm ist Teil von Windows.
+Obnovit smazané	Gelöschtes wiederherstellen
+Službu {0} nelze smazat	Der Dienst {0} kann nicht gelöscht werden
+Službu „{0}“ může smazat jen správce.	Nur ein Administrator kann den Dienst „{0}“ löschen.
+Služba: {0}	Dienst: {0}
+Program: {0}	Programm: {0}
+Před smazáním se uloží záloha: nastavení služby, její závislosti, popis a akce při selhání. Smazanou službu vrátíte příkazem Obnovit smazané.	Vor dem Löschen wird eine Sicherung gespeichert: Einstellungen des Dienstes, Abhängigkeiten, Beschreibung und Wiederherstellungsaktionen. Einen gelöschten Dienst bringen Sie mit „Gelöschtes wiederherstellen“ zurück.
+Služba teď běží. Windows ji odstraní, až se zastaví.	Der Dienst läuft gerade. Windows entfernt ihn, sobald er beendet ist.
+Služba běží pod účtem {0}. Heslo účtu se nezálohuje, po obnovení ho zadejte znovu.	Der Dienst läuft unter dem Konto {0}. Das Kennwort des Kontos wird nicht gesichert; geben Sie es nach der Wiederherstellung erneut ein.
+Smazat službu {0}?	Dienst {0} löschen?
+Služba {0} je smazaná, záloha je uložená.	Der Dienst {0} ist gelöscht, die Sicherung ist gespeichert.
+Službu nelze smazat: {0}	Der Dienst kann nicht gelöscht werden: {0}
+Smazání nelze zobrazit, je otevřený jiný dialog. Nic nebylo smazáno.	Das Löschen kann nicht angezeigt werden, weil ein anderer Dialog geöffnet ist. Es wurde nichts gelöscht.
+Položku „{0}“ spouští Windows pro všechny uživatele, takže ji může smazat jen správce.	Windows startet den Eintrag „{0}“ für alle Benutzer, daher kann ihn nur ein Administrator löschen.
+Umístění: {0}	Speicherort: {0}
+Před smazáním se uloží záloha: hodnota v registru s typem, nebo soubor ze složky Po spuštění. Smazanou položku vrátíte příkazem Obnovit smazané.	Vor dem Löschen wird eine Sicherung gespeichert: der Registrierungswert mit seinem Typ oder die Datei aus dem Autostart-Ordner. Einen gelöschten Eintrag bringen Sie mit „Gelöschtes wiederherstellen“ zurück.
+Smazat položku {0}?	Eintrag {0} löschen?
+Položku „{0}“ může smazat jen správce.	Nur ein Administrator kann den Eintrag „{0}“ löschen.
+Položka {0} je smazaná, záloha je uložená.	Der Eintrag {0} ist gelöscht, die Sicherung ist gespeichert.
+Položku nelze smazat: {0}	Der Eintrag kann nicht gelöscht werden: {0}
+Zálohy nelze načíst: {0}	Die Sicherungen können nicht geladen werden: {0}
+Žádná smazaná položka není zálohovaná.	Es ist kein gelöschter Eintrag gesichert.
+Smazané položky	Gelöschte Einträge
+Obnovit vybranou položku	Ausgewählten Eintrag wiederherstellen
+Obnovení položky „{0}“ může provést jen správce.	Nur ein Administrator kann den Eintrag „{0}“ wiederherstellen.
+Služba {0} je obnovená. Heslo jejího účtu nastavte znovu ve Službách Windows.	Der Dienst {0} ist wiederhergestellt. Legen Sie das Kennwort seines Kontos in den Windows-Diensten erneut fest.
+Obnoveno: {0}	Wiederhergestellt: {0}
+Položka {0} už existuje, obnova ji nepřepisuje. Záloha zůstala.	Der Eintrag {0} existiert wieder; die Wiederherstellung überschreibt ihn nicht. Die Sicherung blieb erhalten.
+Obnovení se nepodařilo: {0}	Die Wiederherstellung ist fehlgeschlagen: {0}
+Obnovení nelze zobrazit, je otevřený jiný dialog.	Die Wiederherstellung kann nicht angezeigt werden, weil ein anderer Dialog geöffnet ist.
+Smazat službu…	Dienst löschen…
+Obnovit smazané…	Gelöschtes wiederherstellen…
+Smazat položku…	Eintrag löschen…
+soubor chybí	Datei fehlt
+Program, který položka spouští, už na disku není: {0}	Das Programm, das der Eintrag startet, ist nicht mehr auf dem Datenträger: {0}

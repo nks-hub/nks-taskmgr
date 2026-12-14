@@ -23,3 +23,42 @@ Proces už neběží, ladění nebylo spuštěno.	Proces już nie działa, debug
 Ladicí program byl spuštěn pro {0}.	Debuger został uruchomiony dla {0}.
 Ladicí program se nepodařilo spustit: {0}	Nie udało się uruchomić debugera: {0}
 Ladění nelze zobrazit, je otevřený jiný dialog. Nic nebylo spuštěno.	Debugowania nie można wyświetlić, bo otwarty jest inny dialog. Nic nie zostało uruchomione.
+Položka registru po spuštění	Wpis rejestru autostartu
+Soubor ve složce Po spuštění	Plik w folderze Autostart
+Ovladače se tady nemažou.	Sterowniki nie są tu usuwane.
+Patří k základním službám Windows.	Należy do podstawowych usług systemu Windows.
+Její program je součástí Windows.	Jej program jest częścią systemu Windows.
+Obnovit smazané	Przywróć usunięte
+Službu {0} nelze smazat	Usługi {0} nie można usunąć
+Službu „{0}“ může smazat jen správce.	Usługę „{0}” może usunąć tylko administrator.
+Služba: {0}	Usługa: {0}
+Program: {0}	Program: {0}
+Před smazáním se uloží záloha: nastavení služby, její závislosti, popis a akce při selhání. Smazanou službu vrátíte příkazem Obnovit smazané.	Przed usunięciem zostanie zapisana kopia zapasowa: ustawienia usługi, jej zależności, opis i akcje odzyskiwania. Usuniętą usługę przywrócisz poleceniem Przywróć usunięte.
+Služba teď běží. Windows ji odstraní, až se zastaví.	Usługa jest teraz uruchomiona. System Windows usunie ją po jej zatrzymaniu.
+Služba běží pod účtem {0}. Heslo účtu se nezálohuje, po obnovení ho zadejte znovu.	Usługa działa na koncie {0}. Hasło konta nie jest kopiowane; po przywróceniu wprowadź je ponownie.
+Smazat službu {0}?	Usunąć usługę {0}?
+Služba {0} je smazaná, záloha je uložená.	Usługa {0} została usunięta, kopia zapasowa jest zapisana.
+Službu nelze smazat: {0}	Nie można usunąć usługi: {0}
+Smazání nelze zobrazit, je otevřený jiný dialog. Nic nebylo smazáno.	Usuwania nie można wyświetlić, bo otwarty jest inny dialog. Nic nie zostało usunięte.
+Položku „{0}“ spouští Windows pro všechny uživatele, takže ji může smazat jen správce.	Element „{0}” jest uruchamiany przez system Windows dla wszystkich użytkowników, więc tylko administrator może go usunąć.
+Umístění: {0}	Lokalizacja: {0}
+Před smazáním se uloží záloha: hodnota v registru s typem, nebo soubor ze složky Po spuštění. Smazanou položku vrátíte příkazem Obnovit smazané.	Przed usunięciem zostanie zapisana kopia zapasowa: wartość rejestru z jej typem albo plik z folderu Autostart. Usunięty element przywrócisz poleceniem Przywróć usunięte.
+Smazat položku {0}?	Usunąć element {0}?
+Položku „{0}“ může smazat jen správce.	Element „{0}” może usunąć tylko administrator.
+Položka {0} je smazaná, záloha je uložená.	Element {0} został usunięty, kopia zapasowa jest zapisana.
+Položku nelze smazat: {0}	Nie można usunąć elementu: {0}
+Zálohy nelze načíst: {0}	Nie można wczytać kopii zapasowych: {0}
+Žádná smazaná položka není zálohovaná.	Żaden usunięty element nie ma kopii zapasowej.
+Smazané položky	Usunięte elementy
+Obnovit vybranou položku	Przywróć wybrany element
+Obnovení položky „{0}“ může provést jen správce.	Element „{0}” może przywrócić tylko administrator.
+Služba {0} je obnovená. Heslo jejího účtu nastavte znovu ve Službách Windows.	Usługa {0} została przywrócona. Ustaw ponownie hasło jej konta w usługach systemu Windows.
+Obnoveno: {0}	Przywrócono: {0}
+Položka {0} už existuje, obnova ji nepřepisuje. Záloha zůstala.	Element {0} już istnieje; przywracanie go nie nadpisuje. Kopia zapasowa została zachowana.
+Obnovení se nepodařilo: {0}	Przywracanie nie powiodło się: {0}
+Obnovení nelze zobrazit, je otevřený jiný dialog.	Przywracania nie można wyświetlić, bo otwarty jest inny dialog.
+Smazat službu…	Usuń usługę…
+Obnovit smazané…	Przywróć usunięte…
+Smazat položku…	Usuń element…
+soubor chybí	brak pliku
+Program, který položka spouští, už na disku není: {0}	Program uruchamiany przez ten element nie istnieje już na dysku: {0}

@@ -88,6 +88,9 @@ add_library(nks_native STATIC
     src/core/service_monitor.cpp
     src/collectors/service_collector.cpp
     src/collectors/startup_items.cpp
+    src/collectors/startup_backup.cpp
+    src/collectors/backup_store.cpp
+    src/collectors/service_backup.cpp
     src/collectors/pdh_counters.cpp
     src/collectors/resource_collector.cpp
     src/collectors/cpu_sensors.cpp
@@ -103,7 +106,7 @@ target_compile_definitions(nks_native PRIVATE PHNT_VERSION=117)
 target_link_libraries(nks_native PUBLIC ntdll psapi pdh iphlpapi setupapi cfgmgr32 dxgi dxguid uuid advapi32 gdi32 wintrust crypt32 bcrypt tdh ole32 oleaut32 taskschd winhttp rasapi32 wtsapi32 shell32)
 target_compile_options(nks_native PRIVATE /W4 /WX /utf-8 $<$<COMPILE_LANGUAGE:CXX>:/permissive->)
 
-add_library(nks-monitor SHARED src/interop/monitor_api.cpp src/interop/replacement_api.cpp src/interop/services_api.cpp src/interop/history_api.cpp src/interop/history_store_api.cpp src/interop/events_api.cpp src/interop/startup_api.cpp)
+add_library(nks-monitor SHARED src/interop/monitor_api.cpp src/interop/replacement_api.cpp src/interop/services_api.cpp src/interop/history_api.cpp src/interop/history_store_api.cpp src/interop/events_api.cpp src/interop/startup_api.cpp src/interop/backup_api.cpp)
 target_include_directories(nks-monitor PUBLIC src)
 target_compile_definitions(nks-monitor PRIVATE NKS_MONITOR_EXPORTS)
 target_compile_options(nks-monitor PRIVATE /W4 /WX /utf-8 /permissive-)
@@ -309,6 +312,11 @@ if(BUILD_TESTING)
     add_dependencies(nks-process-priority-tests nks-actions-worker)
     add_test(NAME process-priority COMMAND nks-process-priority-tests)
     set_tests_properties(process-priority PROPERTIES TIMEOUT 60)
+    add_executable(nks-backup-tests tests/backup_tests.cpp)
+    target_link_libraries(nks-backup-tests PRIVATE nks_native nks-monitor advapi32 shell32)
+    target_compile_options(nks-backup-tests PRIVATE /W4 /WX /utf-8 /permissive-)
+    add_test(NAME backup COMMAND nks-backup-tests)
+    set_tests_properties(backup PROPERTIES TIMEOUT 60)
     add_executable(nks-file-users-tests tests/file_users_tests.cpp)
     target_link_libraries(nks-file-users-tests PRIVATE nks_native advapi32)
     target_compile_options(nks-file-users-tests PRIVATE /W4 /WX /utf-8 /permissive-)

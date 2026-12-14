@@ -365,6 +365,19 @@ std::vector<StartupItem> readStartupItems(const StartupLocations& locations)
     return items;
 }
 
+bool startupRegistryPlace(const StartupLocations& locations, StartupSource source, StartupRegistryPlace& place)
+{
+    for (const auto& entry : registrySources) {
+        if (entry.source != source) continue;
+        place.root = entry.machine ? locations.machine : locations.user;
+        place.path = entry.path;
+        place.approved = entry.approved ? entry.approved : L"";
+        place.label = std::wstring(entry.machine ? L"HKLM\\" : L"HKCU\\") + entry.path;
+        return true;
+    }
+    return false;
+}
+
 DWORD setStartupItemEnabled(const StartupLocations& locations, StartupSource source, std::wstring_view name, bool enabled)
 {
     if (name.empty() || name.size() > 16383 || name.find(L'\0') != std::wstring_view::npos) return ERROR_INVALID_PARAMETER;

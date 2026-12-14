@@ -23,3 +23,42 @@ Proces už neběží, ladění nebylo spuštěno.	The process is no longer runni
 Ladicí program byl spuštěn pro {0}.	The debugger was started for {0}.
 Ladicí program se nepodařilo spustit: {0}	The debugger could not be started: {0}
 Ladění nelze zobrazit, je otevřený jiný dialog. Nic nebylo spuštěno.	Debugging cannot be shown because another dialog is open. Nothing was started.
+Položka registru po spuštění	Startup registry value
+Soubor ve složce Po spuštění	File in the Startup folder
+Ovladače se tady nemažou.	Drivers are not deleted here.
+Patří k základním službám Windows.	It is one of the essential Windows services.
+Její program je součástí Windows.	Its program is part of Windows.
+Obnovit smazané	Restore deleted
+Službu {0} nelze smazat	Service {0} cannot be deleted
+Službu „{0}“ může smazat jen správce.	Only an administrator can delete the service "{0}".
+Služba: {0}	Service: {0}
+Program: {0}	Program: {0}
+Před smazáním se uloží záloha: nastavení služby, její závislosti, popis a akce při selhání. Smazanou službu vrátíte příkazem Obnovit smazané.	A backup is saved before deleting: the service settings, its dependencies, description and recovery actions. You can bring a deleted service back with Restore deleted.
+Služba teď běží. Windows ji odstraní, až se zastaví.	The service is running now. Windows removes it when it stops.
+Služba běží pod účtem {0}. Heslo účtu se nezálohuje, po obnovení ho zadejte znovu.	The service runs under the account {0}. The account password is not backed up; enter it again after restoring.
+Smazat službu {0}?	Delete service {0}?
+Služba {0} je smazaná, záloha je uložená.	Service {0} is deleted, the backup is saved.
+Službu nelze smazat: {0}	The service cannot be deleted: {0}
+Smazání nelze zobrazit, je otevřený jiný dialog. Nic nebylo smazáno.	Deleting cannot be shown because another dialog is open. Nothing was deleted.
+Položku „{0}“ spouští Windows pro všechny uživatele, takže ji může smazat jen správce.	Windows starts the item "{0}" for all users, so only an administrator can delete it.
+Umístění: {0}	Location: {0}
+Před smazáním se uloží záloha: hodnota v registru s typem, nebo soubor ze složky Po spuštění. Smazanou položku vrátíte příkazem Obnovit smazané.	A backup is saved before deleting: the registry value with its type, or the file from the Startup folder. You can bring a deleted item back with Restore deleted.
+Smazat položku {0}?	Delete item {0}?
+Položku „{0}“ může smazat jen správce.	Only an administrator can delete the item "{0}".
+Položka {0} je smazaná, záloha je uložená.	Item {0} is deleted, the backup is saved.
+Položku nelze smazat: {0}	The item cannot be deleted: {0}
+Zálohy nelze načíst: {0}	The backups cannot be loaded: {0}
+Žádná smazaná položka není zálohovaná.	No deleted item is backed up.
+Smazané položky	Deleted items
+Obnovit vybranou položku	Restore the selected item
+Obnovení položky „{0}“ může provést jen správce.	Only an administrator can restore the item "{0}".
+Služba {0} je obnovená. Heslo jejího účtu nastavte znovu ve Službách Windows.	Service {0} is restored. Set the password of its account again in Windows Services.
+Obnoveno: {0}	Restored: {0}
+Položka {0} už existuje, obnova ji nepřepisuje. Záloha zůstala.	Item {0} exists again; restoring does not overwrite it. The backup was kept.
+Obnovení se nepodařilo: {0}	Restoring failed: {0}
+Obnovení nelze zobrazit, je otevřený jiný dialog.	Restoring cannot be shown because another dialog is open.
+Smazat službu…	Delete service…
+Obnovit smazané…	Restore deleted…
+Smazat položku…	Delete item…
+soubor chybí	file missing
+Program, který položka spouští, už na disku není: {0}	The program that the item starts is no longer on disk: {0}

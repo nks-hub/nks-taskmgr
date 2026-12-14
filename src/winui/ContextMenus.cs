@@ -532,6 +532,9 @@ public sealed partial class MainWindow
             startType.Items.Add(item);
         }
         menu.Items.Add(startType);
+        menu.Items.Add(ContextItem(Loc.T("Smazat službu…"), "context-service-delete", Current(), async () => { if (Current()) await DeleteServiceAsync(row); }));
+        menu.Items.Add(ContextItem(Loc.T("Obnovit smazané…"), "context-service-restore", true, async () => await RestoreDeletedAsync()));
+        menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(ContextItem(Loc.T("Kopírovat název"), "context-service-copy", true, () => CopyText(row.Name)));
         menu.Items.Add(ContextItem(Loc.T("Otevřít Služby Windows"), "context-service-console", true, () => OpenSystemTool("mmc.exe", "\"" + Path.Combine(Environment.SystemDirectory, "services.msc") + "\"")));
         AddRowNoteItems(menu, "service", RowNotes.ServiceKey(row.Name), row.Title, () => ServiceNoteChanged(row.Name));

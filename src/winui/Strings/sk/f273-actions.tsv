@@ -23,3 +23,42 @@ Proces už neběží, ladění nebylo spuštěno.	Proces už nebeží, ladenie s
 Ladicí program byl spuštěn pro {0}.	Ladiaci program bol spustený pre {0}.
 Ladicí program se nepodařilo spustit: {0}	Ladiaci program sa nepodarilo spustiť: {0}
 Ladění nelze zobrazit, je otevřený jiný dialog. Nic nebylo spuštěno.	Ladenie sa nedá zobraziť, je otvorený iný dialóg. Nič sa nespustilo.
+Položka registru po spuštění	Položka registra po spustení
+Soubor ve složce Po spuštění	Súbor v priečinku Po spustení
+Ovladače se tady nemažou.	Ovládače sa tu nemažú.
+Patří k základním službám Windows.	Patrí k základným službám Windows.
+Její program je součástí Windows.	Jej program je súčasťou Windows.
+Obnovit smazané	Obnoviť zmazané
+Službu {0} nelze smazat	Službu {0} nemožno zmazať
+Službu „{0}“ může smazat jen správce.	Službu „{0}“ môže zmazať len správca.
+Služba: {0}	Služba: {0}
+Program: {0}	Program: {0}
+Před smazáním se uloží záloha: nastavení služby, její závislosti, popis a akce při selhání. Smazanou službu vrátíte příkazem Obnovit smazané.	Pred zmazaním sa uloží záloha: nastavenie služby, jej závislosti, popis a akcie pri zlyhaní. Zmazanú službu vrátite príkazom Obnoviť zmazané.
+Služba teď běží. Windows ji odstraní, až se zastaví.	Služba teraz beží. Windows ju odstráni, keď sa zastaví.
+Služba běží pod účtem {0}. Heslo účtu se nezálohuje, po obnovení ho zadejte znovu.	Služba beží pod účtom {0}. Heslo účtu sa nezálohuje, po obnovení ho zadajte znova.
+Smazat službu {0}?	Zmazať službu {0}?
+Služba {0} je smazaná, záloha je uložená.	Služba {0} je zmazaná, záloha je uložená.
+Službu nelze smazat: {0}	Službu nemožno zmazať: {0}
+Smazání nelze zobrazit, je otevřený jiný dialog. Nic nebylo smazáno.	Zmazanie sa nedá zobraziť, je otvorený iný dialóg. Nič sa nezmazalo.
+Položku „{0}“ spouští Windows pro všechny uživatele, takže ji může smazat jen správce.	Položku „{0}“ spúšťa Windows pre všetkých používateľov, takže ju môže zmazať len správca.
+Umístění: {0}	Umiestnenie: {0}
+Před smazáním se uloží záloha: hodnota v registru s typem, nebo soubor ze složky Po spuštění. Smazanou položku vrátíte příkazem Obnovit smazané.	Pred zmazaním sa uloží záloha: hodnota v registri s typom, alebo súbor z priečinka Po spustení. Zmazanú položku vrátite príkazom Obnoviť zmazané.
+Smazat položku {0}?	Zmazať položku {0}?
+Položku „{0}“ může smazat jen správce.	Položku „{0}“ môže zmazať len správca.
+Položka {0} je smazaná, záloha je uložená.	Položka {0} je zmazaná, záloha je uložená.
+Položku nelze smazat: {0}	Položku nemožno zmazať: {0}
+Zálohy nelze načíst: {0}	Zálohy nemožno načítať: {0}
+Žádná smazaná položka není zálohovaná.	Žiadna zmazaná položka nie je zálohovaná.
+Smazané položky	Zmazané položky
+Obnovit vybranou položku	Obnoviť vybranú položku
+Obnovení položky „{0}“ může provést jen správce.	Obnovenie položky „{0}“ môže vykonať len správca.
+Služba {0} je obnovená. Heslo jejího účtu nastavte znovu ve Službách Windows.	Služba {0} je obnovená. Heslo jej účtu nastavte znova v Službách Windows.
+Obnoveno: {0}	Obnovené: {0}
+Položka {0} už existuje, obnova ji nepřepisuje. Záloha zůstala.	Položka {0} už existuje, obnova ju neprepisuje. Záloha zostala.
+Obnovení se nepodařilo: {0}	Obnovenie sa nepodarilo: {0}
+Obnovení nelze zobrazit, je otevřený jiný dialog.	Obnovenie sa nedá zobraziť, je otvorený iný dialóg.
+Smazat službu…	Zmazať službu…
+Obnovit smazané…	Obnoviť zmazané…
+Smazat položku…	Zmazať položku…
+soubor chybí	súbor chýba
+Program, který položka spouští, už na disku není: {0}	Program, ktorý položka spúšťa, už na disku nie je: {0}
