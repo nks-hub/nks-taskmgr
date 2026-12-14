@@ -4,6 +4,14 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## 0.2.25 (14. 12. 2026)
+
+### Nové
+
+- Historie na disku: aplikace za běhu každých 5 sekund zaznamenává prostředky a nejvytíženější procesy. Grafy ve Výkonu mají nově rozsahy 3 hodiny, 24 hodin a 7 dní a ukazují i to, co se zaznamenalo při dřívějších spuštěních. Úsek bez dat zůstává prázdný a odečet říká proč: aplikace neběžela, počítač spal nebo byl záznam pozastavený.
+- „Procesy v čase…“ vypíše procesy připnutého okamžiku nebo vybraného úseku z historie na disku, když už je paměť nedrží, a řekne, který zdroj ukazuje.
+- Nastavení, oddíl Historie: záznam jde vypnout, zvolit, jak dlouho se uchovává (výchozí 30 dní) a kolik místa smí zabrat (výchozí 2 GiB), a smazat ho. Zaznamenaná historie obsahuje názvy procesů a zůstává ve vašem profilu na tomto počítači.
+
 ## 0.2.24 (14. 12. 2026)
 
 ### Nové

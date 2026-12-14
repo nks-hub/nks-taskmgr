@@ -4,6 +4,14 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## 0.2.25 (2026-12-14)
+
+### New
+
+- History on disk: while it runs, the application records the resources and the busiest processes every 5 seconds. The graphs of Performance get the ranges 3 hours, 24 hours and 7 days and show what was recorded in earlier runs too. A stretch without data stays empty and the readout says why: the application was not running, the computer slept or recording was paused.
+- "Processes at a time…" lists the processes of a pinned moment or of a selected stretch from the history on disk when memory no longer holds them, and says which source it shows.
+- Settings, section History: switch recording off, choose how long it is kept (30 days by default) and how much space it may take (2 GiB by default), and delete it. The recorded history contains process names and stays in your profile on this computer.
+
 ## 0.2.24 (2026-12-14)
 
 ### New
