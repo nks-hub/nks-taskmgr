@@ -27,6 +27,9 @@ extern "C" {
 // Distinct processes kept per frame; further ones are counted in processes_dropped.
 #define NKS_HISTORY_STORE_MAX_FRAME_PROCESSES 128u
 #define NKS_HISTORY_STORE_MAX_BUCKETS 65536u
+// Series of one nks_history_store_read_series_set call, and the buckets of all of them together.
+#define NKS_HISTORY_STORE_MAX_SET_SERIES 512u
+#define NKS_HISTORY_STORE_MAX_SET_BUCKETS 1048576u
 #define NKS_HISTORY_STORE_MAX_RANKED_PROCESSES 4096u
 #define NKS_HISTORY_STORE_MAX_GAPS 4096u
 #define NKS_HISTORY_STORE_MAX_DAYS 4096u
@@ -294,6 +297,12 @@ NKS_MONITOR_API NksResult __cdecl nks_history_store_query_series(NksHistoryStore
 // The range may be up to 3660 days. Time without frames gives NO_DATA buckets, not zeros.
 NKS_MONITOR_API NksResult __cdecl nks_history_store_read_series(NksHistoryStore* store, uint32_t key_size, const NksHistorySeriesKey* key,
     int64_t from_ms, int64_t to_ms, uint32_t bucket_size, NksHistoryBucket* buckets, uint32_t bucket_count) NKS_HISTORY_STORE_NOEXCEPT;
+// key_count series (1..512) over the same range in one pass over the files, each reduced as above. buckets receives
+// key_count rows of bucket_count buckets, the row of keys[i] at i * bucket_count; all rows together hold at most
+// 1048576 buckets. A series that was not recorded gives a row of NO_DATA; a key that repeats gets the same row again.
+// The pass costs about as much as reading one series, so a page of graphs reads its series with one call.
+NKS_MONITOR_API NksResult __cdecl nks_history_store_read_series_set(NksHistoryStore* store, uint32_t key_size, const NksHistorySeriesKey* keys,
+    uint32_t key_count, int64_t from_ms, int64_t to_ms, uint32_t bucket_size, NksHistoryBucket* buckets, uint32_t bucket_count) NKS_HISTORY_STORE_NOEXCEPT;
 
 // The processes of the newest frame that starts at or before at_ms and ends no more than tolerance_ms before it.
 // NKS_NO_DATA, and a null result, when there is no such frame.

@@ -450,7 +450,39 @@ void aggregation(const TempRoot& root)
     buckets = read(*store, series(L"a"), base, base + 10'000, 4);
     require(about(buckets[0].average, 30) && about(buckets[1].average, 30) && buckets[2].average == 0 && buckets[3].coveragePermille == 1000,
         "Buckets narrower than a frame do not repeat it");
-    std::cout << "PASS history store: frame average and maximum, partial frames, states, value ranges\n";
+
+    // Several series in one pass give, row by row, what each gives alone; the order in the file does not matter.
+    const std::vector<SeriesKey> set{series(L"i"), series(L"b"), series(L"absent"), series(L"a"), series(L"c"), series(L"b"), series(L"g")};
+    for (const std::size_t width : {std::size_t{1}, std::size_t{2}, std::size_t{4}, std::size_t{7}}) {
+        std::vector<Bucket> rows(set.size() * width);
+        store->readSeries(set, base - 5000, base + 15'000, rows);
+        for (std::size_t row = 0; row < set.size(); ++row) {
+            const auto alone = read(*store, set[row], base - 5000, base + 15'000, width);
+            for (std::size_t i = 0; i < width; ++i) {
+                const auto& got = rows[row * width + i];
+                require(got.state == alone[i].state && got.sampleState == alone[i].sampleState && got.coveragePermille == alone[i].coveragePermille
+                    && (got.state != BucketState::valid || (got.average == alone[i].average && got.minimum == alone[i].minimum && got.maximum == alone[i].maximum)),
+                    "A series read with others differs from the same series read alone");
+            }
+        }
+        require(rows[2 * width].state == BucketState::noData && rows[2 * width + width - 1].state == BucketState::noData, "A series that was never recorded returned data");
+    }
+    std::vector<Bucket> few(6);
+    const std::vector<SeriesKey> none, many(maximumSeries + 1, series(L"a"));
+    require(fails(ErrorKind::invalidArgument, [&] { store->readSeries(none, base, base + 10'000, few); })
+        && fails(ErrorKind::invalidArgument, [&] { store->readSeries(std::span(set).first(4), base, base + 10'000, few); })
+        && fails(ErrorKind::invalidArgument, [&] { store->readSeries(std::span(set).first(3), base, base + 10'000, std::span<Bucket>()); })
+        && fails(ErrorKind::invalidArgument, [&] { store->readSeries(std::span(set).first(3), base + 10'000, base, few); })
+        && fails(ErrorKind::invalidArgument, [&] { store->readSeries(std::span(set).first(2), base, base + 2, few); }),
+        "A malformed request for several series was accepted");
+    {
+        std::vector<Bucket> wide(many.size());
+        require(fails(ErrorKind::invalidArgument, [&] { store->readSeries(many, base, base + 10'000, wide); }), "More series than a file can hold were accepted");
+        std::vector<Bucket> large(maximumSetBuckets + 2);
+        require(fails(ErrorKind::invalidArgument, [&] { store->readSeries(std::span(set).first(2), base, base + 86'400'000, large); }),
+            "More buckets than one request may hold were accepted");
+    }
+    std::cout << "PASS history store: frame average and maximum, partial frames, states, value ranges, several series in one pass\n";
 }
 
 void dayChange(const TempRoot& root)
@@ -1885,6 +1917,14 @@ void measure(const TempRoot& root)
             require(read(store, core, start, start + dayMs, 1000)[500].state == BucketState::valid, "The measured query returned nothing"); });
         timed(("one series over 24 hours in 1000 buckets, last series of the frame" + suffix).c_str(), [&](HistoryStore& store) {
             require(read(store, engine, start, start + dayMs, 1000)[500].state == BucketState::valid, "The measured query returned nothing"); });
+        std::vector<SeriesKey> cores;
+        for (std::uint32_t index = 0; index < 16; ++index) cores.push_back(key(HistoryChannel::processor, L"cpu", {}, 0, index));
+        timed(("16 series over 24 hours in 1000 buckets, one by one" + suffix).c_str(), [&](HistoryStore& store) {
+            for (const auto& each : cores) require(read(store, each, start, start + dayMs, 1000)[500].state == BucketState::valid, "The measured query returned nothing"); });
+        timed(("16 series over 24 hours in 1000 buckets, in one pass" + suffix).c_str(), [&](HistoryStore& store) {
+            std::vector<Bucket> rows(cores.size() * 1000);
+            store.readSeries(cores, start, start + dayMs, rows);
+            require(rows[500].state == BucketState::valid && rows[15'500].state == BucketState::valid, "The measured query returned nothing"); });
         timed(("processes at an instant" + suffix).c_str(), [&](HistoryStore& store) {
             require(store.processesAt(start + 13 * 3'600'000 + 1234, 60'000).processes.size() >= 20, "The measured query returned nothing"); });
         timed(("top 10 processes over 24 hours" + suffix).c_str(), [&](HistoryStore& store) {

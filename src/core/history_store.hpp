@@ -90,6 +90,8 @@ inline constexpr std::size_t maximumFrameProcesses = 128;
 /// Closed frames waiting for the writer; further frames are counted in Status::framesDropped.
 inline constexpr std::size_t maximumQueuedFrames = 64;
 inline constexpr std::size_t maximumBuckets = 65536;
+/// Buckets of all series of one readSeries call over several series.
+inline constexpr std::size_t maximumSetBuckets = 1u << 20;
 inline constexpr std::size_t maximumRankedProcesses = 4096;
 inline constexpr std::int64_t maximumRangeMilliseconds = 3660ll * 86'400'000;
 
@@ -260,6 +262,9 @@ public:
     std::vector<DayInfo> days();
     std::vector<SeriesInfo> series(std::int64_t fromMs, std::int64_t toMs);
     void readSeries(const SeriesKey& key, std::int64_t fromMs, std::int64_t toMs, std::span<Bucket> buckets);
+    /// Several series over one range in a single pass over the files: buckets holds one row per key, all of the same
+    /// length, in the order of the keys. A key that repeats gets the same row again.
+    void readSeries(std::span<const SeriesKey> keys, std::int64_t fromMs, std::int64_t toMs, std::span<Bucket> buckets);
     /// The newest frame with a process list that starts at or before atMs and ends no more than toleranceMs before it.
     ProcessResult processesAt(std::int64_t atMs, std::int64_t toleranceMs);
     ProcessResult topProcesses(std::int64_t fromMs, std::int64_t toMs, std::uint16_t metric, ProcessOrder order, std::size_t limit);

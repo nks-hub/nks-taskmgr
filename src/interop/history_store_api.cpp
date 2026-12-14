@@ -27,7 +27,8 @@ static_assert(sizeof(NksHistorySeriesKey) == 48 && sizeof(NksHistorySeriesInfo) 
 static_assert(sizeof(NksHistoryProcessSample) == 184 && sizeof(NksHistoryProcessEntry) == 320 && sizeof(NksHistoryProcessView) == 48);
 static_assert(NKS_HISTORY_STORE_FRAME_MS == frameMilliseconds && NKS_HISTORY_STORE_MERGED_FRAME_MS == mergedFrameMilliseconds
     && NKS_HISTORY_STORE_MAX_PROCESS_METRICS == maximumProcessMetrics && NKS_HISTORY_STORE_MAX_FRAME_PROCESSES == maximumFrameProcesses
-    && NKS_HISTORY_STORE_MAX_BUCKETS == maximumBuckets && NKS_HISTORY_STORE_MAX_RANKED_PROCESSES == maximumRankedProcesses);
+    && NKS_HISTORY_STORE_MAX_BUCKETS == maximumBuckets && NKS_HISTORY_STORE_MAX_RANKED_PROCESSES == maximumRankedProcesses
+    && NKS_HISTORY_STORE_MAX_SET_SERIES == maximumSeries && NKS_HISTORY_STORE_MAX_SET_BUCKETS == maximumSetBuckets);
 static_assert(NKS_HISTORY_STORE_DEFAULT_RETENTION_DAYS == Settings{}.retentionDays && NKS_HISTORY_STORE_DEFAULT_RETENTION_BYTES == Settings{}.retentionBytes
     && NKS_HISTORY_STORE_DEFAULT_MERGE_AFTER_DAYS == Settings{}.mergeAfterDays);
 static_assert(NKS_HISTORY_STORE_ERROR_IO == static_cast<int>(ErrorKind::io) + 1 && NKS_HISTORY_STORE_ERROR_BUSY == static_cast<int>(ErrorKind::busy) + 1);
@@ -265,15 +266,25 @@ extern "C" NksResult __cdecl nks_history_store_query_series(NksHistoryStore* sto
 extern "C" NksResult __cdecl nks_history_store_read_series(NksHistoryStore* store, uint32_t key_size, const NksHistorySeriesKey* key,
     int64_t from_ms, int64_t to_ms, uint32_t bucket_size, NksHistoryBucket* buckets, uint32_t bucket_count) noexcept
 {
-    if (!store || !key || !buckets || bucket_count == 0 || bucket_count > NKS_HISTORY_STORE_MAX_BUCKETS) return invalid();
+    return nks_history_store_read_series_set(store, key_size, key, 1, from_ms, to_ms, bucket_size, buckets, bucket_count);
+}
+
+extern "C" NksResult __cdecl nks_history_store_read_series_set(NksHistoryStore* store, uint32_t key_size, const NksHistorySeriesKey* keys,
+    uint32_t key_count, int64_t from_ms, int64_t to_ms, uint32_t bucket_size, NksHistoryBucket* buckets, uint32_t bucket_count) noexcept
+{
+    if (!store || !keys || !buckets || key_count == 0 || key_count > NKS_HISTORY_STORE_MAX_SET_SERIES || bucket_count == 0
+        || bucket_count > NKS_HISTORY_STORE_MAX_BUCKETS || static_cast<std::uint64_t>(key_count) * bucket_count > NKS_HISTORY_STORE_MAX_SET_BUCKETS) return invalid();
     if (key_size != sizeof(NksHistorySeriesKey) || bucket_size != sizeof(NksHistoryBucket)) return NKS_ABI_MISMATCH;
-    if (!readable(key->resource_id) || !readable(key->detail_id)) return invalid();
+    for (std::uint32_t i = 0; i < key_count; ++i) if (!readable(keys[i].resource_id) || !readable(keys[i].detail_id)) return invalid();
     return guarded([&] {
-        const SeriesKey series{static_cast<nks::HistoryChannel>(key->channel), key->group, key->index,
-            std::wstring(view(key->resource_id)), std::wstring(view(key->detail_id))};
-        std::vector<Bucket> read(bucket_count);
+        std::vector<SeriesKey> series;
+        series.reserve(key_count);
+        for (std::uint32_t i = 0; i < key_count; ++i)
+            series.push_back({static_cast<nks::HistoryChannel>(keys[i].channel), keys[i].group, keys[i].index,
+                std::wstring(view(keys[i].resource_id)), std::wstring(view(keys[i].detail_id))});
+        std::vector<Bucket> read(static_cast<std::size_t>(key_count) * bucket_count);
         store->store->readSeries(series, from_ms, to_ms, read);
-        for (std::uint32_t i = 0; i < bucket_count; ++i)
+        for (std::size_t i = 0; i < read.size(); ++i)
             buckets[i] = {read[i].minimum, read[i].maximum, read[i].average, static_cast<std::uint32_t>(read[i].state),
                 static_cast<std::uint32_t>(read[i].sampleState), read[i].coveragePermille, 0};
         return NKS_OK;

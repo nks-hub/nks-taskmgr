@@ -196,7 +196,7 @@ public sealed class NativeHistoryStoreException(NativeResult result, HistoryStor
 public sealed class NativeHistoryStore : SafeHandleZeroOrMinusOneIsInvalid
 {
     public const int MaximumProcessMetrics = 16, MaximumFrameProcesses = 128, MaximumBuckets = 65536, MaximumRankedProcesses = 4096,
-        MaximumGaps = 4096, MaximumDays = 4096, MaximumSubmitted = 4096;
+        MaximumGaps = 4096, MaximumDays = 4096, MaximumSubmitted = 4096, MaximumSetSeries = 512, MaximumSetBuckets = 1 << 20;
     public const uint FrameMilliseconds = 5000, MergedFrameMilliseconds = 60000;
     public const uint DefaultRetentionDays = 30, DefaultMergeAfterDays = 7;
     public const ulong DefaultRetentionBytes = 2UL << 30;
@@ -368,6 +368,40 @@ public sealed class NativeHistoryStore : SafeHandleZeroOrMinusOneIsInvalid
         }
     }
 
+    /// <summary>
+    /// Several series over [fromMs, toMs) in one pass over the files. Row i of <paramref name="buckets"/> belongs to keys[i]
+    /// and all rows have the same length; a series that was not recorded gives a row of NoData.
+    /// </summary>
+    public unsafe void ReadSeriesSet(ReadOnlySpan<HistorySeriesKey> keys, long fromMs, long toMs, Span<HistoryBucket> buckets)
+    {
+        if (keys.Length is 0 or > MaximumSetSeries) throw new ArgumentOutOfRangeException(nameof(keys));
+        if (buckets.Length is 0 or > MaximumSetBuckets || buckets.Length % keys.Length != 0 || buckets.Length / keys.Length > MaximumBuckets)
+            throw new ArgumentOutOfRangeException(nameof(buckets));
+        int units = 0;
+        foreach (ref readonly var key in keys) units = checked(units + (key.ResourceId?.Length ?? 0) + (key.DetailId?.Length ?? 0));
+        var texts = ArrayPool<char>.Shared.Rent(Math.Max(units, 1));
+        var items = ArrayPool<HistorySeriesKeyData>.Shared.Rent(keys.Length);
+        try {
+            fixed (char* text = texts)
+            fixed (HistorySeriesKeyData* native = items)
+            fixed (HistoryBucket* target = buckets) {
+                var free = new Span<char>(text, texts.Length);
+                for (int i = 0; i < keys.Length; ++i) {
+                    ref readonly var key = ref keys[i];
+                    native[i] = new HistorySeriesKeyData {
+                        Channel = key.Channel, Group = key.Group, Index = key.Index,
+                        ResourceId = Place(key.ResourceId, ref free), DetailId = Place(key.DetailId, ref free)
+                    };
+                }
+                Check(HistoryStoreMethods.ReadSeriesSet(this, (uint)sizeof(HistorySeriesKeyData), native, (uint)keys.Length, fromMs, toMs,
+                    (uint)sizeof(HistoryBucket), target, (uint)(buckets.Length / keys.Length)));
+            }
+        } finally {
+            ArrayPool<HistorySeriesKeyData>.Shared.Return(items);
+            ArrayPool<char>.Shared.Return(texts);
+        }
+    }
+
     /// <summary>The processes of the newest frame at or before the instant, within the tolerance; null when there is none.</summary>
     public HistoryProcessResult? QueryProcessesAt(long atMs, long toleranceMs)
         => Processes(HistoryStoreMethods.QueryProcessesAt(this, atMs, toleranceMs, out nint result), result);
@@ -483,6 +517,9 @@ internal static unsafe partial class HistoryStoreMethods
     internal static partial NativeResult QuerySeries(NativeHistoryStore store, long fromMs, long toMs, out nint result);
     [LibraryImport(Library, EntryPoint = "nks_history_store_read_series")]
     internal static partial NativeResult ReadSeries(NativeHistoryStore store, uint keySize, in HistorySeriesKeyData key, long fromMs, long toMs,
+        uint bucketSize, HistoryBucket* buckets, uint bucketCount);
+    [LibraryImport(Library, EntryPoint = "nks_history_store_read_series_set")]
+    internal static partial NativeResult ReadSeriesSet(NativeHistoryStore store, uint keySize, HistorySeriesKeyData* keys, uint keyCount, long fromMs, long toMs,
         uint bucketSize, HistoryBucket* buckets, uint bucketCount);
     [LibraryImport(Library, EntryPoint = "nks_history_store_query_processes_at")]
     internal static partial NativeResult QueryProcessesAt(NativeHistoryStore store, long atMs, long toleranceMs, out nint result);

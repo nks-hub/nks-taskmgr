@@ -934,7 +934,8 @@ Status HistoryStore::status() { return state->status(); }
 Info HistoryStore::info() { return state->info(); }
 std::vector<DayInfo> HistoryStore::days() { return state->days(); }
 std::vector<SeriesInfo> HistoryStore::series(std::int64_t fromMs, std::int64_t toMs) { return state->series(fromMs, toMs); }
-void HistoryStore::readSeries(const SeriesKey& key, std::int64_t fromMs, std::int64_t toMs, std::span<Bucket> buckets) { state->readSeries(key, fromMs, toMs, buckets); }
+void HistoryStore::readSeries(const SeriesKey& key, std::int64_t fromMs, std::int64_t toMs, std::span<Bucket> buckets) { state->readSeries({&key, 1}, fromMs, toMs, buckets); }
+void HistoryStore::readSeries(std::span<const SeriesKey> keys, std::int64_t fromMs, std::int64_t toMs, std::span<Bucket> buckets) { state->readSeries(keys, fromMs, toMs, buckets); }
 ProcessResult HistoryStore::processesAt(std::int64_t atMs, std::int64_t toleranceMs) { return state->processesAt(atMs, toleranceMs); }
 ProcessResult HistoryStore::topProcesses(std::int64_t fromMs, std::int64_t toMs, std::uint16_t metric, ProcessOrder order, std::size_t limit)
 {

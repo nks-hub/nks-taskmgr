@@ -198,7 +198,7 @@ struct HistoryStore::Implementation {
     Info info();
     std::vector<DayInfo> days();
     std::vector<SeriesInfo> series(std::int64_t fromMs, std::int64_t toMs);
-    void readSeries(const SeriesKey& key, std::int64_t fromMs, std::int64_t toMs, std::span<Bucket> buckets);
+    void readSeries(std::span<const SeriesKey> keys, std::int64_t fromMs, std::int64_t toMs, std::span<Bucket> buckets);
     ProcessResult processesAt(std::int64_t atMs, std::int64_t toleranceMs);
     ProcessResult topProcesses(std::int64_t fromMs, std::int64_t toMs, std::uint16_t metric, ProcessOrder order, std::size_t limit);
     std::vector<Gap> gaps(std::int64_t fromMs, std::int64_t toMs, std::int64_t minimumMs, std::size_t limit, bool* truncated);

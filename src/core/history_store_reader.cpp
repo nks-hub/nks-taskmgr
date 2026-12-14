@@ -236,19 +236,30 @@ std::vector<SeriesInfo> HistoryStore::Implementation::series(std::int64_t fromMs
     return result;
 }
 
-void HistoryStore::Implementation::readSeries(const SeriesKey& key, std::int64_t fromMs, std::int64_t toMs, std::span<Bucket> buckets)
+void HistoryStore::Implementation::readSeries(std::span<const SeriesKey> keys, std::int64_t fromMs, std::int64_t toMs, std::span<Bucket> buckets)
 {
     requireRange(fromMs, toMs);
-    const auto count = static_cast<std::int64_t>(buckets.size());
+    if (keys.empty() || keys.size() > maximumSeries || buckets.empty() || buckets.size() % keys.size() != 0 || buckets.size() > maximumSetBuckets)
+        invalid("History buckets do not fit the series");
+    const auto perSeries = buckets.size() / keys.size();
+    const auto count = static_cast<std::int64_t>(perSeries);
     const auto span = toMs - fromMs;
-    if (buckets.empty() || buckets.size() > maximumBuckets || span < count) invalid("History buckets do not fit the range");
+    if (perSeries > maximumBuckets || span < count) invalid("History buckets do not fit the range");
     struct Sum {
         double sum{}, weight{}, minimum{}, maximum{}, other{}, bridge{}, bridgeWeight{};
         SampleState state{SampleState::gap};
     };
+    struct Previous { bool valid{}; std::int64_t end{}; std::uint32_t duration{}; double average{}; };
     std::vector<Sum> sums(buckets.size());
+    std::vector<Previous> last(keys.size());
+    // A key that repeats is read once, as the row of its first occurrence.
+    std::vector<std::uint32_t> first(keys.size());
+    for (std::size_t row = 0; row < keys.size(); ++row) {
+        const auto same = std::find(keys.begin(), keys.begin() + static_cast<std::ptrdiff_t>(row), keys[row]);
+        first[row] = static_cast<std::uint32_t>(same - keys.begin());
+    }
     const auto edge = [&](std::int64_t i) { return fromMs + span * i / count; };
-    const auto spread = [&](std::int64_t start, std::int64_t end, auto&& apply) {
+    const auto spread = [&](std::size_t row, std::int64_t start, std::int64_t end, auto&& apply) {
         start = std::max(start, fromMs); end = std::min(end, toMs);
         if (end <= start) return;
         auto i = (start - fromMs) * count / span;
@@ -256,10 +267,11 @@ void HistoryStore::Implementation::readSeries(const SeriesKey& key, std::int64_t
         while (i + 1 < count && edge(i + 1) <= start) ++i;
         for (; i < count && edge(i) < end; ++i) {
             const auto overlap = std::min(end, edge(i + 1)) - std::max(start, edge(i));
-            if (overlap > 0) apply(sums[static_cast<std::size_t>(i)], static_cast<double>(overlap));
+            if (overlap > 0) apply(sums[row * perSeries + static_cast<std::size_t>(i)], static_cast<double>(overlap));
         }
     };
-    struct { bool valid{}; std::int64_t end{}; std::uint32_t duration{}; double average{}; } previous;
+    // For the file at hand: the row that wants the series at a position, and how far a frame has to be decoded.
+    std::vector<std::uint32_t> wanted;
 
     std::lock_guard reader(readerMutex);
     for (const auto& listed : dayFiles(directory, fromMs - edgeMs, toMs + edgeMs)) {
@@ -267,50 +279,69 @@ void HistoryStore::Implementation::readSeries(const SeriesKey& key, std::int64_t
         const auto* entry = index(listed.day, source);
         if (!entry || entry->header != format::HeaderCheck::valid) continue;
         const auto& known = entry->tables.series;
-        const auto found = std::find_if(known.begin(), known.end(), [&](const SeriesInfo& info) { return info.key == key; });
-        if (found == known.end()) continue;
-        const auto position = static_cast<std::size_t>(found - known.begin());
+        wanted.assign(known.size(), noIndex);
+        std::size_t needed = 0;
+        for (std::size_t row = 0; row < keys.size(); ++row) {
+            if (first[row] != row) continue;
+            const auto found = std::find_if(known.begin(), known.end(), [&](const SeriesInfo& info) { return info.key == keys[row]; });
+            if (found == known.end()) continue;
+            const auto position = static_cast<std::size_t>(found - known.begin());
+            wanted[position] = static_cast<std::uint32_t>(row);
+            needed = std::max(needed, position + 1);
+        }
+        if (!needed) continue;
         frames(source.get(), *entry, fromMs - edgeMs, toMs + edgeMs, [&](const format::FrameView& view) {
             const auto& header = view.header;
-            if (header.seriesCount <= position) return;
             format::SeriesDecoder decoder(view);
             format::SeriesValue value;
-            for (std::size_t i = 0; i <= position; ++i) if (!decoder.next(value)) return;
-            if (value.state == SampleState::valid) {
-                // One missing frame between two values is drawn through, not shown as a break in the line.
-                if (previous.valid && header.startMs > previous.end
-                    && header.startMs - previous.end <= static_cast<std::int64_t>(std::max(previous.duration, header.durationMs))) {
-                    const double middle = (previous.average + value.average) / 2;
-                    spread(previous.end, header.startMs, [&](Sum& sum, double overlap) { sum.bridge += middle * overlap; sum.bridgeWeight += overlap; });
+            const auto stop = std::min<std::size_t>(header.seriesCount, needed);
+            for (std::size_t position = 0; position < stop; ++position) {
+                if (!decoder.next(value)) return;
+                const std::size_t row = wanted[position];
+                if (row == noIndex) continue;
+                auto& previous = last[row];
+                if (value.state == SampleState::valid) {
+                    // One missing frame between two values is drawn through, not shown as a break in the line.
+                    if (previous.valid && header.startMs > previous.end
+                        && header.startMs - previous.end <= static_cast<std::int64_t>(std::max(previous.duration, header.durationMs))) {
+                        const double middle = (previous.average + value.average) / 2;
+                        spread(row, previous.end, header.startMs, [&](Sum& sum, double overlap) { sum.bridge += middle * overlap; sum.bridgeWeight += overlap; });
+                    }
+                    const double share = std::min(1.0, static_cast<double>(value.count) / header.nominalCount);
+                    spread(row, header.startMs, view.endMs(), [&](Sum& sum, double overlap) {
+                        const double weight = overlap * share;
+                        if (sum.weight == 0 || value.average < sum.minimum) sum.minimum = value.average;
+                        if (sum.weight == 0 || value.maximum > sum.maximum) sum.maximum = value.maximum;
+                        sum.sum += value.average * weight;
+                        sum.weight += weight;
+                    });
+                    previous = {true, view.endMs(), header.durationMs, value.average};
+                } else if (value.state != SampleState::gap) {
+                    spread(row, header.startMs, view.endMs(), [&](Sum& sum, double overlap) { sum.other += overlap; sum.state = value.state; });
                 }
-                const double share = std::min(1.0, static_cast<double>(value.count) / header.nominalCount);
-                spread(header.startMs, view.endMs(), [&](Sum& sum, double overlap) {
-                    const double weight = overlap * share;
-                    if (sum.weight == 0 || value.average < sum.minimum) sum.minimum = value.average;
-                    if (sum.weight == 0 || value.maximum > sum.maximum) sum.maximum = value.maximum;
-                    sum.sum += value.average * weight;
-                    sum.weight += weight;
-                });
-                previous = {true, view.endMs(), header.durationMs, value.average};
-            } else if (value.state != SampleState::gap) {
-                spread(header.startMs, view.endMs(), [&](Sum& sum, double overlap) { sum.other += overlap; sum.state = value.state; });
             }
         });
     }
-    for (std::int64_t i = 0; i < count; ++i) {
-        const auto& sum = sums[static_cast<std::size_t>(i)];
-        auto& bucket = buckets[static_cast<std::size_t>(i)];
-        bucket = {};
-        if (sum.weight > 0) {
-            const double width = static_cast<double>(edge(i + 1) - edge(i));
-            bucket = {sum.minimum, sum.maximum, sum.sum / sum.weight, BucketState::valid, SampleState::valid,
-                static_cast<std::uint32_t>(std::clamp<long long>(std::llround(1000 * sum.weight / width), 1, 1000))};
-        } else if (sum.other > 0) {
-            bucket.state = BucketState::unavailable;
-            bucket.sampleState = sum.state;
-        } else if (sum.bridgeWeight > 0) {
-            const double value = sum.bridge / sum.bridgeWeight;
-            bucket = {value, value, value, BucketState::valid, SampleState::valid, 0};
+    for (std::size_t row = 0; row < keys.size(); ++row) {
+        if (first[row] != row) {
+            std::copy_n(buckets.begin() + static_cast<std::ptrdiff_t>(first[row] * perSeries), perSeries, buckets.begin() + static_cast<std::ptrdiff_t>(row * perSeries));
+            continue;
+        }
+        for (std::int64_t i = 0; i < count; ++i) {
+            const auto& sum = sums[row * perSeries + static_cast<std::size_t>(i)];
+            auto& bucket = buckets[row * perSeries + static_cast<std::size_t>(i)];
+            bucket = {};
+            if (sum.weight > 0) {
+                const double width = static_cast<double>(edge(i + 1) - edge(i));
+                bucket = {sum.minimum, sum.maximum, sum.sum / sum.weight, BucketState::valid, SampleState::valid,
+                    static_cast<std::uint32_t>(std::clamp<long long>(std::llround(1000 * sum.weight / width), 1, 1000))};
+            } else if (sum.other > 0) {
+                bucket.state = BucketState::unavailable;
+                bucket.sampleState = sum.state;
+            } else if (sum.bridgeWeight > 0) {
+                const double value = sum.bridge / sum.bridgeWeight;
+                bucket = {value, value, value, BucketState::valid, SampleState::valid, 0};
+            }
         }
     }
 }

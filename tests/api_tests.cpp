@@ -422,6 +422,23 @@ void verifyHistoryStore()
         && nks_history_store_read_series(reader.get(), sizeof(key), &key, info.last_ms, info.first_ms, sizeof(bucket), &bucket, 1) == NKS_INVALID_ARGUMENT
         && nks_history_store_read_series(reader.get(), sizeof(key), nullptr, info.first_ms, info.last_ms, sizeof(bucket), &bucket, 1) == NKS_INVALID_ARGUMENT,
         "Invalid series queries were accepted");
+    // Three keys in one pass: the stored series, one that was never recorded and the stored one again.
+    const NksHistorySeriesKey set[3]{{0, 0, 0, 0, text(resource), {}}, {0, 0, 0, 0, text(absent), {}}, {0, 0, 0, 0, text(resource), {}}};
+    NksHistoryBucket rows[6]{};
+    require(nks_history_store_read_series_set(reader.get(), sizeof(set[0]), set, 3, info.first_ms - 5000, info.first_ms + 5000, sizeof(rows[0]), rows, 2) == NKS_OK
+        && rows[0].state == NKS_HISTORY_BUCKET_NO_DATA && rows[1].state == NKS_HISTORY_BUCKET_VALID && rows[1].average == 42.5
+        && rows[2].state == NKS_HISTORY_BUCKET_NO_DATA && rows[3].state == NKS_HISTORY_BUCKET_NO_DATA
+        && rows[4].state == NKS_HISTORY_BUCKET_NO_DATA && rows[5].state == NKS_HISTORY_BUCKET_VALID && rows[5].average == 42.5 && rows[5].maximum == 42.5,
+        "Several series were not read in one pass");
+    require(nks_history_store_read_series_set(reader.get(), sizeof(set[0]), set, 0, info.first_ms, info.last_ms, sizeof(rows[0]), rows, 2) == NKS_INVALID_ARGUMENT
+        && nks_history_store_read_series_set(reader.get(), sizeof(set[0]), set, NKS_HISTORY_STORE_MAX_SET_SERIES + 1, info.first_ms, info.last_ms, sizeof(rows[0]), rows, 1) == NKS_INVALID_ARGUMENT
+        && nks_history_store_read_series_set(reader.get(), sizeof(set[0]), set, 32, info.first_ms, info.last_ms, sizeof(rows[0]), rows, NKS_HISTORY_STORE_MAX_BUCKETS) == NKS_INVALID_ARGUMENT
+        && nks_history_store_read_series_set(reader.get(), sizeof(set[0]), nullptr, 3, info.first_ms, info.last_ms, sizeof(rows[0]), rows, 2) == NKS_INVALID_ARGUMENT
+        && nks_history_store_read_series_set(reader.get(), sizeof(set[0]), set, 3, info.first_ms, info.last_ms, sizeof(rows[0]), nullptr, 2) == NKS_INVALID_ARGUMENT
+        && nks_history_store_read_series_set(nullptr, sizeof(set[0]), set, 3, info.first_ms, info.last_ms, sizeof(rows[0]), rows, 2) == NKS_INVALID_ARGUMENT
+        && nks_history_store_read_series_set(reader.get(), sizeof(set[0]) + 8, set, 3, info.first_ms, info.last_ms, sizeof(rows[0]), rows, 2) == NKS_ABI_MISMATCH
+        && nks_history_store_read_series_set(reader.get(), sizeof(set[0]), set, 3, info.first_ms, info.last_ms, sizeof(rows[0]) - 8, rows, 2) == NKS_ABI_MISMATCH,
+        "Invalid queries for several series were accepted");
 
     require(nks_history_store_query_processes_at(reader.get(), info.first_ms - 1, 0, &pending) == NKS_NO_DATA && !pending
         && nks_history_store_query_processes_at(reader.get(), -1, 0, &pending) == NKS_INVALID_ARGUMENT && !pending
