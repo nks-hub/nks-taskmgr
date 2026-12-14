@@ -1,0 +1,39 @@
+# Page Historie > Prostredky (F279)
+Zaznamenaná historie prostředků a využití po aplikacích	Zaznamenaná história zdrojov a využitie podľa aplikácií
+Zaznamenané využití prostředků v čase a procesy vybraného okamžiku	Zaznamenané využitie zdrojov v čase a procesy vybraného okamihu
+Přiblížit na výběr	Priblížiť na výber
+Zobrazí jen vybraný úsek (Enter)	Zobrazí iba vybraný úsek (Enter)
+Zruší výběr (Esc)	Zruší výber (Esc)
+Zrušit výběr	Zrušiť výber
+Nezaznamenáno	Nezaznamenané
+Průměr za snímek	Priemer za snímku
+Průměr za dobu, kdy byl proces zaznamenán. Nejvyšší vzorek: {0}	Priemer za čas, keď bol proces zaznamenaný. Najvyššia vzorka: {0}
+Procesy {0}	Procesy {0}
+Zdroj: historie na disku, uložené jsou jen nejvytíženější procesy	Zdroj: história na disku, ukladajú sa len najvyťaženejšie procesy
+V úseku nic není zaznamenáno	V úseku nie je nič zaznamenané
+{0} – příjem	{0} – príjem
+{0} – odesílání	{0} – odosielanie
+Disk {0}	Disk {0}
+Síť {0}	Sieť {0}
+Otevřít Nastavení → Historie	Otvoriť Nastavenia → História
+Nyní	Teraz
+Okamžik	Okamih
+Rozsah	Rozsah
+Zobrazená veličina	Zobrazená veličina
+Graf zaznamenané veličiny. Šipky posouvají okamžik, Shift se šipkou rozšíří úsek, Enter ho přiblíží, Escape výběr zruší. Kolečko s Ctrl mění zobrazené okno.	Graf zaznamenanej veličiny. Šípky posúvajú okamih, Shift so šípkou rozšíri úsek, Enter naň priblíži, Escape zruší výber. Koliesko s Ctrl mení zobrazené okno.
+Kliknutím připnete okamžik, tažením vyberete úsek. Šipky ho posouvají, Shift se šipkou rozšíří úsek, Enter přiblíží, Escape zruší. Kolečko s Ctrl mění okno.	Kliknutím pripnete okamih, ťahaním vyberiete úsek. Šípky ho posúvajú, Shift so šípkou rozšíri úsek, Enter priblíži, Escape zruší. Koliesko s Ctrl mení okno.
+Zobrazené období	Zobrazené obdobie
+Vrátí okno k aktuálnímu času	Vráti okno na aktuálny čas
+Zpět na aktuální čas	Späť na aktuálny čas
+Zruší výběr, procesy se ukážou pro zobrazené okno	Zruší výber, procesy sa ukážu pre zobrazené okno
+Procesy jednoho okamžiku: průměr za jeden zaznamenaný snímek	Procesy jedného okamihu: priemer za jednu zaznamenanú snímku
+Procesy úseku: průměr za dobu, kdy byly zaznamenány	Procesy úseku: priemer za čas, keď boli zaznamenané
+Ukáže vybraný proces v Procesech, dokud ještě běží	Ukáže vybraný proces v Procesoch, kým ešte beží
+Procesy vybraného okamžiku nebo úseku	Procesy vybraného okamihu alebo úseku
+1 hodina	1 hodina
+3 dny	3 dni
+30 dní	30 dní
+V tomto období není zaznamenáno nic k zobrazení	V tomto období nie je zaznamenané nič na zobrazenie
+Zobrazené okno v období. Šipky okno posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Zobrazené okno v období. Šípky okno posúvajú, Shift so šípkou mení začiatok, Ctrl so šípkou koniec.
+Rámeček je zobrazené okno: tažením se posouvá, za okraje se mění. Šipky ho posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Rámček je zobrazené okno: ťahaním sa posúva, za okraje sa mení. Šípky ho posúvajú, Shift so šípkou mení začiatok, Ctrl so šípkou koniec.
+Okno: {0} – {1}	Okno: {0} – {1}

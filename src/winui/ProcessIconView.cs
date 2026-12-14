@@ -54,6 +54,13 @@ public sealed partial class ProcessIconView : Grid
         get => row;
         set { if (ReferenceEquals(row, value)) return; row = value; if (IsLoaded) Load(); }
     }
+    private ProcessKey? identity;
+    /// <summary>The process to show the icon of when there is no row for it, as in a list of historical processes; the icon is found only while the process runs.</summary>
+    public ProcessKey? Identity {
+        get => identity;
+        set { if (identity == value) return; identity = value; if (IsLoaded) Load(); }
+    }
+    private ProcessKey? CurrentKey => row?.Key ?? identity;
 
     public ProcessIconView()
     {
@@ -77,23 +84,22 @@ public sealed partial class ProcessIconView : Grid
     private async void Load()
     {
         Cancel();
-        if (row is null || SuppressForBenchmark) { ApplyImage(null); return; }
-        var key = row.Key;
+        if (CurrentKey is not { } key || SuppressForBenchmark) { ApplyImage(null); return; }
         if (decoded.TryGetValue(key, out var cached)) { ApplyImage(cached); return; }
         ApplyImage(null);
         loading = new CancellationTokenSource(); var cancellation = loading.Token;
         try {
             var bytes = await ProcessIcons.Load(key, cancellation);
-            if (bytes is null || cancellation.IsCancellationRequested || !IsLoaded || row?.Key != key) return;
+            if (bytes is null || cancellation.IsCancellationRequested || !IsLoaded || CurrentKey != key) return;
             var bitmap = await DecodeShared(bytes);
-            if (cancellation.IsCancellationRequested || !IsLoaded || row?.Key != key) return;
+            if (cancellation.IsCancellationRequested || !IsLoaded || CurrentKey != key) return;
             if (!decoded.ContainsKey(key)) {
                 if (decoded.Count == 128) decoded.Remove(decodedOrder.Dequeue());
                 decoded.Add(key, bitmap); decodedOrder.Enqueue(key);
             }
             ApplyImage(bitmap);
         } catch (COMException) {
-            if (cancellation.IsCancellationRequested || !IsLoaded || row?.Key != key) return;
+            if (cancellation.IsCancellationRequested || !IsLoaded || CurrentKey != key) return;
             ApplyImage(null);
         }
     }

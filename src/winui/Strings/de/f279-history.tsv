@@ -1,0 +1,39 @@
+# Page Historie > Prostredky (F279)
+Zaznamenaná historie prostředků a využití po aplikacích	Aufgezeichneter Ressourcenverlauf und Nutzung nach Anwendung
+Zaznamenané využití prostředků v čase a procesy vybraného okamžiku	Aufgezeichnete Ressourcennutzung im Zeitverlauf und die Prozesse des gewählten Zeitpunkts
+Přiblížit na výběr	Auf Auswahl zoomen
+Zobrazí jen vybraný úsek (Enter)	Zeigt nur den ausgewählten Bereich (Eingabe)
+Zruší výběr (Esc)	Hebt die Auswahl auf (Esc)
+Zrušit výběr	Auswahl aufheben
+Nezaznamenáno	Nicht aufgezeichnet
+Průměr za snímek	Durchschnitt über die Aufnahme
+Průměr za dobu, kdy byl proces zaznamenán. Nejvyšší vzorek: {0}	Durchschnitt über die Zeit, in der der Prozess aufgezeichnet wurde. Höchster Messwert: {0}
+Procesy {0}	Prozesse {0}
+Zdroj: historie na disku, uložené jsou jen nejvytíženější procesy	Quelle: Verlauf auf dem Datenträger, gespeichert werden nur die aktivsten Prozesse
+V úseku nic není zaznamenáno	Im Bereich ist nichts aufgezeichnet
+{0} – příjem	{0} – Empfang
+{0} – odesílání	{0} – Senden
+Disk {0}	Datenträger {0}
+Síť {0}	Netzwerk {0}
+Otevřít Nastavení → Historie	Einstellungen → Verlauf öffnen
+Nyní	Jetzt
+Okamžik	Zeitpunkt
+Rozsah	Bereich
+Zobrazená veličina	Angezeigte Größe
+Graf zaznamenané veličiny. Šipky posouvají okamžik, Shift se šipkou rozšíří úsek, Enter ho přiblíží, Escape výběr zruší. Kolečko s Ctrl mění zobrazené okno.	Diagramm der aufgezeichneten Größe. Pfeile verschieben den Zeitpunkt, Umschalt mit Pfeil erweitert den Bereich, Eingabe zoomt darauf, Escape hebt die Auswahl auf. Mausrad mit Strg ändert das angezeigte Fenster.
+Kliknutím připnete okamžik, tažením vyberete úsek. Šipky ho posouvají, Shift se šipkou rozšíří úsek, Enter přiblíží, Escape zruší. Kolečko s Ctrl mění okno.	Klicken heftet einen Zeitpunkt an, Ziehen wählt einen Bereich. Pfeile verschieben ihn, Umschalt mit Pfeil erweitert den Bereich, Eingabe zoomt, Escape hebt auf. Mausrad mit Strg ändert das Fenster.
+Zobrazené období	Angezeigter Zeitraum
+Vrátí okno k aktuálnímu času	Setzt das Fenster auf die aktuelle Zeit zurück
+Zpět na aktuální čas	Zurück zur aktuellen Zeit
+Zruší výběr, procesy se ukážou pro zobrazené okno	Hebt die Auswahl auf; die Prozesse werden für das angezeigte Fenster gezeigt
+Procesy jednoho okamžiku: průměr za jeden zaznamenaný snímek	Prozesse eines Zeitpunkts: Durchschnitt über eine aufgezeichnete Aufnahme
+Procesy úseku: průměr za dobu, kdy byly zaznamenány	Prozesse des Bereichs: Durchschnitt über die Zeit, in der sie aufgezeichnet wurden
+Ukáže vybraný proces v Procesech, dokud ještě běží	Zeigt den ausgewählten Prozess unter Prozesse, solange er noch läuft
+Procesy vybraného okamžiku nebo úseku	Prozesse des gewählten Zeitpunkts oder Bereichs
+1 hodina	1 Stunde
+3 dny	3 Tage
+30 dní	30 Tage
+V tomto období není zaznamenáno nic k zobrazení	In diesem Zeitraum ist nichts zum Anzeigen aufgezeichnet
+Zobrazené okno v období. Šipky okno posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Angezeigtes Fenster im Zeitraum. Pfeile verschieben das Fenster, Umschalt mit Pfeil ändert den Anfang, Strg mit Pfeil das Ende.
+Rámeček je zobrazené okno: tažením se posouvá, za okraje se mění. Šipky ho posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Der Rahmen ist das angezeigte Fenster: Ziehen verschiebt es, an den Rändern ändert sich die Größe. Pfeile verschieben es, Umschalt mit Pfeil ändert den Anfang, Strg mit Pfeil das Ende.
+Okno: {0} – {1}	Fenster: {0} – {1}

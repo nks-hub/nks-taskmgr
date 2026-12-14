@@ -1,0 +1,39 @@
+# Page Historie > Prostredky (F279)
+Zaznamenaná historie prostředků a využití po aplikacích	Recorded resource history and usage by application
+Zaznamenané využití prostředků v čase a procesy vybraného okamžiku	Recorded resource usage over time and the processes of the chosen moment
+Přiblížit na výběr	Zoom to selection
+Zobrazí jen vybraný úsek (Enter)	Shows only the selected range (Enter)
+Zruší výběr (Esc)	Clears the selection (Esc)
+Zrušit výběr	Clear selection
+Nezaznamenáno	Not recorded
+Průměr za snímek	Average over the frame
+Průměr za dobu, kdy byl proces zaznamenán. Nejvyšší vzorek: {0}	Average over the time the process was recorded. Highest sample: {0}
+Procesy {0}	Processes {0}
+Zdroj: historie na disku, uložené jsou jen nejvytíženější procesy	Source: history on disk, only the busiest processes are stored
+V úseku nic není zaznamenáno	Nothing is recorded in the range
+{0} – příjem	{0} – receiving
+{0} – odesílání	{0} – sending
+Disk {0}	Disk {0}
+Síť {0}	Network {0}
+Otevřít Nastavení → Historie	Open Settings → History
+Nyní	Now
+Okamžik	Moment
+Rozsah	Range
+Zobrazená veličina	Shown quantity
+Graf zaznamenané veličiny. Šipky posouvají okamžik, Shift se šipkou rozšíří úsek, Enter ho přiblíží, Escape výběr zruší. Kolečko s Ctrl mění zobrazené okno.	Graph of the recorded quantity. Arrows move the moment, Shift with an arrow extends the range, Enter zooms to it, Escape clears the selection. The wheel with Ctrl changes the shown window.
+Kliknutím připnete okamžik, tažením vyberete úsek. Šipky ho posouvají, Shift se šipkou rozšíří úsek, Enter přiblíží, Escape zruší. Kolečko s Ctrl mění okno.	Click pins a moment, dragging selects a range. Arrows move it, Shift with an arrow extends the range, Enter zooms, Escape clears. The wheel with Ctrl changes the window.
+Zobrazené období	Shown period
+Vrátí okno k aktuálnímu času	Returns the window to the current time
+Zpět na aktuální čas	Back to the current time
+Zruší výběr, procesy se ukážou pro zobrazené okno	Clears the selection; the processes are shown for the shown window
+Procesy jednoho okamžiku: průměr za jeden zaznamenaný snímek	Processes of one moment: average over one recorded frame
+Procesy úseku: průměr za dobu, kdy byly zaznamenány	Processes of the range: average over the time they were recorded
+Ukáže vybraný proces v Procesech, dokud ještě běží	Shows the selected process in Processes while it still runs
+Procesy vybraného okamžiku nebo úseku	Processes of the chosen moment or range
+1 hodina	1 hour
+3 dny	3 days
+30 dní	30 days
+V tomto období není zaznamenáno nic k zobrazení	Nothing is recorded in this period to show
+Zobrazené okno v období. Šipky okno posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Shown window within the period. Arrows move the window, Shift with an arrow changes the start, Ctrl with an arrow the end.
+Rámeček je zobrazené okno: tažením se posouvá, za okraje se mění. Šipky ho posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	The frame is the shown window: drag it to move, drag its edges to resize. Arrows move it, Shift with an arrow changes the start, Ctrl with an arrow the end.
+Okno: {0} – {1}	Window: {0} – {1}

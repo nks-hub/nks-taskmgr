@@ -1,0 +1,39 @@
+# Page Historie > Prostredky (F279)
+Zaznamenaná historie prostředků a využití po aplikacích	Zapisana historia zasobów i wykorzystanie według aplikacji
+Zaznamenané využití prostředků v čase a procesy vybraného okamžiku	Zapisane wykorzystanie zasobów w czasie i procesy wybranej chwili
+Přiblížit na výběr	Powiększ do zaznaczenia
+Zobrazí jen vybraný úsek (Enter)	Pokazuje tylko zaznaczony zakres (Enter)
+Zruší výběr (Esc)	Usuwa zaznaczenie (Esc)
+Zrušit výběr	Usuń zaznaczenie
+Nezaznamenáno	Nie zapisano
+Průměr za snímek	Średnia z klatki
+Průměr za dobu, kdy byl proces zaznamenán. Nejvyšší vzorek: {0}	Średnia z czasu, w którym proces był zapisywany. Najwyższa próbka: {0}
+Procesy {0}	Procesy {0}
+Zdroj: historie na disku, uložené jsou jen nejvytíženější procesy	Źródło: historia na dysku, zapisywane są tylko najbardziej obciążające procesy
+V úseku nic není zaznamenáno	W zakresie nic nie zapisano
+{0} – příjem	{0} – odbieranie
+{0} – odesílání	{0} – wysyłanie
+Disk {0}	Dysk {0}
+Síť {0}	Sieć {0}
+Otevřít Nastavení → Historie	Otwórz Ustawienia → Historia
+Nyní	Teraz
+Okamžik	Chwila
+Rozsah	Zakres
+Zobrazená veličina	Wyświetlana wielkość
+Graf zaznamenané veličiny. Šipky posouvají okamžik, Shift se šipkou rozšíří úsek, Enter ho přiblíží, Escape výběr zruší. Kolečko s Ctrl mění zobrazené okno.	Wykres zapisanej wielkości. Strzałki przesuwają chwilę, Shift ze strzałką rozszerza zakres, Enter przybliża do niego, Escape usuwa zaznaczenie. Kółko z Ctrl zmienia wyświetlane okno.
+Kliknutím připnete okamžik, tažením vyberete úsek. Šipky ho posouvají, Shift se šipkou rozšíří úsek, Enter přiblíží, Escape zruší. Kolečko s Ctrl mění okno.	Kliknięcie przypina chwilę, przeciągnięcie zaznacza zakres. Strzałki ją przesuwają, Shift ze strzałką rozszerza zakres, Enter przybliża, Escape usuwa. Kółko z Ctrl zmienia okno.
+Zobrazené období	Wyświetlany okres
+Vrátí okno k aktuálnímu času	Przywraca okno do bieżącego czasu
+Zpět na aktuální čas	Z powrotem do bieżącego czasu
+Zruší výběr, procesy se ukážou pro zobrazené okno	Usuwa zaznaczenie, procesy zostaną pokazane dla wyświetlanego okna
+Procesy jednoho okamžiku: průměr za jeden zaznamenaný snímek	Procesy jednej chwili: średnia z jednej zapisanej klatki
+Procesy úseku: průměr za dobu, kdy byly zaznamenány	Procesy zakresu: średnia z czasu, w którym były zapisywane
+Ukáže vybraný proces v Procesech, dokud ještě běží	Pokazuje zaznaczony proces w Procesach, dopóki jeszcze działa
+Procesy vybraného okamžiku nebo úseku	Procesy wybranej chwili lub zakresu
+1 hodina	1 godzina
+3 dny	3 dni
+30 dní	30 dni
+V tomto období není zaznamenáno nic k zobrazení	W tym okresie nie zapisano niczego do pokazania
+Zobrazené okno v období. Šipky okno posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Wyświetlane okno w okresie. Strzałki przesuwają okno, Shift ze strzałką zmienia początek, Ctrl ze strzałką koniec.
+Rámeček je zobrazené okno: tažením se posouvá, za okraje se mění. Šipky ho posouvají, Shift s šipkou mění začátek, Ctrl s šipkou konec.	Ramka to wyświetlane okno: przeciągnięcie ją przesuwa, krawędzie zmieniają rozmiar. Strzałki ją przesuwają, Shift ze strzałką zmienia początek, Ctrl ze strzałką koniec.
+Okno: {0} – {1}	Okno: {0} – {1}
