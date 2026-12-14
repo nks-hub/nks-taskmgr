@@ -12,7 +12,7 @@ public sealed partial class MainWindow
     private readonly TextBlock serviceTitle = DetailLabel(Loc.T("Vyberte službu"), 16), serviceName = DetailLabel("", 10), serviceDescription = DetailLabel("", 11);
     private readonly TextBlock serviceState = DetailLabel("", 11), serviceStartup = DetailLabel("", 11), serviceAccount = DetailLabel("", 11);
     private readonly TextBlock serviceGroup = DetailLabel("", 11), serviceCommand = DetailLabel("", 11), serviceDetailNote = DetailLabel("", 10);
-    private readonly TextBlock serviceReportedHost = DetailLabel("", 11), serviceHostIdentityNote = DetailLabel("", 10);
+    private readonly TextBlock serviceReportedHost = DetailLabel("", 11);
     private readonly StackPanel serviceSharedHost = new() { Spacing = 8 };
     private readonly ObservableCollection<ServiceRow> serviceHostPeers = [];
     private readonly ListView serviceHostPeerList = new() { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true,
@@ -40,7 +40,7 @@ public sealed partial class MainWindow
         serviceName.FontFamily = new FontFamily("Consolas");
         serviceHost.HorizontalAlignment = HorizontalAlignment.Left;
         serviceHost.Click += (_, _) => OpenServiceHost();
-        content.Children.Add(serviceHost); content.Children.Add(serviceHostIdentityNote);
+        content.Children.Add(serviceHost);
         foreach (var button in new[] { serviceOverviewTab, serviceDependenciesTab }) { button.Height = 27; serviceTabs.Children.Add(button); }
         serviceOverviewTab.Click += (_, _) => { dependenciesSelected = false; RefreshServiceDetail(); };
         serviceDependenciesTab.Click += (_, _) => { dependenciesSelected = true; RefreshServiceDetail(); }; content.Children.Add(serviceTabs);
@@ -80,7 +80,7 @@ public sealed partial class MainWindow
 
     private void OpenServiceHost()
     {
-        if (servicesModel?.Host(model) is not { } host) return;
+        if (servicesModel?.HostToShow(model) is not { } host) return;
         RevealProcess(host);
     }
     private void RefreshServiceDetail()
@@ -98,16 +98,16 @@ public sealed partial class MainWindow
         serviceAccount.Text = config is null ? "—" : config.Error != 0 ? ServiceText.Error(config.Error) : config.Account;
         serviceGroup.Text = config is null ? "—" : config.Error != 0 ? ServiceText.Error(config.Error) : config.Group.Length == 0 ? Loc.T("Bez skupiny") : config.Group;
         serviceCommand.Text = config is null ? "—" : config.Error != 0 ? ServiceText.Error(config.Error) : config.Command;
-        serviceHost.IsEnabled = servicesModel?.Host(model) is not null;
+        serviceHost.IsEnabled = servicesModel?.HostToShow(model) is not null;
+        bool proved = serviceHost.IsEnabled && servicesModel?.Host(model) is not null;
         serviceHost.Visibility = serviceTabs.Visibility = row is null ? Visibility.Collapsed : Visibility.Visible;
-        string hostHint = serviceHost.IsEnabled ? Loc.T("Otevřít hostitelský proces.") : model.Paused ? Loc.T("Hostitele lze otevřít po obnovení sběru.")
+        string hostHint = proved ? Loc.T("Otevřít hostitelský proces.") : serviceHost.IsEnabled ? Loc.F("Otevřít proces s PID {0}, který hlásí správce služeb. Jeho totožnost Windows bez práv správce neověří.", row!.Pid) : model.Paused ? Loc.T("Hostitele lze otevřít po obnovení sběru.")
             : detail?.HostError > 0 ? Loc.F("Hostitele nelze ověřit: {0}", ServiceText.Error(detail.HostError))
             : row?.State != 4 ? Loc.T("Služba není spuštěná.") : Loc.T("Hostitelský proces se změnil nebo data nejsou aktuální.");
         ToolTipService.SetToolTip(serviceHost, hostHint); AutomationProperties.SetHelpText(serviceHost, hostHint);
         serviceReportedHost.Text = row?.HostSummary ?? "—";
-        serviceHostIdentityNote.Text = row is null ? "" : row.Pid == 0 ? Loc.T("Služba nehlásí žádný PID.")
-            : (serviceHost.IsEnabled ? Loc.T("Živý odkaz ověřuje hostitele vybrané služby.") : Loc.T("Živý odkaz není ověřený.") + " " + hostHint)
-                + " " + Loc.T("Seskupení služeb vychází pouze z hlášeného PID, ne z ověřené totožnosti procesu.");
+        string grouping = row is null || row.Pid == 0 ? "" : Loc.T("Seskupení služeb vychází pouze z hlášeného PID, ne z ověřené totožnosti procesu.");
+        if (ToolTipService.GetToolTip(serviceReportedHost) as string != grouping) ToolTipService.SetToolTip(serviceReportedHost, grouping.Length > 0 ? grouping : null);
         RefreshReportedHostServices(row);
         serviceOverview.Visibility = row is not null && !dependenciesSelected ? Visibility.Visible : Visibility.Collapsed;
         serviceDependencies.Visibility = row is not null && dependenciesSelected ? Visibility.Visible : Visibility.Collapsed;

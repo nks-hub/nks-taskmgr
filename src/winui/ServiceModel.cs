@@ -128,13 +128,23 @@ public sealed class ServiceModel : IDisposable
         }
         foreach (var row in rows.Values) row.SetReportedHostCount(row.Pid != 0 ? reportedHosts[row.Pid].Count : 0);
     }
-    public ProcessRow? Host(MonitorModel processes)
+    /// <summary>The process of the selected service, proved by the creation time that both the service manager and the process list give; null when that cannot be read.</summary>
+    public ProcessRow? Host(MonitorModel processes) => Detail is { HostError: 0, HostCreated: not 0 } detail && Reported(processes)
+        ? processes.Processes.FirstOrDefault(candidate => detail.MatchesHost(Selected!, candidate) && processes.IsCurrent(candidate)) : null;
+
+    /// <summary>
+    /// The process to go to from the selected service: the proved one, or the one that runs under the PID the service manager reports.
+    /// A standard user may not read a process of the system, so there is nothing better to lead them to it; actions need the proved one.
+    /// </summary>
+    public ProcessRow? HostToShow(MonitorModel processes) => Host(processes)
+        ?? (Reported(processes) ? processes.Processes.FirstOrDefault(candidate => candidate.Key.Pid == Selected!.Pid && processes.IsCurrent(candidate)) : null);
+
+    private bool Reported(MonitorModel processes)
     {
         var row = Selected; var detail = Detail; long now = NativeMonitor.MonotonicNowNs;
-        if (paused || Stale || Error.Length > 0 || DetailError.Length > 0 || row is null || detail is null || !StringComparer.OrdinalIgnoreCase.Equals(row.Name, detail.Name)
-            || row.State != 4 || detail.State != 4 || row.Pid == 0 || row.Pid != detail.Pid || detail.StatusError != 0 || detail.HostError != 0
-            || detail.HostCreated == 0 || now - detail.Time > 3_000_000_000 || now - processes.ProcessTime > 3_000_000_000) return null;
-        return processes.Processes.FirstOrDefault(candidate => detail.MatchesHost(row, candidate) && processes.IsCurrent(candidate));
+        return !(paused || Stale || Error.Length > 0 || DetailError.Length > 0 || row is null || detail is null || !StringComparer.OrdinalIgnoreCase.Equals(row.Name, detail.Name)
+            || row.State != 4 || detail.State != 4 || row.Pid == 0 || row.Pid != detail.Pid || detail.StatusError != 0
+            || now - detail.Time > 3_000_000_000 || now - processes.ProcessTime > 3_000_000_000);
     }
     public void Dispose() => monitor.Dispose();
 }

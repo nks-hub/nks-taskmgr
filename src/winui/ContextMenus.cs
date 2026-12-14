@@ -538,11 +538,11 @@ public sealed partial class MainWindow
         menu.Items.Add(ContextItem(Loc.T("Závislosti služby"), "context-service-dependencies", Current(), () => {
             if (Current()) InvokeContextButton(serviceDependenciesTab);
         }));
-        var host = servicesModel?.Host(model);
+        var host = servicesModel?.HostToShow(model);
         var hostKey = host?.Key;
         menu.Items.Add(ContextItem(Loc.T("Otevřít hostitelský proces"), "context-service-host", Current() && serviceHost.IsEnabled && host is not null, () => {
             if (Current() && host is not null && host.Key == hostKey && model.IsCurrent(host)
-                && ReferenceEquals(servicesModel?.Host(model), host)) InvokeContextButton(serviceHost);
+                && ReferenceEquals(servicesModel?.HostToShow(model), host)) InvokeContextButton(serviceHost);
         }));
         menu.Items.Add(new MenuFlyoutSeparator());
         var startType = new MenuFlyoutSubItem { Text = Loc.T("Typ spouštění") };

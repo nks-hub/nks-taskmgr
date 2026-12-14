@@ -172,14 +172,16 @@ public sealed partial class MainWindow
                 var high = Threshold(limit.High, Loc.F("{0}: vysoký práh", name), "threshold-" + id + "-high", limit.Enabled);
                 var critical = Threshold(limit.Critical, Loc.F("{0}: kritický práh", name), "threshold-" + id + "-critical", limit.Enabled);
                 AutomationProperties.SetAutomationId(check, "threshold-" + id);
-                check.Click += (_, _) => { high.IsEnabled = critical.IsEnabled = check.IsChecked == true; Validate(); };
+                // Not Click: a screen reader toggles a check box without one.
+                void Switched(object sender, RoutedEventArgs args) { high.IsEnabled = critical.IsEnabled = check.IsChecked == true; Validate(); }
+                check.Checked += Switched; check.Unchecked += Switched;
                 high.TextChanged += (_, _) => Validate(); critical.TextChanged += (_, _) => Validate();
                 checks[i] = check; highs[i] = high; criticals[i] = critical;
                 var unitText = Label(unit, 12, 0x95a4ad); unitText.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetRow(check, row); Grid.SetRow(high, row); Grid.SetColumn(high, 1); Grid.SetRow(critical, row); Grid.SetColumn(critical, 2); Grid.SetRow(unitText, row); Grid.SetColumn(unitText, 3);
                 grid.Children.Add(check); grid.Children.Add(high); grid.Children.Add(critical); grid.Children.Add(unitText);
             }
-            notify.Click += (_, _) => Validate(); delay.TextChanged += (_, _) => Validate();
+            notify.Checked += (_, _) => Validate(); notify.Unchecked += (_, _) => Validate(); delay.TextChanged += (_, _) => Validate();
             var delayLabel = Label(Loc.T("Prodleva (s)"), 12, 0xe9eef0); delayLabel.VerticalAlignment = VerticalAlignment.Center;
             var delayLine = new Grid { ColumnSpacing = 10 };
             delayLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) }); delayLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });

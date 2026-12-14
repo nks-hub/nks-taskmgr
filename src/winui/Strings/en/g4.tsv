@@ -162,9 +162,6 @@ Hostitele lze otevřít po obnovení sběru.	Resume collection to open the host.
 Hostitele nelze ověřit: {0}	The host cannot be verified: {0}
 Služba není spuštěná.	The service is not running.
 Hostitelský proces se změnil nebo data nejsou aktuální.	The host process changed or the data is not current.
-Služba nehlásí žádný PID.	The service reports no PID.
-Živý odkaz ověřuje hostitele vybrané služby.	The live link verifies the host of the selected service.
-Živý odkaz není ověřený.	The live link is not verified.
 Seskupení služeb vychází pouze z hlášeného PID, ne z ověřené totožnosti procesu.	Service grouping is based only on the reported PID, not on a verified process identity.
 Detail · stáří {0}	Details · age {0}
 zastaralý seznam	stale list

@@ -162,9 +162,6 @@ Hostitele lze otevřít po obnovení sběru.	Obnovte zber na otvorenie hostiteľ
 Hostitele nelze ověřit: {0}	Hostiteľa nemožno overiť: {0}
 Služba není spuštěná.	Služba nie je spustená.
 Hostitelský proces se změnil nebo data nejsou aktuální.	Hostiteľský proces sa zmenil alebo dáta nie sú aktuálne.
-Služba nehlásí žádný PID.	Služba nehlási žiadny PID.
-Živý odkaz ověřuje hostitele vybrané služby.	Živý odkaz overuje hostiteľa vybranej služby.
-Živý odkaz není ověřený.	Živý odkaz nie je overený.
 Seskupení služeb vychází pouze z hlášeného PID, ne z ověřené totožnosti procesu.	Zoskupenie služieb vychádza iba z hláseného PID, nie z overenej totožnosti procesu.
 Detail · stáří {0}	Detail · vek {0}
 zastaralý seznam	zastaraný zoznam

@@ -162,9 +162,6 @@ Hostitele lze otevřít po obnovení sběru.	Wznów zbieranie, aby otworzyć hos
 Hostitele nelze ověřit: {0}	Nie można zweryfikować hosta: {0}
 Služba není spuštěná.	Usługa nie jest uruchomiona.
 Hostitelský proces se změnil nebo data nejsou aktuální.	Proces hosta zmienił się lub dane nie są aktualne.
-Služba nehlásí žádný PID.	Usługa nie zgłasza żadnego PID.
-Živý odkaz ověřuje hostitele vybrané služby.	Łącze na żywo weryfikuje hosta wybranej usługi.
-Živý odkaz není ověřený.	Łącze na żywo nie jest zweryfikowane.
 Seskupení služeb vychází pouze z hlášeného PID, ne z ověřené totožnosti procesu.	Grupowanie usług opiera się tylko na zgłoszonym PID, a nie na zweryfikowanej tożsamości procesu.
 Detail · stáří {0}	Szczegóły · wiek {0}
 zastaralý seznam	nieaktualna lista

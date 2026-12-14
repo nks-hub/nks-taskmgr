@@ -162,9 +162,6 @@ Hostitele lze otevřít po obnovení sběru.	Setzen Sie die Erfassung fort, um d
 Hostitele nelze ověřit: {0}	Der Host kann nicht geprüft werden: {0}
 Služba není spuštěná.	Der Dienst wird nicht ausgeführt.
 Hostitelský proces se změnil nebo data nejsou aktuální.	Der Hostprozess hat sich geändert oder die Daten sind nicht aktuell.
-Služba nehlásí žádný PID.	Der Dienst meldet keine PID.
-Živý odkaz ověřuje hostitele vybrané služby.	Der Live-Link prüft den Host des ausgewählten Dienstes.
-Živý odkaz není ověřený.	Der Live-Link ist nicht geprüft.
 Seskupení služeb vychází pouze z hlášeného PID, ne z ověřené totožnosti procesu.	Die Gruppierung der Dienste beruht nur auf der gemeldeten PID, nicht auf einer geprüften Prozessidentität.
 Detail · stáří {0}	Details · Alter {0}
 zastaralý seznam	veraltete Liste
