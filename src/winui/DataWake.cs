@@ -5,6 +5,8 @@ public sealed partial class MainWindow
     private AutoResetEvent? dataWake;
     private RegisteredWaitHandle? dataWakeWait;
     private int dataWakeQueued;
+    // True while the tick that runs is one the wake asked for: it is not a step of the timer, so the stages of the smoke run, which count timer ticks, skip it.
+    private bool tickFromWake;
 
     /// <summary>
     /// Runs a refresh tick as soon as the collector publishes a sample, instead of at the next poll of the timer. The poll
@@ -16,10 +18,13 @@ public sealed partial class MainWindow
         if (!model.SetWakeEvent(wake)) { wake.Dispose(); return; }
         dataWake = wake;
         dataWakeWait = ThreadPool.RegisterWaitForSingleObject(wake, (_, _) => {
-            if (Interlocked.Exchange(ref dataWakeQueued, 1) == 1) return;
+            // A window at rest only ticks on the timer; IsIconic is safe off the UI thread.
+            if (hiddenStart || IsIconic(windowHandle) || Interlocked.Exchange(ref dataWakeQueued, 1) == 1) return;
             if (!DispatcherQueue.TryEnqueue(() => {
                 Volatile.Write(ref dataWakeQueued, 0);
-                if (dataWake is not null && !WindowResting) Tick();
+                if (dataWake is null || WindowResting) return;
+                tickFromWake = true;
+                try { Tick(); } finally { tickFromWake = false; }
             })) Volatile.Write(ref dataWakeQueued, 0);
         }, null, Timeout.Infinite, false);
     }

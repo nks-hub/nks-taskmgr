@@ -691,7 +691,7 @@ public sealed partial class MainWindow : Window
             if (secondTick) UpdateTrayTip();
             if (secondTick || idleMemory.Released) ReleaseIdleMemory(minimized);
             if (secondTick && !minimized && view == DesktopView.Startup) RefreshStartupRunning();
-            ++ticks;
+            if (!tickFromWake) ++ticks;
             if (secondTick && !minimized && nowMs >= footerNoteUntil) {
                 footer.Text = view == DesktopView.Services ? ServicesFooter() : view == DesktopView.Connections ? ConnectionsFooter() : ProcessesFooter()
                     + (model.ProcessError.Length == 0 ? "" : " · " + model.ProcessError) + (model.ResourceError.Length == 0 ? "" : " · " + model.ResourceError);
