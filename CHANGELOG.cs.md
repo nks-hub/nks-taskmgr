@@ -4,6 +4,46 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## 0.2.29 (14. 12. 2026)
+
+### Nové
+
+- Výkon, grafická karta: otáčky ventilátoru, příkon v procentech limitu karty, takt jádra a paměti, pokud je ovladač hlásí. Výkon, procesor: příkon, pokud ho Windows měří. Hodnota, kterou hardware nenabízí, nezabírá řádek.
+- Baterie notebooku: vlastní stránka s nabitím, stavem, výkonem nabíjení nebo vybíjení, zbývajícím časem, opotřebením a kapacitami. Počítač bez baterie o ní nic neukazuje.
+- Procesory s výkonnými a úspornými jádry je v grafech a v dialozích spřažení a CPU Sets označují P a E.
+- Historie uchovává příkon procesoru, grafických karet a baterií.
+- Procesy: v „Běh a priorita“ jde nastavit priorita vstupu a výstupu a priorita paměti, obě jdou zobrazit i jako sloupce.
+- „Ladit…“ spustí ladicí program zaregistrovaný ve Windows, pokud tam nějaký je.
+- Služby a Po spuštění: položku jde smazat. Všechno, co k ní patří, se předtím uloží do zálohy a „Obnovit smazané…“ ji vrátí. Služby a ovladače samotných Windows aplikace smazat odmítne. Položka po spuštění, jejíž program už neexistuje, to řekne.
+- Nastavení jde exportovat do souboru a zase načíst; předem je vidět, co se změní, a současné nastavení zůstane uložené.
+- Prahy pro procesor, paměť, disk, grafickou kartu a její teplotu obarví ikonu v oznamovací oblasti; oznámení Windows je volitelné.
+- „Rychlý přehled“ v nabídce ikony: čtyři údaje s poslední minutou a tři nejvytíženější procesy.
+- Souhrnné okno může zůstat na ploše jako monitor: neprůhlednost, zamčená poloha, klepnutí skrz okno.
+
+### Změněno
+
+- Výkon: procesy pod grafem patří k času, na který do něj kliknete, ne k současnosti; řádek nad nimi říká údaj a čas a křížek vrátí současný stav. Jsou hned pod grafem, mají své ikony a jejich nadpis otevře Procesy seřazené podle téhož údaje.
+- Výkon: stránka každého zařízení se ve výchozím okně vejde bez posouvání; grafy ustoupí údajům, nebo využijí volné místo.
+- Výkon, grafická karta: tři procesy, které drží nejvíc její paměti.
+- Historie se otevře na údaji grafu, ze kterého přicházíte, jde v ní hledat a nabízí i paměť grafických karet a čtení a zápis disků.
+- Služby: jeden řádek na službu a seznam má celou stránku, dokud nějakou nevyberete. Odkaz na proces služby funguje i bez práv správce.
+- Skok na proces vypne jen ten filtr, který ho skrývá; prázdné hledání řekne, který filtr skrývá zbytek.
+- Z procesu se dostanete na jeho položku po spuštění a zpět, ze spojení na službu, ze služby klávesou Enter na proces.
+- Delete na aplikaci ukončí celou, jak říká její řádek; u spojení, které zavřít nejde, řekne proč.
+- Pravidlo vytvořené z procesu na něj platí hned a pravidla jdou upravit.
+- Porovnání snímků nabídne poslední dva uložené, jedním z nich může být současný stav a největší změny jsou první.
+- Ctrl+C kopíruje v každém seznamu, hledání objektů jde ovládat klávesnicí, CSV uloží i Aplikace a Uživatele.
+- „Zkopírovat hlášení“ v nastavení dá do schránky verzi a poslední chyby bez cest z profilu, účtů a příkazových řádků.
+
+### Opraveno
+
+- Zaškrtnutí prahu nereagovalo na čtečku obrazovky.
+- Bublina v nízkém grafu se u pravého okraje uřízla.
+
+### Rychlejší
+
+- Okno ukáže změřené hodnoty pár milisekund po změření. Dosud čekalo na své další kolo, až čtvrt sekundy.
+
 ## 0.2.28 (14. 12. 2026)
 
 ### Nové

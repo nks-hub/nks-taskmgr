@@ -4,6 +4,46 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## 0.2.29 (2026-12-14)
+
+### New
+
+- Performance, graphics card: fan speed, power draw in percent of the card's limit, clocks of the core and the memory, where the driver reports them. Performance, CPU: power draw where Windows measures it. A value the hardware does not offer takes no line.
+- Battery of a laptop: its own page with the charge, the state, the power it is charged or discharged with, the time left, the wear and the capacities. A computer without a battery shows nothing of it.
+- Processors with performance and efficiency cores mark them P and E in the graphs and in the affinity and CPU Sets dialogs.
+- History keeps the power of the processor, of graphics cards and of batteries.
+- Processes: I/O priority and memory priority can be set in "Run and priority", and shown as columns.
+- "Debug…" starts the debugger registered in Windows, when there is one.
+- Services and Startup: an entry can be deleted. Everything that belongs to it is written to a backup first, and "Restore deleted…" puts it back. Services and drivers of Windows are refused. A startup entry whose program is gone says so.
+- Settings can be exported to a file and imported again; what will change is shown before, and the present settings are kept.
+- Limits for CPU, memory, disk, graphics card and its temperature colour the icon in the notification area; a Windows notification is optional.
+- "Quick overview" in the menu of the notification icon: four readings with their last minute and the three busiest processes.
+- The summary window can stay on the desktop as a monitor: opacity, locked position, clicks passing through it.
+
+### Changed
+
+- Performance: the processes under a graph belong to the time you click in it, not to the present; the line above them names the quantity and the time, and a cross returns to now. They stand right under the graph, with their icons, and their caption opens Processes sorted by the same quantity.
+- Performance: the page of every device fits the default window without scrolling; the graphs give way to the values, or take spare room.
+- Performance, graphics card: the three processes that hold the most of its memory.
+- History opens on the quantity of the graph you came from, can be searched, and offers the memory of graphics cards and the reading and writing of disks.
+- Services: one line a row, and the list has the whole page until a service is selected. The link to the process of a service works without administrator rights too.
+- A jump to a process goes past the filter that hides it and leaves the others alone; an empty search names the filter that hides the rest.
+- A process leads to its startup entry and back, a connection to its service, a service with Enter to its process.
+- Delete on an application ends all of it, as its row says; on a connection that cannot be closed it says why.
+- A rule made from a process applies to it at once, and rules can be edited.
+- Two snapshots: the last two saved ones are offered, the present can be one of them, and the biggest changes come first.
+- Copy with Ctrl+C in every list, keys in the object search, CSV also from Apps and Users.
+- "Copy report" in the settings puts the version and the last errors on the clipboard, without paths of your profile, accounts or command lines.
+
+### Fixed
+
+- The check box of a limit did not react to a screen reader.
+- The readout of a low graph was cut off at its right edge.
+
+### Faster
+
+- The window shows a sample a few milliseconds after it was taken. Until now it waited for its next turn, up to a quarter of a second.
+
 ## 0.2.28 (2026-12-14)
 
 ### New
