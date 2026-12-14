@@ -4,6 +4,15 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## 0.2.26 (14. 12. 2026)
+
+### Nové
+
+- Spojení a porty: devátý pohled (Ctrl+9) vypíše spojení TCP a naslouchající porty TCP a UDP s procesem, kterému patří, se službami za sdíleným hostitelem, oběma adresami a porty a se stavem. Filtry podle protokolu, rodiny adres a stavu, hledání portu, adresy nebo procesu a „Přejít na proces“. Spojení TCP přes IPv4 jde po potvrzení zavřít; vyžaduje to práva správce.
+- Kdo drží soubor: stačí přetáhnout soubor nebo složku do okna, nebo použít „Najít, co používá soubor…“ v hledání objektů. Nejdřív se zeptá Restart Manageru Windows, pak prohledá otevřené handly všech procesů. U každého procesu je vidět, jak soubor drží (Restart Manager, handle, pracovní složka, stejný soubor pod jiným názvem), a jde ho zobrazit v Procesech, ukončit nebo mu daný handle zavřít. Hledání, které nemohlo přečíst všechny procesy, řekne, co mu uniklo, místo „nic to nepoužívá“.
+- Pravidla pro procesy: „Vytvořit pravidlo pro tento program…“ v nabídce procesu nebo Nastavení, oddíl Pravidla. Pravidlo určuje program názvem souboru, volitelně celou cestou a vydavatelem podpisu, a jednou nastaví prioritu, režim efektivity, spřažení nebo CPU Sets každému procesu programu, který se spustí po něm. „Použít teď“ dosáhne i na procesy, které už běží, a u každého pravidla je vidět, kolikrát se použilo, bylo odmítnuto nebo selhalo.
+- Hlášení úniků: proces, kterému aspoň deset minut přibývají handly, soukromá paměť, vlákna nebo objekty GDI a USER, proces s více než 100 000 handly, rodič, který hromadí podřízené procesy, a nečinné procesy bez rodiče dostanou značku u názvu; popisek říká, co roste, z kolika na kolik. „Nehlásit tento program“ v nabídce a přepínač v Nastavení hlášení vypnou.
+
 ## 0.2.25 (14. 12. 2026)
 
 ### Nové

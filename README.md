@@ -21,6 +21,8 @@ A Windows process and system monitor with a C#/WinUI 3 Native AOT interface and 
 - 🚀 **Startup** - Run keys, Startup folders, logon tasks and Store app startup tasks with publisher signatures and startup impact; enable or disable them the way Windows does. Shows the last BIOS time and whether an item is running; optional columns for startup type, CPU and disk at startup, disabled time and command line.
 - 📅 **App history** - CPU time, network and metered network per app over the last 30 days from the Windows resource usage monitor (SRUM), read without administrator rights like Task Manager's App history.
 - 🧰 **Process actions** - Close, end, end tree, suspend, resume, priority, efficiency mode, affinity, CPU Sets and dumps (x64 and WOW64), each checked against the process lifetime before acting; suspended, hung and efficiency-mode processes are marked.
+- 🔌 **Connections** - TCP connections and listening TCP and UDP ports with the owning process and the services of a shared host; filters, search by port or address, and closing a TCP IPv4 connection as administrator.
+- 🔍 **Diagnosis** - Drop a file or folder on the window to see which processes hold it (Restart Manager, then open handles); marks on processes whose handles, memory, threads or child processes keep growing; rules that set priority, efficiency mode, affinity or CPU Sets for every new process of a program.
 - ⏱️ **History** - Shared graph cursor, time ranges from 60 seconds to 7 days and the processes recorded at a chosen moment, kept on disk for 30 days by default; refresh every 250 ms to 5 s, summary view and a notification area icon that shows CPU use.
 - 🌙 **Background** - Start after sign-in without a window, a global shortcut that shows and hides the window, and a close button that hides it to the notification area; all three are off by default.
 - 📄 **Snapshots** - JSON export without names by default, and comparison of two snapshots.
@@ -73,9 +75,9 @@ Captured on a Windows 11 virtual machine under a standard account with the inter
 
 ## Usage
 
-- Left navigation switches views; `--view=processes|performance|services|users|startup|hardware|applications|apphistory` opens one directly; `--hidden` starts without the window and `--quit` closes the running copy.
+- Left navigation switches views; `--view=processes|performance|services|users|startup|hardware|applications|apphistory|connections` opens one directly; `--hidden` starts without the window and `--quit` closes the running copy.
 - Ctrl+F searches by name or PID. Ctrl/Shift selects several rows; the context menu holds process actions.
-- Ctrl+1 to Ctrl+8 switch views, Delete ends the selected process, Enter opens its details, Ctrl+C copies the rows and Ctrl+N runs a new task. F1 lists every shortcut.
+- Ctrl+1 to Ctrl+9 switch views, Delete ends the selected process, Enter opens its details, Ctrl+C copies the rows and Ctrl+N runs a new task. F1 lists every shortcut.
 - In graphs, click pins a time, Shift-click selects a range and Escape returns to live data.
 - CPU temperature can be read from a running LibreHardwareMonitor-compatible API on `127.0.0.1:8085` (off by default).
 - Appearance follows Windows or can be set to light or dark; Settings also keeps the window always on top.

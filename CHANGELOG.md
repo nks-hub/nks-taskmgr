@@ -4,6 +4,15 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## 0.2.26 (2026-12-14)
+
+### New
+
+- Connections and ports: a ninth view (Ctrl+9) lists TCP connections and the listening TCP and UDP ports with the process that owns them, the services behind a shared host, both addresses and ports and the state. Filters by protocol, address family and state, search by port, address or process, and "Go to process". A TCP connection over IPv4 can be closed after a confirmation; that needs administrator rights.
+- What uses a file: drop a file or a folder on the window, or use "Find what uses a file…" in the object search. Windows Restart Manager is asked first, then the open handles of all processes are searched. Each process is listed with how it holds the file (Restart Manager, a handle, its working folder, the same file under another name), and can be shown in Processes, ended, or have that handle closed. A search that could not read every process says what it missed instead of "nothing uses it".
+- Rules for processes: "Create a rule for this program…" in the menu of a process, or Settings, section Rules. A rule names a program by file name, optionally by full path and signature publisher, and sets priority, efficiency mode, affinity or CPU Sets once for every process of the program that starts after it. "Apply now" reaches the processes that are already running, and each rule shows how often it was applied, refused or failed.
+- Leak reports: a process whose handles, private memory, threads or GDI and USER objects keep growing for at least ten minutes, a process over 100 000 handles, a parent that piles up child processes and processes left idle without a parent get a mark by their name; the tooltip says what grows, from how much to how much. "Do not report this program" in the menu and a switch in Settings turn the reports off.
+
 ## 0.2.25 (2026-12-14)
 
 ### New
