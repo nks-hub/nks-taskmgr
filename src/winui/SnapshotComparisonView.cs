@@ -46,7 +46,7 @@ internal sealed partial class SnapshotComparisonView : Window
     private readonly ComboBox filter = new() { Width = 200, MinHeight = 32 };
     private readonly TextBlock shown = Text("");
     private readonly ListView rows = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0) };
-    private readonly TextBox detail = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
+    private readonly TextBox detail = new() { IsReadOnly = true, MinHeight = 0, AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap,
         FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas"), FontSize = 12, Text = Loc.T("Vyberte proces ze seznamu.") };
     private SnapshotComparisonResult? result;
     private ProcessComparison[] visible = [];
@@ -97,7 +97,11 @@ internal sealed partial class SnapshotComparisonView : Window
         var detailTitle = Text(Loc.T("Detail vybraného procesu · pouze pro čtení")); Grid.SetRow(detailTitle, 2); results.Children.Add(detailTitle);
         ScrollViewer.SetVerticalScrollBarVisibility(detail, ScrollBarVisibility.Auto);
         ScrollViewer.SetHorizontalScrollBarVisibility(detail, ScrollBarVisibility.Auto);
-        Grid.SetRow(detail, 3); results.Children.Add(detail);
+        // A text box keeps the height it was measured with when its row gets lower, and its lower edge is cut off then. A canvas asks for
+        // nothing, so its size is the row, and the box takes it over.
+        var detailRow = new Canvas();
+        detailRow.SizeChanged += (_, args) => { detail.Width = args.NewSize.Width; detail.Height = args.NewSize.Height; };
+        detailRow.Children.Add(detail); Grid.SetRow(detailRow, 3); results.Children.Add(detailRow);
         Grid.SetRow(results, 3); layout.Children.Add(results); Content = layout;
         Identify(layout, "snapshot-comparison", Loc.T("Porovnání historických snímků"));
         Identify(beforeButton, "comparison-before", Loc.T("Vybrat původní snímek JSON")); Identify(afterButton, "comparison-after", Loc.T("Vybrat následující snímek JSON"));
