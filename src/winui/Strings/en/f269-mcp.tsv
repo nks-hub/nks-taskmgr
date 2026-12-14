@@ -3,7 +3,6 @@ Přístup pro AI klienty (MCP)	Access for AI clients (MCP)
 Klient AI smí číst údaje o tomto počítači a může je poslat své službě.	An AI client may read information about this computer and may send it to its own service.
 Jen čtení: zatížení, procesy, služby, spouštění, hardware a historie. Příkazové řádky, jména účtů, adresy a spojení, sériová čísla a názvy oken se neposílají. Dokud je přepínač vypnutý, každý dotaz skončí chybou.	Read only: load, processes, services, startup, hardware and history. Command lines, account names, addresses and connections, serial numbers and window titles are never sent. While the switch is off, every request ends with an error.
 Zkopírovat nastavení klienta	Copy client settings
-Zkopírovat	Copy
 Zatím se žádný klient neptal.	No client has asked yet.
 Naposledy se ptal klient „{0}“ v {1}.	Last asked by client “{0}” at {1}.
 Klient „{0}“ se ptal v {1}, přístup byl vypnutý.	Client “{0}” asked at {1}; access was off.

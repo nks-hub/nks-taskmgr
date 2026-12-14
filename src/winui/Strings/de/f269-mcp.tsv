@@ -3,7 +3,6 @@ Přístup pro AI klienty (MCP)	Zugriff für KI-Clients (MCP)
 Klient AI smí číst údaje o tomto počítači a může je poslat své službě.	Ein KI-Client darf Daten über diesen Computer lesen und an seinen eigenen Dienst senden.
 Jen čtení: zatížení, procesy, služby, spouštění, hardware a historie. Příkazové řádky, jména účtů, adresy a spojení, sériová čísla a názvy oken se neposílají. Dokud je přepínač vypnutý, každý dotaz skončí chybou.	Nur Lesen: Auslastung, Prozesse, Dienste, Autostart, Hardware und Verlauf. Befehlszeilen, Kontonamen, Adressen und Verbindungen, Seriennummern und Fenstertitel werden nie gesendet. Solange der Schalter aus ist, endet jede Anfrage mit einem Fehler.
 Zkopírovat nastavení klienta	Client-Einstellungen kopieren
-Zkopírovat	Kopieren
 Zatím se žádný klient neptal.	Noch kein Client hat angefragt.
 Naposledy se ptal klient „{0}“ v {1}.	Zuletzt hat der Client „{0}“ um {1} angefragt.
 Klient „{0}“ se ptal v {1}, přístup byl vypnutý.	Client „{0}“ hat um {1} angefragt, der Zugriff war aus.
