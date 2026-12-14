@@ -12,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 function Get-NksOwnedArtifactNames {
     @('NksTaskMgr.WinUI.exe', 'nks-monitor.dll', 'nks-icon-worker.exe', 'nks-details-worker.exe',
       'nks-collector-worker.exe', 'nks-actions-worker.exe', 'nks-service-actions-worker.exe',
-      'nks-dump-worker.exe', 'nks-dump-worker-x86.exe', 'nks-elevation-broker.exe', 'nks-update-worker.exe')
+      'nks-dump-worker.exe', 'nks-dump-worker-x86.exe', 'nks-elevation-broker.exe', 'nks-update-worker.exe', 'nks-taskmgr-mcp.exe')
 }
 
 function Get-NksSpkiSha256([Security.Cryptography.X509Certificates.X509Certificate2]$Certificate) {
@@ -71,17 +71,17 @@ function Read-NksPinEvidence([string]$Directory) {
 
 function Assert-NksArtifactRoles([string]$Directory, [string]$Revision) {
     $guiVersion = $null
-    foreach ($name in @('NksTaskMgr.WinUI.exe', 'nks-update-worker.exe')) {
+    foreach ($name in @('NksTaskMgr.WinUI.exe', 'nks-update-worker.exe', 'nks-taskmgr-mcp.exe')) {
         $path = Join-Path $Directory $name
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }
         $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
-        $description = if ($name -eq 'NksTaskMgr.WinUI.exe') { 'NKS Task Manager' } else { 'NKS Task Manager Update Worker' }
-        $original = if ($name -eq 'NksTaskMgr.WinUI.exe') { 'NksTaskMgr.WinUI.dll' } else { $name }
+        $description = switch ($name) { 'NksTaskMgr.WinUI.exe' { 'NKS Task Manager' } 'nks-update-worker.exe' { 'NKS Task Manager Update Worker' } default { 'NKS Task Manager MCP Server' } }
+        $original = switch ($name) { 'NksTaskMgr.WinUI.exe' { 'NksTaskMgr.WinUI.dll' } 'nks-taskmgr-mcp.exe' { 'nks-taskmgr-mcp.dll' } default { $name } }
         if (!$info.FileVersion -or $info.ProductName -cne 'NKS Task Manager' -or $info.FileDescription -cne $description -or
             $info.OriginalFilename -cne $original -or $info.ProductVersion -notmatch '^\d+\.\d+\.\d+\+[0-9a-fA-F]{40}$' -or
             $info.ProductVersion.Split('+')[-1] -ine $Revision) { throw "The PE role or source revision is invalid: $name." }
         if ($name -eq 'NksTaskMgr.WinUI.exe') { $guiVersion = $info.ProductVersion }
-        elseif ($guiVersion -and $info.ProductVersion -cne $guiVersion) { throw 'The GUI and update worker versions differ.' }
+        elseif ($guiVersion -and $info.ProductVersion -cne $guiVersion) { throw "The GUI and $name versions differ." }
     }
 }
 

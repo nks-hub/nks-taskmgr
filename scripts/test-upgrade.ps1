@@ -85,7 +85,7 @@ $shortcuts = @((Join-Path ([Environment]::GetFolderPath($(if ($AllUsers) { 'Comm
 $shortcutGone = @($shortcuts + (Join-Path ([Environment]::GetFolderPath($(if ($AllUsers) { 'CommonDesktopDirectory' } else { 'Desktop' }))) 'NKS Task Manager.lnk'))
 $ownLogs = !$LogDirectory
 if ($ownLogs) { $LogDirectory = Join-Path ([IO.Path]::GetTempPath()) ('nks-upgrade-test-' + [Guid]::NewGuid().ToString('N')) }
-$settingNames = 'appearance.txt', 'language.txt', 'session.txt'
+$settingNames = 'appearance.txt', 'language.txt', 'session.txt', 'mcp-access.txt'
 
 $script:failures = 0; $script:passes = 0; $script:unmeasured = 0
 function Pass([string]$text) { ++$script:passes; Write-Host "PASS $text" }
@@ -161,6 +161,14 @@ function Get-Copies {
     $found
 }
 function Stop-Copies { foreach ($process in @(Get-Copies)) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 500 }
+# A server for AI clients of the installed build, held open on its input the way a client holds it.
+function Start-HeldServer {
+    $file = Join-Path $installDir 'nks-taskmgr-mcp.exe'
+    if (!(Test-Path -LiteralPath $file)) { return $null }
+    $start = [Diagnostics.ProcessStartInfo]::new($file)
+    $start.RedirectStandardInput = $true; $start.RedirectStandardOutput = $true; $start.UseShellExecute = $false; $start.CreateNoWindow = $true
+    [Diagnostics.Process]::Start($start)
+}
 function Wait-Until([scriptblock]$Condition, [int]$Seconds) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while ($timer.Elapsed.TotalSeconds -lt $Seconds) { if (& $Condition) { return $true }; Start-Sleep -Milliseconds 500 }
@@ -252,6 +260,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $data 'appearance.txt'), 'Dark')
     [IO.File]::WriteAllText((Join-Path $data 'language.txt'), 'de')
     [IO.File]::WriteAllText((Join-Path $data 'session.txt'), "view=services$([Environment]::NewLine)start=users$([Environment]::NewLine)minimize=1$([Environment]::NewLine)")
+    [IO.File]::WriteAllText((Join-Path $data 'mcp-access.txt'), "enabled=1$([Environment]::NewLine)")
     Set-RegistryValue 'CurrentUser' $runPath $valueName "`"$exe`" --hidden" ([Microsoft.Win32.RegistryValueKind]::String)
     $remembered = Get-Settings
     Check ($remembered.Count -eq $settingNames.Count) 'the settings were written'
@@ -276,8 +285,12 @@ try {
         if ($gui.Count -eq 1) { $gui[0].Refresh(); $hidden = $gui[0].MainWindowHandle -eq [IntPtr]::Zero }
         Check ($up -and $gui.Count -eq 1 -and $hidden) 'a hidden copy of the previous build runs' "copies=$($gui.Count) hidden=$hidden"
     } else { NotMeasured "the hidden copy: the previous build $previous predates --hidden and --quit (0.2.24)" }
+    $heldServer = Start-HeldServer
+    if ($heldServer) { Check (!$heldServer.HasExited) 'a server for AI clients of the previous build runs' }
+    else { NotMeasured 'the server for AI clients: the previous build does not ship it' }
     $crash0 = Get-CrashSize
     $code = Install-Setup $NewSetup 'install-new'
+    if ($heldServer) { Check ($heldServer.WaitForExit(10000)) 'Setup stopped the running server for AI clients'; $heldServer.Dispose() }
     Check ($code -eq '0') 'the new setup installs over the previous one' "exit code $code, see install-new.log"
     if ($quits) {
         $log = Join-Path $LogDirectory 'install-new.log'
@@ -317,8 +330,12 @@ try {
     }
 
     # ---- 7. the uninstaller ----
+    $heldServer = Start-HeldServer
+    if ($heldServer) { Check (!$heldServer.HasExited) 'a server for AI clients of the new build runs' }
+    else { NotMeasured 'the server for AI clients: the new build does not ship it' }
     $code = Uninstall-Product 'uninstall'
     Check ($code -eq '0') 'the uninstaller runs silently' "exit code $code, see uninstall.log"
+    if ($heldServer) { Check ($heldServer.WaitForExit(10000)) 'the uninstaller stopped the running server for AI clients'; $heldServer.Dispose() }
     Check (!(Test-Path -LiteralPath $exe)) 'the application is removed'
     Check (!(Test-Path -LiteralPath $installDir)) 'the installation folder is removed' ((Get-ChildItem -LiteralPath $installDir -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 5 | ForEach-Object Name) -join ', ')
     Check (!(Get-Uninstall)) 'the uninstall entry is removed'

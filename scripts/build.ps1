@@ -109,6 +109,11 @@ try {
         foreach ($property in $publishProperties.GetEnumerator()) { $publishArguments += "-p:$($property.Key)=$(Join-Path $nativeDirectory $property.Value)" }
         & $DotNet @publishArguments
         if ($LASTEXITCODE) { throw "WinUI Native AOT publication failed: $LASTEXITCODE" }
+        # The server for AI clients is a separate console program that runs from the same folder, beside nks-monitor.dll.
+        $mcpOutput = Join-Path $projectRoot 'build\mcp-aot'
+        & $DotNet publish src\mcp\NksTaskMgr.Mcp.csproj -c $Configuration -r win-x64 -o $mcpOutput "-p:NativeMonitorPath=$(Join-Path $nativeDirectory 'nks-monitor.dll')"
+        if ($LASTEXITCODE) { throw "MCP server Native AOT publication failed: $LASTEXITCODE" }
+        Copy-Item -LiteralPath (Join-Path $mcpOutput 'nks-taskmgr-mcp.exe') -Destination $winuiOutput -Force
         foreach ($name in (Get-NksOwnedArtifactNames)) {
             if (!(Test-Path -LiteralPath (Join-Path $winuiOutput $name) -PathType Leaf)) { throw "The published payload is missing $name." }
         }
@@ -117,6 +122,12 @@ try {
         Write-NksPinEvidence $winuiOutput $sourceRevision $BrokerPublisherSpkiSha256 $UpdatePublisherSpkiSha256
         if ($signer) { Invoke-NksSignPayload $winuiOutput $signer }
         if ($Test) {
+            $mcpCheck = Start-Process -FilePath (Join-Path $winuiOutput 'nks-taskmgr-mcp.exe') -ArgumentList '--self-test' -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $projectRoot 'build\mcp-selftest.log')
+            try {
+                if (-not $mcpCheck.WaitForExit(180000)) { $mcpCheck.Kill(); throw 'The MCP server self-test exceeded 180 seconds.' }
+                if ($mcpCheck.ExitCode -ne 0) { throw "The MCP server self-test failed: exit $($mcpCheck.ExitCode). Output: build\mcp-selftest.log" }
+                Write-Output 'MCP server self-test passed.'
+            } finally { $mcpCheck.Dispose() }
             $resultPath = Join-Path ([IO.Path]::GetTempPath()) ("nks-winui-" + [guid]::NewGuid().ToString('N') + '.txt')
             $candidate = Start-Process -FilePath (Join-Path $winuiOutput 'NksTaskMgr.WinUI.exe') -ArgumentList "--smoke=$resultPath" -WindowStyle Hidden -PassThru
             try {

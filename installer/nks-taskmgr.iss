@@ -140,6 +140,22 @@ begin
   Result := RemoveBackslashUnlessRoot(ExpandFileName(Directory));
 end;
 
+{ An AI client starts nks-taskmgr-mcp.exe and keeps it running. It has to stop before its file and nks-monitor.dll are
+  replaced or removed; the program ends the servers that run from Directory and any other copy is left alone. }
+procedure StopAssistantServers(const Directory: String);
+var
+  Executable: String;
+  ResultCode: Integer;
+begin
+  Executable := AddBackslash(Directory) + 'nks-taskmgr-mcp.exe';
+  if not FileExists(Executable) then
+    Exit;
+  if Exec(Executable, '--quit', Directory, SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('Running servers for AI clients asked to stop, exit code ' + IntToStr(ResultCode) + '.')
+  else
+    Log('Running servers for AI clients could not be asked to stop: ' + SysErrorMessage(ResultCode));
+end;
+
 { The application may run without a window. A copy started from Directory is asked to close, so that its files are
   free; builds before 0.2.24 do not know the switch and would open their window instead. False means a copy still runs:
   the application answers that with exit code 1. Any other code is a damaged installation, which Setup has to be able
@@ -151,6 +167,7 @@ var
   ResultCode: Integer;
 begin
   Result := True;
+  StopAssistantServers(Directory);
   Executable := AddBackslash(Directory) + 'NksTaskMgr.WinUI.exe';
   if not FileExists(Executable) or not GetVersionNumbers(Executable, VersionHigh, VersionLow) then
     Exit;
