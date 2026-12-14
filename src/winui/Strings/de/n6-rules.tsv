@@ -44,7 +44,7 @@ například program.exe	zum Beispiel program.exe
 Celá cesta k souboru (nepovinné)	Vollständiger Pfad der Datei (optional)
 Vydavatel podpisu (nepovinné)	Herausgeber der Signatur (optional)
 Neměnit	Nicht ändern
-Režim efektivity nastaví i nízkou prioritu; priorita zvolená v pravidle se nastaví po něm.	Der Effizienzmodus setzt auch die niedrige Priorität; eine in der Regel gewählte Priorität wird danach gesetzt.
+Režim efektivity nastaví i nízkou prioritu; priorita zvolená v pravidle se nastaví po něm.	Der Effizienzmodus setzt auch die niedrige Priorität; eine in dieser Regel gewählte Priorität wird danach gesetzt.
 Spřažení: procesory (nepovinné)	Affinität: Prozessoren (optional)
 například 0-3,6	zum Beispiel 0-3,6
 CPU sets: procesory (nepovinné)	CPU-Sets: Prozessoren (optional)

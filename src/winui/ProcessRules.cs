@@ -393,13 +393,27 @@ internal sealed class ProcessRuleStore(Func<RuleFile> read, Func<string, bool> w
     internal bool Unreadable { get; private set; }
     internal event Action? Changed;
 
-    /// <summary>Reads the file without parsing it; safe off the UI thread.</summary>
+    /// <summary>
+    /// Reads the file without parsing it; safe off the UI thread. The size is asked of the handle the text is read through
+    /// and no more than that is read, so a link put in place of the file cannot make the application read without end.
+    /// </summary>
     internal static RuleFile ReadFile(string path)
     {
         try {
-            var info = new FileInfo(path);
-            if (!info.Exists) return new([], false);
-            if (info.Length <= ProcessRules.MaximumFileBytes) return new(File.ReadAllLines(path), false);
+            if (!File.Exists(path)) return new([], false);
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length <= ProcessRules.MaximumFileBytes) {
+                using var reader = new StreamReader(stream, Encoding.UTF8);
+                // One more than the bytes of the file, so a file that grew meanwhile shows.
+                var text = new char[(int)stream.Length + 1];
+                int length = reader.ReadBlock(text, 0, text.Length);
+                if (length < text.Length) {
+                    var lines = new List<string>();
+                    using var split = new StringReader(new string(text, 0, length));
+                    while (split.ReadLine() is { } line) lines.Add(line);
+                    return new([.. lines], false);
+                }
+            }
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         return new([], true);
     }
@@ -526,8 +540,11 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
             throw new ArgumentException("A rule may only set a priority class below realtime.", nameof(next));
         names.Clear();
         foreach (var rule in list) if (rule.Enabled) names.Add(rule.Name);
-        lock (sync) foreach (int id in counts.Keys.Where(id => !Array.Exists(list, rule => rule.Id == id)).ToArray()) counts.Remove(id);
-        Volatile.Write(ref rules, list);
+        // The list changes under the lock of the counts, so a count that is just being added cannot outlive its rule.
+        lock (sync) {
+            foreach (int id in counts.Keys.Where(id => !Array.Exists(list, rule => rule.Id == id)).ToArray()) counts.Remove(id);
+            Volatile.Write(ref rules, list);
+        }
     }
 
     internal RuleCounts Counts(int id)
@@ -760,8 +777,9 @@ internal sealed class ProcessRuleEngine(RuleHost host, uint ownPid, bool backgro
 
     private void Count(int id, RuleOutcome outcome, string reason)
     {
-        if (outcome == RuleOutcome.Gone || !Array.Exists(Volatile.Read(ref rules), rule => rule.Id == id)) return;
+        if (outcome == RuleOutcome.Gone) return;
         lock (sync) {
+            if (!Array.Exists(rules, rule => rule.Id == id)) return;
             var now = counts.GetValueOrDefault(id, new(0, 0, 0, ""));
             counts[id] = outcome switch {
                 RuleOutcome.Applied => now with { Applied = now.Applied + 1 },
