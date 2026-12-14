@@ -76,9 +76,10 @@
 ///
 /// TRUST (the directory is in the user's profile; an elevated instance must not be led elsewhere through it)
 ///   - The directory is opened component by component. In an elevated process no component may be a link or junction;
-///     in a standard process only the directory itself is checked, as nothing can be gained there. The handle stays open
-///     without delete sharing, and every file is opened relative to it by its leaf name, so the path is never
-///     resolved again.
+///     in a standard process only the directory itself is checked, as nothing can be gained there. The folders above it
+///     are asked only for the right to pass through and to read their attributes, the directory itself also for
+///     listing. The handle stays open without delete sharing, and every file is opened relative to it by its leaf
+///     name, so the path is never resolved again.
 ///   - Files are opened without following links and must be regular files with exactly one hard link. An existing file
 ///     is never truncated or replaced before that has been checked.
 ///   - Only names of the three forms above are opened or deleted.

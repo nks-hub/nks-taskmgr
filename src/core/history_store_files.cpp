@@ -158,8 +158,11 @@ Directory::Directory(const std::wstring& path, bool create, bool strict) : listB
     for (std::size_t i = 0; i < components.size(); ++i) {
         const bool last = i + 1 == components.size(), checked = strict || last;
         NTSTATUS status{};
-        // Listing access makes Windows record the share mode: without delete sharing the folder cannot be renamed or replaced.
-        Handle next(openRelative(current.get(), components[i], FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | FILE_TRAVERSE,
+        // Only the store folder is listed. The folders above it are passed through and looked at, and an account may be
+        // allowed no more than that there. Both kinds of access make Windows record the share mode: without delete
+        // sharing the store folder cannot be renamed or replaced.
+        const ACCESS_MASK access = FILE_READ_ATTRIBUTES | FILE_TRAVERSE | (last ? FILE_LIST_DIRECTORY : 0);
+        Handle next(openRelative(current.get(), components[i], access,
             last ? FILE_SHARE_READ | FILE_SHARE_WRITE : FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             create ? FILE_OPEN_IF : FILE_OPEN, FILE_DIRECTORY_FILE | (checked ? FILE_OPEN_REPARSE_POINT : 0),
             strict ? OBJ_DONT_REPARSE : 0, status));

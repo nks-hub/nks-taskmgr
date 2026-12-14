@@ -1,5 +1,6 @@
 #include "core/history_store_files.hpp"
 #include <windows.h>
+#include <aclapi.h>
 #include <winioctl.h>
 #include <algorithm>
 #include <atomic>
@@ -273,6 +274,55 @@ bool plainPath(const fs::path& path)
     resolved.resize(length);
     return CompareStringOrdinal(resolved.c_str(), -1, (L"\\\\?\\" + path.wstring()).c_str(), -1, TRUE) == CSTR_EQUAL;
 }
+
+/// Takes the right to list a folder from the account of the test for as long as this lives. Passing through the folder
+/// and everything else stays allowed, and the folder gets its own permissions back at the end.
+struct DeniedListing {
+    fs::path path;
+    PSECURITY_DESCRIPTOR descriptor{};
+    PACL original{};
+    bool applied{};
+
+    explicit DeniedListing(const fs::path& folder) : path(folder)
+    {
+        HANDLE token = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return;
+        std::vector<std::byte> user(sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE);
+        DWORD size = 0;
+        const bool known = GetTokenInformation(token, TokenUser, user.data(), static_cast<DWORD>(user.size()), &size) != FALSE;
+        CloseHandle(token);
+        if (!known || GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &original, nullptr, &descriptor) != ERROR_SUCCESS) return;
+        EXPLICIT_ACCESS_W deny{};
+        deny.grfAccessPermissions = FILE_LIST_DIRECTORY;
+        deny.grfAccessMode = DENY_ACCESS;
+        deny.grfInheritance = NO_INHERITANCE;
+        deny.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+        deny.Trustee.TrusteeType = TRUSTEE_IS_USER;
+        deny.Trustee.ptstrName = static_cast<LPWSTR>(reinterpret_cast<const TOKEN_USER*>(user.data())->User.Sid);
+        PACL changed = nullptr;
+        if (SetEntriesInAclW(1, &deny, original, &changed) != ERROR_SUCCESS) return;
+        applied = SetNamedSecurityInfoW(const_cast<LPWSTR>(path.c_str()), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, changed, nullptr) == ERROR_SUCCESS;
+        LocalFree(changed);
+    }
+    DeniedListing(const DeniedListing&) = delete;
+    DeniedListing& operator=(const DeniedListing&) = delete;
+    ~DeniedListing()
+    {
+        if (applied) SetNamedSecurityInfoW(const_cast<LPWSTR>(path.c_str()), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, original, nullptr);
+        if (descriptor) LocalFree(descriptor);
+    }
+
+    /// True when Windows now refuses to open the folder for listing; a privilege of the account can make it allow that.
+    bool refused() const
+    {
+        if (!applied) return false;
+        const HANDLE handle = CreateFileW(path.c_str(), FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+            OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+        if (handle == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_ACCESS_DENIED;
+        CloseHandle(handle);
+        return false;
+    }
+};
 
 int runChild(const std::wstring& arguments)
 {
@@ -1749,6 +1799,28 @@ void trust(const TempRoot& root)
             drive + L"\\a:stream\\b", drive + L"\\a\\b ", drive + L"\\a/b", drive + L"history", std::wstring(L"\\\\?\\") + drive + L"\\a", std::wstring()})
         require(fails(ErrorKind::invalidArgument, [&] { open(bad, AncestorPolicy::relaxed, false); }), "A path that is not a plain absolute local path was accepted");
 
+    {
+        // Folders above the store may be passed through but not listed, as the folder of all profiles is on some machines.
+        const auto parent = root.make(L"trust-parent"), inside = parent / L"store", made = parent / L"made" / L"store";
+        fs::create_directories(inside);
+        {
+            const DeniedListing denied(parent);
+            if (denied.refused()) {
+                require(fails(ErrorKind::io, [&] { open(parent, AncestorPolicy::relaxed, false); }), "A folder that may not be listed was opened as a store");
+                auto store = open(inside, AncestorPolicy::relaxed, false);
+                store->configure(settingsFor(true));
+                frame(*store, clock, 5);
+                require(store->flush(0ms) && store->status().state == WriterState::running && store->info().days == 1
+                    && read(*store, cpuKey, clock.now->wallMs - 5000, clock.now->wallMs, 1)[0].average == 5,
+                    "A store below a folder that may only be passed through does not record");
+                store.reset();
+                require(open(made, AncestorPolicy::relaxed) != nullptr, "A store could not be made below a folder that may only be passed through");
+                if (plainPath(inside)) require(open(inside, AncestorPolicy::strict, false) != nullptr, "A strict open asked a folder above the store for more than passing through");
+            } else std::cout << "NOTE history store: listing a folder could not be denied to this account, the open below such a folder was not checked\n";
+        }
+        require(!fs::exists(made.parent_path()) || fs::is_directory(made), "The folders of a new store were not made");
+    }
+
     const auto victim = root.make(L"trust-victim") / L"victim.bin";
     const std::vector<std::byte> content(4096, std::byte{0x42});
     writeBytes(victim, content);
@@ -1808,7 +1880,7 @@ void trust(const TempRoot& root)
         require(store->status().state == WriterState::refused && store->info().days == 0 && fs::exists(dayPath(directory, baseDay) / L"inside"),
             "A directory with the name of a day file was not refused");
     }
-    std::cout << "PASS history store: junction, redirected parent, hard linked day, lock and temporary files, directory in place of a file, path forms\n";
+    std::cout << "PASS history store: junction, redirected parent, parent that may not be listed, hard linked day, lock and temporary files, directory in place of a file, path forms\n";
 }
 
 void mapping(const TempRoot& root)
