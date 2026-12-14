@@ -74,9 +74,25 @@ public sealed partial class MainWindow
         appsList.ContextRequested += ApplicationContextRequested;
         processList.PreviewKeyDown += ProcessListKeyDown; appsList.PreviewKeyDown += ProcessListKeyDown;
         serviceList.PreviewKeyDown += (_, args) => {
-            if (args.Handled || args.Key != Windows.System.VirtualKey.C || !ShortcutModifier(Windows.System.VirtualKey.Control)
-                || ShortcutModifier(Windows.System.VirtualKey.Menu) || serviceList.SelectedItem is not ServiceRow row) return;
-            CopyText(string.Join('\t', row.Title, row.Name, row.StateText, row.PidText)); args.Handled = true;
+            if (args.Handled || ShortcutModifier(Windows.System.VirtualKey.Menu) || serviceList.SelectedItem is not ServiceRow row) return;
+            bool control = ShortcutModifier(Windows.System.VirtualKey.Control);
+            if (args.Key == Windows.System.VirtualKey.C && control) CopyText(string.Join('\t', row.Title, row.Name, row.StateText, row.PidText));
+            else if (args.Key == Windows.System.VirtualKey.Enter && !control) {
+                // The same command as the button of the detail, which says why it cannot run.
+                if (serviceHost.IsEnabled) InvokeContextButton(serviceHost); else if (ToolTipService.GetToolTip(serviceHost) is string reason) Note(reason);
+            } else return;
+            args.Handled = true;
+        };
+        startupList.PreviewKeyDown += (_, args) => {
+            if (args.Handled || args.Key != Windows.System.VirtualKey.C || !ShortcutModifier(Windows.System.VirtualKey.Control) || ShortcutModifier(Windows.System.VirtualKey.Menu)
+                || SelectedStartup() is not { } row) return;
+            CopyText(string.Join('\t', startupColumns.Select(id => StartupCellText(row, id)))); args.Handled = true;
+        };
+        usersList.PreviewKeyDown += (_, args) => {
+            if (args.Handled || args.Key != Windows.System.VirtualKey.C || !ShortcutModifier(Windows.System.VirtualKey.Control) || ShortcutModifier(Windows.System.VirtualKey.Menu)) return;
+            var lines = usersList.SelectedItems.OfType<GroupLine>().ToArray();
+            if (lines.Length == 0) return;
+            CopyText(string.Join("\r\n", lines.Select(line => string.Join('\t', line.Title, line.State, line.Cpu, line.Memory, line.Disk, line.Network)))); args.Handled = true;
         };
         foreach (var list in new[] { processList, appsList, serviceList, usersList, startupList, resourceList }) list.CharacterReceived += TypeAhead;
         serviceList.ContextRequested += ServiceContextRequested;

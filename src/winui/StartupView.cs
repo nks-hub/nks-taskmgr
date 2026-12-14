@@ -485,6 +485,12 @@ public sealed partial class MainWindow
         return startupImagePaths[key] = ProcessIcons.ImagePath(key);
     }
 
+    /// <summary>The text of one column of a row of Po spuštění, as the table shows it; the clipboard and the CSV take it from here.</summary>
+    private string StartupCellText(StartupRow row, int id) => id switch {
+        0 => row.Title, 1 => StartupPublisher(row), 2 => row.StateText, 3 => row.ImpactText, 4 => row.TypeText, 5 => row.Measured?.CpuText ?? "—",
+        6 => row.Measured?.DiskText ?? "—", 7 => row.RunningText, 8 => row.DisabledTime, _ => row.Entry.Command
+    };
+
     private StartupRow? SelectedStartup() => (startupList.SelectedItem as ListViewItem)?.Tag as StartupRow;
 
     private string? SelectedStartupKey => SelectedStartup() is { } row ? row.Entry.Source + "|" + row.Entry.Name : null;

@@ -125,10 +125,7 @@ public sealed partial class MainWindow
         var rows = new List<CsvCell[]>();
         foreach (var row in startupRows) {
             if (!StartupMatches(row)) continue;
-            rows.Add(startupColumns.Select(id => CsvExport.Text(id switch {
-                0 => row.Title, 1 => StartupPublisher(row), 2 => row.StateText, 3 => row.ImpactText, 4 => row.TypeText, 5 => row.Measured?.CpuText ?? "—",
-                6 => row.Measured?.DiskText ?? "—", 7 => row.RunningText, 8 => row.DisabledTime, _ => row.Entry.Command
-            })).ToArray());
+            rows.Add(startupColumns.Select(id => CsvExport.Text(StartupCellText(row, id))).ToArray());
         }
         return new("startup", startupColumns.Select(StartupHeading).ToArray(), rows);
     }

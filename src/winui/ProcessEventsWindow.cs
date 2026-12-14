@@ -85,6 +85,19 @@ internal sealed partial class ProcessEventsWindow : Window
         timer = DispatcherQueue.CreateTimer(); timer.Interval = TimeSpan.FromMilliseconds(500); timer.Tick += (_, _) => Refresh();
         search.TextChanged += (_, _) => Refresh(true); kinds.SelectionChanged += (_, _) => Refresh(true);
         list.ContextRequested += OnContextRequested;
+        // Enter or a double click shows the live process in Procesy, Ctrl+C copies the row, like the menu does.
+        void ShowSelected()
+        {
+            if (list.SelectedItem is ProcessEventRow { Entry.Key: { } key } && RevealProcess is { } reveal && timeline.IsAlive(key)) reveal(key);
+        }
+        list.KeyDown += (_, args) => {
+            if (list.SelectedItem is not ProcessEventRow row) return;
+            if (args.Key == Windows.System.VirtualKey.Enter) ShowSelected();
+            else if (args.Key == Windows.System.VirtualKey.C && WindowKeys.ControlDown) WindowKeys.Copy(row.Line);
+            else return;
+            args.Handled = true;
+        };
+        list.DoubleTapped += (_, _) => ShowSelected();
         Closed += (_, _) => { closed = true; timer.Stop(); menu?.Hide(); };
         Identify(status, "events-status", Loc.T("Stav sledování procesů")); Identify(search, "events-filter", Loc.T("Hledat v událostech procesů"));
         Identify(kinds, "events-kind", Loc.T("Druh události")); Identify(list, "events-list", Loc.T("Spuštěné a ukončené procesy")); Identify(elevate, "events-elevate", Loc.T("Spustit jako správce"));
