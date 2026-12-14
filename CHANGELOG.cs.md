@@ -31,7 +31,7 @@ Data jsou data vydání. Každá verze je na [stránce vydání](https://github.
 - Z procesu se dostanete na jeho položku po spuštění a zpět, ze spojení na službu, ze služby klávesou Enter na proces.
 - Delete na aplikaci ukončí celou, jak říká její řádek; u spojení, které zavřít nejde, řekne proč.
 - Pravidlo vytvořené z procesu na něj platí hned a pravidla jdou upravit.
-- Porovnání snímků nabídne poslední dva uložené, jedním z nich může být současný stav a největší změny jsou první.
+- Porovnání snímků nabídne poslední dva uložené, jedním z nich může být současný stav; první jsou nové a ukončené procesy, pak největší změny.
 - Ctrl+C kopíruje v každém seznamu, hledání objektů jde ovládat klávesnicí, CSV uloží i Aplikace a Uživatele.
 - „Zkopírovat hlášení“ v nastavení dá do schránky verzi a poslední chyby bez cest z profilu, účtů a příkazových řádků.
 

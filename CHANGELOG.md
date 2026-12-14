@@ -31,7 +31,7 @@ Dates are release dates. Each release is on the [Releases page](https://github.c
 - A process leads to its startup entry and back, a connection to its service, a service with Enter to its process.
 - Delete on an application ends all of it, as its row says; on a connection that cannot be closed it says why.
 - A rule made from a process applies to it at once, and rules can be edited.
-- Two snapshots: the last two saved ones are offered, the present can be one of them, and the biggest changes come first.
+- Two snapshots: the last two saved ones are offered, the present can be one of them; new and ended processes come first, then the biggest changes.
 - Copy with Ctrl+C in every list, keys in the object search, CSV also from Apps and Users.
 - "Copy report" in the settings puts the version and the last errors on the clipboard, without paths of your profile, accounts or command lines.
 

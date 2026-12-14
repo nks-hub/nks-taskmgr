@@ -46,12 +46,12 @@ internal static class ListFlowChecks
             return new(kind, SnapshotComparisonReason.None, process, process, [new ComparedMetric("cpu", null, null, cpu, null), new ComparedMetric("workingSet", null, null, null, memory)]);
         }
         var rows = new[] { Row(ProcessComparisonKind.Unchanged, 1), Row(ProcessComparisonKind.Changed, 2, 1.5), Row(ProcessComparisonKind.Created, 3), Row(ProcessComparisonKind.Changed, 4, -9),
-            Row(ProcessComparisonKind.Changed, 5, 1.5, 4096), Row(ProcessComparisonKind.Ended, 6), Row(ProcessComparisonKind.NotComparable, 7), Row(ProcessComparisonKind.Unchanged, 8) };
+            Row(ProcessComparisonKind.Changed, 5, 1.5, 4096), Row(ProcessComparisonKind.Ended, 6), Row(ProcessComparisonKind.NotComparable, 7), Row(ProcessComparisonKind.Unchanged, 8), Row(ProcessComparisonKind.Changed, 0, 40) };
         var sorted = ComparisonOrder.Sort(rows).Select(row => row.After!.Key.Pid).ToArray();
-        Require(sorted.SequenceEqual([4u, 5u, 2u, 3u, 6u, 7u, 1u, 8u]), "The comparison did not list what changed most first, or reordered rows of one kind without a reason: " + string.Join(",", sorted));
+        Require(sorted.SequenceEqual([3u, 6u, 4u, 5u, 2u, 0u, 7u, 1u, 8u]), "The comparison did not list what came, went and changed most first, let the idle process lead, or reordered rows of one kind without a reason: " + string.Join(",", sorted));
         Require(ComparisonOrder.Headline(rows[1]).Contains("CPU", StringComparison.Ordinal) && !ComparisonOrder.Headline(rows[1]).Contains(Loc.T("Pracovní sada"), StringComparison.Ordinal)
             && ComparisonOrder.Headline(rows[4]).Contains(Loc.T("Pracovní sada"), StringComparison.Ordinal) && ComparisonOrder.Headline(rows[0]).Length == 0
-            && ComparisonOrder.Headline(rows[2]).Length == 0 && ComparisonOrder.Headline(Row(ProcessComparisonKind.Changed, 9)).Length == 0,
+            && ComparisonOrder.Headline(rows[2]).Length == 0 && ComparisonOrder.Headline(Row(ProcessComparisonKind.Changed, 9)).Length == 0 && ComparisonOrder.Headline(Row(ProcessComparisonKind.Changed, 9, 0.001)).Length == 0,
             "The line of a changed row did not carry its CPU and memory change, or an unchanged value, or another kind, got one.");
     }
 

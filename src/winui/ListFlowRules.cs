@@ -43,18 +43,21 @@ internal static class SnapshotPair
     internal static (string? Before, string? After) Offer(string[] saved) => saved.Length switch { 0 => (null, null), 1 => (saved[0], null), _ => (saved[^2], saved[^1]) };
 }
 
-/// <summary>The order and the short account of the rows of a comparison: what changed most comes first.</summary>
+/// <summary>The order and the short account of the rows of a comparison: what came and went first, then what changed most.</summary>
 internal static class ComparisonOrder
 {
     private static int Rank(ProcessComparisonKind kind) => kind switch {
-        ProcessComparisonKind.Changed => 0, ProcessComparisonKind.Created => 1, ProcessComparisonKind.Ended => 2, ProcessComparisonKind.NotComparable => 3, _ => 4 };
+        ProcessComparisonKind.Created => 0, ProcessComparisonKind.Ended => 1, ProcessComparisonKind.Changed => 2, ProcessComparisonKind.NotComparable => 3, _ => 4 };
 
     private static ComparedMetric? Metric(ProcessComparison row, string name) => row.Metrics.FirstOrDefault(metric => metric.Name == name);
 
     private static double Size(ComparedMetric? metric) => metric is null ? 0 : Math.Abs(metric.FloatingDelta ?? (double)(metric.IntegerDelta ?? 0));
 
-    /// <summary>Changed rows first by the size of the CPU change and then of the working set change, then new, ended, not comparable and unchanged ones; equal rows keep their order.</summary>
-    internal static IEnumerable<ProcessComparison> Sort(IEnumerable<ProcessComparison> rows) => rows.OrderBy(row => Rank(row.Kind))
+    // The idle process mirrors the load of all the others, so its change says nothing of its own.
+    private static bool Idle(ProcessComparison row) => (row.After ?? row.Before)?.Key.Pid == 0;
+
+    /// <summary>New and ended rows first, then changed ones by the size of the CPU change and then of the working set change, then not comparable and unchanged ones; equal rows keep their order.</summary>
+    internal static IEnumerable<ProcessComparison> Sort(IEnumerable<ProcessComparison> rows) => rows.OrderBy(row => Rank(row.Kind)).ThenBy(Idle)
         .ThenByDescending(row => row.Kind == ProcessComparisonKind.Changed ? Size(Metric(row, "cpu")) : 0)
         .ThenByDescending(row => row.Kind == ProcessComparisonKind.Changed ? Size(Metric(row, "workingSet")) : 0);
 
@@ -63,7 +66,8 @@ internal static class ComparisonOrder
     {
         if (row.Kind != ProcessComparisonKind.Changed) return "";
         var text = new System.Text.StringBuilder();
-        if (Metric(row, "cpu") is { } cpu && Size(cpu) > 0) text.Append(" · CPU ").Append(SnapshotComparisonView.DeltaText(cpu));
+        if (Metric(row, "cpu") is { } cpu && Math.Round(Size(cpu), 2) > 0)
+            text.Append(" · CPU ").Append((cpu.FloatingDelta ?? 0).ToString("+0.##;-0.##", Loc.Culture)).Append(' ').Append(Loc.T("p. b."));
         if (Metric(row, "workingSet") is { IntegerDelta: decimal bytes and not 0 }) {
             text.Append(" · ").Append(Loc.T("Pracovní sada")).Append(' ').Append(bytes > 0 ? '+' : '-').Append(Display.Bytes((ulong)Math.Abs(bytes)));
         }
