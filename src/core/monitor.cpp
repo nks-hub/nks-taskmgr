@@ -21,8 +21,11 @@ void Monitor::start()
                 ProcessSampler sampler, systemSampler;
                 std::chrono::steady_clock::time_point lastFull{};
                 while (!stop.stop_requested()) {
-                    const auto resumeSeen = resumes();
+                    auto resumeSeen = resumes();
                     if (!paused()) {
+                        // This sample serves a resume that arrived since the line above; waiting for it again would
+                        // put a second sample right behind this one.
+                        resumeSeen = resumes();
                         sampledState.store(true);
                         try {
                             // Slack below one interval keeps the full read on the third tick despite timer jitter.
@@ -56,8 +59,11 @@ void Monitor::start()
                 CollectorClient collector(collector::Kind::resources);
                 NetworkTransferTotals transfers;
                 while (!stop.stop_requested()) {
-                    const auto resumeSeen = resumes();
+                    auto resumeSeen = resumes();
                     if (!paused()) {
+                        // This sample serves a resume that arrived since the line above; waiting for it again would
+                        // put a second sample right behind this one.
+                        resumeSeen = resumes();
                         sampledState.store(true);
                         ResourceOptions options{cpuSensorsState.load(), diskHealthState.load(), unverifiedControllersState.load()};
                         options.resetDiskHealth = options.diskHealth && diskHealthReset.exchange(false);
