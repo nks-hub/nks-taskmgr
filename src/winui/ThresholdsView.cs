@@ -105,6 +105,7 @@ public sealed partial class MainWindow
     {
         thresholds = config; thresholdTracker.Reset();
         if (!SyncTrayIcon() && thresholds.Notify) { thresholds.Notify = false; Note(Loc.T("Ikonu v oznamovací oblasti se nepodařilo přidat.")); }
+        else if (!TrayIcon.Shown && thresholds.Limits.Any(limit => limit.Enabled)) Note(Loc.T("Bez ikony u hodin prahy barví jen údaj ve Výkonu."));
         SaveSession();
         UpdateTrayTip();
     }

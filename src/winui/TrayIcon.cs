@@ -558,7 +558,8 @@ public sealed partial class MainWindow
 
     private void UpdateTrayTip()
     {
-        if (!TrayIcon.Shown) return;
+        // Without the icon the limits still colour the reading of a device in Výkon.
+        if (!TrayIcon.Shown) { FollowThresholds(); return; }
         var processor = model.Resources.FirstOrDefault(row => row.Kind == ResourceKind.Cpu);
         string cpu = processor?.Summary ?? "";
         string memory = model.Resources.FirstOrDefault(row => row.Kind == ResourceKind.Memory)?.Summary ?? "";
