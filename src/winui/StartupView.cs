@@ -827,7 +827,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Opens the folder and selects the file through the shell, without building an Explorer command line from the path.</summary>
-    private static void OpenFileLocation(string path)
+    internal static void OpenFileLocation(string path)
     {
         if (SHParseDisplayName(path, 0, out nint item, 0, out _) < 0) return;
         try { SHOpenFolderAndSelectItems(item, 0, 0, 0); }

@@ -17,3 +17,5 @@ Druh	Rodzaj
 Relace	Sesja
 Dopad na spuštění měří Windows při přihlášení a smí ho číst jen správce.	Wpływ na uruchamianie mierzy system Windows przy logowaniu i tylko administrator może go odczytać.
 Seznam relací Windows smí číst jen správce.	Listę sesji systemu Windows może odczytać tylko administrator.
+Soubor modulu není na místním disku nebo už neexistuje.	Plik modułu nie znajduje się na dysku lokalnym lub już nie istnieje.
+Otevřít složku vybraného modulu	Otwórz folder wybranego modułu

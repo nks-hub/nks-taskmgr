@@ -79,7 +79,8 @@ internal sealed partial class ProcessDetailsView : Window
     private readonly Func<bool> isCurrent;
     private readonly Grid layout = new() { Padding = new Thickness(16), RowSpacing = 10, Background = Display.Brush(0x171d21) };
     private readonly Grid body = new() { ColumnSpacing = 12, RowSpacing = 8 };
-    private readonly Button threads = Command(Loc.T("Vlákna")), modules = Command(Loc.T("Moduly")), refresh = Command(Loc.T("Obnovit")), cancel = Command(Loc.T("Zrušit")), verify = Command(Loc.T("Ověřit podpis souboru"));
+    private readonly Button threads = Command(Loc.T("Vlákna")), modules = Command(Loc.T("Moduly")), refresh = Command(Loc.T("Obnovit")), cancel = Command(Loc.T("Zrušit")), verify = Command(Loc.T("Ověřit podpis souboru")),
+        openModule = Command(Loc.T("Otevřít umístění"));
     private readonly TextBlock title = Label("", 18), state = Label(Loc.T("Podrobnosti se načítají na vyžádání."), 12), count = Label("", 12);
     private readonly MonoTextView detail = new(Loc.T("Vyberte řádek ze seznamu."));
     private readonly ListView list = new() { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0) };
@@ -132,7 +133,9 @@ internal sealed partial class ProcessDetailsView : Window
         listPane.Children.Add(listHeader); listPane.Children.Add(list); Grid.SetRow(list, 1);
         body.Children.Add(listPane);
         inspector.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); inspector.RowDefinitions.Add(new RowDefinition()); inspector.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        inspector.Children.Add(verify); inspector.Children.Add(detail.Element); Grid.SetRow(detail.Element, 1);
+        var moduleCommands = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        moduleCommands.Children.Add(verify); moduleCommands.Children.Add(openModule);
+        inspector.Children.Add(moduleCommands); inspector.Children.Add(detail.Element); Grid.SetRow(detail.Element, 1);
         signatureNote.TextWrapping = TextWrapping.Wrap; inspector.Children.Add(signatureNote); Grid.SetRow(signatureNote, 2); body.Children.Add(inspector);
         Grid.SetRow(body, 4); layout.Children.Add(body); Grid.SetRow(count, 5); layout.Children.Add(count);
         Grid.SetRow(overview, 3); Grid.SetRowSpan(overview, 2); layout.Children.Add(overview);
@@ -150,6 +153,12 @@ internal sealed partial class ProcessDetailsView : Window
         refresh.Click += async (_, _) => await ReadAsync(mode);
         cancel.Click += (_, _) => operation?.Cancel();
         verify.Click += async (_, _) => { if (SelectedModule is { } module) await ReadAsync(ProcessDetailsCommand.Signature, module); };
+        Identify(openModule, "process-details-module-location", Loc.T("Otevřít složku vybraného modulu"));
+        openModule.Click += (_, _) => {
+            if (SelectedModule is not { Path.Length: > 0 } module) return;
+            if (MainWindow.LocalFile(module.Path)) MainWindow.OpenFileLocation(module.Path);
+            else state.Text = Loc.T("Soubor modulu není na místním disku nebo už neexistuje.");
+        };
         list.SelectionChanged += (_, _) => SelectionUpdated();
         layout.SizeChanged += (_, _) => Resize();
         Activated += async (_, _) => { if (!activated) { activated = true; ShowOverview(true); await ReadAsync(ProcessDetailsCommand.Threads); } };
@@ -197,6 +206,8 @@ internal sealed partial class ProcessDetailsView : Window
         overviewTab.IsEnabled = !busy;
         verify.Visibility = signatureNote.Visibility = mode == ProcessDetailsCommand.Modules ? Visibility.Visible : Visibility.Collapsed;
         verify.IsEnabled = current && !busy && SelectedModule is { Path.Length: > 0 };
+        openModule.Visibility = mode == ProcessDetailsCommand.Modules ? Visibility.Visible : Visibility.Collapsed;
+        openModule.IsEnabled = SelectedModule is { Path.Length: > 0 } listed && Path.IsPathRooted(listed.Path);
         observeObject.IsEnabled = current && !busy && SelectedHandle is not null;
         observeObject.Visibility = mode == ProcessDetailsCommand.Handles ? Visibility.Visible : Visibility.Collapsed;
         if (!current) { operation?.Cancel(); state.Text = Loc.T("Proces skončil nebo jeho identita už neodpovídá. Zobrazené údaje jsou poslední načtený snímek."); }

@@ -17,3 +17,5 @@ Druh	Kind
 Relace	Session
 Dopad na spuštění měří Windows při přihlášení a smí ho číst jen správce.	Windows measures the startup impact at sign-in and only an administrator may read it.
 Seznam relací Windows smí číst jen správce.	Only an administrator may read the list of Windows sessions.
+Soubor modulu není na místním disku nebo už neexistuje.	The module file is not on a local disk or no longer exists.
+Otevřít složku vybraného modulu	Open the folder of the selected module

@@ -17,3 +17,5 @@ Druh	Art
 Relace	Sitzung
 Dopad na spuštění měří Windows při přihlášení a smí ho číst jen správce.	Die Auswirkung auf den Start misst Windows bei der Anmeldung; nur ein Administrator darf sie lesen.
 Seznam relací Windows smí číst jen správce.	Die Liste der Windows-Sitzungen darf nur ein Administrator lesen.
+Soubor modulu není na místním disku nebo už neexistuje.	Die Moduldatei liegt nicht auf einem lokalen Datenträger oder existiert nicht mehr.
+Otevřít složku vybraného modulu	Ordner des ausgewählten Moduls öffnen
