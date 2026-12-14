@@ -865,10 +865,11 @@ public sealed partial class MainWindow : Window
         if (smokeModelsChecked && elapsed == 30) { CheckGraphRefresh(); resourceList.SelectedItem = model.Resources.First(row => row.Kind == ResourceKind.Cpu); cpuMode = 1; RefreshPerformance(); }
         if (smokeModelsChecked && elapsed == 40) {
             if (coreCharts.Count != model.Processors.Count || coreCharts.Values.Any(core => core.ActualWidth <= 0)) throw new InvalidOperationException("Logical CPU charts did not render.");
+            // Audited before the next mode is shown: the page has been laid out since the previous step.
+            LayoutAudit.Smoke("performance", root);
             cpuMode = 2; RefreshPerformance();
             CheckResourceViews();
             ListAccessibility.RequireItemNames(resourceList, "Resource list");
-            LayoutAudit.Smoke("performance", root);
             ShowView(DesktopView.Hardware); root.UpdateLayout();
             var hardwareShown = hardwareSections.Values.Where(section => section.Section is not null).ToArray();
             if (hardwareShown.Length < 7 || hardwareShown.Any(section => section.RowCount == 0 || section.ActualWidth <= 0))

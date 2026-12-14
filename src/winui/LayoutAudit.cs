@@ -393,7 +393,8 @@ internal static class LayoutAudit
             void Side(double by, string where) { if (by > Tolerance) sides.Add(string.Create(CultureInfo.InvariantCulture, $"{by:0.#} px {where}")); }
             Side(left, "on the left"); Side(right, "on the right"); Side(top, "at the top"); Side(bottom, "at the bottom");
             Add(frame, type, text ? value : Caption(frame), FindingKind.Cut,
-                (shown ? "cut off by " : "nothing of it is visible; it leaves its area by ") + string.Join(", ", sides), area.DataRow);
+                (shown ? "cut off by " : "nothing of it is visible; it leaves its area by ") + string.Join(", ", sides)
+                    + string.Create(CultureInfo.InvariantCulture, $" ({box.Width:0}x{box.Height:0} at {box.Left:0},{box.Top:0})"), area.DataRow);
             return area with { Reported = true };
         }
 
