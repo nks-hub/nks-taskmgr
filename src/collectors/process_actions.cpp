@@ -2,7 +2,10 @@
 #include <phnt.h>
 #include "process_actions.hpp"
 #include "process_details.hpp"
+#include <iphlpapi.h>
 #include <array>
+#include <cstdlib>
+#include <cstring>
 #include <limits>
 #include <algorithm>
 
@@ -130,7 +133,7 @@ void lifeAfter(HANDLE process, Command command, Result& result)
         result.flags |= exitedAfter;
         if (command == Command::terminate && result.outcome == Outcome::terminationRequested) {
             result.outcome = Outcome::applied; result.flags |= effectConfirmed;
-        } else if (command != Command::closeWindows && command != Command::closeHandle) {
+        } else if (command != Command::closeWindows && command != Command::closeHandle && command != Command::closeConnection) {
             result.outcome = Outcome::alreadyExited; result.flags &= ~static_cast<std::uint32_t>(effectConfirmed);
         }
     } else {
@@ -338,6 +341,89 @@ void closeHandle(const Context& context, const HandleSpec& handle, Result& resul
     closeHeldHandle(context, handle, process.get(), result);
 }
 
+DWORD readConnections(std::vector<ConnectionEntry>& table)
+{
+    table.clear();
+    constexpr ULONG ipv4 = 2; // AF_INET
+    constexpr std::size_t prefix = offsetof(MIB_TCPTABLE_OWNER_PID, table), rowSize = sizeof(MIB_TCPROW_OWNER_PID);
+    // DWORD storage keeps the alignment the table needs.
+    std::vector<DWORD> buffer;
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        ULONG size = static_cast<ULONG>(buffer.size() * sizeof(DWORD));
+        const auto error = GetExtendedTcpTable(buffer.empty() ? nullptr : buffer.data(), &size, FALSE, ipv4, TCP_TABLE_OWNER_PID_ALL, 0);
+        if (error == ERROR_INSUFFICIENT_BUFFER) {
+            // Connections can appear between two calls, so the next buffer has room for some more.
+            buffer.assign((static_cast<std::size_t>(size) + 64 * rowSize) / sizeof(DWORD) + 1, 0);
+            continue;
+        }
+        if (error != NO_ERROR) return error;
+        const std::size_t bytes = buffer.size() * sizeof(DWORD);
+        if (bytes < prefix) return NO_ERROR;
+        const auto count = std::min<std::size_t>(buffer[0], (bytes - prefix) / rowSize);
+        table.reserve(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            MIB_TCPROW_OWNER_PID row{};
+            std::memcpy(&row, reinterpret_cast<const std::byte*>(buffer.data()) + prefix + i * rowSize, rowSize);
+            // Addresses and the low halves of the port fields are in network byte order; the high halves are not defined.
+            table.push_back({{_byteswap_ulong(row.dwLocalAddr), _byteswap_ulong(row.dwRemoteAddr),
+                _byteswap_ushort(static_cast<std::uint16_t>(row.dwLocalPort)), _byteswap_ushort(static_cast<std::uint16_t>(row.dwRemotePort))},
+                row.dwState, row.dwOwningPid});
+        }
+        return NO_ERROR;
+    }
+    return ERROR_INSUFFICIENT_BUFFER;
+}
+
+ConnectionMatch matchConnection(std::span<const ConnectionEntry> table, const Connection& connection, DWORD owner) noexcept
+{
+    for (const auto& row : table) {
+        if (row.connection != connection) continue;
+        return row.owner != owner ? ConnectionMatch::otherOwner
+            : row.state != static_cast<DWORD>(MIB_TCP_STATE_ESTAB) ? ConnectionMatch::notEstablished : ConnectionMatch::established;
+    }
+    return ConnectionMatch::missing;
+}
+
+std::wstring connectionText(const Connection& connection)
+{
+    const auto end = [](std::uint32_t address, std::uint16_t port) {
+        return std::to_wstring(address >> 24) + L"." + std::to_wstring((address >> 16) & 0xff) + L"." + std::to_wstring((address >> 8) & 0xff)
+            + L"." + std::to_wstring(address & 0xff) + L":" + std::to_wstring(port);
+    };
+    return end(connection.localAddress, connection.localPort) + L" → " + end(connection.remoteAddress, connection.remotePort);
+}
+
+void closeOwnedConnection(const Connection& connection, DWORD owner, Result& result)
+{
+    std::vector<ConnectionEntry> table;
+    if (const auto error = readConnections(table)) { refuse(result, Reason::nativeUnavailable, error); return; }
+    const auto found = matchConnection(table, connection, owner);
+    if (found == ConnectionMatch::missing) { refuse(result, Reason::connectionMissing, ERROR_NOT_FOUND); return; }
+    if (found != ConnectionMatch::established) { refuse(result, Reason::connectionChanged, ERROR_RETRY); return; }
+    MIB_TCPROW row{};
+    row.dwState = static_cast<DWORD>(MIB_TCP_STATE_DELETE_TCB);
+    row.dwLocalAddr = _byteswap_ulong(connection.localAddress); row.dwLocalPort = _byteswap_ushort(connection.localPort);
+    row.dwRemoteAddr = _byteswap_ulong(connection.remoteAddress); row.dwRemotePort = _byteswap_ushort(connection.remotePort);
+    if (const auto error = SetTcpEntry(&row)) {
+        // Without administrator rights Windows answers with access denied or with error 317; nothing was closed.
+        if (error == ERROR_ACCESS_DENIED || error == ERROR_MR_MID_NOT_FOUND) refuse(result, Reason::accessDenied, error);
+        else { result.outcome = Outcome::error; result.error = error; }
+        return;
+    }
+    result.flags |= mayHaveApplied;
+    // The entry leaves the table once the stack has dropped the connection; a few short reads cover that step.
+    for (int attempt = 0; attempt < 10; ++attempt) {
+        if (attempt) Sleep(20);
+        if (const auto error = readConnections(table)) {
+            result.outcome = Outcome::unverified; result.reason = Reason::nativeUnavailable; result.error = error; return;
+        }
+        if (matchConnection(table, connection, owner) != ConnectionMatch::established) {
+            result.outcome = Outcome::applied; result.flags |= effectConfirmed; return;
+        }
+    }
+    result.outcome = Outcome::unverified; result.reason = Reason::readbackMismatch; result.error = ERROR_RETRY;
+}
+
 void applyHeldAction(const Context& context, Command command, std::uint64_t argument, std::uint32_t group, HANDLE process,
     Result& result)
 {
@@ -350,6 +436,9 @@ void applyHeldAction(const Context& context, Command command, std::uint64_t argu
     if (command == Command::affinity && (!argument || (argument & ~result.systemMask))) { refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return; }
     if (command == Command::priority && !priorityAllowed(argument)) { refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return; }
     if (command == Command::efficiency && argument > 1) { refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return; }
+    if (command == Command::closeConnection && !connectionValid(connectionOf(argument, group))) {
+        refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return;
+    }
     if (!parentAlive(context)) { refuse(result, Reason::parentUnavailable); return; }
     if (!verify(process, result, false) || protectedTarget(process, result)) return;
     if (command == Command::closeWindows) closeWindows(context, process, result);
@@ -401,7 +490,8 @@ void applyHeldAction(const Context& context, Command command, std::uint64_t argu
             if (confirmed) result.flags |= effectConfirmed;
             else { result.reason = Reason::readbackMismatch; result.error = ERROR_RETRY; }
         }
-    } else refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER);
+    } else if (command == Command::closeConnection) closeOwnedConnection(connectionOf(argument, group), result.target.key.pid, result);
+    else refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER);
     lifeAfter(process, command, result);
 }
 

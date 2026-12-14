@@ -60,4 +60,20 @@ void closeHandle(const Context& context, const HandleSpec& handle, Result& resul
 void closeHeldHandle(const Context& context, const HandleSpec& handle, HANDLE process, Result& result);
 // Final step of closeHeldHandle after every check: closes the value and proves the pinned object left that slot.
 void closeVerifiedHandle(const HandleSpec& handle, HANDLE process, HANDLE pinned, Result& result);
+
+// One row of the system TCP table over IPv4, in the units of Connection.
+struct ConnectionEntry {
+    Connection connection;
+    DWORD state{}, owner{};
+};
+enum class ConnectionMatch { missing, otherOwner, notEstablished, established };
+// Reads the TCP table over IPv4 with the owning PIDs; returns zero or the Windows error.
+DWORD readConnections(std::vector<ConnectionEntry>& table);
+// Tells whether the table lists the connection as an established one of that owner.
+ConnectionMatch matchConnection(std::span<const ConnectionEntry> table, const Connection& connection, DWORD owner) noexcept;
+// Final step of closeConnection after every process check: rereads the table, asks Windows to drop the connection of
+// that owner and proves that it left the table. A refusal by Windows is reported with its error, never as applied.
+void closeOwnedConnection(const Connection& connection, DWORD owner, Result& result);
+// "192.0.2.1:50000 → 198.51.100.7:443", local end first.
+std::wstring connectionText(const Connection& connection);
 }

@@ -253,7 +253,7 @@ public sealed partial class MainWindow
     {
         if (result.Frame != ProcessActionFrame.Results || result.Error != 0 || result.Results.Length != rows.Length
             || result.Command is not (ProcessActionCommand.Terminate or ProcessActionCommand.Suspend or ProcessActionCommand.Resume
-                or ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.Efficiency)) return false;
+                or ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.Efficiency or ProcessActionCommand.CloseConnection)) return false;
         bool pending = false;
         foreach (var item in result.Results) {
             bool requested = result.Command == ProcessActionCommand.Terminate && item.Outcome == ProcessActionOutcome.TerminationRequested;
@@ -313,7 +313,7 @@ public sealed partial class MainWindow
         ProcessActionCommand.Priority => Loc.T("Změnit prioritu"), ProcessActionCommand.Affinity => Loc.T("Spřažení procesorů"),
         ProcessActionCommand.Efficiency => Loc.T("Režim efektivity"),
         ProcessActionCommand.CpuSets or ProcessActionCommand.QueryCpuSets => Loc.T("Výchozí CPU sets"),
-        ProcessActionCommand.CloseHandle => Loc.T("Zavřít handle v procesu"),
+        ProcessActionCommand.CloseHandle => Loc.T("Zavřít handle v procesu"), ProcessActionCommand.CloseConnection => Loc.T("Zavřít spojení"),
         ProcessActionCommand.TaskManager => Loc.T("Správce úloh Windows"), _ => Loc.T("Nastavení procesu")
     };
     private static string ActionExplanation(ProcessActionCommand command) => command switch {
@@ -352,7 +352,8 @@ public sealed partial class MainWindow
             ProcessActionOutcome.Inspected => Loc.T("Nastavení bylo načteno."), ProcessActionOutcome.Applied => command is ProcessActionCommand.Terminate or ProcessActionCommand.TerminateTree ? Loc.T("Konec tohoto procesu byl potvrzen.")
                 : command == ProcessActionCommand.CloseHandle ? result.Flags.HasFlag(ProcessActionFlags.ObjectMatched)
                     ? Loc.T("Handle byl zavřen. Název nebo otisk zavřeného objektu odpovídá potvrzenému objektu.")
-                    : Loc.T("Zavřen objekt stejného typu a přístupu; totožnost s potvrzeným objektem nelze prokázat.") : Loc.T("Změna byla ověřena zpětným čtením."),
+                    : Loc.T("Zavřen objekt stejného typu a přístupu; totožnost s potvrzeným objektem nelze prokázat.")
+                : command == ProcessActionCommand.CloseConnection ? Loc.T("Spojení je zavřené, Windows ho už nevede jako navázané.") : Loc.T("Změna byla ověřena zpětným čtením."),
             ProcessActionOutcome.CloseRequested => Loc.T("Požadavek na zavření byl odeslán; zavření není potvrzené."), ProcessActionOutcome.TerminationRequested => Loc.T("Požadavek na ukončení byl přijat; konec procesu zatím není potvrzený."),
             ProcessActionOutcome.NativeRequestAccepted => Loc.T("Systém přijal požadavek. Stav všech vláken není potvrzený."), ProcessActionOutcome.Refused => Loc.T("Akce byla odmítnuta."),
             ProcessActionOutcome.IdentityChanged => result.Flags.HasFlag(ProcessActionFlags.MayHaveApplied) ? Loc.T("Identita procesu se změnila; výsledek není ověřený.") : Loc.T("Identita procesu se změnila. Akce nebyla provedena."),
@@ -384,6 +385,8 @@ public sealed partial class MainWindow
         ProcessActionReason.HandleMissing => Loc.T("Handle s touto hodnotou už v procesu není."),
         ProcessActionReason.HandleChanged => Loc.T("Pod hodnotou handle je jiný objekt, typ nebo přístup než při potvrzení."),
         ProcessActionReason.HandleUnverifiable => Loc.T("Objekt handle nelze ověřit."),
-        ProcessActionReason.HandleProtected => Loc.T("Handle je chráněný proti zavření."), _ => ""
+        ProcessActionReason.HandleProtected => Loc.T("Handle je chráněný proti zavření."),
+        ProcessActionReason.ConnectionMissing => Loc.T("Spojení už v tabulce Windows není."),
+        ProcessActionReason.ConnectionChanged => Loc.T("Spojení už nepatří tomuto procesu nebo není navázané."), _ => ""
     };
 }

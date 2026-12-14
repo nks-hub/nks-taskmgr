@@ -6,7 +6,8 @@
 
 namespace nks::actions {
 constexpr std::uint32_t magic = 0x31414b4e;
-constexpr std::uint16_t version = 1;
+// Version 2 added closeConnection and its two reasons.
+constexpr std::uint16_t version = 2;
 constexpr std::size_t headerBytes = 64, targetBytes = 48, resultBytes = 112, maximumTargets = 64;
 constexpr std::size_t maximumTreeTargets = 256, treePrefixBytes = 64, treeNodeBytes = 64;
 constexpr std::size_t maximumCpuSets = 4096, cpuSetsPrefixBytes = 48, cpuSetBytes = 32;
@@ -14,7 +15,7 @@ constexpr std::size_t maximumCpuSetsResponse = resultBytes + cpuSetsPrefixBytes 
 constexpr std::size_t handleSpecBytes = 48, maximumHandleTypeChars = 128, maximumHandleNameChars = 32767;
 constexpr std::uint32_t verifyHandleName = 1;
 
-enum class Command : std::uint16_t { query, closeWindows, terminate, suspend, resume, priority, affinity, terminateTree, queryCpuSets = 8, cpuSets = 9, closeHandle = 10, taskManager = 11, efficiency = 12 };
+enum class Command : std::uint16_t { query, closeWindows, terminate, suspend, resume, priority, affinity, terminateTree, queryCpuSets = 8, cpuSets = 9, closeHandle = 10, taskManager = 11, efficiency = 12, closeConnection = 13 };
 enum class FrameKind : std::uint32_t { accepted, results, rejected, failed, treePlan, treeResults, cpuSets = 6 };
 enum class Outcome : std::uint32_t {
     inspected, applied, closeRequested, terminationRequested, nativeRequestAccepted, refused,
@@ -25,8 +26,28 @@ enum class Reason : std::uint32_t {
     accessDenied, identityUnverifiable, rawTimeMismatch, noWindows, windowMismatch, invalidArgument,
     multipleGroups, partialClose, readbackMismatch, protectionUnverifiable, parentUnavailable,
     alreadySame, windowLimit, nativeUnavailable, treeBoundary, treeBudget, treeCensus, treeUncertain,
-    handleMissing, handleChanged, handleUnverifiable, handleProtected
+    handleMissing, handleChanged, handleUnverifiable, handleProtected,
+    connectionMissing, connectionChanged // closeConnection only: the connection is not in the TCP table / has another owner or state
 };
+
+// One TCP connection over IPv4 as the user confirmed it. An address is the number its dotted form reads as (192.0.2.1 is
+// 0xC0000201) and a port is in host order. A request carries the local address in the low half of its argument and the
+// remote address in the high half; its group carries the local port in the low half and the remote port in the high half.
+struct Connection {
+    std::uint32_t localAddress{}, remoteAddress{};
+    std::uint16_t localPort{}, remotePort{};
+    bool operator==(const Connection&) const = default;
+};
+constexpr Connection connectionOf(std::uint64_t argument, std::uint32_t group) noexcept
+{
+    return {static_cast<std::uint32_t>(argument), static_cast<std::uint32_t>(argument >> 32),
+        static_cast<std::uint16_t>(group), static_cast<std::uint16_t>(group >> 16)};
+}
+// A connected socket has a specific address and a port on both ends.
+constexpr bool connectionValid(const Connection& value) noexcept
+{
+    return value.localAddress && value.remoteAddress && value.localPort && value.remotePort;
+}
 enum TreeFlag : std::uint32_t { nonAtomic = 1, targetLimit = 2, timeLimit = 4, passLimit = 8, censusFailed = 16, parentLost = 32, residual = 64 };
 enum Flag : std::uint32_t {
     identityVerified = 1, aliveBefore = 2, aliveAfter = 4, exitedAfter = 8,

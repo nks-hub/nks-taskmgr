@@ -5,7 +5,7 @@ using NksTaskMgr.Native;
 
 namespace NksTaskMgr.WinUI;
 
-internal enum ProcessActionCommand : ushort { Query, CloseWindows, Terminate, Suspend, Resume, Priority, Affinity, TerminateTree, QueryCpuSets, CpuSets, CloseHandle, TaskManager, Efficiency }
+internal enum ProcessActionCommand : ushort { Query, CloseWindows, Terminate, Suspend, Resume, Priority, Affinity, TerminateTree, QueryCpuSets, CpuSets, CloseHandle, TaskManager, Efficiency, CloseConnection }
 internal enum ProcessActionFrame : uint { Accepted, Results, Rejected, Failed, TreePlan, TreeResults, CpuSets }
 internal enum ProcessActionOutcome : uint {
     Inspected, Applied, CloseRequested, TerminationRequested, NativeRequestAccepted, Refused,
@@ -15,7 +15,8 @@ internal enum ProcessActionReason : uint {
     None, InvalidTarget, OwnOrParent, SystemTarget, Critical, Protected, OwnerMismatch, AccessDenied,
     IdentityUnverifiable, RawTimeMismatch, NoWindows, WindowMismatch, InvalidArgument, MultipleGroups,
     PartialClose, ReadbackMismatch, ProtectionUnverifiable, ParentUnavailable, AlreadySame, WindowLimit, NativeUnavailable,
-    TreeBoundary, TreeBudget, TreeCensus, TreeUncertain, HandleMissing, HandleChanged, HandleUnverifiable, HandleProtected
+    TreeBoundary, TreeBudget, TreeCensus, TreeUncertain, HandleMissing, HandleChanged, HandleUnverifiable, HandleProtected,
+    ConnectionMissing, ConnectionChanged
 }
 [Flags]
 internal enum ProcessActionFlags : uint {
@@ -42,6 +43,8 @@ internal sealed record ProcessActionsBatch(ProcessActionCommand Command, Process
 internal static partial class ProcessActionsProtocol
 {
     private const uint Magic = 0x31414b4e;
+    /// <summary>Version 2 added <see cref="ProcessActionCommand.CloseConnection"/> and its two reasons.</summary>
+    internal const ushort Version = 2;
     internal const int ResponseHeaderBytes = 64;
 
     internal static byte[] Request(ProcessActionsRequest request)
@@ -54,12 +57,16 @@ internal static partial class ProcessActionsProtocol
                 throw new ArgumentException(Loc.T("Náhrada Správce úloh vyžaduje jediný cíl, volbu 1 nebo 2 a žádnou skupinu."), nameof(request));
         } else if (request.CpuSets is not null) throw new ArgumentException(Loc.T("Výběr CPU sets nepatří k této akci."), nameof(request));
         if (request.Handle is not null) throw new ArgumentException(Loc.T("Handle nepatří k této akci."), nameof(request));
-        if (request.Command is not (ProcessActionCommand.TaskManager or ProcessActionCommand.Efficiency) && (ushort)request.Command > (ushort)ProcessActionCommand.TerminateTree
+        if (request.Command is not (ProcessActionCommand.TaskManager or ProcessActionCommand.Efficiency or ProcessActionCommand.CloseConnection) && (ushort)request.Command > (ushort)ProcessActionCommand.TerminateTree
             || request.Targets.Length is < 1 or > 64)
             throw new ArgumentException(Loc.T("Akce vyžaduje 1 až 64 vybraných procesů."), nameof(request));
         if (request.Command == ProcessActionCommand.TerminateTree && request.Targets.Length != 1)
             throw new ArgumentException(Loc.T("Ukončení stromu vyžaduje jeden potvrzený kořen."), nameof(request));
-        if (request.Command == ProcessActionCommand.Affinity) {
+        if (request.Command == ProcessActionCommand.CloseConnection) {
+            // The single target owns the connection that the argument and the group name.
+            if (request.Targets.Length != 1 || !ConnectionValid(request.Argument, request.Group))
+                throw new ArgumentException(Loc.T("Zavření spojení vyžaduje jeden proces a adresu s portem na obou koncích."), nameof(request));
+        } else if (request.Command == ProcessActionCommand.Affinity) {
             if (request.Targets.Length != 1 || request.Argument == 0 || request.Group > ushort.MaxValue)
                 throw new ArgumentException(Loc.T("Spřažení vyžaduje jeden proces, neprázdnou masku a jednu skupinu procesorů."), nameof(request));
         } else if (request.Command != ProcessActionCommand.TaskManager && (request.Group != 0 || (request.Command == ProcessActionCommand.Priority
@@ -67,7 +74,7 @@ internal static partial class ProcessActionsProtocol
             throw new ArgumentException(Loc.T("Neplatná hodnota akce."), nameof(request));
         var bytes = new byte[64 + 48 * request.Targets.Length];
         BinaryPrimitives.WriteUInt32LittleEndian(bytes, Magic);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), Version);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(6), (ushort)request.Command);
         Write(bytes, 8, (uint)(bytes.Length - 64)); Write(bytes, 12, (uint)request.Targets.Length);
         RandomNumberGenerator.Fill(bytes.AsSpan(16, 24));
@@ -120,6 +127,7 @@ internal static partial class ProcessActionsProtocol
             if (!row[..40].SequenceEqual(expected[..40]) || UInt(row, 108) != 0 || (uint)outcome > (uint)ProcessActionOutcome.Unverified
                 || (uint)reason > (uint)ProcessActionReason.NativeUnavailable && !(command == ProcessActionCommand.CloseHandle
                     && reason is >= ProcessActionReason.HandleMissing and <= ProcessActionReason.HandleProtected)
+                    && !(command == ProcessActionCommand.CloseConnection && reason is ProcessActionReason.ConnectionMissing or ProcessActionReason.ConnectionChanged)
                 || ((uint)flags & ~(command == ProcessActionCommand.CloseHandle ? 511u : 255u) & ~1536u) != 0
                 || flags.HasFlag(ProcessActionFlags.EfficiencyOn) && !flags.HasFlag(ProcessActionFlags.EfficiencyAvailable)
                 || flags.HasFlag(ProcessActionFlags.ObjectMatched) && outcome != ProcessActionOutcome.Applied
@@ -137,7 +145,7 @@ internal static partial class ProcessActionsProtocol
                 || outcome is ProcessActionOutcome.CloseRequested or ProcessActionOutcome.TerminationRequested or ProcessActionOutcome.NativeRequestAccepted
                     && (flags & (ProcessActionFlags.IdentityVerified | ProcessActionFlags.AliveBefore | ProcessActionFlags.MayHaveApplied))
                         != (ProcessActionFlags.IdentityVerified | ProcessActionFlags.AliveBefore | ProcessActionFlags.MayHaveApplied)
-                || outcome == ProcessActionOutcome.Applied && (command is not (ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.Terminate or ProcessActionCommand.CpuSets or ProcessActionCommand.CloseHandle or ProcessActionCommand.TaskManager or ProcessActionCommand.Efficiency)
+                || outcome == ProcessActionOutcome.Applied && (command is not (ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.Terminate or ProcessActionCommand.CpuSets or ProcessActionCommand.CloseHandle or ProcessActionCommand.TaskManager or ProcessActionCommand.Efficiency or ProcessActionCommand.CloseConnection)
                     // A registry change reports no target process state, only that the change was made.
                     || (flags & (ProcessActionFlags.IdentityVerified | ProcessActionFlags.AliveBefore | ProcessActionFlags.EffectConfirmed | ProcessActionFlags.MayHaveApplied))
                         != (command == ProcessActionCommand.TaskManager ? ProcessActionFlags.EffectConfirmed
@@ -183,6 +191,17 @@ internal static partial class ProcessActionsProtocol
     }
 
     private static bool PriorityAllowed(ulong value) => value is 0x40 or 0x4000 or 0x20 or 0x8000 or 0x80;
+
+    /// <summary>
+    /// Argument and group of a request that closes one TCP connection over IPv4. An address is the number its dotted form reads as
+    /// (192.0.2.1 is 0xC0000201); the local end fills the low halves and the remote end the high halves.
+    /// </summary>
+    internal static (ulong Argument, uint Group) Connection(uint localAddress, ushort localPort, uint remoteAddress, ushort remotePort) =>
+        (localAddress | (ulong)remoteAddress << 32, localPort | (uint)remotePort << 16);
+
+    /// <summary>A connected socket has a specific address and a port on both ends.</summary>
+    internal static bool ConnectionValid(ulong argument, uint group) =>
+        (uint)argument != 0 && argument >> 32 != 0 && (ushort)group != 0 && group >> 16 != 0;
     private static uint UInt(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
     private static ulong ULong(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt64LittleEndian(data[at..]);
     private static void Write(Span<byte> data, int at, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(data[at..], value);

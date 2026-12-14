@@ -1,0 +1,42 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Ctrl+1 … Ctrl+9	Ctrl+1 … Ctrl+9
+Spojení a porty	Connections and ports
+Spojení	Connections
+Otevřené porty a spojení procesů	Open ports and connections of processes
+Spojení a otevřené porty	Connections and open ports
+Hledat proces, adresu nebo port	Search by process, address or port
+Načítám spojení…	Loading connections…
+Protokol	Protocol
+Místní adresa	Local address
+Místní port	Local port
+Vzdálená adresa	Remote address
+Vzdálený port	Remote port
+TCP i UDP	TCP and UDP
+IPv4 i IPv6	IPv4 and IPv6
+Všechny stavy	Any status
+Protokol: {0}	Protocol: {0}
+vše	all
+Zobrazit jen jeden protokol nebo jednu rodinu adres	Show only one protocol or one address family
+Naslouchá zahrnuje i koncové body UDP, které stav nemají. Ostatní jsou spojení TCP, která se navazují nebo končí.	Listening also covers UDP endpoints, which have no status. Other means TCP connections that are being set up or are ending.
+Tabulky spojení Windows nejdou přečíst.	The connection tables of Windows cannot be read.
+Žádný řádek neodpovídá filtru.	No row matches the filter.
+Windows nehlásí žádné spojení ani otevřený port.	Windows reports no connection and no open port.
+{0} · {1} z {2} řádků · stáří {3}	{0} · {1} of {2} rows · age {3}
+{0} · {1} řádků · stáří {2}	{0} · {1} rows · age {2}
+Přejít na proces	Go to process
+Proces tohoto řádku už není v seznamu procesů.	The process of this row is no longer in the process list.
+Zavřít spojení…	Close connection…
+Zavřít spojení	Close connection
+UDP nemá spojení, které by šlo zavřít.	UDP has no connection that could be closed.
+Windows umí na žádost zavřít jen spojení TCP přes IPv4.	On request, Windows can close only TCP connections over IPv4.
+Zavřít lze jen navázané spojení.	Only an established connection can be closed.
+Proces, kterému spojení patří, nejde ověřit, nebo je to systém či NKS sám.	The process that owns the connection cannot be verified, or it is the system or NKS itself.
+Spojení může zavřít jen správce.	Only an administrator can close a connection.
+Windows spojení zruší hned. Programy na obou stranách dostanou chybu a neodeslaná data se ztratí.	Windows drops the connection at once. The programs on both ends get an error and unsent data is lost.
+Vyžaduje práva správce: následuje UAC a vlastní potvrzení.	Needs administrator rights: UAC and a separate confirmation follow.
+Spojení se mezitím změnilo nebo skončilo. Nic nebylo odesláno.	The connection changed or ended meanwhile. Nothing was sent.
+Spojení se nepodařilo zavřít: {0}	The connection could not be closed: {0}
+Spojení je zavřené, Windows ho už nevede jako navázané.	The connection is closed; Windows no longer lists it as established.
+Zavření spojení vyžaduje jeden proces a adresu s portem na obou koncích.	Closing a connection needs one process and an address with a port on both ends.
+Spojení už v tabulce Windows není.	The connection is no longer in the Windows table.
+Spojení už nepatří tomuto procesu nebo není navázané.	The connection no longer belongs to this process or is not established.

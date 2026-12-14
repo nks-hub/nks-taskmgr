@@ -1,0 +1,42 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Ctrl+1 … Ctrl+9	Ctrl+1 … Ctrl+9
+Spojení a porty	Połączenia i porty
+Spojení	Połączenia
+Otevřené porty a spojení procesů	Otwarte porty i połączenia procesów
+Spojení a otevřené porty	Połączenia i otwarte porty
+Hledat proces, adresu nebo port	Szukaj procesu, adresu lub portu
+Načítám spojení…	Wczytywanie połączeń…
+Protokol	Protokół
+Místní adresa	Adres lokalny
+Místní port	Port lokalny
+Vzdálená adresa	Adres zdalny
+Vzdálený port	Port zdalny
+TCP i UDP	TCP i UDP
+IPv4 i IPv6	IPv4 i IPv6
+Všechny stavy	Wszystkie stany
+Protokol: {0}	Protokół: {0}
+vše	wszystko
+Zobrazit jen jeden protokol nebo jednu rodinu adres	Pokaż tylko jeden protokół lub jedną rodzinę adresów
+Naslouchá zahrnuje i koncové body UDP, které stav nemají. Ostatní jsou spojení TCP, která se navazují nebo končí.	Nasłuchiwanie obejmuje też punkty końcowe UDP, które nie mają stanu. Inne to połączenia TCP, które są nawiązywane lub kończone.
+Tabulky spojení Windows nejdou přečíst.	Nie można odczytać tabel połączeń systemu Windows.
+Žádný řádek neodpovídá filtru.	Żaden wiersz nie pasuje do filtru.
+Windows nehlásí žádné spojení ani otevřený port.	System Windows nie zgłasza żadnego połączenia ani otwartego portu.
+{0} · {1} z {2} řádků · stáří {3}	{0} · wiersze: {1} z {2} · wiek {3}
+{0} · {1} řádků · stáří {2}	{0} · wiersze: {1} · wiek {2}
+Přejít na proces	Przejdź do procesu
+Proces tohoto řádku už není v seznamu procesů.	Procesu z tego wiersza nie ma już na liście procesów.
+Zavřít spojení…	Zamknij połączenie…
+Zavřít spojení	Zamknij połączenie
+UDP nemá spojení, které by šlo zavřít.	UDP nie ma połączenia, które można by zamknąć.
+Windows umí na žádost zavřít jen spojení TCP přes IPv4.	System Windows potrafi na żądanie zamknąć tylko połączenia TCP przez IPv4.
+Zavřít lze jen navázané spojení.	Zamknąć można tylko nawiązane połączenie.
+Proces, kterému spojení patří, nejde ověřit, nebo je to systém či NKS sám.	Nie można zweryfikować procesu, do którego należy połączenie, albo jest nim system lub sam NKS.
+Spojení může zavřít jen správce.	Połączenie może zamknąć tylko administrator.
+Windows spojení zruší hned. Programy na obou stranách dostanou chybu a neodeslaná data se ztratí.	System Windows natychmiast zrywa połączenie. Programy po obu stronach otrzymają błąd, a niewysłane dane przepadną.
+Vyžaduje práva správce: následuje UAC a vlastní potvrzení.	Wymaga uprawnień administratora: nastąpi monit UAC i osobne potwierdzenie.
+Spojení se mezitím změnilo nebo skončilo. Nic nebylo odesláno.	Połączenie w międzyczasie zmieniło się lub zakończyło. Niczego nie wysłano.
+Spojení se nepodařilo zavřít: {0}	Nie udało się zamknąć połączenia: {0}
+Spojení je zavřené, Windows ho už nevede jako navázané.	Połączenie jest zamknięte; system Windows nie wykazuje go już jako nawiązanego.
+Zavření spojení vyžaduje jeden proces a adresu s portem na obou koncích.	Zamknięcie połączenia wymaga jednego procesu oraz adresu z portem po obu stronach.
+Spojení už v tabulce Windows není.	Połączenia nie ma już w tabeli systemu Windows.
+Spojení už nepatří tomuto procesu nebo není navázané.	Połączenie nie należy już do tego procesu albo nie jest nawiązane.

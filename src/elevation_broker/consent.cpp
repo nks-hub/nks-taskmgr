@@ -34,6 +34,7 @@ const wchar_t* actionName(actions::Command command)
     case Command::taskManager: return L"Změnit náhradu Správce úloh Windows";
     case Command::closeHandle: return L"Zavřít handle v cizím procesu";
     case Command::efficiency: return L"Změnit režim efektivity";
+    case Command::closeConnection: return L"Zavřít spojení TCP";
     }
     return L"Neplatná akce";
 }
@@ -176,6 +177,8 @@ bool Consent::confirm(actions::Command command, std::uint64_t argument, std::uin
     if (command == actions::Command::priority) content += L"Priorita: " + std::to_wstring(argument) + L"\n";
     if (command == actions::Command::efficiency) content += argument ? L"Zapnout režim efektivity (EcoQoS a nízká priorita)\n" : L"Vypnout režim efektivity\n";
     if (command == actions::Command::affinity) content += L"Skupina: " + std::to_wstring(group) + L", maska: " + std::to_wstring(argument) + L"\n";
+    if (command == actions::Command::closeConnection) content += L"Spojení: " + actions::connectionText(actions::connectionOf(argument, group))
+        + L"\nWindows spojení zruší hned. Programy na obou stranách dostanou chybu a neodeslaná data se ztratí.\n";
     if (command == actions::Command::terminateTree) content += L"Rozsah: tento kořen a nově ověření potomci, nejvýše 256 cílů / 3 průchody / 5 s. Strom není atomický.\n";
     std::wstring cpuDetails;
     if (command == actions::Command::closeHandle && handle) {

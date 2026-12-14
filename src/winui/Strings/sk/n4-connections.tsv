@@ -1,0 +1,42 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Ctrl+1 … Ctrl+9	Ctrl+1 … Ctrl+9
+Spojení a porty	Spojenia a porty
+Spojení	Spojenia
+Otevřené porty a spojení procesů	Otvorené porty a spojenia procesov
+Spojení a otevřené porty	Spojenia a otvorené porty
+Hledat proces, adresu nebo port	Hľadať proces, adresu alebo port
+Načítám spojení…	Načítavam spojenia…
+Protokol	Protokol
+Místní adresa	Miestna adresa
+Místní port	Miestny port
+Vzdálená adresa	Vzdialená adresa
+Vzdálený port	Vzdialený port
+TCP i UDP	TCP aj UDP
+IPv4 i IPv6	IPv4 aj IPv6
+Všechny stavy	Všetky stavy
+Protokol: {0}	Protokol: {0}
+vše	všetko
+Zobrazit jen jeden protokol nebo jednu rodinu adres	Zobraziť len jeden protokol alebo jednu rodinu adries
+Naslouchá zahrnuje i koncové body UDP, které stav nemají. Ostatní jsou spojení TCP, která se navazují nebo končí.	Načúva zahŕňa aj koncové body UDP, ktoré stav nemajú. Ostatné sú spojenia TCP, ktoré sa nadväzujú alebo končia.
+Tabulky spojení Windows nejdou přečíst.	Tabuľky spojení Windows sa nedajú prečítať.
+Žádný řádek neodpovídá filtru.	Žiadny riadok nezodpovedá filtru.
+Windows nehlásí žádné spojení ani otevřený port.	Windows nehlási žiadne spojenie ani otvorený port.
+{0} · {1} z {2} řádků · stáří {3}	{0} · {1} z {2} riadkov · vek {3}
+{0} · {1} řádků · stáří {2}	{0} · {1} riadkov · vek {2}
+Přejít na proces	Prejsť na proces
+Proces tohoto řádku už není v seznamu procesů.	Proces tohto riadka už nie je v zozname procesov.
+Zavřít spojení…	Zatvoriť spojenie…
+Zavřít spojení	Zatvoriť spojenie
+UDP nemá spojení, které by šlo zavřít.	UDP nemá spojenie, ktoré by sa dalo zatvoriť.
+Windows umí na žádost zavřít jen spojení TCP přes IPv4.	Windows vie na požiadanie zatvoriť len spojenia TCP cez IPv4.
+Zavřít lze jen navázané spojení.	Zatvoriť možno len nadviazané spojenie.
+Proces, kterému spojení patří, nejde ověřit, nebo je to systém či NKS sám.	Proces, ktorému spojenie patrí, sa nedá overiť, alebo je to systém či samotný NKS.
+Spojení může zavřít jen správce.	Spojenie môže zatvoriť len správca.
+Windows spojení zruší hned. Programy na obou stranách dostanou chybu a neodeslaná data se ztratí.	Windows spojenie zruší hneď. Programy na oboch stranách dostanú chybu a neodoslané údaje sa stratia.
+Vyžaduje práva správce: následuje UAC a vlastní potvrzení.	Vyžaduje práva správcu: nasleduje UAC a vlastné potvrdenie.
+Spojení se mezitím změnilo nebo skončilo. Nic nebylo odesláno.	Spojenie sa medzitým zmenilo alebo skončilo. Nič nebolo odoslané.
+Spojení se nepodařilo zavřít: {0}	Spojenie sa nepodarilo zatvoriť: {0}
+Spojení je zavřené, Windows ho už nevede jako navázané.	Spojenie je zatvorené, Windows ho už nevedie ako nadviazané.
+Zavření spojení vyžaduje jeden proces a adresu s portem na obou koncích.	Zatvorenie spojenia vyžaduje jeden proces a adresu s portom na oboch koncoch.
+Spojení už v tabulce Windows není.	Spojenie už v tabuľke Windows nie je.
+Spojení už nepatří tomuto procesu nebo není navázané.	Spojenie už nepatrí tomuto procesu alebo nie je nadviazané.
