@@ -174,6 +174,7 @@ public sealed partial class MainWindow
         bool stacked = root.ActualWidth <= 1100;
         // Stacked, the list keeps two thirds; with nothing selected the list gets the whole page (the hint adds nothing there).
         bool selected = servicesModel?.Selected is not null;
+        serviceDetailScroll.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
         var detailWidth = new GridLength(stacked || !selected ? 0 : 330);
         if (serviceWorkspace.ColumnDefinitions[1].Width != detailWidth) serviceWorkspace.ColumnDefinitions[1].Width = detailWidth;
         var detailHeight = stacked && selected ? new GridLength(1, GridUnitType.Star) : new GridLength(0);

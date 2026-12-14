@@ -19,12 +19,11 @@ Klepnutím otevřete Procesy seřazené podle tohoto údaje.	Klicken, um Prozess
 měření není dostupné	Messung nicht verfügbar
 historie nezaznamenává paměť GPU po procesech	der Verlauf zeichnet den GPU-Speicher pro Prozess nicht auf
 Zapnut sloupec „{0}“, procesy jsou seřazené podle něj.	Spalte „{0}“ eingeschaltet; die Prozesse sind danach sortiert.
-{0} zařízení · {1} skryto filtrem	{0} Geräte · {1} durch Filter ausgeblendet
+{0} zařízení · {1} skryto filtrem	{0} Geräte · {1} gefiltert
 Filtr sítě skrývá odpojená nebo pomocná rozhraní: {0}. Zobrazíte je v nabídce pravého tlačítka.	Der Netzwerkfilter blendet getrennte oder Hilfsschnittstellen aus: {0}. Sie lassen sich im Kontextmenü einblenden.
 Skrytá zařízení ve Výkonu	Ausgeblendete Geräte in Leistung
 Pořadí zařízení ve Výkonu	Reihenfolge der Geräte in Leistung
 Volby nastavení, rozložení tabulek, prahy, zařízení ve Výkonu, pravidla a nehlášené programy do textového souboru.	Einstellungen, Tabellenlayouts, Schwellenwerte, Geräte in Leistung, Regeln und nicht gemeldete Programme in einer Textdatei.
-Hledat proces v záznamu nebo PID	Aufgezeichneten Prozess oder PID suchen
 Bez ikony u hodin prahy barví jen údaj ve Výkonu.	Ohne das Symbol im Infobereich färben die Schwellenwerte nur den Wert in Leistung.
 Zrušit stahování	Download abbrechen
 Stahování bylo zrušeno.	Der Download wurde abgebrochen.

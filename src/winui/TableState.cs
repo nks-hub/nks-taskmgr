@@ -19,7 +19,7 @@ internal static class TableState
         DesktopView.Services => Loc.T("Hledat název, PID nebo poznámku"),
         DesktopView.Startup => Loc.T("Hledat název nebo poznámku"),
         DesktopView.Connections => Loc.T("Hledat proces, adresu nebo port"),
-        DesktopView.AppHistory => Loc.T("Hledat proces v záznamu nebo PID"),
+        DesktopView.AppHistory => Loc.T("Hledat název nebo PID"),
         _ => null
     };
 
