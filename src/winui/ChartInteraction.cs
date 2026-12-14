@@ -207,9 +207,10 @@ public sealed partial class ChartView
         readout.Padding = compact ? new Thickness(4, 1, 4, 1) : new Thickness(8, 5, 8, 5);
         readout.MaxHeight = compact ? Math.Max(1, canvas.ActualHeight / (secondary is null ? 3 : 2)) : Math.Max(40, canvas.ActualHeight * .65);
         readout.MaxWidth = Math.Max(1, canvas.ActualWidth - 8);
+        // A collapsed element measures to nothing, and the readout would then run out of the graph at its right edge.
+        readout.Visibility = Visibility.Visible;
         readout.Measure(new Size(readout.MaxWidth, double.PositiveInfinity));
         Canvas.SetLeft(readout, Math.Clamp(x + 10, 0, Math.Max(0, canvas.ActualWidth - readout.DesiredSize.Width)));
         Canvas.SetTop(readout, 4);
-        readout.Visibility = Visibility.Visible;
     }
 }
