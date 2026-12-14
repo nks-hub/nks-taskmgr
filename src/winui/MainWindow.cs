@@ -698,6 +698,8 @@ public sealed partial class MainWindow : Window
                 if (model.HistoryWarning.Length != 0) footer.Text += " · " + model.HistoryWarning;
                 ToolTipService.SetToolTip(footer, Loc.T("Doba sběru") + " " + Display.Number(model.CollectionMs, " ms"));
             }
+            // The stages of these runs count the ticks of the timer; an extra tick would run one of them twice.
+            if (tickFromWake) return;
             RunSmoke();
             if (App.SortBenchmarkPath is not null && ticks >= 20 && model.Processes.Count > 0) RunSortBenchmark();
         } catch (NativeMonitorException error) {
