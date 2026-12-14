@@ -1,0 +1,21 @@
+# Edges of the #include graph between the directories of src/ that lie on a cycle, one 'a -> b' per line.
+# The list may only shrink: delete a line when its cycle is broken. A new cycle edge is refused by check-includes.ps1.
+# The worker protocols and codecs are included both ways with collectors and core; they belong in a lower directory.
+actions_worker -> collectors
+actions_worker -> core
+collector_worker -> collectors
+collector_worker -> core
+collectors -> actions_worker
+collectors -> core
+collectors -> details_worker
+collectors -> dump_worker
+collectors -> service_actions_worker
+core -> collector_worker
+core -> collectors
+core -> update_worker
+details_worker -> collectors
+details_worker -> core
+dump_worker -> collectors
+service_actions_worker -> collectors
+service_actions_worker -> core
+update_worker -> core
