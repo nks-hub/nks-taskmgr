@@ -7,7 +7,7 @@
     <Grid Padding="10,0" ColumnSpacing="12" MinHeight="30" ToolTipService.ToolTip="{x:Bind Tooltip}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="62"/><ColumnDefinition Width="72"/><ColumnDefinition Width="170"/><ColumnDefinition Width="56"/>
-        <ColumnDefinition Width="190"/><ColumnDefinition Width="*"/><ColumnDefinition Width="86"/><ColumnDefinition Width="100"/><ColumnDefinition Width="80"/>
+        <ColumnDefinition Width="190"/><ColumnDefinition Width="*"/><ColumnDefinition Width="86"/><ColumnDefinition Width="100"/><ColumnDefinition Width="96"/>
       </Grid.ColumnDefinitions>
       <TextBlock Text="{x:Bind TimeText}" FontSize="12" VerticalAlignment="Center"/>
       <TextBlock Grid.Column="1" Text="{x:Bind EventText}" FontSize="12" VerticalAlignment="Center"/>

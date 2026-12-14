@@ -63,7 +63,7 @@ internal sealed partial class ProcessEventsWindow : Window
         var table = new Grid { MinWidth = TableMinWidth };
         table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); table.RowDefinitions.Add(new RowDefinition());
         var headings = new Grid { Padding = new Thickness(10, 6, 10, 6), ColumnSpacing = 12, Background = Display.Brush(0x1d252a) };
-        foreach (var width in new[] { 62d, 72, 170, 56, 190, -1, 86, 100, 80 }) headings.ColumnDefinitions.Add(new ColumnDefinition { Width = width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
+        foreach (var width in new[] { 62d, 72, 170, 56, 190, -1, 86, 100, 96 }) headings.ColumnDefinitions.Add(new ColumnDefinition { Width = width < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
         var names = new[] { Loc.T("Čas"), Loc.T("Událost"), Loc.T("Proces"), "PID", Loc.T("Rodič"), Loc.T("Příkazový řádek"), Loc.T("Doba běhu"), Loc.T("Návratový kód"), Loc.T("Opakování") };
         for (int i = 0; i < names.Length; ++i) { var label = Text(names[i]); Grid.SetColumn(label, i); headings.Children.Add(label); }
         ToolTipService.SetToolTip(headings.Children[7], Loc.T("Kód, kterým proces skončil. Zná ho jen sledování ETW, které vyžaduje správce."));
