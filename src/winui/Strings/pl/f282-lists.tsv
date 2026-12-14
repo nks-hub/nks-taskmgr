@@ -24,3 +24,6 @@ Události: spuštěné a ukončené procesy	Zdarzenia: uruchomione i zakończone
 Export: uložit snímek nebo tabulku jako CSV	Eksport: zapisz migawkę lub tabelę jako CSV
 Hledat službu, účet, PID nebo poznámku	Szukaj usługi, konta, PID lub notatki
 Delete ukončuje proces. Okno zavřete v jeho nabídce příkazem Zavřít okno.	Delete kończy proces. Okno zamkniesz poleceniem Zamknij okno w jego menu.
+Aktuální stav	Stan bieżący
+Aktuální stav zatím není k dispozici.	Stan bieżący nie jest jeszcze dostępny.
+Porovnat s aktuálním stavem místo druhého souboru	Porównaj ze stanem bieżącym zamiast drugiego pliku

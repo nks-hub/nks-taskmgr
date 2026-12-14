@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         if (App.SmokePath is not null) SnapshotComparisonUiChecks.CommandAvailable(compareSnapshots, model.ProcessTime);
         compareSnapshots.Click += (_, _) => {
             if (snapshotComparison is null) {
-                snapshotComparison = new SnapshotComparisonView();
+                snapshotComparison = new SnapshotComparisonView(() => model.ProcessTime > 0 ? SnapshotDocument.Capture(model) : null);
                 snapshotComparison.Closed += (_, _) => snapshotComparison = null;
             }
             snapshotComparison.Offer(SnapshotPair.Offer(savedSnapshots));
@@ -42,7 +42,9 @@ internal sealed partial class SnapshotComparisonView : Window
     private static readonly ProcessComparisonKind[] Kinds = Enum.GetValues<ProcessComparisonKind>();
     private readonly Grid layout = new() { Padding = new Thickness(16), RowSpacing = 8, Background = Display.Brush(0x171d21) };
     private readonly Button beforeButton = Command(Loc.T("Vybrat původní JSON…")), afterButton = Command(Loc.T("Vybrat následující JSON…"));
-    private readonly Button compare = Command(Loc.T("Porovnat")), cancel = Command(Loc.T("Zrušit načítání"));
+    private readonly Button compare = Command(Loc.T("Porovnat")), cancel = Command(Loc.T("Zrušit načítání")), nowButton = Command(Loc.T("Aktuální stav"));
+    private readonly Func<SnapshotDocument?>? capture;
+    private bool afterCurrent;
     private readonly TextBlock beforeFile = Text(Loc.T("Soubor není vybraný")), afterFile = Text(Loc.T("Soubor není vybraný"));
     private readonly TextBlock status = Text(Loc.T("Vyberte původní a následující snímek.")), summary = Text("");
     private readonly ComboBox filter = new() { Width = 200, MinHeight = 32 };
@@ -56,8 +58,10 @@ internal sealed partial class SnapshotComparisonView : Window
     private string? beforePath, afterPath;
     private bool picking, closed;
 
-    internal SnapshotComparisonView()
+    /// <param name="current">Captures the present state of the processes; the second file may be replaced by it.</param>
+    internal SnapshotComparisonView(Func<SnapshotDocument?>? current = null)
     {
+        capture = current;
         Title = Loc.T("Porovnat snímky") + " · NKS Task Manager";
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico"));
         Appearance.Attach(this, layout);
@@ -66,11 +70,13 @@ internal sealed partial class SnapshotComparisonView : Window
             layout.RowDefinitions.Add(new RowDefinition { Height = height });
         var files = new Grid { RowSpacing = 6, ColumnSpacing = 12 };
         files.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); files.ColumnDefinitions.Add(new ColumnDefinition());
+        files.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         files.RowDefinitions.Add(new RowDefinition()); files.RowDefinitions.Add(new RowDefinition());
         beforeButton.MinWidth = afterButton.MinWidth = 210;
         files.Children.Add(beforeButton); files.Children.Add(beforeFile); Grid.SetColumn(beforeFile, 1);
         files.Children.Add(afterButton); Grid.SetRow(afterButton, 1);
         files.Children.Add(afterFile); Grid.SetColumn(afterFile, 1); Grid.SetRow(afterFile, 1);
+        if (capture is not null) { files.Children.Add(nowButton); Grid.SetColumn(nowButton, 2); Grid.SetRow(nowButton, 1); }
         foreach (var file in new[] { beforeFile, afterFile }) { file.VerticalAlignment = VerticalAlignment.Center; file.TextTrimming = TextTrimming.CharacterEllipsis; }
         layout.Children.Add(files);
         var actions = new Grid { ColumnSpacing = 8 };
@@ -113,6 +119,12 @@ internal sealed partial class SnapshotComparisonView : Window
         Identify(detail, "comparison-detail", Loc.T("Původní a následující hodnoty vybraného procesu"));
         beforeButton.Click += async (_, _) => await ChooseFileAsync(true);
         afterButton.Click += async (_, _) => await ChooseFileAsync(false);
+        Identify(nowButton, "comparison-current", Loc.T("Porovnat s aktuálním stavem místo druhého souboru"));
+        nowButton.Click += (_, _) => {
+            if (operation is not null || picking || closed) return;
+            afterCurrent = true; afterPath = null; UpdateFileNames(); ClearResult(); UpdateCommands();
+            status.Text = Loc.T("Soubory se porovnají v pořadí původní → následující.");
+        };
         compare.Click += async (_, _) => await CompareFilesAsync(); cancel.Click += (_, _) => CancelComparison();
         filter.SelectionChanged += (_, _) => FilterRows();
         SystemDialogs.Guard(this);
@@ -135,7 +147,7 @@ internal sealed partial class SnapshotComparisonView : Window
             picker.FileTypeFilter.Add(".json");
             var file = await picker.PickSingleFileAsync();
             if (closed || file is null) return;
-            if (before) beforePath = file.Path; else afterPath = file.Path;
+            if (before) beforePath = file.Path; else { afterPath = file.Path; afterCurrent = false; }
             UpdateFileNames(); ClearResult(); status.Text = Loc.T("Soubory se porovnají v pořadí původní → následující.");
         } catch (Exception error) when (error is COMException or ArgumentException or UnauthorizedAccessException) {
             if (!closed) status.Text = Loc.F("Soubor se nepodařilo vybrat: {0}", error.Message);
@@ -146,16 +158,22 @@ internal sealed partial class SnapshotComparisonView : Window
     {
         if (operation is not null || picking || closed) return;
         if (before is not null) beforePath = before;
-        if (after is not null) afterPath = after;
-        if (beforePath is null || afterPath is null) return;
+        if (after is not null) { afterPath = after; afterCurrent = false; }
+        if (!SnapshotPair.CanCompare(beforePath is not null, afterPath is not null, afterCurrent)) return;
         UpdateFileNames(); ClearResult();
+        var present = afterCurrent ? capture?.Invoke() : null;
+        if (afterCurrent && present is null) { status.Text = Loc.T("Aktuální stav zatím není k dispozici."); return; }
         using var current = new CancellationTokenSource(); operation = current; UpdateCommands();
         string role = Loc.T("Původní snímek");
         try {
             status.Text = Loc.T("Načítám původní snímek…");
-            var first = await SnapshotComparison.ReadAsync(beforePath, current.Token);
+            var first = await SnapshotComparison.ReadAsync(beforePath!, current.Token);
             role = Loc.T("Následující snímek"); if (!closed) status.Text = Loc.T("Načítám následující snímek…");
-            var second = await SnapshotComparison.ReadAsync(afterPath, current.Token);
+            var second = present is null ? await SnapshotComparison.ReadAsync(afterPath!, current.Token) : await Task.Run(() => {
+                using var stream = new MemoryStream();
+                SnapshotExport.Write(stream, present, SnapshotFields.Default | SnapshotFields.Names, cancel: current.Token);
+                return SnapshotComparison.Read(stream.ToArray(), current.Token);
+            }, current.Token);
             role = Loc.T("Porovnání"); if (!closed) status.Text = Loc.T("Porovnávám procesy…");
             var compared = await SnapshotComparison.CompareAsync(first, second, current.Token);
             current.Token.ThrowIfCancellationRequested();
@@ -181,14 +199,15 @@ internal sealed partial class SnapshotComparisonView : Window
     private void UpdateFileNames()
     {
         beforeFile.Text = beforePath is null ? Loc.T("Soubor není vybraný") : Path.GetFileName(beforePath);
-        afterFile.Text = afterPath is null ? Loc.T("Soubor není vybraný") : Path.GetFileName(afterPath);
+        afterFile.Text = afterCurrent ? Loc.T("Aktuální stav") : afterPath is null ? Loc.T("Soubor není vybraný") : Path.GetFileName(afterPath);
         ToolTipService.SetToolTip(beforeFile, beforePath); ToolTipService.SetToolTip(afterFile, afterPath);
     }
 
     private void UpdateCommands()
     {
         beforeButton.IsEnabled = afterButton.IsEnabled = operation is null && !picking;
-        compare.IsEnabled = operation is null && !picking && beforePath is not null && afterPath is not null;
+        compare.IsEnabled = operation is null && !picking && SnapshotPair.CanCompare(beforePath is not null, afterPath is not null, afterCurrent);
+        nowButton.IsEnabled = operation is null && !picking && capture is not null;
         cancel.IsEnabled = operation is not null; filter.IsEnabled = result is not null;
     }
 

@@ -36,6 +36,9 @@ internal static class SnapshotPair
     internal static string[] Remember(string[] saved, string path) =>
         [.. saved.Where(known => !string.Equals(known, path, StringComparison.OrdinalIgnoreCase)).Append(path).TakeLast(2)];
 
+    /// <summary>The comparison can run with an original file and a following file, or the present state in place of that one.</summary>
+    internal static bool CanCompare(bool original, bool followingFile, bool present) => original && (followingFile || present);
+
     /// <summary>The original and the following file for the comparison; a single saved snapshot is the original.</summary>
     internal static (string? Before, string? After) Offer(string[] saved) => saved.Length switch { 0 => (null, null), 1 => (saved[0], null), _ => (saved[^2], saved[^1]) };
 }

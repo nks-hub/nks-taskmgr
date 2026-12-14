@@ -30,6 +30,8 @@ internal static class ListFlowChecks
             "The saved snapshots were not kept as the last two, the older first.");
         Require(SnapshotPair.Offer([]) is (null, null) && SnapshotPair.Offer(["a.json"]) is ("a.json", null) && SnapshotPair.Offer(["a.json", "b.json"]) is ("a.json", "b.json"),
             "The comparison was not offered the saved snapshots as the original and the following one.");
+        Require(SnapshotPair.CanCompare(true, true, false) && SnapshotPair.CanCompare(true, false, true) && !SnapshotPair.CanCompare(true, false, false)
+            && !SnapshotPair.CanCompare(false, true, true), "The comparison did not accept the present state in place of the second file, or ran without the original.");
         var empty = new Dictionary<string, ImportedMetric>();
         ProcessComparison Row(ProcessComparisonKind kind, uint pid, double cpu = 0, decimal memory = 0)
         {
