@@ -356,7 +356,9 @@ public sealed partial class MainWindow
     private void ApplyConnections(List<ConnectionEntry> entries)
     {
         // The name cell follows the name mode, and the hidden process table does not read the descriptions it needs.
+        long perfStep = Stopwatch.GetTimestamp();
         model.DescribeHiddenProcesses();
+        PerfLog.Instance?.Source("conn.describe", perfStep); perfStep = Stopwatch.GetTimestamp();
         connectionOwners.Clear();
         foreach (var row in model.Processes) if (!row.Ended) connectionOwners[row.Key.Pid] = row;
         var keys = ConnectionTable.Keys(entries);
@@ -382,7 +384,9 @@ public sealed partial class MainWindow
             foreach (var key in connectionGone) connectionsByKey.Remove(key);
             changed = true;
         }
+        PerfLog.Instance?.Source("conn.update-loop", perfStep); perfStep = Stopwatch.GetTimestamp();
         if (changed) RebuildConnections(); else RefreshConnectionsEmpty();
+        PerfLog.Instance?.Source(changed ? "conn.rebuild" : "conn.no-change", perfStep);
     }
 
     /// <summary>The services a shared service host runs, as the service manager reports them; empty for any other process.</summary>
@@ -407,7 +411,9 @@ public sealed partial class MainWindow
         var selected = connectionsList.SelectedItem as ConnectionLine;
         bool focused = selected is not null && ReferenceEquals(FocusedConnection(), selected);
         var restoreScroll = PreserveConnectionScroll();
+        long syncBegan = Stopwatch.GetTimestamp();
         bool reset = connectionLines.Sync(connectionShown);
+        PerfLog.Instance?.Source(reset ? "conn.sync-reset" : "conn.sync", syncBegan);
         // A row that changed its place was taken out and put back, which dropped its selection.
         if (selected is not null && !ReferenceEquals(connectionsList.SelectedItem, selected) && connectionLines.Contains(selected)) connectionsList.SelectedItem = selected;
         restoreScroll(reset);
