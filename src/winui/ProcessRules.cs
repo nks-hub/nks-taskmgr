@@ -403,12 +403,14 @@ internal static partial class ProcessRules
 
 /// <summary>
 /// The user's rules and their file beside the session file: one rule per line. A line that is not a rule is skipped and the
-/// others are kept. The file is read again before every change, so a change made by another copy of the application is kept. Like the session, QA and diagnostic launches neither read nor write the file; their owner passes a
-/// reader of nothing and a writer that does nothing. A change that cannot be saved is taken back, so the list never shows
-/// what the next start would not. A rule that is added or switched on is marked with the time of <paramref name="now"/>, a
-/// UTC file time. UI thread only, except <see cref="ReadFile"/>.
+/// others are kept. The file is read again before every change, so a change made by another copy of the application is kept.
+/// A change that cannot be saved is taken back, so the list never shows what the next start would not. Like the session,
+/// QA and diagnostic launches neither read nor write the file: their store has no reader and no writer, and its list lives
+/// in memory until the application ends, where rules are added, switched and removed like in a stored one. A rule that is
+/// added or switched on is marked with the time of <paramref name="now"/>, a UTC file time. UI thread only, except
+/// <see cref="ReadFile"/>.
 /// </summary>
-internal sealed class ProcessRuleStore(Func<RuleFile> read, Func<string, bool> write, Func<IReadOnlySet<string>> ownNames, Func<ulong> now)
+internal sealed class ProcessRuleStore(Func<RuleFile>? read, Func<string, bool>? write, Func<IReadOnlySet<string>> ownNames, Func<ulong> now)
 {
     private List<ProcessRule> rules = [];
     private int nextId = 1;
@@ -416,11 +418,18 @@ internal sealed class ProcessRuleStore(Func<RuleFile> read, Func<string, bool> w
     internal IReadOnlyList<ProcessRule> Rules => rules;
     /// <summary>Lines of the file that were not rules; they leave the file with the next saved change.</summary>
     internal int Skipped { get; private set; }
-    /// <summary>True once the file was read, or found missing.</summary>
-    internal bool Loaded { get; private set; }
+    /// <summary>True once the file was read, or found missing. A store without a file has nothing to wait for.</summary>
+    internal bool Loaded { get; private set; } = read is null;
     /// <summary>True while the last read failed. The rules of the last good read stay at work and no change is saved.</summary>
     internal bool Unreadable { get; private set; }
     internal event Action? Changed;
+
+    /// <summary>
+    /// The store of one launch: on the rules file at <paramref name="file"/>, which <paramref name="write"/> replaces with
+    /// a new text, or with null on no file at all.
+    /// </summary>
+    internal static ProcessRuleStore Open(string? file, Func<string, string, bool> write, Func<IReadOnlySet<string>> ownNames, Func<ulong> now)
+        => file is null ? new(null, null, ownNames, now) : new(() => ReadFile(file), text => write(file, text), ownNames, now);
 
     /// <summary>
     /// Reads the file without parsing it; safe off the UI thread. The size is asked of the handle the text is read through
@@ -488,16 +497,17 @@ internal sealed class ProcessRuleStore(Func<RuleFile> read, Func<string, bool> w
         : rule with { Enabled = enabled, Since = enabled && !rule.Enabled ? now() : rule.Since }).ToList());
 
     // Every change starts from the file as it is now: another copy of the application may have changed it, and saving over
-    // a file that cannot be read would lose its rules.
+    // a file that cannot be read would lose its rules. Without a file the list itself is what a change starts from.
     private bool Writable()
     {
+        if (read is null) return true;
         Take(read());
         return !Unreadable;
     }
 
     private bool Replace(List<ProcessRule> next)
     {
-        if (!write(ProcessRules.Serialize(next))) return false;
+        if (write is not null && !write(ProcessRules.Serialize(next))) return false;
         rules = next; Skipped = 0;
         Changed?.Invoke();
         return true;

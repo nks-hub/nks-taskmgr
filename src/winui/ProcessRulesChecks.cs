@@ -190,6 +190,25 @@ internal static partial class ProcessRules
         locked.Load(new(other.Split(Environment.NewLine), false));
         Require(!locked.Unreadable && locked.Rules is [{ Name: "demo.exe" }], "A later read did not bring the rules back.");
 
+        // A QA or diagnostic launch has no file. Its list lives in memory, and every change starts from that list.
+        bool touched = false;
+        var unstored = ProcessRuleStore.Open(null, (_, _) => touched = true, () => own, () => time);
+        int shown = 0;
+        unstored.Changed += () => ++shown;
+        Require(unstored.Loaded && !unstored.Unreadable && unstored.Rules.Count == 0 && unstored.Add(Rule(0, "first")) == RuleProblem.None
+            && unstored.Add(Rule(0, "second")) == RuleProblem.None && unstored.Rules is [{ Name: "first.exe", Since: 800 }, { Name: "second.exe", Enabled: true }]
+            && unstored.Rules[0].Id != unstored.Rules[1].Id && shown == 2, "A rule added without a file took the rules before it away.");
+        int stays = unstored.Rules[0].Id, turned = unstored.Rules[1].Id;
+        time = 900;
+        Require(unstored.SetEnabled(turned, false) && unstored.Rules is [{ Name: "first.exe", Enabled: true }, { Name: "second.exe", Enabled: false }]
+            && unstored.SetEnabled(turned, true) && unstored.Rules[1] is { Enabled: true, Since: 900 } && unstored.Rules[0].Id == stays && unstored.Rules[1].Id == turned
+            && unstored.Add(Rule(0, "FIRST.exe")) == RuleProblem.Duplicate && unstored.Add(Rule(0, "nks-helper.exe")) == RuleProblem.Own,
+            "A rule switched without a file took the other rules away, or a rule that may not join the list was taken.");
+        Require(unstored.Remove(stays) && unstored.Rules is [{ Name: "second.exe" }] && unstored.Rules[0].Id == turned, "A rule removed without a file took another rule with it.");
+        for (int i = unstored.Rules.Count; i < MaximumRules; ++i) Require(unstored.Add(Rule(0, "m" + i)) == RuleProblem.None, "A rule within the limit was refused without a file.");
+        Require(unstored.Add(Rule(0, "last")) == RuleProblem.Full && unstored.Rules.Count == MaximumRules && unstored.Skipped == 0 && !touched,
+            "A list without a file took more rules than it may hold, or a file was written for it.");
+
         Require(ParseSeen(SeenText(133_000_000_000_000_000)) == 133_000_000_000_000_000 && SeenText(7) == "7" && ParseSeen(null) == 0 && ParseSeen("") == 0 && ParseSeen("-1") == 0
             && ParseSeen("1x") == 0 && ParseSeen(" 5") == 0, "The time the last run looked at the processes did not survive the session, or a damaged one was taken.");
     }

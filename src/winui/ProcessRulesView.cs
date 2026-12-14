@@ -40,15 +40,14 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// Adds the Pravidla section and starts the engine. The helper client is the engine's own, so a rule at work never makes
-    /// the user's own action wait. A QA or diagnostic launch reads and writes no rules file, as it leaves the session alone.
+    /// the user's own action wait. A QA or diagnostic launch reads and writes no rules file, as it leaves the session alone;
+    /// its rules live until it ends.
     /// </summary>
     private void RegisterRuleSettings()
     {
-        string file = Path.Combine(SessionState.Folder, ProcessRules.FileName);
-        bool stored = SessionState.Enabled;
+        string? file = SessionState.Enabled ? Path.Combine(SessionState.Folder, ProcessRules.FileName) : null;
         var own = new Lazy<IReadOnlySet<string>>(() => ProcessRules.ReadOwnNames());
-        var store = new ProcessRuleStore(() => stored ? ProcessRuleStore.ReadFile(file) : new([], false), text => !stored || SettingsFile.Write(file, text), () => own.Value,
-            () => (ulong)DateTime.UtcNow.ToFileTimeUtc());
+        var store = ProcessRuleStore.Open(file, (path, text) => SettingsFile.Write(path, text), () => own.Value, () => (ulong)DateTime.UtcNow.ToFileTimeUtc());
         var engine = new ProcessRuleEngine(new RuleHost(
             (request, cancellation) => ExecuteRuleRequestAsync(request, cancellation),
             key => { string? path = ProcessIcons.ImagePath(key, out bool gone); return (path, gone); },
@@ -78,10 +77,10 @@ public sealed partial class MainWindow
         });
         // The file and the names of the application's own programs are read off the UI thread. No process is looked at before
         // that, so the rules see every running process for the first time.
-        if (stored) {
+        if (file is not null) {
             ruleFileRead = () => { _ = own.Value; return ProcessRuleStore.ReadFile(file); };
             ReadRuleFile();
-        } else store.Load(new([], false));
+        }
         Closed += (_, _) => { rulesClosed = true; engine.Dispose(); ruleActionsClient.Dispose(); };
     }
 
