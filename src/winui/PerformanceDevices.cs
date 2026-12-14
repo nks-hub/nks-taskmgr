@@ -84,6 +84,26 @@ public sealed partial class MainWindow
     private ResourceRow? DeviceToSelect() => listedSelection is not null && model.ShownResources.Contains(listedSelection)
         ? listedSelection : model.ShownResources.FirstOrDefault();
 
+    private ResourceRow? defaultDevice;
+    private long defaultDeviceUntil;
+
+    /// <summary>
+    /// Selects a device when none is. At a start the devices arrive one after another, on a busy computer a disk before the processor,
+    /// so the first tile stays selected while they do; a device that the user or the saved session selects ends it.
+    /// </summary>
+    private void FollowDefaultDevice(long nowMs)
+    {
+        var shown = model.ShownResources;
+        if (selectedResource is null || !shown.Contains(selectedResource)) {
+            var device = DeviceToSelect();
+            if (listedSelection is null && device is not null) { defaultDevice = device; defaultDeviceUntil = nowMs + 10_000; }
+            resourceList.SelectedItem = device;
+        } else if (defaultDevice is not null) {
+            if (!ReferenceEquals(selectedResource, defaultDevice) || nowMs > defaultDeviceUntil) defaultDevice = null;
+            else if (!ReferenceEquals(shown[0], defaultDevice)) resourceList.SelectedItem = defaultDevice = shown[0];
+        }
+    }
+
     /// <summary>
     /// Runs a change of the device list and keeps a device selected: the same one while it is listed, otherwise
     /// <paramref name="successor"/> or the first tile.

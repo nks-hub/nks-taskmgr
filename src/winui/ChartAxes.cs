@@ -18,7 +18,7 @@ public sealed partial class ChartView
     private string primaryName = Loc.T("Využití"), secondaryName = Loc.T("Odesílání");
     private bool axes = true;
     private readonly record struct ChartConfiguration(string Name, ChartUnit Unit, bool Axes, string SecondaryName, bool Interactive);
-    private readonly record struct AxisState(ChartUnit Unit, double Maximum, int Seconds, bool Secondary, string PrimaryName, string SecondaryName, long StartMinute, string? Notice, int Units = 0);
+    private readonly record struct AxisState(ChartUnit Unit, double Maximum, int Seconds, bool Secondary, string PrimaryName, string SecondaryName, long StartMinute, string? Notice, int Units, uint Color);
     private ChartConfiguration? configuration;
     private AxisState? axisState;
 
@@ -68,7 +68,7 @@ public sealed partial class ChartView
         // A long window names the moment of its left edge, to the minute; a read that failed says so in place of the legend.
         long left = now - seconds * 1_000_000_000L;
         var next = new AxisState(unit, maximum, seconds, secondary is not null, primaryName, secondaryName,
-            longRange is { } history ? HistoryRange.FloorDivide(history.WallMs(left), 60_000) : 0, series is not null && canvas.ActualWidth > 0 ? longRange?.Notice(timelineOwner) : null, Display.UnitsVersion);
+            longRange is { } history ? HistoryRange.FloorDivide(history.WallMs(left), 60_000) : 0, series is not null && canvas.ActualWidth > 0 ? longRange?.Notice(timelineOwner) : null, Display.UnitsVersion, color);
         if (axisState == next) return;
         SetAxisText(upper, Format(maximum)); SetAxisText(middle, Format(maximum / 2)); SetAxisText(lower, Format(0));
         SetAxisText(startTime, longRange is { } range ? HistoryRange.Label(seconds) + " · " + range.Moment(left, false) : seconds >= 60 ? seconds / 60 + " min" : seconds + " s");
@@ -87,7 +87,8 @@ public sealed partial class ChartView
             legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "● ", Foreground = line });
             legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = name });
         }
-        Add(primaryName, linePath.Stroke); Add(secondaryName, secondaryPath.Stroke);
+        // The line itself gets its colour only when it is drawn, which is after the axes.
+        Add(primaryName, Display.Brush(color)); Add(secondaryName, secondaryPath.Stroke);
     }
 
     private static void SetAxisText(TextBlock label, string text) { if (label.Text != text) label.Text = text; }

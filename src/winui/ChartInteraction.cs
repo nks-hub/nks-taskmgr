@@ -137,7 +137,8 @@ public sealed partial class ChartView
     private string Describe(long time, string state, out List<uint>? legend, out (long Time, Metric Value)? sample)
     {
         sample = series?.At(time);
-        string text = primaryName + ": " + Reading(series, time, sample);
+        // A disk is named by its letter, which ends with a colon of its own.
+        string text = primaryName.TrimEnd(':') + ": " + Reading(series, time, sample);
         if (secondary is not null) text += "\n" + secondaryName + ": " + Reading(secondary, time, secondary.At(time));
         legend = null;
         if (overlays.Count > 0) {

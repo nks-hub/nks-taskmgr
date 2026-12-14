@@ -179,6 +179,7 @@ public sealed partial class ChartView
             Configure(Loc.T("Čtení"), ChartUnit.BytesPerSecond, secondName: Loc.T("Zápis"));
             Set(first, overlay, time + 1_550_000_000, 600, 2_097_152, 0xdfaf76, area: false);
             Require(upper.Text.Contains("MiB/s", StringComparison.Ordinal) && string.Concat(legend.Inlines.OfType<Microsoft.UI.Xaml.Documents.Run>().Select(run => run.Text)) == "● " + Loc.T("Čtení") + "    ● " + Loc.T("Zápis")
+                && legend.Inlines.OfType<Microsoft.UI.Xaml.Documents.Run>().Where(run => run.Text == "● ").All(run => run.Foreground is Microsoft.UI.Xaml.Media.SolidColorBrush { Color.A: > 0 })
                 && Format(1_048_576).EndsWith(" MiB/s", StringComparison.Ordinal) && plotFrame.BorderThickness.Top == 1,
                 "Disk transfer axes retained bit units, network labels or an unframed plot.");
             Configure("Refresh bytes", ChartUnit.Bytes);

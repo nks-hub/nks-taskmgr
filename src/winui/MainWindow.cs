@@ -676,7 +676,7 @@ public sealed partial class MainWindow : Window
             TickConnections(!minimized && view == DesktopView.Connections && !settingsOpen);
             LapPerf(perfTick, "connections");
             if (changed && !minimized) {
-                if (selectedResource is null || !model.ShownResources.Contains(selectedResource)) resourceList.SelectedItem = DeviceToSelect();
+                FollowDefaultDevice(nowMs);
                 if (selectedResource is not null && !ReferenceEquals(selectedResource, model.ShownResources.FirstOrDefault())) pendingResource = null;
                 if (pendingResource is { } saved) {
                     if (model.ShownResources.FirstOrDefault(row => row.Id == saved) is { } wanted) { resourceList.SelectedItem = wanted; pendingResource = null; }
