@@ -347,6 +347,35 @@ void limitsAndRetries()
     std::cout << "PASS battery cadence, time-out and retry\n";
 }
 
+/// The computer sleeps or the process is suspended between two samples: the next one reads every battery anew and renews the
+/// list, a device that timed out before the pause is not kept waiting for a retry time that passed during it, and a caller
+/// whose clock stepped back gets the records it already has.
+void pauses()
+{
+    using namespace std::chrono_literals;
+    const auto start = Clock::now();
+    FakePort port;
+    auto bus = std::make_unique<FakeBus>();
+    auto* fake = bus.get();
+    fake->present = {L"\\\\?\\bat#1"}; fake->ports = {{L"\\\\?\\bat#1", &port}};
+    nks::BatteryCollector collector(std::move(bus));
+    require(collector.collect(start)[0].primary.value == 50, "The first sample");
+    port.status.Capacity = 30000;
+    const auto listed = fake->enumerations;
+    auto records = collector.collect(start + 3h);
+    require(records.size() == 1 && records[0].primary.valid() && records[0].primary.value == 75 && fake->enumerations == listed + 1,
+        "The sample after a long pause was not read anew");
+    port.failWith[IOCTL_BATTERY_QUERY_TAG] = BatteryIoStatus::timedOut;
+    require(collector.collect(start + 3h + 1s)[0].primary.state == SampleState::stale, "A time-out before the pause");
+    port.failWith.clear();
+    records = collector.collect(start + 6h);
+    require(records[0].primary.valid() && records[0].primary.value == 75, "A retry time that passed during a pause kept the device waiting");
+    port.status.Capacity = 10000;
+    records = collector.collect(start + 6h - 5s);
+    require(records.size() == 1 && records[0].primary.value == 75, "A clock that stepped back read the device again");
+    std::cout << "PASS battery pauses and clock steps\n";
+}
+
 /// A real overlapped request that no driver answers: an oplock request on a file nobody else opens stays pending until it is cancelled.
 void windowsTimeout()
 {
@@ -380,14 +409,16 @@ void windowsTimeout()
 void liveMachine()
 {
     nks::BatteryCollector live;
+    const auto began = Clock::now();
     const auto records = live.collect();
+    const auto micros = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - began).count();
     for (const auto& record : records) {
         require(record.kind == nks::ResourceKind::battery && record.id.starts_with(L"battery:") && record.capacity == 100, "A live battery record");
         require(!record.primary.valid() || (record.primary.value >= 0 && record.primary.value <= 100), "A live charge out of range");
         require(!record.secondary.valid() || (record.secondary.value >= 0 && record.secondary.value <= 1000), "A live rate out of range");
         require(record.primary.valid() || record.primary.value == 0, "An unavailable live charge carried a value");
     }
-    std::cout << "PASS live batteries: " << records.size() << " found\n";
+    std::cout << "PASS live batteries: " << records.size() << " found, first sample " << micros << " us\n";
 }
 }
 
@@ -395,7 +426,7 @@ int main()
 {
     try {
         validValues(); derivedTimes(); missingAndOutOfRange(); relativeCapacities(); failures(); collection(); limitsAndRetries();
-        windowsTimeout(); liveMachine();
+        pauses(); windowsTimeout(); liveMachine();
         std::cout << "Battery checks passed\n";
         return 0;
     } catch (const std::exception& error) { std::cerr << "Battery checks failed: " << error.what() << '\n'; return 1; }
