@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         ToolTipService.SetToolTip(globalObjectSearchButton, Loc.T("Hledat otevřené objekty nebo najít proces podle okna"));
         ConfigureWindowFinder();
         FileUsersDrop.Attach(root, paths => FindFileUsers(paths));
-        Closed += (_, _) => { if (globalObjectSearch is { } search) { FilePathDialog.Cancel(Microsoft.UI.Win32Interop.GetWindowFromWindowId(search.AppWindow.Id)); search.Close(); } };
+        Closed += (_, _) => globalObjectSearch?.Close();
     }
 
     private GlobalObjectSearchView OpenObjectSearch()
@@ -130,6 +130,7 @@ internal sealed partial class GlobalObjectSearchView : Window
             }
         };
         layout.SizeChanged += (_, _) => Resize(); availability.Tick += (_, _) => UpdateAvailability();
+        SystemDialogs.Guard(this);
         Closed += (_, _) => { closed = true; availability.Stop(); lifetime.Cancel(); if (operation is { } active) active.Cancel(); else lifetime.Dispose(); };
         Content = layout; availability.Start(); UpdateAvailability(); Resize();
     }

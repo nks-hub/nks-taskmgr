@@ -123,6 +123,7 @@ internal sealed partial class UpdateWindow : Window
             }
             timer.Start(); await RunAsync(ReadInventoryAsync);
         };
+        SystemDialogs.Guard(this);
         Closed += (_, _) => { closed = true; operation?.Cancel(); confirmation?.Hide(); timer.Stop(); client.Dispose(); };
         Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalContentAlignment = HorizontalAlignment.Stretch };

@@ -45,6 +45,7 @@ public sealed partial class MainWindow
     {
         // The close button may only hide the window; the capture then goes on with the application.
         if (KeepRunningOnClose()) { args.Cancel = true; DispatcherQueue.TryEnqueue(() => { if (KeepRunningOnClose()) HideToTray(); }); return; }
+        if (!systemDialogsGone && SystemDialogs.Any()) { args.Cancel = true; RequestMainClose(); return; }
         if (allowMainEventsClose || processCapture is not { Active: true } && liveCpuProfile is null) return;
         args.Cancel = true;
         RequestMainClose();

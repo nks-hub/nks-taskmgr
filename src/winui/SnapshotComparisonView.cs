@@ -109,6 +109,7 @@ internal sealed partial class SnapshotComparisonView : Window
         afterButton.Click += async (_, _) => await ChooseFileAsync(false);
         compare.Click += async (_, _) => await CompareFilesAsync(); cancel.Click += (_, _) => CancelComparison();
         filter.SelectionChanged += (_, _) => FilterRows();
+        SystemDialogs.Guard(this);
         Closed += (_, _) => { closed = true; operation?.Cancel(); };
         UpdateCommands();
     }

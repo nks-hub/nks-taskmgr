@@ -17,7 +17,7 @@ internal readonly record struct FilePathChoice(string? Path, string Error)
 ///
 /// One dialog runs on one thread of its own, in a single-threaded apartment, and the thread ends with the dialog. The
 /// thread of the window neither waits for it nor runs a message loop inside a call: it awaits the task. While the
-/// dialog is open it disables its owner like any modal dialog, and it closes with the owner.
+/// dialog is open it disables its owner like any modal dialog; <see cref="SystemDialogs"/> cancels it before the owner closes.
 /// </summary>
 internal static unsafe partial class FilePathDialog
 {
@@ -57,7 +57,7 @@ internal static unsafe partial class FilePathDialog
     /// </summary>
     internal static Task<string?> PickFileAsync(nint owner, string title)
     {
-        if (open is { IsAlive: true }) return Task.FromResult<string?>(null);
+        if (IsOpen) return Task.FromResult<string?>(null);
         var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() => {
             try {
@@ -73,25 +73,8 @@ internal static unsafe partial class FilePathDialog
 
     private static Thread? open;
 
-    /// <summary>
-    /// Cancels the dialog that is open over <paramref name="owner"/> and waits a moment for it to go. Run before the owner
-    /// closes: a dialog of another thread that loses its owner under its hands takes the application down with it.
-    /// </summary>
-    internal static void Cancel(nint owner)
-    {
-        if (open is not { IsAlive: true } thread) return;
-        const uint EnabledPopup = 6, Command = 0x111, CancelButton = 2;
-        nint dialog = GetWindow(owner, EnabledPopup);
-        if (dialog != 0 && dialog != owner) PostMessage(dialog, Command, (nint)CancelButton, 0);
-        thread.Join(2000);
-    }
-
-    [LibraryImport("user32.dll")]
-    private static partial nint GetWindow(nint window, uint command);
-
-    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool PostMessage(nint window, uint message, nint wide, nint data);
+    /// <summary>True until the thread of the dialog has ended, a moment after its window is gone.</summary>
+    internal static bool IsOpen => open is { IsAlive: true };
 
     private static FilePathChoice Show(nint owner, string title)
     {

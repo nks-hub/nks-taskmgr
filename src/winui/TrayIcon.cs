@@ -405,8 +405,14 @@ public sealed partial class MainWindow
     private void Quit()
     {
         quitting = true;
-        Close();
+        if (systemDialogsGone || !SystemDialogs.Any()) { Close(); return; }
+        if (!systemDialogsClosing) { systemDialogsClosing = true; _ = CloseAfterDialogsAsync(); }
     }
+
+    private bool systemDialogsClosing, systemDialogsGone;
+
+    /// <summary>Closes the window once the system dialogs of the application are cancelled; see <see cref="SystemDialogs"/>.</summary>
+    private async Task CloseAfterDialogsAsync() { await SystemDialogs.CancelAsync(); systemDialogsGone = true; Close(); }
 
     /// <summary>
     /// Honors a hidden start: the window stays unshown and the icon is the way to it. Returns false when the icon cannot
