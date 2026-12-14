@@ -138,6 +138,10 @@ FileIndex* HistoryStore::Implementation::index(std::uint32_t day, files::Handle&
         cache.erase(day);
         source.reset();
         return nullptr;
+    } catch (...) {
+        // A scan cut short by an allocation failure leaves definitions without their frames: start over next time.
+        cache.erase(day);
+        throw;
     }
 }
 

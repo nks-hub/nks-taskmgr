@@ -1,5 +1,6 @@
 #include "monitor.hpp"
 #include "collector_client.hpp"
+#include "history_store.hpp"
 #include "process_sampler.hpp"
 #include <windows.h>
 #include <stdexcept>
@@ -38,6 +39,7 @@ void Monitor::start()
                             sample.processes = std::move(processes);
                             systemSampler.apply(system);
                             try { history.append(system); } catch (const std::exception&) { history.failed(); }
+                            if (const auto store = persistentHistory.load()) store->append(system);
                             if (systemOnly) { wait(stop, resumeSeen); continue; }
                             sampler.apply(sample);
                             sample.systemCpuPercent = system.systemCpuPercent; sample.systemKernelPercent = system.systemKernelPercent; sample.processors = system.processors;
@@ -75,6 +77,7 @@ void Monitor::start()
                             transfers.apply(sample, std::chrono::duration_cast<std::chrono::nanoseconds>(
                                 std::chrono::system_clock::now().time_since_epoch()).count());
                             try { history.append(sample); } catch (const std::exception&) { history.failed(); }
+                            if (const auto store = persistentHistory.load()) store->append(sample);
                             resourceSlot.publish(std::move(sample));
                         } catch (const std::exception& error) {
                             if (options.resetDiskHealth) diskHealthReset.store(true);

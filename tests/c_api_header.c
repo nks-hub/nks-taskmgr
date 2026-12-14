@@ -1,4 +1,5 @@
 #include "interop/monitor_api.h"
+#include "interop/history_store_api.h"
 #include "interop/process_changes_api.h"
 #include "interop/services_api.h"
 #include "interop/startup_api.h"
@@ -17,6 +18,20 @@ _Static_assert(sizeof(NksProcessExtension) == 112 && offsetof(NksProcessExtraDat
 _Static_assert(sizeof(NksServiceConfig) == 80 && sizeof(NksService) == 128, "C service layout changed");
 _Static_assert(sizeof(NksServiceDetail) == 168 && sizeof(NksServiceFrameView) == 248, "C service detail layout changed");
 _Static_assert(sizeof(NksStartupItem) == 80 && sizeof(NksStartupView) == 16, "C startup layout changed");
+
+_Static_assert(sizeof(NksHistoryStoreError) == 8 && sizeof(NksHistoryStoreConfig) == 56 && sizeof(NksHistoryStoreStatus) == 88
+    && sizeof(NksHistoryStoreInfo) == 48 && sizeof(NksHistoryDay) == 24, "C history store layout changed");
+_Static_assert(sizeof(NksHistorySeriesKey) == 48 && sizeof(NksHistorySeriesInfo) == 64 && sizeof(NksHistorySeriesView) == 16
+    && sizeof(NksHistorySeriesSample) == 80 && sizeof(NksHistoryBucket) == 40, "C history store series layout changed");
+_Static_assert(sizeof(NksHistoryProcessSample) == 184 && sizeof(NksHistoryProcessEntry) == 320 && sizeof(NksHistoryProcessView) == 48
+    && sizeof(NksHistoryGap) == 32 && sizeof(NksHistoryDeleteResult) == 16, "C history store process layout changed");
+_Static_assert(offsetof(NksHistoryProcessSample, values) == 56 && offsetof(NksHistoryProcessEntry, average) == 64
+    && offsetof(NksHistoryStoreConfig, process_metrics) == 24, "C history store array offsets changed");
+
+NksResult nks_test_c_history_store_version(NksHistoryStore** result)
+{
+    return nks_history_store_open(NKS_HISTORY_STORE_ABI_VERSION + 1, L"C:\\nks-history-c", 16, 0, result);
+}
 
 NksResult nks_test_c_version(NksMonitor** result)
 {

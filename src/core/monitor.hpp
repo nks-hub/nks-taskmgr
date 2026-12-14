@@ -12,6 +12,8 @@
 
 namespace nks {
 
+namespace history { class HistoryStore; }
+
 template<class T>
 struct SnapshotSlot {
     std::mutex mutex;
@@ -74,6 +76,8 @@ public:
     std::shared_ptr<const ResourceSnapshot> takeResources(std::wstring& error) { return resourceSlot.take(error); }
     std::unique_ptr<HistoryBatch> takeHistory() { return history.take(); }
     void historyDeliveryFailed() noexcept { history.failed(); }
+    /// Every sample that reaches the in-memory history is also given to this store; null detaches it.
+    void setHistoryStore(std::shared_ptr<history::HistoryStore> store) noexcept { persistentHistory.store(std::move(store)); }
 
 private:
     void wait(std::stop_token stop, std::uint64_t resumeSeen);
@@ -81,6 +85,7 @@ private:
     SnapshotSlot<ProcessSnapshot> processSlot;
     SnapshotSlot<ResourceSnapshot> resourceSlot;
     HistoryStream history;
+    std::atomic<std::shared_ptr<history::HistoryStore>> persistentHistory;
     std::atomic<bool> pausedState{}, sampledState{};
     std::atomic<bool> cpuSensorsState{};
     std::atomic<bool> diskHealthState{true}, unverifiedControllersState{}, diskHealthReset{};
