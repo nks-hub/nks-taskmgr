@@ -404,6 +404,10 @@ public sealed partial class MainWindow
             var affinity = Field(Loc.T("Spřažení: procesory (nepovinné)"), "", "rule-affinity", Loc.T("například 0-3,6"), 200);
             var sets = Field(Loc.T("CPU sets: procesory (nepovinné)"), "", "rule-cpu-sets", Loc.T("například 0-3 nebo 1:0-7 pro skupinu 1"), 400);
             var failure = ServiceActionText("", 0xe9eef0); failure.Visibility = Visibility.Collapsed;
+            // A refusal speaks of the draft that was tried. It goes as soon as a field changes, and nothing is announced for that.
+            void Withdraw() { if (failure.Visibility == Visibility.Visible) failure.Visibility = Visibility.Collapsed; }
+            foreach (var box in new[] { program, location, publisher, affinity, sets }) box.TextChanged += (_, _) => Withdraw();
+            foreach (var box in new[] { priority, efficiency }) box.SelectionChanged += (_, _) => Withdraw();
             bool saved = false;
             var body = new StackPanel { Spacing = 8, MinWidth = 380 };
             foreach (FrameworkElement part in new FrameworkElement[] { program, location, publisher, priority, efficiency, affinity, sets, failure }) body.Children.Add(part);
