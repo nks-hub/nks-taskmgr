@@ -21,7 +21,6 @@ Okamžik	Zeitpunkt
 Rozsah	Bereich
 Zobrazená veličina	Angezeigte Größe
 Graf zaznamenané veličiny. Šipky posouvají okamžik, Shift se šipkou rozšíří úsek, Enter ho přiblíží, Escape výběr zruší. Kolečko s Ctrl mění zobrazené okno.	Diagramm der aufgezeichneten Größe. Pfeile verschieben den Zeitpunkt, Umschalt mit Pfeil erweitert den Bereich, Eingabe zoomt darauf, Escape hebt die Auswahl auf. Mausrad mit Strg ändert das angezeigte Fenster.
-Kliknutím připnete okamžik, tažením vyberete úsek. Šipky ho posouvají, Shift se šipkou rozšíří úsek, Enter přiblíží, Escape zruší. Kolečko s Ctrl mění okno.	Klicken heftet einen Zeitpunkt an, Ziehen wählt einen Bereich. Pfeile verschieben ihn, Umschalt mit Pfeil erweitert den Bereich, Eingabe zoomt, Escape hebt auf. Mausrad mit Strg ändert das Fenster.
 Zobrazené období	Angezeigter Zeitraum
 Vrátí okno k aktuálnímu času	Setzt das Fenster auf die aktuelle Zeit zurück
 Zpět na aktuální čas	Zurück zur aktuellen Zeit

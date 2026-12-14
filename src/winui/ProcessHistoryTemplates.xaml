@@ -9,9 +9,10 @@
         <ColumnDefinition Width="*" MinWidth="140"/><ColumnDefinition Width="96"/><ColumnDefinition Width="104"/><ColumnDefinition Width="104"/><ColumnDefinition Width="104"/>
       </Grid.ColumnDefinitions>
       <Grid Margin="12,0,8,0" ColumnSpacing="8" VerticalAlignment="Center">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <local:ProcessIconView Identity="{x:Bind IconKey}" Width="16" Height="16" VerticalAlignment="Center"/>
         <TextBlock Grid.Column="1" Text="{x:Bind NameText}" FontSize="12" FontFamily="{ThemeResource ContentControlThemeFontFamily}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Column="2" Text="{x:Bind PidText}" FontSize="12" FontFamily="{ThemeResource ContentControlThemeFontFamily}" Foreground="{ThemeResource NksSecondaryTextBrush}" VerticalAlignment="Center"/>
       </Grid>
       <Border Grid.Column="1" Background="{x:Bind CpuHeat}" ToolTipService.ToolTip="{x:Bind CpuTip}">
         <TextBlock Text="{x:Bind CpuText}" Foreground="{x:Bind CpuInk}" FontSize="12" FontFamily="{ThemeResource ContentControlThemeFontFamily}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>

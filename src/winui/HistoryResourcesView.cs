@@ -79,7 +79,6 @@ public sealed partial class MainWindow
 
         Grid.SetRow(historyPageGraph, 1); historyPageContent.Children.Add(historyPageGraph);
         AutomationProperties.SetName(historyPageGraph, Loc.T("Graf zaznamenané veličiny. Šipky posouvají okamžik, Shift se šipkou rozšíří úsek, Enter ho přiblíží, Escape výběr zruší. Kolečko s Ctrl mění zobrazené okno."));
-        ToolTipService.SetToolTip(historyPageGraph, Loc.T("Kliknutím připnete okamžik, tažením vyberete úsek. Šipky ho posouvají, Shift se šipkou rozšíří úsek, Enter přiblíží, Escape zruší. Kolečko s Ctrl mění okno."));
 
         var periodRow = new Grid { ColumnSpacing = 8 };
         periodRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); periodRow.ColumnDefinitions.Add(new ColumnDefinition()); periodRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -122,6 +121,9 @@ public sealed partial class MainWindow
             AutomationProperties.SetAutomationId(button, "history-sort-" + i);
             Grid.SetColumn(button, i); header.Children.Add(button); historyPageHeaders.Add(button);
         }
+        // The PID stands at the right end of the name column, as a quiet number under this word.
+        var pidLabel = Label("PID", 11, 0x95a4ad); pidLabel.HorizontalAlignment = HorizontalAlignment.Right; pidLabel.VerticalAlignment = VerticalAlignment.Center; pidLabel.Margin = new Thickness(0, 0, 8, 0); pidLabel.IsHitTestVisible = false;
+        header.Children.Add(pidLabel);
         UpdateHistoryHeaders();
         Grid.SetRow(header, 4); historyPageContent.Children.Add(header);
 
@@ -162,8 +164,8 @@ public sealed partial class MainWindow
         historyPageResources.Children.Add(historyPageContent); historyPageResources.Children.Add(historyPageNotice);
 
         WireHistoryResources();
-        // The graph gives way first: it keeps what the rest of the page does not need, down to a low strip of its own.
-        historyPageResources.SizeChanged += (_, args) => historyPageGraph.Height = Math.Clamp(args.NewSize.Height - 316 - (historyPageHint.Visibility == Visibility.Visible ? 24 : 0), 80, 360);
+        // The graph and the table share what the rest of the page leaves; the graph goes down to a low strip of its own.
+        historyPageResources.SizeChanged += (_, args) => historyPageGraph.Height = Math.Clamp((args.NewSize.Height - 232 - (historyPageHint.Visibility == Visibility.Visible ? 24 : 0)) / 2, 80, 320);
         return historyPageResources;
     }
 
@@ -413,8 +415,9 @@ public sealed partial class MainWindow
     private static double ScaleOf(HistoryChoice? choice, HistoryPicture? picture)
     {
         if (choice is null) return 100;
-        if (choice.Unit == ChartUnit.Percent) return 100;
         double observed = picture?.Points.Maximum() ?? 0;
+        // A processor at five percent all day would be a flat line on a scale of a hundred; the axis names the scale in use.
+        if (choice.Unit == ChartUnit.Percent) return ChartView.ScaleMaximum(Math.Max(observed * 1.05, 10), 100);
         return choice.Capacity > 0 && choice.Unit == ChartUnit.Bytes ? choice.Capacity : ChartView.ScaleMaximum(Math.Max(observed, 1), double.MaxValue);
     }
 
@@ -438,8 +441,9 @@ public sealed partial class MainWindow
         if (!changed && historyPageChoices.Length > 0) return;
         var all = new List<NksTaskMgr.Native.HistorySeries>(historyPageDiskSeries);
         foreach (var key in model.LiveKeys) all.Add(new(key, ""));
+        // Several adapters or disks differ only in their number, so their description goes with the title, as on the tiles.
         SetHistoryChoices(HistoryChoices.Build(all, id => model.AllResources.FirstOrDefault(device => device.Id == id) is { } found
-            ? (found.Title, found.Kind, found.Kind == ResourceKind.Memory ? found.Capacity : 0) : null));
+            ? (found.Kind is ResourceKind.Network or ResourceKind.Disk ? DeviceCaption(found) : found.Title, found.Kind, found.Kind == ResourceKind.Memory ? found.Capacity : 0) : null));
     }
 
     /// <summary>The line under the head: the value under the pointer or the newest one, or why there is none, with its time.</summary>
@@ -481,6 +485,7 @@ public sealed partial class MainWindow
                 bool heat = processTable.Columns.HeatMap;
                 var made = answer is null ? [] : answer.Rows is { } rows ? HistoryProcessLines.Build(rows, answer.Scope.Moment, physical, heat)
                     : answer.Result is { } result ? HistoryProcessLines.Build(result, answer.Scope.Moment, physical, heat) : [];
+                LendHistoryIcons(made);
                 var built = HistoryProcessLines.Sort(made, historyPageSortColumn, historyPageSortDescending);
                 if (!SameHistoryLines(built, historyPageLines)) {
                     var selected = (historyPageList.SelectedItem as HistoryProcessLine)?.Key;
@@ -558,6 +563,15 @@ public sealed partial class MainWindow
         while (historyPageRows.Count > lines.Length) historyPageRows.RemoveAt(historyPageRows.Count - 1);
         // Replacing the focused row would leave the keyboard nowhere.
         if (focused && FocusManager.GetFocusedElement(historyPageList.XamlRoot) is null) historyPageList.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>An ended process has no file to ask for its icon any more, so it takes the one of a running process of its name.</summary>
+    private void LendHistoryIcons(HistoryProcessLine[] lines)
+    {
+        if (lines.Length == 0) return;
+        var running = new HashSet<ProcessKey>(); var named = new Dictionary<string, ProcessKey>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in model.Processes) { if (row.Ended) continue; running.Add(row.Key); named.TryAdd(row.Name, row.Key); }
+        foreach (var line in lines) if (!running.Contains(line.Key) && named.TryGetValue(line.NameText, out var other)) line.Stand = other;
     }
 
     private static bool SameHistoryLine(HistoryProcessLine a, HistoryProcessLine b) =>

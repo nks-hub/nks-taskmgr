@@ -119,7 +119,7 @@ public sealed partial class HistoryProcessLine
     private HistoryProcessLine(ProcessKey key, string name, uint pid, HistoryProcessValues values, bool point, ulong physicalBytes, bool heatMap, string pointTip, string? presence, int samples)
     {
         Key = key;
-        NameText = name.Length > 0 ? name : "PID " + pid;
+        NameText = name.Length > 0 ? name : "PID " + pid; PidText = pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
         string Tip(string? peak, bool measured) => !measured ? Loc.T("Nezaznamenáno") : point ? pointTip
             : Loc.F("Průměr za dobu, kdy byl proces zaznamenán. Nejvyšší vzorek: {0}", peak ?? Missing);
         CpuValue = values.Cpu ?? double.NaN;
@@ -161,8 +161,11 @@ public sealed partial class HistoryProcessLine
 
     /// <summary>The identity of the process, which is also what its icon and a running process are looked up by.</summary>
     public ProcessKey Key { get; }
-    public ProcessKey? IconKey => Key;
+    /// <summary>What the icon is looked up by: the process itself, or one of the same name that runs when this one has ended.</summary>
+    public ProcessKey? IconKey => Stand ?? Key;
+    internal ProcessKey? Stand { get; set; }
     public string NameText { get; }
+    public string PidText { get; }
     public string Tooltip { get; }
     public string CpuText { get; }
     public string MemoryText { get; }
@@ -189,7 +192,7 @@ public sealed partial class HistoryProcessLine
     internal int MemoryStep { get; }
     internal int DiskStep { get; }
     internal int NetworkStep { get; }
-    public override string ToString() => NameText + ", CPU " + CpuText + ", " + MemoryText + ", " + DiskText + ", " + NetworkText;
+    public override string ToString() => NameText + ", PID " + PidText + ", CPU " + CpuText + ", " + MemoryText + ", " + DiskText + ", " + NetworkText;
 }
 
 /// <summary>Builds and orders the rows of the table, and words what stands above it.</summary>

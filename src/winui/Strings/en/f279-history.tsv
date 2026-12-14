@@ -21,7 +21,6 @@ Okamžik	Moment
 Rozsah	Range
 Zobrazená veličina	Shown quantity
 Graf zaznamenané veličiny. Šipky posouvají okamžik, Shift se šipkou rozšíří úsek, Enter ho přiblíží, Escape výběr zruší. Kolečko s Ctrl mění zobrazené okno.	Graph of the recorded quantity. Arrows move the moment, Shift with an arrow extends the range, Enter zooms to it, Escape clears the selection. The wheel with Ctrl changes the shown window.
-Kliknutím připnete okamžik, tažením vyberete úsek. Šipky ho posouvají, Shift se šipkou rozšíří úsek, Enter přiblíží, Escape zruší. Kolečko s Ctrl mění okno.	Click pins a moment, dragging selects a range. Arrows move it, Shift with an arrow extends the range, Enter zooms, Escape clears. The wheel with Ctrl changes the window.
 Zobrazené období	Shown period
 Vrátí okno k aktuálnímu času	Returns the window to the current time
 Zpět na aktuální čas	Back to the current time
