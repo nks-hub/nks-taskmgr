@@ -42,6 +42,7 @@ src/winui/Past*	-	yes	yes	performance	-
 src/winui/**	-	yes	yes	all	-	
 src/interop/dotnet/**	all	yes	-	all	-	ABI bindings: the native tests and the managed build both have to pass
 src/interop/**	all	yes	-	-	-	C ABI: keep src/interop/dotnet in step
+src/mcp/**	all	-	-	settings	yes	read-only MCP server: scripts/build.ps1 -WinUI publishes it and runs its --self-test
 src/winui_cpp/**	-	-	-	-	-	legacy C++ interface, built only by scripts/build-winui-cpp.ps1
 src/update_worker/**	update	-	-	-	yes	
 src/core/update_image.*	update	-	-	-	yes	
