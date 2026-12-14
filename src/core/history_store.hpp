@@ -62,6 +62,12 @@
 ///   there is nothing that can disagree with them, and the rule "everything before the first bad record is valid"
 ///   holds for every query. The cost is one sequential pass per file and reader.
 ///
+/// FAILED READS
+///   A read that Windows fails is not the end of a file and not a bad record. The writer leaves such a day file as it
+///   is, reports the error in its state and returns to the file after its pause, as after a failed write. A merge is
+///   dropped with the day unchanged and starts again at the next pass. A query changes nothing on disk: it answers
+///   from what it could read, keeps no trace of the failure and reads the rest again the next time.
+///
 /// TIME
 ///   A frame covers [start, start + duration) on the UTC wall clock and carries two monotonic clocks read with its
 ///   first sample: uptime counts through sleep, awake does not. From two neighbouring frames classifyGap() tells whether

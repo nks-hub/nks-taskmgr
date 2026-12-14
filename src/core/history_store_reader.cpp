@@ -83,6 +83,13 @@ void extend(FileIndex& entry, void* file, std::uint64_t size)
     entry.validEnd = scanned.validEnd;
 }
 
+/// The next record for a query. A read that fails ends the stretch at hand as a record that fails its checks does: the
+/// answer leaves out what could not be read now, nothing is remembered of it, and the next query reads again.
+bool nextRecord(files::RecordReader& reader, format::RecordType& type, std::span<const std::byte>& payload)
+{
+    try { return reader.next(type, payload); } catch (const files::ReadError&) { return false; }
+}
+
 ProcessEntry entryOf(const format::Tables& tables, const format::ProcessValue& value)
 {
     const auto& definition = tables.processes[value.process];
@@ -163,7 +170,7 @@ void HistoryStore::Implementation::frames(void* source, const FileIndex& entry, 
         files::RecordReader reader(source, segments[first].offset, last + 1 < segments.size() ? segments[last + 1].offset : entry.validEnd);
         format::RecordType type{};
         std::span<const std::byte> payload;
-        while (reader.next(type, payload)) {
+        while (nextRecord(reader, type, payload)) {
             if (type != format::RecordType::frame) continue;
             format::FrameView view;
             if (!format::parseFrame(payload, view)) break;
@@ -366,7 +373,7 @@ ProcessResult HistoryStore::Implementation::processesAt(std::int64_t atMs, std::
             format::RecordType type{};
             std::span<const std::byte> payload;
             std::int64_t best = -1;
-            while (records.next(type, payload)) {
+            while (nextRecord(records, type, payload)) {
                 if (type != format::RecordType::frame) continue;
                 format::FrameView view;
                 if (!format::parseFrame(payload, view)) break;

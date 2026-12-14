@@ -1586,6 +1586,103 @@ void writerLimits(const TempRoot& root)
     std::cout << "PASS history store: disk error and resume, bounded queue, limits, flush once a minute, settings\n";
 }
 
+/// Keeps one byte of a file locked through a handle of its own. Reading that byte through any other handle then fails
+/// with ERROR_LOCK_VIOLATION, while the file can still be opened, written, cut and replaced.
+struct LockedByte {
+    HANDLE handle;
+    LockedByte(const fs::path& path, std::uint64_t offset)
+        : handle(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr))
+    {
+        OVERLAPPED range{};
+        range.Offset = static_cast<DWORD>(offset);
+        range.OffsetHigh = static_cast<DWORD>(offset >> 32);
+        if (handle != INVALID_HANDLE_VALUE && LockFileEx(handle, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &range)) return;
+        if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
+        throw std::runtime_error("A byte of a day file could not be locked");
+    }
+    LockedByte(const LockedByte&) = delete;
+    LockedByte& operator=(const LockedByte&) = delete;
+    ~LockedByte() { CloseHandle(handle); }
+};
+
+void readErrors(const TempRoot& root)
+{
+    // A day of several blocks, so that a read can fail after the blocks before it were read and accepted.
+    const auto directory = root.make(L"read-error");
+    const auto path = dayPath(directory, baseDay);
+    const auto first = key(HistoryChannel::primary, L"series-0");
+    constexpr std::size_t frames = 500;
+    {
+        FakeClock clock(base);
+        std::vector<std::wstring> names;
+        const auto store = openStore(directory, clock, true);
+        for (std::size_t index = 0; index < frames; ++index) {
+            store->submitSeries(wide(names, 300, static_cast<double>(index)));
+            clock.run(frameMilliseconds);
+            store->pump();
+        }
+        require(store->flush(0ms), "Flush failed");
+    }
+    const auto original = readBytes(path);
+    require(original.size() > 2 * files::blockBytes && inspect(directory, baseDay).frames.size() == frames, "The day of the read test does not span several blocks");
+    const std::uint64_t places[]{0, original.size() - 1};
+    const auto end = base + static_cast<std::int64_t>(frames) * frameMilliseconds;
+    const auto restore = [&] {
+        clear(directory);
+        writeBytes(path, original);
+    };
+
+    // The writer returns to the day while the header, or a block behind the first, cannot be read.
+    for (const auto place : places) {
+        restore();
+        FakeClock clock(base + 3'600'000);
+        const auto store = openStore(directory, clock, true);
+        {
+            const LockedByte locked(path, place);
+            frame(*store, clock, 1);
+            const auto status = store->status();
+            require(status.state == WriterState::failed && status.lastError == ERROR_LOCK_VIOLATION && status.retryInMs > 0 && status.retryInMs <= 30'000
+                && status.framesDropped == 1 && status.framesWritten == 0, "A read that failed is not visible in the writer's state");
+            require(fs::file_size(path) == original.size(), "A day file was cut where a read failed");
+            // A query takes what it can read: all before the block that fails, nothing of a day without its header.
+            const auto info = store->info();
+            require(info.days == 1 && info.bytes == original.size() && info.lastMs < end, "The summary of the store does not stand on what could be read");
+            require((read(*store, first, base, base + 5000, 1)[0].state == BucketState::valid) == (place != 0)
+                && read(*store, first, end - 5000, end, 1)[0].state == BucketState::noData, "A query did not answer from what could be read of the day");
+        }
+        require(readBytes(path) == original, "A read that failed changed the day file");
+        require(store->info().lastMs == end && read(*store, first, base, base + 5000, 1)[0].state == BucketState::valid
+            && read(*store, first, end - 5000, end, 1)[0].state == BucketState::valid, "A query remembered a read that failed");
+        clock.run(30'000);
+        frame(*store, clock, 2);
+        const auto status = store->status();
+        require(status.state == WriterState::running && status.lastError == 0 && status.framesWritten == 1 && store->flush(0ms),
+            "The writer did not return to the day after the read error went away");
+        const auto raw = inspect(directory, baseDay);
+        const auto after = readBytes(path);
+        require(raw.frames.size() == frames + 1 && raw.validEnd == raw.size && after.size() > original.size()
+            && std::equal(original.begin(), original.end(), after.begin()), "The day lost frames to a read that failed");
+    }
+
+    // A merge that cannot read the day to its end leaves it alone and takes it at a later pass.
+    for (const auto place : places) {
+        restore();
+        FakeClock clock(base + 9 * dayMs);
+        const auto store = openStore(directory, clock, true);
+        {
+            const LockedByte locked(path, place);
+            require(store->maintain() && store->status().daysMerged == 0, "A day that could not be read to its end was reported as merged");
+            require(fs::file_size(path) == original.size(), "A merge replaced a day it could not read to its end");
+        }
+        require(readBytes(path) == original, "A merge changed a day it could not read to its end");
+        require(store->maintain() && store->status().daysMerged == 1 && !fs::exists(dayPath(directory, baseDay, true)), "A day was not merged after its read error went away");
+        const auto merged = inspect(directory, baseDay);
+        require((merged.tables.header.flags & format::headerMerged) && merged.validEnd == merged.size && merged.frames.size() == (frames * 5 + 59) / 60,
+            "A day merged after a read error does not hold all its minutes");
+    }
+    std::cout << "PASS history store: failed read of the header and of a later block: writer and merge leave the day, queries read on\n";
+}
+
 void trust(const TempRoot& root)
 {
     const auto real = root.make(L"trust-real");
@@ -1961,7 +2058,7 @@ int wmain(int count, wchar_t** arguments)
         const TempRoot root;
         if (count >= 2 && std::wstring_view(arguments[1]) == L"--measure") { measure(root); return 0; }
         void (*const cases[])(const TempRoot&){roundTrip, aggregation, dayChange, clocksAndGaps, killRecovery, flippedBytes, hostileRecords, randomDamage,
-            clockJumps, retention, merging, concurrency, writerLimits, trust, mapping, backgroundThread};
+            clockJumps, retention, merging, concurrency, writerLimits, readErrors, trust, mapping, backgroundThread};
         for (const auto run : cases) run(root);
         std::cout << "PASS history store: " << checks << " checks\n";
         return 0;

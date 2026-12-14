@@ -469,6 +469,8 @@ void HistoryStore::Implementation::openDay(std::uint32_t day)
     const auto size = files::size(handle);
     std::array<std::byte, format::headerSize> bytes{};
     auto check = format::HeaderCheck::invalid;
+    // Only bytes that were read decide where the file is cut. After a read that fails the file stays as it is and the
+    // writer comes back to it after its pause, as after a write that failed.
     if (size >= format::headerSize && files::readAt(handle, 0, bytes) == format::headerSize) check = format::decodeHeader(bytes, next.tables.header);
     if (check == format::HeaderCheck::unsupported) throw StoreError(ErrorKind::unsupported, ERROR_REVISION_MISMATCH, "History day file has a newer format");
     if (check == format::HeaderCheck::valid && next.tables.header.day != day)
@@ -487,6 +489,7 @@ void HistoryStore::Implementation::openDay(std::uint32_t day)
     } else {
         const auto scanned = files::scan(handle, next.tables, format::headerSize, std::min(size, format::maximumFileSize),
             [](std::uint64_t, const format::FrameView&) { return true; });
+        if (scanned.readError) throw files::ReadError(scanned.readError);
         if (scanned.validEnd < size) files::truncate(handle, scanned.validEnd);
         next.size = scanned.validEnd;
         for (std::size_t i = 0; i < next.tables.series.size(); ++i) next.seriesIndex.emplace(next.tables.series[i].key, static_cast<std::uint16_t>(i));
@@ -681,6 +684,8 @@ bool HistoryStore::Implementation::maintainStep(const Clocks& now)
                 pass.settled.insert(day);
                 std::lock_guard guard(statusMutex);
                 ++progress.daysMerged;
+            } catch (const files::ReadError&) {
+                // The day was not read to its end, so nothing replaces it; the next pass starts it again.
             } catch (const StoreError& error) {
                 // A day that a reader holds open is tried again at the next pass; other failures are not repeated.
                 if (error.kind != ErrorKind::busy) pass.settled.insert(day);
@@ -698,6 +703,8 @@ bool HistoryStore::Implementation::maintainStep(const Clocks& now)
                 auto job = std::make_unique<MergeJob>(directory, day);
                 if (job->skipped()) pass.settled.insert(day);
                 else pass.job = std::move(job);
+            } catch (const files::ReadError&) {
+                // A header that could not be read says nothing about the day: it is looked at again at the next pass.
             } catch (const StoreError& error) {
                 if (error.kind != ErrorKind::busy) pass.settled.insert(day);
             } catch (const std::exception&) { pass.settled.insert(day); }
@@ -776,7 +783,8 @@ bool MergeJob::step(std::size_t records)
     format::RecordType type{};
     std::span<const std::byte> payload;
     for (std::size_t i = 0; i < records; ++i) {
-        // A record that fails its checks ends the valid part of the day, as it does for every reader.
+        // A record that fails its checks ends the valid part of the day, as it does for every reader. A read that fails
+        // does not: it throws, and the job is dropped with the day file as it was.
         if (!reader->next(type, payload)) { finish(); return false; }
         if (type == format::RecordType::frame) {
             format::FrameView view;

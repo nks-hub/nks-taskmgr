@@ -303,7 +303,7 @@ FileIdentity identity(void* file)
     return result;
 }
 
-std::size_t readAt(void* file, std::uint64_t offset, std::span<std::byte> out) noexcept
+std::size_t readAt(void* file, std::uint64_t offset, std::span<std::byte> out)
 {
     std::size_t total = 0;
     while (total < out.size()) {
@@ -312,7 +312,13 @@ std::size_t readAt(void* file, std::uint64_t offset, std::span<std::byte> out) n
         position.OffsetHigh = static_cast<DWORD>((offset + total) >> 32);
         DWORD read = 0;
         const auto wanted = static_cast<DWORD>(std::min<std::size_t>(out.size() - total, 1u << 30));
-        if (!ReadFile(file, out.data() + total, wanted, &read, &position) || read == 0) break;
+        if (!ReadFile(file, out.data() + total, wanted, &read, &position)) {
+            // With an explicit offset Windows reports the end of the file as this error instead of a count of zero.
+            const auto error = GetLastError();
+            if (error == ERROR_HANDLE_EOF) break;
+            throw ReadError(error ? error : ERROR_GEN_FAILURE);
+        }
+        if (read == 0) break;
         total += read;
     }
     return total;
@@ -350,17 +356,19 @@ RecordReader::RecordReader(void* file, std::uint64_t start, std::uint64_t limit)
     static_assert(blockBytes >= format::recordHeaderSize + format::maximumRecord);
 }
 
-bool RecordReader::ensure(std::size_t bytes) noexcept
+bool RecordReader::ensure(std::size_t bytes)
 {
     if (limit - position < bytes) return false;
     if (position >= blockStart && position - blockStart <= blockSize && blockSize - (position - blockStart) >= bytes) return true;
     const auto wanted = static_cast<std::size_t>(std::min<std::uint64_t>(block.size(), limit - position));
+    // Emptied first, so that a read that throws leaves no block that claims bytes it does not hold.
     blockStart = position;
+    blockSize = 0;
     blockSize = readAt(file, position, std::span(block).first(wanted));
     return blockSize >= bytes;
 }
 
-bool RecordReader::next(format::RecordType& type, std::span<const std::byte>& payload) noexcept
+bool RecordReader::next(format::RecordType& type, std::span<const std::byte>& payload)
 {
     if (!ensure(format::recordHeaderSize)) return false;
     std::uint32_t head, stored;
