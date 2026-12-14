@@ -497,6 +497,8 @@ public sealed partial class MainWindow : Window
 
     internal void ActivateExisting()
     {
+        // Setup and the uninstaller ask the running copy to close; a request that names another copy is not answered at all.
+        if (SingleInstance.TakeQuitRequest() is { } ours) { if (ours) Quit(); return; }
         if (SingleInstance.TakeRequestedView() is { } requested) ShowView(requested);
         EndHiddenStart();
         if (IsIconic(windowHandle)) ShowWindow(windowHandle, 9);

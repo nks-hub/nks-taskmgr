@@ -74,6 +74,8 @@ Filename: "{app}\NksTaskMgr.WinUI.exe"; Flags: nowait postinstall runasoriginalu
 const
   PortableMarkerData = 'format=1' + #10 +
     'appId=3DC15B35-D778-4DD6-AF81-55EC144B6575' + #10;
+  AutostartKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  AutostartValue = 'NksTaskMgr';
 
 var
   ExplicitDirectory: String;
@@ -212,6 +214,38 @@ begin
     else if MarkerContent <> PortableMarkerData then
       Result := CustomMessage('InvalidPortableMarker');
   end;
+  if Result = '' then
+    CloseRunningApplication(Directory);
+end;
+
+{ The application may run without a window. A copy started from Directory is asked to close, so that its files are
+  free; builds before 0.2.24 do not know the switch and would open their window instead. }
+procedure CloseRunningApplication(const Directory: String);
+var
+  Executable: String;
+  VersionHigh, VersionLow: Cardinal;
+  ResultCode: Integer;
+begin
+  Executable := AddBackslash(Directory) + 'NksTaskMgr.WinUI.exe';
+  if not FileExists(Executable) or not GetVersionNumbers(Executable, VersionHigh, VersionLow) then
+    Exit;
+  if (VersionHigh < 2) or ((VersionHigh = 2) and ((VersionLow shr 16) < 24)) then
+    Exit;
+  if Exec(Executable, '--quit', Directory, SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Log('Running application asked to close, exit code ' + IntToStr(ResultCode) + '.')
+  else
+    Log('Running application could not be asked to close: ' + SysErrorMessage(ResultCode));
+end;
+
+{ The start after sign-in is a setting of the application; only a value that starts this copy is removed. }
+procedure RemoveAutostart;
+var
+  Command: String;
+begin
+  if RegQueryStringValue(HKEY_CURRENT_USER, AutostartKey, AutostartValue, Command) and
+     (Pos(Lowercase(ExpandConstant('{app}\NksTaskMgr.WinUI.exe')), Lowercase(Command)) > 0) then
+    if RegDeleteValue(HKEY_CURRENT_USER, AutostartKey, AutostartValue) then
+      Log('Start after sign-in removed.');
 end;
 
 procedure SavePortableMarker;
@@ -257,7 +291,12 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ResultCode: Integer;
 begin
-  { Runs before the files are removed, so the helper is still present. }
+  { Runs before the files are removed, so the application and the helper are still present. }
+  if CurUninstallStep = usUninstall then
+  begin
+    CloseRunningApplication(ExpandConstant('{app}'));
+    RemoveAutostart;
+  end;
   if (CurUninstallStep = usUninstall) and IsAdminInstallMode then
   begin
     ResultCode := SettleTaskManager('--release-taskmgr');

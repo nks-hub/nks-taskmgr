@@ -8,7 +8,8 @@ namespace NksTaskMgr.WinUI;
 /// <param name="Independent">True for QA and diagnostic launches, which never join the single GUI instance.</param>
 /// <param name="View">Requested start view, or null for the default.</param>
 /// <param name="Hidden">True for a background start: the window stays unshown and the notification area icon brings it up.</param>
-internal readonly record struct LaunchRequest(bool Independent, DesktopView? View, bool Hidden = false);
+/// <param name="Quit">True for a launch that only asks the running copy of this executable to close.</param>
+internal readonly record struct LaunchRequest(bool Independent, DesktopView? View, bool Hidden = false, bool Quit = false);
 
 internal static class LaunchArguments
 {
@@ -17,6 +18,9 @@ internal static class LaunchArguments
 
     /// <summary>Starts without showing the window; the start after sign-in passes it.</summary>
     internal const string HiddenSwitch = "--hidden";
+
+    /// <summary>Closes the running copy of this executable and opens nothing; Setup and the uninstaller pass it before they touch the files.</summary>
+    internal const string QuitSwitch = "--quit";
 
     /// <summary>The command line this process honors; every reader of switches uses this instead of the raw arguments.</summary>
     internal static string[] Current { get; } = Filter(Environment.GetCommandLineArgs(), IsElevated());
@@ -58,7 +62,7 @@ internal static class LaunchArguments
     /// </summary>
     internal static LaunchRequest Parse(string[] args)
     {
-        bool independent = false, hidden = false;
+        bool independent = false, hidden = false, quit = false;
         DesktopView? view = null;
         for (int i = 1; i < args.Length; ++i) {
             string arg = args[i];
@@ -66,10 +70,11 @@ internal static class LaunchArguments
             if (arg.StartsWith("--view=", StringComparison.OrdinalIgnoreCase))
                 view ??= ViewFromName(arg[7..]);
             else if (string.Equals(arg, HiddenSwitch, StringComparison.OrdinalIgnoreCase)) hidden = true;
+            else if (string.Equals(arg, QuitSwitch, StringComparison.OrdinalIgnoreCase)) quit = true;
             else if (IndependentPrefixes.Any(prefix => arg.StartsWith(prefix, StringComparison.Ordinal))) independent = true;
         }
-        // A QA or diagnostic run drives the window, so it never starts hidden.
-        return new LaunchRequest(independent, view, hidden && !independent);
+        // A QA or diagnostic run drives the window, so it never starts hidden and never closes another copy.
+        return new LaunchRequest(independent, view, hidden && !independent && !quit, quit && !independent);
     }
 
     internal static DesktopView? ViewFromName(string name) => name.ToLowerInvariant() switch {
@@ -131,6 +136,12 @@ internal static class LaunchArguments
             "An elevated process lost the hidden start, or a QA switch it drops still showed the window.");
         Require(ElevationPreference.RelaunchArguments(true, false, ["gui", "--hidden"]) is ["--hidden", _] relaunch && Parse(["gui", .. relaunch]) == new LaunchRequest(false, null, true),
             "The relaunch as administrator lost the hidden start.");
+        Require(Parse(["gui", "--quit"]) == new LaunchRequest(false, null, false, true) && Parse(["gui", "--QUIT", "--hidden", "--view=services"]) == new LaunchRequest(false, DesktopView.Services, false, true)
+            && !Parse(["gui"]).Quit && !Parse(["gui", "--quit=1"]).Quit && !Parse(["gui", "quit"]).Quit && !Parse(["gui", "/quit"]).Quit && !Parse(["gui", "--smoke=a", "--quit"]).Quit,
+            "The request to close the running copy was not parsed, another argument asked for it, or a QA run carried it.");
+        Require(!Parse(["gui", taskmgr, "--quit"]).Quit && Filter(["gui", taskmgr, "--quit"], true) is ["gui"] && Filter(["gui", "--quit"], true) is ["gui", "--quit"],
+            "A caller of Task Manager could close the application, or an elevated uninstaller could not.");
+        SingleInstance.Check();
     }
 }
 
@@ -146,15 +157,14 @@ internal static partial class SingleInstance
     internal static bool TryBecomePrimary()
     {
         try {
-            using var identity = WindowsIdentity.GetCurrent();
             bool elevated = LaunchArguments.IsElevated();
-            using var current = System.Diagnostics.Process.GetCurrentProcess();
-            string name = $"{(elevated ? AdminPrefix() : @"Local\")}NksTaskMgr.Gui.{identity.User?.Value}.{current.SessionId}.{(elevated ? "admin" : "user")}";
+            string name = InstanceName(elevated);
             var handle = new EventWaitHandle(false, EventResetMode.AutoReset, name, out bool created);
             if (created) {
                 signal = handle;
-                // One byte for the view a later launch asks for. The section carries the token's default security, so only launches of the same level open it.
-                try { viewRequest = MemoryMappedFile.CreateNew(name + ".View", 16); }
+                // What a later launch asks for: the view in the first byte, a request to close in the second and the copy it is meant for in the
+                // last eight. The section carries the token's default security, so a launch with lower rights cannot open it.
+                try { viewRequest = MemoryMappedFile.CreateNew(name + ".View", RequestSize); }
                 catch (IOException) { }
                 return true;
             }
@@ -180,6 +190,13 @@ internal static partial class SingleInstance
         catch (Exception error) when (error is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException or System.ComponentModel.Win32Exception) {
             return true;
         }
+    }
+
+    private static string InstanceName(bool admin)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        using var current = System.Diagnostics.Process.GetCurrentProcess();
+        return $"{(admin ? AdminPrefix() : @"Local\")}NksTaskMgr.Gui.{identity.User?.Value}.{current.SessionId}.{(admin ? "admin" : "user")}";
     }
 
     /// <summary>
@@ -209,6 +226,120 @@ internal static partial class SingleInstance
             int value = access.ReadByte(0) - 1; access.Write(0, (byte)0);
             return value >= 0 && Enum.IsDefined((DesktopView)value) ? (DesktopView)value : null;
         } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private const int RequestSize = 16, QuitOffset = 1, CopyOffset = 8;
+    // Helpers that live exactly as long as the window that started them.
+    private static readonly string[] OwnedHelpers = ["nks-collector-worker", "nks-icon-worker", "nks-details-worker", "nks-actions-worker", "nks-service-actions-worker",
+        "nks-dump-worker", "nks-dump-worker-x86"];
+
+    /// <summary>Tells the copies of the application apart by the path of their executable; letter case does not matter.</summary>
+    internal static ulong CopyId(string path)
+    {
+        ulong hash = 14695981039346656037;
+        foreach (char letter in Path.GetFullPath(path).ToUpperInvariant()) { hash ^= letter; hash *= 1099511628211; }
+        return hash;
+    }
+
+    /// <summary>
+    /// The request of a later launch to close, consumed once: true to close, false when it names a copy in another folder
+    /// and the signal is not for this instance, null when there is none.
+    /// </summary>
+    internal static bool? TakeQuitRequest() => viewRequest is { } request && Environment.ProcessPath is { } own ? ReadQuit(request, CopyId(own)) : null;
+
+    private static bool? ReadQuit(MemoryMappedFile request, ulong own)
+    {
+        try {
+            using var access = request.CreateViewAccessor(0, RequestSize);
+            if (access.ReadByte(QuitOffset) == 0) return null;
+            ulong copy = access.ReadUInt64(CopyOffset);
+            access.Write(QuitOffset, (byte)0); access.Write(CopyOffset, 0UL);
+            return copy == own;
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static void WriteQuit(MemoryMappedFile request, ulong copy)
+    {
+        using var access = request.CreateViewAccessor(0, RequestSize);
+        access.Write(CopyOffset, copy); access.Write(QuitOffset, (byte)1);
+    }
+
+    /// <summary>
+    /// Asks the running instance of this executable to close and waits for it and the helpers it owns. Returns true when
+    /// none of them is left, also when nothing was running. A copy in another folder is left alone.
+    /// </summary>
+    internal static bool RequestQuit(int waitMs = 15000)
+    {
+        if (Environment.ProcessPath is not { } own) return false;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var running = Copies(own, [Path.GetFileNameWithoutExtension(own)]);
+        try {
+            if (running.Count > 0) {
+                // An elevated uninstaller also reaches the copy the same user runs without elevation.
+                foreach (bool admin in LaunchArguments.IsElevated() ? new[] { true, false } : new[] { false }) Signal(InstanceName(admin), CopyId(own));
+            }
+            if (!Ended(running, waitMs)) return false;
+        } finally { foreach (var process in running) process.Dispose(); }
+        var helpers = Copies(own, OwnedHelpers);
+        try { return Ended(helpers, Math.Max(2000, waitMs - (int)clock.ElapsedMilliseconds)); }
+        finally { foreach (var process in helpers) process.Dispose(); }
+    }
+
+    private static void Signal(string name, ulong copy)
+    {
+        try {
+            if (!EventWaitHandle.TryOpenExisting(name, out var handle)) return;
+            using (handle) {
+                using (var request = MemoryMappedFile.OpenExisting(name + ".View")) WriteQuit(request, copy);
+                handle.Set();
+            }
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException) { }
+    }
+
+    // Processes of this session, other than this one, that run the named executables from the folder of <paramref name="own"/>.
+    private static List<System.Diagnostics.Process> Copies(string own, string[] names)
+    {
+        var found = new List<System.Diagnostics.Process>();
+        string folder = Path.GetDirectoryName(Path.GetFullPath(own)) ?? "";
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        foreach (string name in names) {
+            string expected = Path.Combine(folder, name + ".exe");
+            foreach (var other in System.Diagnostics.Process.GetProcessesByName(name)) {
+                bool match = false;
+                try { match = other.Id != self.Id && other.SessionId == self.SessionId && string.Equals(other.MainModule?.FileName, expected, StringComparison.OrdinalIgnoreCase); }
+                // A process of another account or with higher rights does not show its path; it is not reachable by the signal either.
+                catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { }
+                if (match) found.Add(other); else other.Dispose();
+            }
+        }
+        return found;
+    }
+
+    private static bool Ended(List<System.Diagnostics.Process> processes, int waitMs)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        bool all = true;
+        foreach (var process in processes) {
+            try { all &= process.WaitForExit(Math.Max(0, waitMs - (int)clock.ElapsedMilliseconds)); }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException) { all = false; }
+        }
+        return all;
+    }
+
+    internal static void Check()
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        Require(CopyId(@"C:\Example\App\Tool.exe") == CopyId(@"c:\example\APP\tool.EXE") && CopyId(@"C:\Example\App\..\App\Tool.exe") == CopyId(@"C:\Example\App\Tool.exe")
+            && CopyId(@"C:\Example\App\Tool.exe") != CopyId(@"C:\Example\Other\Tool.exe"), "Copies of the application were not told apart by their folder alone.");
+        using var request = MemoryMappedFile.CreateNew(null, RequestSize);
+        ulong own = CopyId(@"C:\Example\App\Tool.exe"), other = CopyId(@"C:\Example\Other\Tool.exe");
+        using (var access = request.CreateViewAccessor(0, 1)) access.Write(0, (byte)3);
+        Require(ReadQuit(request, own) is null, "An empty request closed the application.");
+        WriteQuit(request, own);
+        Require(ReadQuit(request, own) == true && ReadQuit(request, own) is null, "A request to close this copy was not read, or it was read twice.");
+        WriteQuit(request, other);
+        Require(ReadQuit(request, own) == false && ReadQuit(request, own) is null, "A request to close a copy in another folder closed this one, or it stayed pending.");
+        using (var access = request.CreateViewAccessor(0, 1)) Require(access.ReadByte(0) == 3, "A request to close overwrote the requested view.");
     }
 
     /// <summary>Runs <paramref name="activate"/> on the UI thread whenever a later launch signals this instance.</summary>

@@ -77,7 +77,10 @@ public partial class App : Application
 
     private void LaunchApplication()
     {
-        bool shared = !LaunchArguments.Parse(LaunchArguments.Current).Independent;
+        var launch = LaunchArguments.Parse(LaunchArguments.Current);
+        // A request to close the running copy ends here: it never elevates and never opens a window.
+        if (launch.Quit) Environment.Exit(SingleInstance.RequestQuit() ? 0 : 1);
+        bool shared = !launch.Independent;
         if (shared && ElevationPreference.TryRelaunch()) Environment.Exit(0);
         if (shared && !SingleInstance.TryBecomePrimary()) Environment.Exit(0);
         if (EventsCheckPath is { } path) {
