@@ -260,6 +260,8 @@ internal sealed partial class GlobalObjectSearchView
         bool live = !actionBusy && liveLinks && SelectedUser is { } user && isCurrent(user.Key);
         end.IsEnabled = live && EndProcess is not null;
         closeHandle.IsEnabled = live && CloseHandle is not null && SelectedUser is { Handles.Length: > 0 };
+        object? pauseTip = IsPaused?.Invoke() == true ? Loc.T("Sběr je pozastavený. Pokračujte tlačítkem Pokračovat (Ctrl+P).") : null;
+        ToolTipService.SetToolTip(end, end.IsEnabled ? null : pauseTip); ToolTipService.SetToolTip(closeHandle, closeHandle.IsEnabled ? null : pauseTip);
     }
 
     /// <summary>Asks for a file or a folder and searches for the processes that use it; the command of the main window's menu.</summary>

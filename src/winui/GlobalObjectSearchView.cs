@@ -32,6 +32,7 @@ public sealed partial class MainWindow
             globalObjectSearch = new GlobalObjectSearchView(processDetailsClient,
                 () => model.BootIdentity is { State: SampleState.Valid } boot && !boot.Identifier.IsEmpty ? boot.Identifier : null,
                 key => CurrentObjectOwner(key) is not null, OpenObjectOwner) {
+                IsPaused = () => model.Paused,
                 EndProcess = key => EndFoundProcessAsync(key), CloseHandle = (key, handle) => CloseFoundHandleAsync(key, handle)
             };
             globalObjectSearch.Closed += (_, _) => globalObjectSearch = null;
@@ -62,6 +63,8 @@ internal sealed partial class GlobalObjectSearchView : Window
     private readonly Func<BootIdentifier?> getBoot;
     private readonly Func<ProcessKey, bool> isCurrent;
     private readonly Func<ProcessKey, bool> openOwner;
+    /// <summary>True while the main window has paused collecting; the commands on a live process rest then, and say so.</summary>
+    internal Func<bool>? IsPaused { get; init; }
     private readonly Grid layout = new() { Padding = new Thickness(12), RowSpacing = 6, Background = Display.Brush(0x171d21) };
     private readonly Grid body = new() { ColumnSpacing = 12, RowSpacing = 8 };
     private readonly TextBox name = new() { PlaceholderText = Loc.T("Část názvu nebo cesty, například C:\\složka\\soubor"), MaxLength = 1024, MinHeight = 32 };
@@ -220,7 +223,9 @@ internal sealed partial class GlobalObjectSearchView : Window
         cancel.IsEnabled = busy && lastProgress?.Finished != true && !operation!.IsCancellationRequested;
         name.IsEnabled = type.IsEnabled = !busy;
         open.IsEnabled = liveLinks && !dirty && list.SelectedItem is GlobalObjectSearchResult row && isCurrent(row.Owner);
-        ToolTipService.SetToolTip(open, open.IsEnabled ? Loc.T("Vybrat shodný aktuální proces v hlavním okně.") : Loc.T("Historická nebo neověřitelná identita nemá živou akci."));
+        bool paused = IsPaused?.Invoke() == true;
+        ToolTipService.SetToolTip(open, open.IsEnabled ? Loc.T("Vybrat shodný aktuální proces v hlavním okně.")
+            : paused ? Loc.T("Sběr je pozastavený. Pokračujte tlačítkem Pokračovat (Ctrl+P).") : Loc.T("Historická nebo neověřitelná identita nemá živou akci."));
         UpdateFileUsersAvailability();
     }
 

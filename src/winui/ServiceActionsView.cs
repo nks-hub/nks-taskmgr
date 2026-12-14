@@ -98,6 +98,7 @@ public sealed partial class MainWindow
         foreach (var (action, item) in serviceActionCommands) item.IsEnabled = available
             && (action == ServiceAction.Start ? row!.State == 1 : row!.State is 4 or 7);
         ToolTipService.SetToolTip(serviceActionsButton, serviceActionsClient.IsBusy ? Loc.T("Akce služeb nebo ukončování jejího pracovníka ještě probíhá.")
+            : model.Paused ? Loc.T("Sběr je pozastavený. Pokračujte tlačítkem Pokračovat (Ctrl+P).")
             : Loc.T("Vyberte živou službu s dostupnou konfigurací. Windows ověří oprávnění bez automatického zvýšení práv."));
         if (!serviceActionBusy || serviceActionApproved) return;
         bool current = ServiceActionSelectionCurrent();
