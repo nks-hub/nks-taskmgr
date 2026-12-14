@@ -61,7 +61,8 @@ public sealed partial class MainWindow
             var target = card.Current(model) ?? throw new InvalidOperationException("The process consumer lost its current identity.");
             new ButtonAutomationPeer(card.Button).Invoke();
             await NavigationRenderedAsync();
-            NavigationRequire(view == DesktopView.Processes && model.Mode == ProcessMode.All
+            // The tree stays when it lists the process; only a row it hides leads to all processes.
+            NavigationRequire(view == DesktopView.Processes && model.Mode is (ProcessMode.All or ProcessMode.Tree) && model.VisibleProcesses.Contains(target)
                 && SelectedProcess is { } selected && ReferenceEquals(selected, target) && selected.Key == target.Key && model.IsCurrent(target),
                 "A performance card did not select its exact existing process after the hidden return.");
             WinUiChecks.HiddenProcessBoundRows(processTable, processList);
