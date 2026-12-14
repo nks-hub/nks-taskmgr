@@ -40,7 +40,7 @@ public sealed partial class MainWindow
 
     /// <summary>The process commands of the Akce button and the row menu, in menu order.</summary>
     private static readonly ProcessActionCommand[] MenuActions = [ProcessActionCommand.CloseWindows, ProcessActionCommand.Terminate, ProcessActionCommand.TerminateTree,
-        ProcessActionCommand.Suspend, ProcessActionCommand.Resume, ProcessActionCommand.Priority, ProcessActionCommand.Efficiency, ProcessActionCommand.Affinity, ProcessActionCommand.CpuSets];
+        ProcessActionCommand.Suspend, ProcessActionCommand.Resume, ProcessActionCommand.Priority, ProcessActionCommand.Efficiency, ProcessActionCommand.IoPriority, ProcessActionCommand.MemoryPriority, ProcessActionCommand.Affinity, ProcessActionCommand.CpuSets];
 
     private ProcessRow[] ActionSelection() => processList.SelectedItems.OfType<ProcessSlot>().Select(slot => slot.Row).ToArray();
     private bool Actionable(ProcessRow row) => model.IsCurrent(row) && !row.Stale && !row.Key.Boot.IsEmpty
@@ -87,7 +87,8 @@ public sealed partial class MainWindow
                 await ActionMessageAsync(ActionTitle(command), rows, Loc.T("Vyberte jeden proces. Každý proces má vlastní přiřazení procesorů.")); return false;
             }
             ProcessActionsBatch? query = null;
-            if (command is ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.CpuSets or ProcessActionCommand.Efficiency) {
+            if (command is ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.CpuSets or ProcessActionCommand.Efficiency
+                or ProcessActionCommand.IoPriority or ProcessActionCommand.MemoryPriority) {
                 bool cpuSets = command == ProcessActionCommand.CpuSets;
                 footer.Text = cpuSets ? Loc.T("Načítám výchozí CPU sets a dostupné logické procesory…") : Loc.T("Načítám současnou prioritu a spřažení vybraných procesů…");
                 query = await ExecuteActionRequestAsync(ActionRequest(cpuSets ? ProcessActionCommand.QueryCpuSets : ProcessActionCommand.Query, rows), elevated, operation.Token);
@@ -157,6 +158,23 @@ public sealed partial class MainWindow
             // The choice starts at the opposite of the current state, which is what the user usually wants.
             priority.SelectedItem = query.Results.All(result => result.Flags.HasFlag(ProcessActionFlags.EfficiencyOn)) ? off : on;
             AutomationProperties.SetName(priority, Loc.T("Režim efektivity")); content.Children.Add(priority);
+        } else if (command is ProcessActionCommand.IoPriority or ProcessActionCommand.MemoryPriority) {
+            bool io = command == ProcessActionCommand.IoPriority;
+            var availability = io ? ProcessActionFlags.IoPriorityAvailable : ProcessActionFlags.MemoryPriorityAvailable;
+            priority = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, FontSize = 12 };
+            foreach (int value in io ? ProcessPriorities.IoChoices : ProcessPriorities.MemoryChoices)
+                priority.Items.Add(new ActionPriority((uint)value, io ? ProcessPriorities.IoName(value) : ProcessPriorities.MemoryName(value)));
+            foreach (var result in query!.Results) {
+                var name = rows.First(row => row.Key == result.Target.Key);
+                string shown = !result.Flags.HasFlag(availability) ? Loc.T("nedostupná")
+                    : (io ? ProcessPriorities.IoName((int)result.IoPriority) : ProcessPriorities.MemoryName((int)result.MemoryPriority)).ToLower(Loc.Culture);
+                content.Children.Add(ActionText(io ? Loc.F("{0}: současná priorita vstupu a výstupu {1}", ActionTargetName(name), shown)
+                    : Loc.F("{0}: současná priorita paměti {1}", ActionTargetName(name), shown)));
+            }
+            uint first = io ? query.Results[0].IoPriority : query.Results[0].MemoryPriority;
+            uint current = query.Results.All(result => result.Flags.HasFlag(availability) && (io ? result.IoPriority : result.MemoryPriority) == first) ? first : uint.MaxValue;
+            priority.SelectedItem = priority.Items.OfType<ActionPriority>().FirstOrDefault(option => option.Value == current);
+            AutomationProperties.SetName(priority, io ? Loc.T("Nová priorita vstupu a výstupu") : Loc.T("Nová priorita paměti")); content.Children.Add(priority);
         } else if (command == ProcessActionCommand.Affinity) {
             var result = query!.Results[0];
             if (!result.Flags.HasFlag(ProcessActionFlags.AffinityAvailable)) {
@@ -253,7 +271,8 @@ public sealed partial class MainWindow
     {
         if (result.Frame != ProcessActionFrame.Results || result.Error != 0 || result.Results.Length != rows.Length
             || result.Command is not (ProcessActionCommand.Terminate or ProcessActionCommand.Suspend or ProcessActionCommand.Resume
-                or ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.Efficiency or ProcessActionCommand.CloseConnection)) return false;
+                or ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.Efficiency or ProcessActionCommand.CloseConnection
+                or ProcessActionCommand.IoPriority or ProcessActionCommand.MemoryPriority)) return false;
         bool pending = false;
         foreach (var item in result.Results) {
             bool requested = result.Command == ProcessActionCommand.Terminate && item.Outcome == ProcessActionOutcome.TerminationRequested;
@@ -312,6 +331,7 @@ public sealed partial class MainWindow
         ProcessActionCommand.Suspend => Loc.T("Pozastavit proces"), ProcessActionCommand.Resume => Loc.T("Obnovit běh procesu"),
         ProcessActionCommand.Priority => Loc.T("Změnit prioritu"), ProcessActionCommand.Affinity => Loc.T("Spřažení procesorů"),
         ProcessActionCommand.Efficiency => Loc.T("Režim efektivity"),
+        ProcessActionCommand.IoPriority => Loc.T("Priorita vstupu a výstupu"), ProcessActionCommand.MemoryPriority => Loc.T("Priorita paměti"),
         ProcessActionCommand.CpuSets or ProcessActionCommand.QueryCpuSets => Loc.T("Výchozí CPU sets"),
         ProcessActionCommand.CloseHandle => Loc.T("Zavřít handle v procesu"), ProcessActionCommand.CloseConnection => Loc.T("Zavřít spojení"),
         ProcessActionCommand.TaskManager => Loc.T("Správce úloh Windows"), _ => Loc.T("Nastavení procesu")
@@ -325,6 +345,8 @@ public sealed partial class MainWindow
         ProcessActionCommand.Priority => Loc.T("Nastaví prioritu plánování času CPU u vybraných procesů. Priorita V reálném čase není v nabídce."),
         ProcessActionCommand.Affinity => Loc.T("Omezí proces na vybrané logické procesory v jediné skupině."),
         ProcessActionCommand.Efficiency => Loc.T("Režim efektivity sníží prioritu procesu a požádá Windows o úsporné plánování (EcoQoS), jako Správce úloh. Vypnutí vrátí normální prioritu."),
+        ProcessActionCommand.IoPriority => Loc.T("Nastaví, jak přednostně proces čte z disků a zapisuje na ně. Proces s nízkou prioritou čeká za ostatními. Vysokou prioritu Windows běžným programům nepřidělí."),
+        ProcessActionCommand.MemoryPriority => Loc.T("Nastaví, jak dlouho Windows drží stránky procesu v paměti. Při nedostatku RAM odebírá nejdřív stránky procesů s nízkou prioritou paměti."),
         ProcessActionCommand.CpuSets => Loc.T("Nastaví výchozí výběr logických procesorů i napříč skupinami. Výslovné volby jednotlivých vláken a pevné spřažení mají přednost. Potvrzení nastavení neříká, na kterém procesoru vlákno skutečně běží."), _ => ""
     };
     private static string WindowsError(uint error) => error == 0 ? "" : " Windows " + error + " (0x" + error.ToString("X8") + ").";

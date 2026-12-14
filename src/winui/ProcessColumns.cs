@@ -153,8 +153,10 @@ public sealed class ProcessColumns
     internal const int FirstMeasured = 32;
     /// <summary>Context switches per second from the process entry of the system snapshot; a dash where Windows does not list them.</summary>
     internal const int ContextSwitches = 37;
+    /// <summary>I/O priority hint and memory priority of the process, read from the flag bits the collector keeps beside each process.</summary>
+    internal const int IoPriority = 38, MemoryPriority = 39;
     /// <summary>Columns whose zero or missing value is drawn muted: all but the name, the identifiers (PID, session), the priority class and the text columns.</summary>
-    internal static bool IsQuantity(int id) => id is not (0 or 1 or 14 or 19) && !IsText(id);
+    internal static bool IsQuantity(int id) => id is not (0 or 1 or 14 or 19 or IoPriority or MemoryPriority) && !IsText(id);
     // Offered in the Sloupce menu; optional ones stay hidden by default so the default window keeps its width.
     private readonly List<ProcessColumn> columns = [
         new(0, Loc.T("Proces"), 220, 200), new(1, "PID", 66, 56), new(2, "CPU", 72, 64), new(11, Loc.T("Paměť"), 96, 80),
@@ -173,7 +175,8 @@ public sealed class ProcessColumns
         new(30, Loc.T("Objekty GDI"), 100, 88, false), new(31, Loc.T("Objekty USER"), 108, 96, false),
         new(32, Loc.T("GPU engine"), 130, 100, false), new(33, Loc.T("Vyhrazená paměť GPU"), 150, 136, false),
         new(34, Loc.T("Sdílená paměť GPU"), 140, 124, false), new(35, Loc.T("Spotřeba energie"), 130, 116, false),
-        new(36, Loc.T("Trend spotřeby energie"), 170, 156, false), new(ContextSwitches, Loc.T("Přepnutí kontextu/s"), 150, 136, false)
+        new(36, Loc.T("Trend spotřeby energie"), 170, 156, false), new(ContextSwitches, Loc.T("Přepnutí kontextu/s"), 150, 136, false),
+        new(IoPriority, Loc.T("Priorita I/O"), 110, 96, false), new(MemoryPriority, Loc.T("Priorita paměti"), 124, 108, false)
     ];
     private readonly int[] defaultOrder;
     private static readonly double[] TenColumnDefaults = [260, 70, 86, 120, 126, 108, 108, 104, 80, 100];

@@ -84,7 +84,7 @@ ProcessCounters counters(Reader& in) {
     value.workingSetBytes = in.number<std::uint64_t>(); value.privateBytes = in.number<std::uint64_t>();
     value.threads = in.number<std::uint32_t>(); value.handles = in.number<std::uint32_t>();
     value.flags = in.number<std::uint32_t>();
-    if (value.flags & ~(processSuspended | processEfficiency)) throw std::invalid_argument("Unknown process flags");
+    if (!processFlagsValid(value.flags)) throw std::invalid_argument("Unknown process flags");
     value.privateWorkingSetBytes = in.number<std::uint64_t>(); value.peakWorkingSetBytes = in.number<std::uint64_t>();
     value.pagedPoolBytes = in.number<std::uint64_t>(); value.nonpagedPoolBytes = in.number<std::uint64_t>();
     value.readOperations = in.number<std::uint64_t>(); value.writeOperations = in.number<std::uint64_t>();

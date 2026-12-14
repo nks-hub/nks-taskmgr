@@ -31,11 +31,12 @@ inline void rowBytes(const Result& result, std::span<std::byte> row)
     write(row, 64, result.flags, 4); write(row, 68, result.priority, 4); write(row, 72, result.processMask, 8); write(row, 80, result.systemMask, 8);
     write(row, 88, result.group, 4); write(row, 92, result.priorityError, 4); write(row, 96, result.affinityError, 4);
     write(row, 100, result.windowsPosted, 4); write(row, 104, result.windowsFailed, 4);
+    write(row, 108, result.ioPriority, 2); write(row, 110, result.memoryPriority, 2);
 }
 inline bool headerValid(const Header& value)
 {
     auto command = read(value, 6, 2); auto count = read32(value, 12);
-    if (read32(value, 0) != magic || read(value, 4, 2) != version || command > static_cast<unsigned>(Command::closeConnection)
+    if (read32(value, 0) != magic || read(value, 4, 2) != version || command > static_cast<unsigned>(Command::memoryPriority)
         || !count || count > maximumTargets || !read64(value, 16) || (!read64(value, 24) && !read64(value, 32))
         || read32(value, 52) || read64(value, 56)) return false;
     if (command == static_cast<unsigned>(Command::closeHandle)) {
@@ -59,7 +60,9 @@ inline bool headerValid(const Header& value)
         && (command == static_cast<unsigned>(Command::affinity) ? count == 1 && read64(value, 40) != 0 && read32(value, 48) <= 65535
             : read32(value, 48) == 0 && (command == static_cast<unsigned>(Command::priority) ? priorityAllowed(read64(value, 40))
                 // Efficiency mode takes 1 to turn it on and 0 to turn it off.
-                : command == static_cast<unsigned>(Command::efficiency) ? read64(value, 40) <= 1 : read64(value, 40) == 0));
+                : command == static_cast<unsigned>(Command::efficiency) ? read64(value, 40) <= 1
+                : command == static_cast<unsigned>(Command::ioPriority) ? ioPriorityAllowed(read64(value, 40))
+                : command == static_cast<unsigned>(Command::memoryPriority) ? memoryPriorityAllowed(read64(value, 40)) : read64(value, 40) == 0));
 }
 inline bool cpuSetsRequest(const Header& header, std::span<const std::byte> payload, CpuSetsHash& baseline, std::vector<std::uint32_t>& selected)
 {

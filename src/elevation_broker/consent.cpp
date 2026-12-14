@@ -35,6 +35,8 @@ const wchar_t* actionName(actions::Command command)
     case Command::closeHandle: return L"Zavřít handle v cizím procesu";
     case Command::efficiency: return L"Změnit režim efektivity";
     case Command::closeConnection: return L"Zavřít spojení TCP";
+    case Command::ioPriority: return L"Změnit prioritu vstupu a výstupu";
+    case Command::memoryPriority: return L"Změnit prioritu paměti";
     }
     return L"Neplatná akce";
 }
@@ -87,7 +89,8 @@ bool Consent::prepare(actions::Command command, std::span<actions::Result> resul
         DWORD access = PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
         if (command == Command::terminate || command == Command::terminateTree) access |= PROCESS_TERMINATE;
         if (command == Command::suspend || command == Command::resume) access |= 0x0800;
-        if (command == Command::priority || command == Command::affinity || command == Command::efficiency) access |= PROCESS_SET_INFORMATION;
+        if (command == Command::priority || command == Command::affinity || command == Command::efficiency
+            || command == Command::ioPriority || command == Command::memoryPriority) access |= PROCESS_SET_INFORMATION;
         if (command == Command::cpuSets) access |= PROCESS_SET_LIMITED_INFORMATION;
         if (command == Command::closeHandle) access |= PROCESS_QUERY_INFORMATION | PROCESS_DUP_HANDLE;
         if (!key.pid || key.pid == 4 || key.pid == context_.ownPid || key.pid == gui_.key.pid || key.pid == bridge_.key.pid) {
@@ -176,6 +179,8 @@ bool Consent::confirm(actions::Command command, std::uint64_t argument, std::uin
         L"Zakázané, systémové, kritické a chráněné procesy se nemění. Zrušení čekání nevrací zásah.\n";
     if (command == actions::Command::priority) content += L"Priorita: " + std::to_wstring(argument) + L"\n";
     if (command == actions::Command::efficiency) content += argument ? L"Zapnout režim efektivity (EcoQoS a nízká priorita)\n" : L"Vypnout režim efektivity\n";
+    if (command == actions::Command::ioPriority) content += L"Priorita vstupu a výstupu: " + std::to_wstring(argument) + L" (0 velmi nízká, 1 nízká, 2 normální)\n";
+    if (command == actions::Command::memoryPriority) content += L"Priorita paměti: " + std::to_wstring(argument) + L" (1 velmi nízká až 5 normální)\n";
     if (command == actions::Command::affinity) content += L"Skupina: " + std::to_wstring(group) + L", maska: " + std::to_wstring(argument) + L"\n";
     if (command == actions::Command::closeConnection) content += L"Spojení: " + actions::connectionText(actions::connectionOf(argument, group))
         + L"\nWindows spojení zruší hned. Programy na obou stranách dostanou chybu a neodeslaná data se ztratí.\n";

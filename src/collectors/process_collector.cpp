@@ -67,6 +67,19 @@ BOOL CALLBACK pageFiles(void* context, PENUM_PAGE_FILE_INFORMATION info, LPCWSTR
     return TRUE;
 }
 
+/// The I/O priority hint and the memory priority of a process as the flag bits of ProcessCounters; a value that cannot be read stays zero.
+std::uint32_t readPriorityBits(HANDLE process)
+{
+    std::uint32_t bits = 0;
+    ULONG hint = 0, size = 0;
+    if (NT_SUCCESS(NtQueryInformationProcess(process, ProcessIoPriority, &hint, sizeof(hint), &size)) && size == sizeof(hint) && hint <= IoPriorityCritical)
+        bits |= (hint + 1) << processIoPriorityShift;
+    MEMORY_PRIORITY_INFORMATION memory{};
+    if (GetProcessInformation(process, ProcessMemoryPriority, &memory, sizeof(memory)) && memory.MemoryPriority <= 7)
+        bits |= (memory.MemoryPriority + 1) << processMemoryPriorityShift;
+    return bits;
+}
+
 HANDLE openVerified(const ProcessRecord& process)
 {
     const HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process.identity.pid);
@@ -95,30 +108,35 @@ ProcessCollector::ProcessCollector(ProcessIdentityPreference preference)
 ProcessCollector::~ProcessCollector()
 {
     NksFreeProcessBuffer(buffer); NksFreeProcessBuffer(basicBuffer);
-    for (const auto& entry : efficiencyHandles) if (entry.second) CloseHandle(entry.second);
+    for (const auto& entry : efficiencyHandles) if (entry.second.handle) CloseHandle(entry.second.handle);
 }
 
 /// Task Manager marks processes whose execution speed Windows throttles (EcoQoS); the creation time guards against a reused PID.
 void ProcessCollector::markEfficiency(std::vector<ProcessRecord>& processes)
 {
-    std::map<std::pair<std::uint32_t, std::uint64_t>, HANDLE> current;
+    std::map<std::pair<std::uint32_t, std::uint64_t>, HeldProcess> current;
     for (auto& process : processes) {
         if (process.identity.pid <= 4 || !process.created100ns) continue;
         const auto key = std::make_pair(process.identity.pid, process.created100ns);
-        HANDLE handle;
+        HeldProcess held;
         if (const auto known = efficiencyHandles.find(key); known != efficiencyHandles.end()) {
-            handle = known->second;
+            held = known->second;
             efficiencyHandles.erase(known);
         }
-        else handle = openVerified(process);
+        else held.handle = openVerified(process);
+        const HANDLE handle = held.handle;
+        // The I/O and memory priority change rarely, so they are read on first sight and then every fifth to seventh collection.
+        if (handle && held.countdown == 0) { held.priorityBits = readPriorityBits(handle); held.countdown = 4 + process.identity.pid % 3; }
+        else if (held.countdown) --held.countdown;
         // A failed open is retried on the next collection: it can be transient for a process caught while starting.
-        if (handle) current.emplace(key, handle);
+        if (handle) current.emplace(key, held);
+        process.counters.flags |= held.priorityBits;
         PROCESS_POWER_THROTTLING_STATE throttling{PROCESS_POWER_THROTTLING_CURRENT_VERSION, 0, 0};
         if (handle && GetProcessInformation(handle, ProcessPowerThrottling, &throttling, sizeof(throttling))
             && (throttling.ControlMask & throttling.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED))
             process.counters.flags |= processEfficiency;
     }
-    for (const auto& entry : efficiencyHandles) if (entry.second) CloseHandle(entry.second);
+    for (const auto& entry : efficiencyHandles) if (entry.second.handle) CloseHandle(entry.second.handle);
     efficiencyHandles = std::move(current);
 }
 

@@ -1,0 +1,13 @@
+# Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
+Priorita I/O	Priorytet I/O
+Priorita paměti	Priorytet pamięci
+Kritická	Krytyczny
+Priorita vstupu a výstupu	Priorytet wejścia/wyjścia
+Nastaví, jak přednostně proces čte z disků a zapisuje na ně. Proces s nízkou prioritou čeká za ostatními. Vysokou prioritu Windows běžným programům nepřidělí.	Ustawia, jak chętnie proces czyta z dysków i zapisuje na nie. Proces o niskim priorytecie czeka za innymi. Zwykłym programom Windows nie nadaje wysokiego priorytetu.
+Nastaví, jak dlouho Windows drží stránky procesu v paměti. Při nedostatku RAM odebírá nejdřív stránky procesů s nízkou prioritou paměti.	Ustawia, jak długo Windows trzyma strony procesu w pamięci. Gdy brakuje RAM, najpierw zabiera strony procesów o niskim priorytecie pamięci.
+Priorita vstupu a výstupu procesu na discích. Čte se jednou za pár vteřin; pomlčka, když ji Windows neprozradí.	Priorytet wejścia/wyjścia procesu na dyskach. Jest odczytywany co kilka sekund; kreska, gdy Windows go nie podaje.
+Priorita paměti procesu: stránky procesu s nízkou prioritou Windows odebírá z paměti dřív. Čte se jednou za pár vteřin; pomlčka, když ji Windows neprozradí.	Priorytet pamięci procesu: Windows zabiera z pamięci strony procesu o niskim priorytecie wcześniej. Jest odczytywany co kilka sekund; kreska, gdy Windows go nie podaje.
+{0}: současná priorita vstupu a výstupu {1}	{0}: bieżący priorytet wejścia/wyjścia {1}
+{0}: současná priorita paměti {1}	{0}: bieżący priorytet pamięci {1}
+Nová priorita vstupu a výstupu	Nowy priorytet wejścia/wyjścia
+Nová priorita paměti	Nowy priorytet pamięci

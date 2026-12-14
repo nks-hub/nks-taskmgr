@@ -74,6 +74,16 @@ struct ProcessCounters {
 constexpr std::uint32_t processSuspended = 1;
 /// The process runs with throttled execution speed (EcoQoS), set by Task Manager or by the process itself.
 constexpr std::uint32_t processEfficiency = 2;
+/// Bits 4 to 6 of the flags hold the I/O priority hint plus one (0 when it could not be read, then 1 very low to 3 normal, 4 high, 5 critical);
+/// bits 8 to 11 hold the memory priority plus one (0 when it could not be read). Both are refreshed every few collections.
+constexpr std::uint32_t processIoPriorityShift = 4, processIoPriorityBits = 7u << processIoPriorityShift;
+constexpr std::uint32_t processMemoryPriorityShift = 8, processMemoryPriorityBits = 15u << processMemoryPriorityShift;
+/// True when the flags use only the defined bits and the priority fields stay in their ranges.
+constexpr bool processFlagsValid(std::uint32_t flags) noexcept
+{
+    return (flags & ~(processSuspended | processEfficiency | processIoPriorityBits | processMemoryPriorityBits)) == 0
+        && ((flags & processIoPriorityBits) >> processIoPriorityShift) <= 5 && ((flags & processMemoryPriorityBits) >> processMemoryPriorityShift) <= 8;
+}
 
 /// Cumulative values from the block that Windows 11 24H2 and later append to each entry of the process list.
 /// They carry a value only while state is valid: a missing or untrusted block is unavailable, never zero.

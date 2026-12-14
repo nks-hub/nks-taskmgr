@@ -90,8 +90,8 @@ bool verify(HANDLE process, Result& result, bool before)
 
 void metadata(HANDLE process, Result& result)
 {
-    result.flags &= ~static_cast<std::uint32_t>(priorityAvailable | affinityAvailable | efficiencyAvailable | efficiencyOn);
-    result.priority = result.group = 0; result.processMask = result.systemMask = 0;
+    result.flags &= ~static_cast<std::uint32_t>(priorityAvailable | affinityAvailable | efficiencyAvailable | efficiencyOn | ioPriorityAvailable | memoryPriorityAvailable);
+    result.priority = result.group = 0; result.processMask = result.systemMask = 0; result.ioPriority = result.memoryPriority = 0;
     result.priorityError = result.affinityError = ERROR_NO_DATA;
     const auto priority = GetPriorityClass(process);
     if (priority) { result.priority = priority; result.priorityError = 0; result.flags |= priorityAvailable; }
@@ -100,6 +100,14 @@ void metadata(HANDLE process, Result& result)
     if (GetProcessInformation(process, ProcessPowerThrottling, &throttling, sizeof(throttling))) {
         result.flags |= efficiencyAvailable;
         if (throttling.ControlMask & throttling.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED) result.flags |= efficiencyOn;
+    }
+    ULONG hint = 0, hintSize = 0;
+    if (NT_SUCCESS(NtQueryInformationProcess(process, ProcessIoPriority, &hint, sizeof(hint), &hintSize)) && hintSize == sizeof(hint) && hint <= IoPriorityCritical) {
+        result.ioPriority = hint; result.flags |= ioPriorityAvailable;
+    }
+    MEMORY_PRIORITY_INFORMATION memory{};
+    if (GetProcessInformation(process, ProcessMemoryPriority, &memory, sizeof(memory)) && memory.MemoryPriority <= 7) {
+        result.memoryPriority = memory.MemoryPriority; result.flags |= memoryPriorityAvailable;
     }
     USHORT count = 1, group = 0;
     if (!GetProcessGroupAffinity(process, &count, &group)) {
@@ -441,6 +449,8 @@ void applyHeldAction(const Context& context, Command command, std::uint64_t argu
     if (command == Command::affinity && (!argument || (argument & ~result.systemMask))) { refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return; }
     if (command == Command::priority && !priorityAllowed(argument)) { refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return; }
     if (command == Command::efficiency && argument > 1) { refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return; }
+    if (command == Command::ioPriority && !ioPriorityAllowed(argument)) { refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return; }
+    if (command == Command::memoryPriority && !memoryPriorityAllowed(argument)) { refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return; }
     if (command == Command::closeConnection && !connectionValid(connectionOf(argument, group))) {
         refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER); return;
     }
@@ -495,6 +505,32 @@ void applyHeldAction(const Context& context, Command command, std::uint64_t argu
             if (confirmed) result.flags |= effectConfirmed;
             else { result.reason = Reason::readbackMismatch; result.error = ERROR_RETRY; }
         }
+    } else if (command == Command::ioPriority || command == Command::memoryPriority) {
+        const bool io = command == Command::ioPriority;
+        bool applied;
+        if (io) {
+            ULONG hint = static_cast<ULONG>(argument);
+            result.ntStatus = NtSetInformationProcess(process, ProcessIoPriority, &hint, sizeof(hint));
+            applied = NT_SUCCESS(result.ntStatus);
+            if (!applied) result.error = RtlNtStatusToDosError(result.ntStatus);
+        } else {
+            MEMORY_PRIORITY_INFORMATION memory{static_cast<ULONG>(argument)};
+            applied = SetProcessInformation(process, ProcessMemoryPriority, &memory, sizeof(memory)) != FALSE;
+            if (!applied) result.error = lastError();
+        }
+        if (!applied) {
+            // A refused call changed nothing; access denied is a refusal, not a failure of the system.
+            if (result.error == ERROR_ACCESS_DENIED || result.error == ERROR_PRIVILEGE_NOT_HELD) refuse(result, Reason::accessDenied, result.error);
+            else result.outcome = Outcome::error;
+        } else {
+            result.flags |= mayHaveApplied;
+            metadata(process, result);
+            const bool confirmed = io ? (result.flags & ioPriorityAvailable) && result.ioPriority == argument
+                : (result.flags & memoryPriorityAvailable) && result.memoryPriority == argument;
+            result.outcome = confirmed ? Outcome::applied : Outcome::unverified;
+            if (confirmed) result.flags |= effectConfirmed;
+            else { result.reason = Reason::readbackMismatch; result.error = ERROR_RETRY; }
+        }
     } else if (command == Command::closeConnection) closeOwnedConnection(connectionOf(argument, group), result.target.key.pid, result);
     else refuse(result, Reason::invalidArgument, ERROR_INVALID_PARAMETER);
     lifeAfter(process, command, result);
@@ -507,7 +543,8 @@ void applyAction(const Context& context, Command command, std::uint64_t argument
     DWORD access = PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
     if (command == Command::terminate) access |= PROCESS_TERMINATE;
     if (command == Command::suspend || command == Command::resume) access |= PROCESS_SUSPEND_RESUME;
-    if (command == Command::priority || command == Command::affinity || command == Command::efficiency) access |= PROCESS_SET_INFORMATION;
+    if (command == Command::priority || command == Command::affinity || command == Command::efficiency
+        || command == Command::ioPriority || command == Command::memoryPriority) access |= PROCESS_SET_INFORMATION;
     Handle process(OpenProcess(access, FALSE, pid));
     if (!process) { const auto error = lastError(); refuse(result, error == ERROR_ACCESS_DENIED ? Reason::accessDenied : Reason::identityUnverifiable, error); return; }
     applyHeldAction(context, command, argument, group, process.get(), result);

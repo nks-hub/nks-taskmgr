@@ -6,8 +6,9 @@
 
 namespace nks::actions {
 constexpr std::uint32_t magic = 0x31414b4e;
-// Version 2 added closeConnection and its two reasons.
-constexpr std::uint16_t version = 2;
+// Version 2 added closeConnection and its two reasons. Version 3 added ioPriority and memoryPriority and their read-back
+// fields in the result row.
+constexpr std::uint16_t version = 3;
 constexpr std::size_t headerBytes = 64, targetBytes = 48, resultBytes = 112, maximumTargets = 64;
 constexpr std::size_t maximumTreeTargets = 256, treePrefixBytes = 64, treeNodeBytes = 64;
 constexpr std::size_t maximumCpuSets = 4096, cpuSetsPrefixBytes = 48, cpuSetBytes = 32;
@@ -15,7 +16,7 @@ constexpr std::size_t maximumCpuSetsResponse = resultBytes + cpuSetsPrefixBytes 
 constexpr std::size_t handleSpecBytes = 48, maximumHandleTypeChars = 128, maximumHandleNameChars = 32767;
 constexpr std::uint32_t verifyHandleName = 1;
 
-enum class Command : std::uint16_t { query, closeWindows, terminate, suspend, resume, priority, affinity, terminateTree, queryCpuSets = 8, cpuSets = 9, closeHandle = 10, taskManager = 11, efficiency = 12, closeConnection = 13 };
+enum class Command : std::uint16_t { query, closeWindows, terminate, suspend, resume, priority, affinity, terminateTree, queryCpuSets = 8, cpuSets = 9, closeHandle = 10, taskManager = 11, efficiency = 12, closeConnection = 13, ioPriority = 14, memoryPriority = 15 };
 enum class FrameKind : std::uint32_t { accepted, results, rejected, failed, treePlan, treeResults, cpuSets = 6 };
 enum class Outcome : std::uint32_t {
     inspected, applied, closeRequested, terminationRequested, nativeRequestAccepted, refused,
@@ -53,8 +54,14 @@ enum Flag : std::uint32_t {
     identityVerified = 1, aliveBefore = 2, aliveAfter = 4, exitedAfter = 8,
     priorityAvailable = 16, affinityAvailable = 32, effectConfirmed = 64, mayHaveApplied = 128,
     objectMatched = 256, // closeHandle only: a non-empty name or a fingerprint tied the closed object to the confirmed one
-    efficiencyAvailable = 512, efficiencyOn = 1024 // the EcoQoS execution-speed throttling of the process could be read / is on
+    efficiencyAvailable = 512, efficiencyOn = 1024, // the EcoQoS execution-speed throttling of the process could be read / is on
+    ioPriorityAvailable = 2048, memoryPriorityAvailable = 4096 // the I/O priority hint / the memory priority of the process could be read
 };
+
+// I/O priority hints a request may set: very low, low and normal. High needs a privilege and is never offered.
+constexpr bool ioPriorityAllowed(std::uint64_t value) noexcept { return value <= 2; }
+// Memory priority levels 1 (very low) to 5 (normal) of SetProcessInformation(ProcessMemoryPriority).
+constexpr bool memoryPriorityAllowed(std::uint64_t value) noexcept { return value >= 1 && value <= 5; }
 
 inline std::uint64_t read(std::span<const std::byte> bytes, std::size_t at, std::size_t size)
 {

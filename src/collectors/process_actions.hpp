@@ -31,6 +31,8 @@ struct Result {
     DWORD error{};
     LONG ntStatus{};
     std::uint32_t flags{}, priority{};
+    // I/O priority hint (0 very low, 1 low, 2 normal, 3 high, 4 critical) and memory priority (1 to 5); valid under their availability flags.
+    std::uint32_t ioPriority{}, memoryPriority{};
     std::uint64_t processMask{}, systemMask{};
     std::uint32_t group{};
     DWORD priorityError{ERROR_NO_DATA}, affinityError{ERROR_NO_DATA};

@@ -30,7 +30,9 @@ private:
     bool extensionChecked{};
     std::uint64_t bootTime{};
     BootIdentity boot;
-    std::map<std::pair<std::uint32_t, std::uint64_t>, HANDLE> efficiencyHandles;
+    /// A query handle kept per process generation, with the priority flag bits last read through it and the collections until the next read.
+    struct HeldProcess { HANDLE handle{}; std::uint32_t priorityBits{}, countdown{}; };
+    std::map<std::pair<std::uint32_t, std::uint64_t>, HeldProcess> efficiencyHandles;
     void markEfficiency(std::vector<ProcessRecord>& processes);
     std::vector<ProcessRecord> collectProcesses(std::chrono::steady_clock::time_point& measuredAt,
         std::chrono::system_clock::time_point& wallTime);

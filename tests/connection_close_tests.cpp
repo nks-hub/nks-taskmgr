@@ -220,7 +220,7 @@ void wireChecks()
 {
     // 192.0.2.1:50000 to 198.51.100.7:443, documentation addresses.
     constexpr Connection sample{0xC0000201, 0xC6336407, 50000, 443};
-    require(version == 2 && static_cast<unsigned>(Command::closeConnection) == 13 && static_cast<unsigned>(Reason::connectionMissing) == 29
+    require(version == 3 && static_cast<unsigned>(Command::closeConnection) == 13 && static_cast<unsigned>(Reason::connectionMissing) == 29
         && static_cast<unsigned>(Reason::connectionChanged) == 30, "The action protocol changed without a new version");
     require(connectionOf(argumentOf(sample), groupOf(sample)) == sample && connectionValid(sample), "A connection does not survive its request fields");
     require(connectionText(sample) == L"192.0.2.1:50000 → 198.51.100.7:443", "A connection is not written as local end, arrow, remote end");
@@ -236,9 +236,9 @@ void wireChecks()
     require(!wire::headerValid(changed), "A connection request with two targets was accepted");
     changed = header; write(changed, 8, targetBytes + 16, 4);
     require(!wire::headerValid(changed), "A connection request with extra payload was accepted");
-    changed = header; write(changed, 4, 1, 2);
+    changed = header; write(changed, 4, 2, 2);
     require(!wire::headerValid(changed), "A request of the previous protocol version was accepted");
-    changed = header; write(changed, 6, 14, 2);
+    changed = header; write(changed, 6, 16, 2);
     require(!wire::headerValid(changed), "An unknown command was accepted");
 }
 

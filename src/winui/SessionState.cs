@@ -81,8 +81,8 @@ internal static class SessionState
             && !restored.Restore("garbage") && restored.Serialize() == changed, "A damaged column layout was applied.");
         Require(restored.Restore("0:99999:0,1:1:1" + tail) && restored.Items[0].Visible
             && restored.Items[0].Width == 1000 && restored.Items[1].Width == restored.Items[1].Minimum, "Column limits were not enforced on restore.");
-        Require(restored.Items.Count == 38 && restored.Items.Single(column => column.Id == 10).Visible && restored.Items[3] is { Id: 11, Visible: true }
-            && restored.Items[^1] is { Id: 37, Visible: false }, "A layout saved before the GPU and Details columns did not gain them.");
+        Require(restored.Items.Count == 40 && restored.Items.Single(column => column.Id == 10).Visible && restored.Items[3] is { Id: 11, Visible: true }
+            && restored.Items[^1] is { Id: ProcessColumns.MemoryPriority, Visible: false }, "A layout saved before the GPU and Details columns did not gain them.");
         var legacy = new ProcessColumns();
         Require(legacy.Restore("0:260:1,1:70:1,2:86:1,3:120:1,4:126:1,5:108:1,6:108:1,7:104:1,8:80:0,9:100:0;fill")
             && legacy.MinimumWidth == new ProcessColumns().MinimumWidth, "A default layout saved before the GPU column got wider than the new default.");
@@ -99,23 +99,24 @@ internal static class SessionState
             && previous.Serialize() == new ProcessColumns().Serialize(), "An untouched eleven-column layout did not become the new default.");
         var rearranged = new ProcessColumns();
         Require(rearranged.Restore("1:66:1,0:250:1,2:72:0,3:110:1,4:118:1,5:96:1,6:96:1,7:96:1,8:80:1,9:100:0,10:70:1")
-            && rearranged.Items.Select(column => column.Id).SequenceEqual([1, 0, .. Enumerable.Range(2, 36)])
+            && rearranged.Items.Select(column => column.Id).SequenceEqual([1, 0, .. Enumerable.Range(2, 38)])
             && rearranged.Items[1].Width == 250 && rearranged.Items[2] is { Id: 2, Visible: false } && rearranged.Items[8] is { Id: 8, Visible: true }
             && rearranged.Items[11] is { Id: 11, Visible: true } && rearranged.Items.Skip(12).All(column => !column.Visible),
             "A rearranged eleven-column layout lost its order, widths or visibility, or did not gain the new columns at its end.");
-        Require(rearranged.Restore(rearranged.Serialize()) && !rearranged.Restore(rearranged.Serialize().Replace("37:", "38:", StringComparison.Ordinal)),
+        Require(rearranged.Restore(rearranged.Serialize()) && !rearranged.Restore(rearranged.Serialize().Replace("37:", "40:", StringComparison.Ordinal)),
             "A full layout did not round trip, or an unknown column was accepted.");
         var beforeMeasured = new ProcessColumns();
         string full = beforeMeasured.Serialize(), thirtyTwo = full[..full.IndexOf(",32:", StringComparison.Ordinal)].Replace("9:100:0", "9:100:1", StringComparison.Ordinal);
-        Require(beforeMeasured.Restore(thirtyTwo) && beforeMeasured.Items.Count == 38 && beforeMeasured.Items.Single(column => column.Id == 9).Visible
-            && beforeMeasured.Items.Skip(32).Select(column => column.Id).SequenceEqual(Enumerable.Range(32, 6))
+        Require(beforeMeasured.Restore(thirtyTwo) && beforeMeasured.Items.Count == 40 && beforeMeasured.Items.Single(column => column.Id == 9).Visible
+            && beforeMeasured.Items.Skip(32).Select(column => column.Id).SequenceEqual(Enumerable.Range(32, 8))
             && beforeMeasured.Items.Skip(32).All(column => !column.Visible && column.Width == column.DefaultWidth),
             "A layout saved before the GPU engine, GPU memory and energy columns did not gain them hidden at its end.");
         var beforeSwitches = new ProcessColumns();
         string thirtySeven = full[..full.IndexOf(",37:", StringComparison.Ordinal)].Replace("9:100:0", "9:100:1", StringComparison.Ordinal).Replace("35:130:0", "35:144:1", StringComparison.Ordinal);
-        Require(beforeSwitches.Restore(thirtySeven) && beforeSwitches.Items.Count == 38 && beforeSwitches.Items.Single(column => column.Id == 9).Visible
+        Require(beforeSwitches.Restore(thirtySeven) && beforeSwitches.Items.Count == 40 && beforeSwitches.Items.Single(column => column.Id == 9).Visible
             && beforeSwitches.Items.Single(column => column.Id == 35) is { Visible: true, Width: 144 }
-            && beforeSwitches.Items[^1] is { Id: ProcessColumns.ContextSwitches, Visible: false } && beforeSwitches.Items[^1].Width == beforeSwitches.Items[^1].DefaultWidth
+            && beforeSwitches.Items.Single(column => column.Id == ProcessColumns.ContextSwitches) is { Visible: false } contextSwitches && contextSwitches.Width == contextSwitches.DefaultWidth
+            && beforeSwitches.Items.Skip(37).Select(column => column.Id).SequenceEqual([ProcessColumns.ContextSwitches, ProcessColumns.IoPriority, ProcessColumns.MemoryPriority])
             && beforeSwitches.Title(ProcessColumns.ContextSwitches) == Loc.T("Přepnutí kontextu/s"),
             "A layout saved before the context switch column did not gain it hidden at its end.");
         Require(ProcessRow.CpuTimeText(0) == "0:00:00" && ProcessRow.CpuTimeText(36_619_999_999) == "1:01:01"

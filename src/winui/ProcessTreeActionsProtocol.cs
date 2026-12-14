@@ -75,9 +75,9 @@ internal static class ProcessTreeActionsProtocol
             var node = plan.Nodes[i]; var expected = payload.Slice(64 + i * 64, 64);
             var outcome = (ProcessActionOutcome)UInt(row, 48); var reason = (ProcessActionReason)UInt(row, 52); var flags = (ProcessActionFlags)UInt(row, 64);
             const ProcessActionFlags mutation = ProcessActionFlags.IdentityVerified | ProcessActionFlags.AliveBefore | ProcessActionFlags.MayHaveApplied;
-            if (!row[..40].SequenceEqual(expected[..40]) || UInt(row, 108) != 0 || (uint)reason > (uint)ProcessActionReason.TreeUncertain
+            if (!row[..40].SequenceEqual(expected[..40]) || BinaryPrimitives.ReadUInt16LittleEndian(row[108..]) > 4 || BinaryPrimitives.ReadUInt16LittleEndian(row[110..]) > 7 || (uint)reason > (uint)ProcessActionReason.TreeUncertain
                 || outcome is ProcessActionOutcome.Inspected or ProcessActionOutcome.CloseRequested or ProcessActionOutcome.NativeRequestAccepted
-                || (uint)outcome > (uint)ProcessActionOutcome.NotPerformed || ((uint)flags & ~(255u | 1536u)) != 0 || UInt(row, 100) != 0 || UInt(row, 104) != 0
+                || (uint)outcome > (uint)ProcessActionOutcome.NotPerformed || ((uint)flags & ~(255u | 7680u)) != 0 || UInt(row, 100) != 0 || UInt(row, 104) != 0
                 || flags.HasFlag(ProcessActionFlags.AliveAfter) && flags.HasFlag(ProcessActionFlags.ExitedAfter)
                 || flags.HasFlag(ProcessActionFlags.IdentityVerified) && ULong(row, 40) != node.Target.Created100ns
                 || flags.HasFlag(ProcessActionFlags.PriorityAvailable) && (UInt(row, 68) == 0 || UInt(row, 92) != 0)

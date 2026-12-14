@@ -88,8 +88,10 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         bool workingChanged = notify && WorkingBytes != source.WorkingSetBytes, privateChanged = notify && PrivateBytes != source.PrivateBytes;
         bool cpuChanged = notify && !SameMetric(Cpu, source.CpuPercent), readChanged = notify && !SameMetric(ReadIo, source.ReadIoBytesPerSecond), writeChanged = notify && !SameMetric(WriteIo, source.WriteIoBytesPerSecond);
         bool suspended = (source.Flags & 1) != 0, efficiency = (source.Flags & 2) != 0;
+        var (ioPriority, memoryPriority) = DecodePriorities(source.Flags);
+        bool prioritiesChanged = IoPriorityHint != ioPriority || MemoryPriorityLevel != memoryPriority;
         bool suspendedChanged = notify && (Suspended != suspended || Efficiency != efficiency);
-        if (nameChanged || Suspended != suspended || Efficiency != efficiency || Ended || Stale || WorkingBytes != source.WorkingSetBytes || PrivateBytes != source.PrivateBytes
+        if (nameChanged || prioritiesChanged || Suspended != suspended || Efficiency != efficiency || Ended || Stale || WorkingBytes != source.WorkingSetBytes || PrivateBytes != source.PrivateBytes
             || !SameMetric(Cpu, source.CpuPercent) || !SameMetric(ReadIo, source.ReadIoBytesPerSecond) || !SameMetric(WriteIo, source.WriteIoBytesPerSecond)) ++Revision;
         bool statusChanged = notify && (Ended || Stale);
         // Raw values change on nearly every sample while the formatted cell text rarely does; only observed rows pay for the comparison.
@@ -101,11 +103,12 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         ParentPid = source.ParentPid; Threads = source.Threads; Handles = source.Handles;
         WorkingBytes = source.WorkingSetBytes; PrivateBytes = source.PrivateBytes;
         Cpu = source.CpuPercent; ReadIo = source.ReadIoBytesPerSecond; WriteIo = source.WriteIoBytesPerSecond;
-        Suspended = suspended; Efficiency = efficiency;
+        Suspended = suspended; Efficiency = efficiency; IoPriorityHint = ioPriority; MemoryPriorityLevel = memoryPriority;
         Ended = Stale = false;
         if (!notify) return;
         if (statusChanged) { NotifyUpdated(); return; }
         if (nameChanged || suspendedChanged) { Notify(nameof(Name)); Notify(nameof(DisplayName)); Notify(nameof(AccessibleName)); }
+        if (prioritiesChanged) Notify(ExtraColumnsProperty);
         if (parentChanged) Notify(nameof(ParentPid));
         if (threadsChanged) { Notify(nameof(Threads)); Notify(nameof(Note)); }
         if (handlesChanged) Notify(nameof(Handles));
@@ -183,6 +186,7 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
         if (id == 11) return Ended ? "" : Stale ? Loc.T("Zastaralé") : !ExtraKnown ? "—"
             : scale.Percent.Memory ? ProcessHeat.Share(Extra.PrivateWorkingSetBytes, scale.PhysicalBytes) : Display.Number(Extra.PrivateWorkingSetBytes / Display.Mega, Display.MegaUnit);
         if (Ended) return "";
+        if (id is ProcessColumns.IoPriority or ProcessColumns.MemoryPriority) return PriorityColumnText(id);
         if (id >= ProcessColumns.FirstMeasured) return MeasuredText(id);
         if (id == 12) return CpuTimeText(CpuTime100ns);
         if (id == 13) return Created100ns is > 0 and <= 2650467743999999999 ? Display.Timestamp(DateTime.FromFileTimeUtc((long)Created100ns).ToLocalTime()) : "—";
@@ -224,6 +228,8 @@ public sealed partial class ProcessRow : INotifyPropertyChanged
 
     /// <summary>Numeric sort key of a column from <see cref="ProcessColumns.FirstExtra"/> on; unknown values sort below every known one.</summary>
     internal double ExtraSortValue(int id) => id switch {
+        ProcessColumns.IoPriority => IoPriorityHint,
+        ProcessColumns.MemoryPriority => MemoryPriorityLevel,
         >= ProcessColumns.FirstMeasured => MeasuredSortValue(id),
         12 => CpuTime100ns, 13 => Created100ns,
         30 => GuiObjects is { Available: true } gdi ? gdi.Gdi : -1d, 31 => GuiObjects is { Available: true } user ? user.User : -1d,

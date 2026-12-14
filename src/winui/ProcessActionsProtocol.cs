@@ -5,7 +5,7 @@ using NksTaskMgr.Native;
 
 namespace NksTaskMgr.WinUI;
 
-internal enum ProcessActionCommand : ushort { Query, CloseWindows, Terminate, Suspend, Resume, Priority, Affinity, TerminateTree, QueryCpuSets, CpuSets, CloseHandle, TaskManager, Efficiency, CloseConnection }
+internal enum ProcessActionCommand : ushort { Query, CloseWindows, Terminate, Suspend, Resume, Priority, Affinity, TerminateTree, QueryCpuSets, CpuSets, CloseHandle, TaskManager, Efficiency, CloseConnection, IoPriority, MemoryPriority }
 internal enum ProcessActionFrame : uint { Accepted, Results, Rejected, Failed, TreePlan, TreeResults, CpuSets }
 internal enum ProcessActionOutcome : uint {
     Inspected, Applied, CloseRequested, TerminationRequested, NativeRequestAccepted, Refused,
@@ -22,7 +22,7 @@ internal enum ProcessActionReason : uint {
 internal enum ProcessActionFlags : uint {
     IdentityVerified = 1, AliveBefore = 2, AliveAfter = 4, ExitedAfter = 8,
     PriorityAvailable = 16, AffinityAvailable = 32, EffectConfirmed = 64, MayHaveApplied = 128, ObjectMatched = 256,
-    EfficiencyAvailable = 512, EfficiencyOn = 1024
+    EfficiencyAvailable = 512, EfficiencyOn = 1024, IoPriorityAvailable = 2048, MemoryPriorityAvailable = 4096
 }
 // Name null leaves the object name unchecked; an empty name requires an unnamed object.
 internal sealed record ProcessHandleSpec(ulong Value, uint GrantedAccess, uint TypeIndex, string Type, string? Name, ProcessHandleFingerprint Fingerprint);
@@ -31,7 +31,13 @@ internal sealed record ProcessActionsRequest(ProcessActionCommand Command, Proce
     ProcessCpuSetsSelection? CpuSets = null, ProcessHandleSpec? Handle = null);
 internal sealed record ProcessActionResult(ProcessActionTarget Target, ulong ObservedCreated100ns, ProcessActionOutcome Outcome,
     ProcessActionReason Reason, uint Error, int NtStatus, ProcessActionFlags Flags, uint PriorityClass,
-    ulong ProcessMask, ulong SystemMask, uint Group, uint PriorityError, uint AffinityError, uint WindowsPosted, uint WindowsFailed);
+    ulong ProcessMask, ulong SystemMask, uint Group, uint PriorityError, uint AffinityError, uint WindowsPosted, uint WindowsFailed)
+{
+    /// <summary>I/O priority hint (0 very low, 1 low, 2 normal, 3 high, 4 critical); meaningful with <see cref="ProcessActionFlags.IoPriorityAvailable"/>.</summary>
+    internal uint IoPriority { get; init; }
+    /// <summary>Memory priority 1 (very low) to 5 (normal); meaningful with <see cref="ProcessActionFlags.MemoryPriorityAvailable"/>.</summary>
+    internal uint MemoryPriority { get; init; }
+}
 internal sealed record ProcessActionsBatch(ProcessActionCommand Command, ProcessActionFrame Frame, uint Error,
     ProcessActionResult[] Results, DateTimeOffset ReceivedAt)
 {
@@ -43,8 +49,11 @@ internal sealed record ProcessActionsBatch(ProcessActionCommand Command, Process
 internal static partial class ProcessActionsProtocol
 {
     private const uint Magic = 0x31414b4e;
-    /// <summary>Version 2 added <see cref="ProcessActionCommand.CloseConnection"/> and its two reasons.</summary>
-    internal const ushort Version = 2;
+    /// <summary>
+    /// Version 2 added <see cref="ProcessActionCommand.CloseConnection"/> and its two reasons. Version 3 added
+    /// <see cref="ProcessActionCommand.IoPriority"/> and <see cref="ProcessActionCommand.MemoryPriority"/> and the two priorities in the result row.
+    /// </summary>
+    internal const ushort Version = 3;
     internal const int ResponseHeaderBytes = 64;
 
     internal static byte[] Request(ProcessActionsRequest request)
@@ -57,7 +66,8 @@ internal static partial class ProcessActionsProtocol
                 throw new ArgumentException(Loc.T("Náhrada Správce úloh vyžaduje jediný cíl, volbu 1 nebo 2 a žádnou skupinu."), nameof(request));
         } else if (request.CpuSets is not null) throw new ArgumentException(Loc.T("Výběr CPU sets nepatří k této akci."), nameof(request));
         if (request.Handle is not null) throw new ArgumentException(Loc.T("Handle nepatří k této akci."), nameof(request));
-        if (request.Command is not (ProcessActionCommand.TaskManager or ProcessActionCommand.Efficiency or ProcessActionCommand.CloseConnection) && (ushort)request.Command > (ushort)ProcessActionCommand.TerminateTree
+        if (request.Command is not (ProcessActionCommand.TaskManager or ProcessActionCommand.Efficiency or ProcessActionCommand.CloseConnection
+                or ProcessActionCommand.IoPriority or ProcessActionCommand.MemoryPriority) && (ushort)request.Command > (ushort)ProcessActionCommand.TerminateTree
             || request.Targets.Length is < 1 or > 64)
             throw new ArgumentException(Loc.T("Akce vyžaduje 1 až 64 vybraných procesů."), nameof(request));
         if (request.Command == ProcessActionCommand.TerminateTree && request.Targets.Length != 1)
@@ -70,7 +80,9 @@ internal static partial class ProcessActionsProtocol
             if (request.Targets.Length != 1 || request.Argument == 0 || request.Group > ushort.MaxValue)
                 throw new ArgumentException(Loc.T("Spřažení vyžaduje jeden proces, neprázdnou masku a jednu skupinu procesorů."), nameof(request));
         } else if (request.Command != ProcessActionCommand.TaskManager && (request.Group != 0 || (request.Command == ProcessActionCommand.Priority
-            ? !PriorityAllowed(request.Argument) : request.Command == ProcessActionCommand.Efficiency ? request.Argument > 1 : request.Argument != 0)))
+            ? !PriorityAllowed(request.Argument) : request.Command == ProcessActionCommand.Efficiency ? request.Argument > 1
+            : request.Command == ProcessActionCommand.IoPriority ? !IoPriorityAllowed(request.Argument)
+            : request.Command == ProcessActionCommand.MemoryPriority ? !MemoryPriorityAllowed(request.Argument) : request.Argument != 0)))
             throw new ArgumentException(Loc.T("Neplatná hodnota akce."), nameof(request));
         var bytes = new byte[64 + 48 * request.Targets.Length];
         BinaryPrimitives.WriteUInt32LittleEndian(bytes, Magic);
@@ -124,11 +136,13 @@ internal static partial class ProcessActionsProtocol
             var row = payload.Slice(i * 112, 112); var expected = request.Slice(64 + i * 48, 48);
             var outcome = (ProcessActionOutcome)UInt(row, 48); var reason = (ProcessActionReason)UInt(row, 52);
             var flags = (ProcessActionFlags)UInt(row, 64);
-            if (!row[..40].SequenceEqual(expected[..40]) || UInt(row, 108) != 0 || (uint)outcome > (uint)ProcessActionOutcome.Unverified
+            if (!row[..40].SequenceEqual(expected[..40]) || UShort(row, 108) > 4 || UShort(row, 110) > 7 || (uint)outcome > (uint)ProcessActionOutcome.Unverified
                 || (uint)reason > (uint)ProcessActionReason.NativeUnavailable && !(command == ProcessActionCommand.CloseHandle
                     && reason is >= ProcessActionReason.HandleMissing and <= ProcessActionReason.HandleProtected)
                     && !(command == ProcessActionCommand.CloseConnection && reason is ProcessActionReason.ConnectionMissing or ProcessActionReason.ConnectionChanged)
-                || ((uint)flags & ~(command == ProcessActionCommand.CloseHandle ? 511u : 255u) & ~1536u) != 0
+                || ((uint)flags & ~(command == ProcessActionCommand.CloseHandle ? 511u : 255u) & ~7680u) != 0
+                || !flags.HasFlag(ProcessActionFlags.IoPriorityAvailable) && UShort(row, 108) != 0
+                || !flags.HasFlag(ProcessActionFlags.MemoryPriorityAvailable) && UShort(row, 110) != 0
                 || flags.HasFlag(ProcessActionFlags.EfficiencyOn) && !flags.HasFlag(ProcessActionFlags.EfficiencyAvailable)
                 || flags.HasFlag(ProcessActionFlags.ObjectMatched) && outcome != ProcessActionOutcome.Applied
                 || flags.HasFlag(ProcessActionFlags.AliveAfter) && flags.HasFlag(ProcessActionFlags.ExitedAfter)
@@ -145,7 +159,8 @@ internal static partial class ProcessActionsProtocol
                 || outcome is ProcessActionOutcome.CloseRequested or ProcessActionOutcome.TerminationRequested or ProcessActionOutcome.NativeRequestAccepted
                     && (flags & (ProcessActionFlags.IdentityVerified | ProcessActionFlags.AliveBefore | ProcessActionFlags.MayHaveApplied))
                         != (ProcessActionFlags.IdentityVerified | ProcessActionFlags.AliveBefore | ProcessActionFlags.MayHaveApplied)
-                || outcome == ProcessActionOutcome.Applied && (command is not (ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.Terminate or ProcessActionCommand.CpuSets or ProcessActionCommand.CloseHandle or ProcessActionCommand.TaskManager or ProcessActionCommand.Efficiency or ProcessActionCommand.CloseConnection)
+                || outcome == ProcessActionOutcome.Applied && (command is not (ProcessActionCommand.Priority or ProcessActionCommand.Affinity or ProcessActionCommand.Terminate or ProcessActionCommand.CpuSets or ProcessActionCommand.CloseHandle or ProcessActionCommand.TaskManager or ProcessActionCommand.Efficiency or ProcessActionCommand.CloseConnection
+                        or ProcessActionCommand.IoPriority or ProcessActionCommand.MemoryPriority)
                     // A registry change reports no target process state, only that the change was made.
                     || (flags & (ProcessActionFlags.IdentityVerified | ProcessActionFlags.AliveBefore | ProcessActionFlags.EffectConfirmed | ProcessActionFlags.MayHaveApplied))
                         != (command == ProcessActionCommand.TaskManager ? ProcessActionFlags.EffectConfirmed
@@ -161,7 +176,9 @@ internal static partial class ProcessActionsProtocol
             var key = new ProcessKey(new(ULong(row, 0), ULong(row, 8)), UInt(row, 16), (GenerationKind)UInt(row, 20), ULong(row, 24));
             var target = new ProcessActionTarget(key, ULong(row, 32), ULong(expected, 40));
             rows[i] = new(target, ULong(row, 40), outcome, reason, UInt(row, 56), unchecked((int)UInt(row, 60)), flags,
-                UInt(row, 68), ULong(row, 72), ULong(row, 80), UInt(row, 88), UInt(row, 92), UInt(row, 96), UInt(row, 100), UInt(row, 104));
+                UInt(row, 68), ULong(row, 72), ULong(row, 80), UInt(row, 88), UInt(row, 92), UInt(row, 96), UInt(row, 100), UInt(row, 104)) {
+                IoPriority = UShort(row, 108), MemoryPriority = UShort(row, 110)
+            };
         }
         return new(command, frame, UInt(header, 44), rows, DateTimeOffset.UtcNow) {
             CpuSets = frame == ProcessActionFrame.CpuSets ? CpuSetsSnapshot(payload[112..], rows[0], request) : null
@@ -192,6 +209,12 @@ internal static partial class ProcessActionsProtocol
 
     private static bool PriorityAllowed(ulong value) => value is 0x40 or 0x4000 or 0x20 or 0x8000 or 0x80;
 
+    /// <summary>I/O priority hints a request may set: very low, low and normal. High needs a privilege and is not offered.</summary>
+    internal static bool IoPriorityAllowed(ulong value) => value <= 2;
+
+    /// <summary>Memory priority levels 1 (very low) to 5 (normal).</summary>
+    internal static bool MemoryPriorityAllowed(ulong value) => value is >= 1 and <= 5;
+
     /// <summary>
     /// Argument and group of a request that closes one TCP connection over IPv4. An address is the number its dotted form reads as
     /// (192.0.2.1 is 0xC0000201); the local end fills the low halves and the remote end the high halves.
@@ -203,6 +226,7 @@ internal static partial class ProcessActionsProtocol
     internal static bool ConnectionValid(ulong argument, uint group) =>
         (uint)argument != 0 && argument >> 32 != 0 && (ushort)group != 0 && group >> 16 != 0;
     private static uint UInt(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
+    private static ushort UShort(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt16LittleEndian(data[at..]);
     private static ulong ULong(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt64LittleEndian(data[at..]);
     private static void Write(Span<byte> data, int at, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(data[at..], value);
     private static void Write(Span<byte> data, int at, ulong value) => BinaryPrimitives.WriteUInt64LittleEndian(data[at..], value);

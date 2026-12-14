@@ -198,7 +198,7 @@ nks::ProcessSnapshot flaggedSnapshot()
         nks::ProcessRecord record;
         record.identity.pid = i + 1; record.identity.generationKind = nks::GenerationKind::creationTime; record.identity.generation = 1000 + i;
         record.parentPid = i; record.name = L"proc" + std::to_wstring(i);
-        record.counters.flags = i % 4; // 0, suspended, efficiency, both
+        record.counters.flags = i % 4 | (i % 6) << nks::processIoPriorityShift | (i % 9) << nks::processMemoryPriorityShift; // 0, suspended, efficiency, both; I/O priority 0 to 5, memory priority 0 to 8
         record.counters.threads = i; record.counters.kernel100ns = i * 10;
         auto& c = record.counters;
         c.privateWorkingSetBytes = 0x1000ull * i + 1; c.peakWorkingSetBytes = 0x2000000000ull + i; c.pagedPoolBytes = 3ull * i;
@@ -215,7 +215,7 @@ void processFlagsRoundTrip()
     const auto snapshot = flaggedSnapshot();
     const auto decoded = nks::collector::decodeProcesses(nks::collector::encode(snapshot));
     require(decoded.processes.size() == snapshot.processes.size(), "Process count changed on the wire");
-    std::uint32_t seen = 0;
+    std::uint32_t seen = 0, seenIo = 0, seenMemory = 0;
     for (std::size_t i = 0; i < snapshot.processes.size(); ++i) {
         const auto& before = snapshot.processes[i].counters; const auto& after = decoded.processes[i].counters;
         require(after.flags == before.flags, "Process flags changed on the wire");
@@ -223,13 +223,19 @@ void processFlagsRoundTrip()
             && after.threads == before.threads && after.kernel100ns == before.kernel100ns, "Process fields next to the flags shifted");
         require(after == before && decoded.processes[i].sessionId == snapshot.processes[i].sessionId,
             "Process memory, I/O operation, page fault, priority or session fields changed on the wire");
-        seen |= 1u << after.flags;
+        seen |= 1u << (after.flags & 3);
+        seenIo |= 1u << ((after.flags & nks::processIoPriorityBits) >> nks::processIoPriorityShift);
+        seenMemory |= 1u << ((after.flags & nks::processMemoryPriorityBits) >> nks::processMemoryPriorityShift);
     }
-    require(seen == 0xf, "The fixture does not cover every flag combination");
+    require(seen == 0xf && seenIo == 0x3f && seenMemory == 0x1ff, "The fixture does not cover every flag and priority combination");
     require(nks::collector::decodeProcesses(nks::collector::encode(nks::ProcessSnapshot{})).processes.empty(), "Default snapshot did not round trip");
 
     auto unknown = snapshot; unknown.processes[100].counters.flags = 4;
     rejects<std::invalid_argument>([&] { nks::collector::decodeProcesses(nks::collector::encode(unknown)); }, "Unknown process flag bit was accepted");
+    for (const auto bad : {0x80u, 0x1000u, 6u << nks::processIoPriorityShift, 9u << nks::processMemoryPriorityShift}) {
+        unknown.processes[100].counters.flags = bad;
+        rejects<std::invalid_argument>([&] { nks::collector::decodeProcesses(nks::collector::encode(unknown)); }, "An undefined priority or flag bit was accepted");
+    }
     unknown.processes[100].counters.flags = nks::processSuspended | 0x80000000u;
     rejects<std::invalid_argument>([&] { nks::collector::decodeProcesses(nks::collector::encode(unknown)); }, "Unknown high process flag bit was accepted");
     auto priority = snapshot; priority.processes[7].counters.basePriority = 32;
