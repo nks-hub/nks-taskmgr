@@ -69,7 +69,8 @@ ISO 8601 UTC (`from`, `to`) or `lastMinutes`. Without history on disk they retur
 
 ## What it never sends
 
-- Command lines, account and domain names, session users.
+- Command lines, account and domain names, session users. The names of the computer and of the account are also taken out of
+  other text, such as the name of a service that holds one.
 - Network addresses (IPv4, IPv6, MAC), connections and sockets, names of wireless networks and of VPN connections.
 - Serial numbers, security identifiers (SID), GUIDs, device paths.
 - Window titles, notes, contents of handles or files.

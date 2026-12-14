@@ -5,7 +5,7 @@ namespace NksTaskMgr.Mcp;
 
 /// <summary>
 /// What may leave the computer in an answer. Every string the tools write passes <see cref="Text"/>: paths under a user
-/// profile become <c>%USERPROFILE%</c>, and addresses (IPv4, IPv6, MAC), security identifiers and GUIDs are replaced.
+/// profile become <c>%USERPROFILE%</c>, and addresses (IPv4, IPv6, MAC), security identifiers, GUIDs and the names of the computer and the account are replaced.
 /// Fields that identify a person or a machine are never read into an answer in the first place: command lines, account
 /// names, connections, serial numbers, window titles, notes and contents of handles.
 /// </summary>
@@ -42,6 +42,27 @@ internal static partial class McpPrivacy
         return [.. roots];
     }
 
+    // A service or a program can carry the name of the computer or of the account in its own name. A name of one or two letters would hit ordinary text.
+    private static readonly string[] OwnNames = new[] { Environment.MachineName, Environment.GetEnvironmentVariable("COMPUTERNAME") ?? "", Environment.UserName }
+        .Where(name => name.Length >= 3).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    /// <summary>Adds names of a computer or an account for a self-test; the ones found in the environment stay.</summary>
+    internal static string[] ExtraNames { get; set; } = [];
+
+    private static bool WordPart(char letter) => char.IsLetterOrDigit(letter) || letter is '_' or '-';
+
+    private static string WithoutNames(string text)
+    {
+        foreach (string name in OwnNames.Concat(ExtraNames)) {
+            for (int at = text.IndexOf(name, StringComparison.OrdinalIgnoreCase); at >= 0; at = at >= text.Length ? -1 : text.IndexOf(name, at, StringComparison.OrdinalIgnoreCase)) {
+                int end = at + name.Length;
+                if (at > 0 && WordPart(text[at - 1]) || end < text.Length && WordPart(text[end])) { at = end; continue; }
+                text = text[..at] + Removed + text[end..]; at += Removed.Length;
+            }
+        }
+        return text;
+    }
+
     /// <summary>Adds profile roots for a self-test; the roots found in the environment stay.</summary>
     internal static string[] ExtraProfiles { get; set; } = [];
 
@@ -61,7 +82,7 @@ internal static partial class McpPrivacy
     internal static string Text(string text)
     {
         if (text.Length == 0) return text;
-        text = Path(text);
+        text = WithoutNames(Path(text));
         text = Sid().Replace(text, Removed);
         text = Guid().Replace(text, Removed);
         text = Mac().Replace(text, Removed);

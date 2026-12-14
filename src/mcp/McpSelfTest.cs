@@ -316,11 +316,14 @@ internal static class McpSelfTest
                 && McpPrivacy.Path(@"C:\Windows\System32\a.exe") == @"C:\Windows\System32\a.exe", "Profile paths were masked wrongly.");
             Check(McpPrivacy.Text("a 192.0.2.44 b 2001:db8::5 c fe80::1 d 00-11-22-33-44-55 e S-1-5-21-1111111111-2-3-1001 f 0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")
                 == "a [removed] b [removed] c [removed] d [removed] e [removed] f [removed]", "Addresses or identifiers were not replaced: " + McpPrivacy.Text("a 192.0.2.44 b 2001:db8::5"));
+            McpPrivacy.ExtraNames = ["OFFICE-PC7", "someone"];
+            Check(McpPrivacy.Text("Remote client (office-pc7) of Someone, someone's") == "Remote client ([removed]) of [removed], [removed]'s", "The name of the computer or of the account was not replaced: " + McpPrivacy.Text("Remote client (office-pc7) of Someone, someone's"));
+            Check(McpPrivacy.Text("OFFICE-PC70 someones x-someone") == "OFFICE-PC70 someones x-someone", "A longer word that holds a name was changed.");
             Check(McpPrivacy.Text("12:30:45 std::string C: 1.2.3 v10.0.1") == "12:30:45 std::string C: 1.2.3 v10.0.1", "Ordinary text was changed.");
             Check(McpPrivacy.Executable("\"C:\\Program Files\\App\\a.exe\" -x --y") == @"C:\Program Files\App\a.exe" && McpPrivacy.Executable(@"C:\Program Files\App\a.exe /s")
                 == @"C:\Program Files\App\a.exe" && McpPrivacy.Executable("cmd /c x") == "cmd" && McpPrivacy.Executable("  ") == "", "The program of a command line was cut wrongly.");
             Check(McpPrivacy.SensitiveFact("Adresa IPv4") && McpPrivacy.SensitiveFact("Sériové číslo") && McpPrivacy.SensitiveFact("Název sítě") && !McpPrivacy.SensitiveFact("Teplota"), "Facts were classified wrongly.");
-        } finally { McpPrivacy.ExtraProfiles = []; }
+        } finally { McpPrivacy.ExtraProfiles = []; McpPrivacy.ExtraNames = []; }
         var schema = new HashSet<string>(StringComparer.Ordinal);
         foreach (var tool in McpTools.All) {
             Check(schema.Add(tool.Name) && tool.Description.Length > 40 && tool.Name == tool.Name.ToLowerInvariant(), "A tool name repeats or is malformed: " + tool.Name);
