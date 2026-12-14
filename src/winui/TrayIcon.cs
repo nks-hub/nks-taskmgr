@@ -566,7 +566,7 @@ public sealed partial class MainWindow
         int percent = processor is { Stale: false, Primary.State: SampleState.Valid } ? (int)Math.Round(Math.Clamp(processor.Primary.Value, 0, 100)) : -1;
         var alert = FollowThresholds();
         string state = alert is { } worst ? "\n" + ThresholdText.Tip(worst.Reading, worst.Level, worst.Value) : "";
-        TrayIcon.Update("NKS Task Manager" + state + (cpu.Length > 0 ? "\n" + Loc.T("Procesor") + ": " + cpu : "") + (memory.Length > 0 ? "\n" + Loc.T("Paměť") + ": " + memory : ""),
+        TrayIcon.Update(GraphUx.PausedTitle("NKS Task Manager", model.Paused, Loc.T("Pozastaveno")) + state + (cpu.Length > 0 ? "\n" + Loc.T("Procesor") + ": " + cpu : "") + (memory.Length > 0 ? "\n" + Loc.T("Paměť") + ": " + memory : ""),
             percent, alert?.Level ?? AlertLevel.Normal, Appearance.IsHighContrast);
         quickPanel?.Refresh(model, thresholdTracker);
     }

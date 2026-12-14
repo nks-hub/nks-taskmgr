@@ -47,6 +47,7 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock footer = Label(Loc.T("Načítám živá data…"), 9, 0x95a4ad);
     private readonly TextBox search = new() { Width = 220, Height = 30, MinHeight = 0, FontSize = 12, PlaceholderText = Loc.T("Hledat název nebo PID"), Visibility = Visibility.Collapsed };
     private readonly Button pause = Button(Loc.T("Pozastavit")), interval = Button("1 s");
+    private TextBlock? shellTitle;
     private readonly Button performanceNav = Button(Loc.T("Výkon")), processesNav = Button(Loc.T("Procesy")), servicesNav = Button(Loc.T("Služby"));
     private readonly Button hardwareNav = Button(Loc.T("Sestava")), applicationNav = Button(Loc.T("Aplikace"));
     private readonly List<(ProcessMode Mode, Button Button)> processModeButtons = [];
@@ -161,7 +162,13 @@ public sealed partial class MainWindow : Window
                 args.Handled = true;
             }
         };
-        pause.Click += (_, _) => { model.SetPaused(!model.Paused); pause.Content = model.Paused ? Loc.T("Pokračovat") : Loc.T("Pozastavit"); };
+        pause.Click += (_, _) => {
+            model.SetPaused(!model.Paused); pause.Content = model.Paused ? Loc.T("Pokračovat") : Loc.T("Pozastavit");
+            // The header and the status bar are hidden in the summary window, so the title carries the state.
+            string title = GraphUx.PausedTitle("NKS Task Manager", model.Paused, Loc.T("Pozastaveno"));
+            if (shellTitle is not null) shellTitle.Text = title;
+            Title = title; UpdateTrayTip();
+        };
         var intervalMenu = new MenuFlyout();
         var intervalChoices = new List<(uint Value, RadioMenuFlyoutItem Item)>();
         foreach (uint value in RefreshIntervals) {
@@ -340,6 +347,7 @@ public sealed partial class MainWindow : Window
         title.Children.Add(titleIcon);
         var titleText = Label("NKS Task Manager", 12, 0xe9eef0);
         titleText.HorizontalAlignment = HorizontalAlignment.Left; titleText.VerticalAlignment = VerticalAlignment.Center;
+        shellTitle = titleText;
         titleText.Margin = new Thickness(42, 0, 0, 0); title.Children.Add(titleText);
         Grid.SetColumnSpan(title, 2); root.Children.Add(title); SetTitleBar(title);
         var nav = new StackPanel { Spacing = 4, Margin = new Thickness(6, 8, 6, 0) };
