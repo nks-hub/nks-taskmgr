@@ -19,6 +19,9 @@ public sealed partial class MainWindow
         if (perfLog is null) return;
         perfLog.Start(DispatcherQueue);
         Closed += (_, _) => perfLog.Close();
+        EventHandler<object>? rendered = null;
+        rendered = (_, _) => { Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= rendered; PerfLog.Phase("first-render"); };
+        Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += rendered;
     }
 }
 
@@ -47,8 +50,25 @@ internal sealed class PerfLog
     private int probeCount;
     private DispatcherQueueHandler? pong;
     private long lapAt;
+    private bool firstData, firstRows;
     private long pongAt;
     private readonly ManualResetEventSlim ponged = new(false);
+
+    private static readonly List<string> earlyPhases = [];
+    private static bool Wanted => LaunchArguments.Current.Any(argument => argument.StartsWith("--perf-log=", StringComparison.Ordinal));
+
+    /// <summary>
+    /// Records a stage of the start as milliseconds since the process was created. Stages before the window exists are kept
+    /// and written when the log opens; without <c>--perf-log</c> this does nothing.
+    /// </summary>
+    internal static void Phase(string name)
+    {
+        if (!Wanted) return;
+        using var self = Process.GetCurrentProcess();
+        string line = string.Create(CultureInfo.InvariantCulture, $"phase,{name},{(DateTime.UtcNow - self.StartTime.ToUniversalTime()).TotalMilliseconds:F1}\n");
+        if (Instance is { } open) { lock (open.gate) open.pending.Append(line); return; }
+        lock (earlyPhases) earlyPhases.Add(line);
+    }
 
     /// <summary>The recorder of this process, or null without <c>--perf-log</c>; sources that run off the tick report through it.</summary>
     internal static PerfLog? Instance { get; private set; }
@@ -82,6 +102,7 @@ internal sealed class PerfLog
     {
         var assembly = typeof(App).Assembly;
         lock (gate) pending.Append(CultureInfo.InvariantCulture, $"start,{DateTimeOffset.UtcNow:O},version={assembly.GetName().Version},processors={Environment.ProcessorCount},probe={(probe ? 1 : 0)},qpc0={Ms(startedAt):F3}\n");
+        lock (earlyPhases) lock (gate) foreach (string early in earlyPhases) pending.Append(early);
         writer = new Thread(WriterLoop) { IsBackground = true, Name = "perf-log" };
         writer.Start();
         if (!probe) return;
@@ -115,6 +136,8 @@ internal sealed class PerfLog
         double modelMs = modelStart != 0 && modelEnd >= modelStart ? Ms(modelEnd - modelStart) : -1;
         modelStart = modelEnd = 0;
         long processTime = model.ProcessTime, resourceTime = model.ResourceTime;
+        if (!firstData && processTime > 0) { firstData = true; Phase("first-data"); }
+        if (!firstRows && model.VisibleProcesses.Count > 0) { firstRows = true; Phase("first-rows"); }
         double processAge = processTime > 0 ? (nowNs - processTime) / 1e6 : -1, resourceAge = resourceTime > 0 ? (nowNs - resourceTime) / 1e6 : -1;
         double processPeriod = processTime != previousProcessTime && previousProcessTime > 0 ? (processTime - previousProcessTime) / 1e6 : -1;
         double resourcePeriod = resourceTime != previousResourceTime && previousResourceTime > 0 ? (resourceTime - previousResourceTime) / 1e6 : -1;

@@ -27,6 +27,7 @@ public partial class App : Application
 
     public App()
     {
+        PerfLog.Phase("app-ctor");
         SentryDiagnostics.Initialize();
         UnhandledException += (_, args) => {
             Trace(args.Exception.ToString());
@@ -74,6 +75,7 @@ public partial class App : Application
 
     private void LaunchApplication()
     {
+        PerfLog.Phase("launch");
         var launch = LaunchArguments.Parse(LaunchArguments.Current);
         // A request to close the running copy ends here: it never elevates and never opens a window.
         if (launch.Quit) {
@@ -105,9 +107,12 @@ public partial class App : Application
         if (LayoutCheckPath is { } layoutPath)
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(layoutPath))!);
         Trace("Constructing window");
+        PerfLog.Phase("before-window");
         var main = new MainWindow();
         window = main;
+        PerfLog.Phase("window-built");
         if (!main.StartHidden()) main.Activate();
+        PerfLog.Phase("window-activated");
         if (shared) {
             SingleInstance.Listen(main.DispatcherQueue, main.ActivateExisting);
             main.Closed += (_, _) => SingleInstance.Stop();
