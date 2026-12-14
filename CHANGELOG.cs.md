@@ -4,7 +4,7 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
-## Nevydáno
+## 0.2.27 (14. 12. 2026)
 
 ### Nové
 
