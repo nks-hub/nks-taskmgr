@@ -21,7 +21,9 @@ void Monitor::start()
                 ProcessSampler sampler, systemSampler;
                 std::chrono::steady_clock::time_point lastFull{};
                 while (!stop.stop_requested()) {
+                    const auto resumeSeen = resumes();
                     if (!paused()) {
+                        sampledState.store(true);
                         try {
                             // Slack below one interval keeps the full read on the third tick despite timer jitter.
                             const bool systemOnly = background() && lastFull != std::chrono::steady_clock::time_point{}
@@ -33,7 +35,7 @@ void Monitor::start()
                             sample.processes = std::move(processes);
                             systemSampler.apply(system);
                             try { history.append(system); } catch (const std::exception&) { history.failed(); }
-                            if (systemOnly) { wait(stop); continue; }
+                            if (systemOnly) { wait(stop, resumeSeen); continue; }
                             sampler.apply(sample);
                             sample.systemCpuPercent = system.systemCpuPercent; sample.systemKernelPercent = system.systemKernelPercent; sample.processors = system.processors;
                             sample.measurements.systemCpu = system.measurements.systemCpu; sample.measurements.logicalCpu = system.measurements.logicalCpu;
@@ -44,7 +46,7 @@ void Monitor::start()
                             processSlot.fail(error.what());
                         }
                     }
-                    wait(stop);
+                    wait(stop, resumeSeen);
                 }
             } catch (const std::exception& error) { processSlot.fail(error.what()); }
         });
@@ -54,7 +56,9 @@ void Monitor::start()
                 CollectorClient collector(collector::Kind::resources);
                 NetworkTransferTotals transfers;
                 while (!stop.stop_requested()) {
+                    const auto resumeSeen = resumes();
                     if (!paused()) {
+                        sampledState.store(true);
                         ResourceOptions options{cpuSensorsState.load(), diskHealthState.load(), unverifiedControllersState.load()};
                         options.resetDiskHealth = options.diskHealth && diskHealthReset.exchange(false);
                         try {
@@ -72,7 +76,7 @@ void Monitor::start()
                             resourceSlot.fail(error.what());
                         }
                     }
-                    wait(stop);
+                    wait(stop, resumeSeen);
                 }
             } catch (const std::exception& error) { resourceSlot.fail(error.what()); }
         });
@@ -94,16 +98,36 @@ void Monitor::stop()
     if (resourceThread.joinable()) resourceThread.join();
 }
 
-void Monitor::wait(std::stop_token stop)
+std::uint64_t Monitor::resumes()
+{
+    std::lock_guard lock(waitMutex);
+    return resumeVersion;
+}
+
+void Monitor::setPaused(bool value)
+{
+    bool first = false;
+    {
+        std::lock_guard lock(waitMutex);
+        // Before the first sample there is no earlier one to keep a distance from, so nothing is gained by waiting.
+        first = pausedState.exchange(value) && !value && !sampledState.load();
+        if (first) ++resumeVersion;
+    }
+    if (first) wake.notify_all();
+}
+
+// resumeSeen was read before the caller looked at the pause, so a resume between that look and this wait is not missed.
+void Monitor::wait(std::stop_token stop, std::uint64_t resumeSeen)
 {
     std::unique_lock lock(waitMutex);
+    if (resumeVersion != resumeSeen) return;
     const auto waitStarted = std::chrono::steady_clock::now();
     const auto version = wakeVersion;
     auto seenInterval = intervalVersion;
     // A new interval only moves the deadline: collecting at once would measure CPU over a few milliseconds and leave a spike.
     while (wake.wait_until(lock, stop, waitStarted + std::chrono::milliseconds(interval()),
-        [&] { return wakeVersion != version || intervalVersion != seenInterval; })) {
-        if (wakeVersion != version) return;
+        [&] { return wakeVersion != version || intervalVersion != seenInterval || resumeVersion != resumeSeen; })) {
+        if (wakeVersion != version || resumeVersion != resumeSeen) return;
         seenInterval = intervalVersion;
     }
 }

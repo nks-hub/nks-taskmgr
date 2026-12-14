@@ -49,7 +49,9 @@ public:
     ~Monitor();
     void start();
     void stop();
-    void setPaused(bool value) { pausedState.store(value); }
+    /// Resuming a monitor that has not collected anything yet, because it was started paused, collects at once.
+    /// Later resumes keep the spacing of the samples and collect at the next interval.
+    void setPaused(bool value);
     bool paused() const { return pausedState.load(); }
     void setInterval(unsigned milliseconds);
     unsigned interval() const { return intervalMilliseconds.load(); }
@@ -74,15 +76,16 @@ public:
     void historyDeliveryFailed() noexcept { history.failed(); }
 
 private:
-    void wait(std::stop_token stop);
+    void wait(std::stop_token stop, std::uint64_t resumeSeen);
+    std::uint64_t resumes();
     SnapshotSlot<ProcessSnapshot> processSlot;
     SnapshotSlot<ResourceSnapshot> resourceSlot;
     HistoryStream history;
-    std::atomic<bool> pausedState{};
+    std::atomic<bool> pausedState{}, sampledState{};
     std::atomic<bool> cpuSensorsState{};
     std::atomic<bool> diskHealthState{true}, unverifiedControllersState{}, diskHealthReset{};
     std::atomic<bool> backgroundState{};
-    std::uint64_t wakeVersion{}, intervalVersion{};
+    std::uint64_t wakeVersion{}, intervalVersion{}, resumeVersion{};
     std::atomic<unsigned> intervalMilliseconds{1000};
     bool started{};
     std::mutex waitMutex;

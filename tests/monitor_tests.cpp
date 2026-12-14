@@ -164,10 +164,44 @@ void backgroundMonitor()
 }
 }
 
+// The application starts its monitor paused, hands it its settings and resumes it. Nothing has been collected by
+// then, so the first samples must not wait for a whole refresh interval.
+void resumeAfterPausedStart()
+{
+    using namespace std::chrono_literals;
+    using Clock = std::chrono::steady_clock;
+    nks::Monitor monitor;
+    monitor.setInterval(5000);
+    monitor.setPaused(true);
+    monitor.start();
+    // Both collectors have seen the pause by now and wait out their interval.
+    std::this_thread::sleep_for(400ms);
+    std::wstring error;
+    require(!monitor.takeProcesses(error) && !monitor.takeResources(error), "A monitor that started paused collected");
+    monitor.setPaused(false);
+    const auto resumed = Clock::now();
+    bool processes = false, resources = false;
+    while (!processes || !resources) {
+        require(Clock::now() - resumed < 4000ms, "Resuming a monitor that started paused waited for the refresh interval");
+        processes = processes || monitor.takeProcesses(error);
+        resources = resources || monitor.takeResources(error);
+        std::this_thread::sleep_for(10ms);
+    }
+    const auto first = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - resumed).count();
+    // A resume after samples exist keeps their spacing: nothing new arrives right away.
+    monitor.setPaused(true);
+    std::this_thread::sleep_for(300ms);
+    while (monitor.takeProcesses(error) || monitor.takeResources(error)) {}
+    monitor.setPaused(false);
+    std::this_thread::sleep_for(700ms);
+    require(!monitor.takeProcesses(error) && !monitor.takeResources(error), "A later resume collected at once instead of at the next interval");
+    std::cout << "PASS paused start: first process and resource samples " << first << " ms after resume at a 5000 ms interval\n";
+}
+
 int main()
 {
     try {
-        latestSample(); liveMonitor(); intervalCadence(); backgroundMonitor();
+        latestSample(); liveMonitor(); intervalCadence(); backgroundMonitor(); resumeAfterPausedStart();
         std::cout << "Mailbox coalescing, pause, resume, real process identity and shutdown passed\n";
         return 0;
     } catch (const std::exception& error) {
