@@ -47,6 +47,11 @@ internal static class HistoryChoices
                 result.Add(new(new(HistoryChannel.Primary, 0, 0, id, ""), Loc.F("{0} – příjem", name), unit, color, capacity));
                 if (channels[id].Contains(HistoryChannel.Upload)) result.Add(new(new(HistoryChannel.Upload, 0, 0, id, ""), Loc.F("{0} – odesílání", name), unit, color, capacity));
             } else result.Add(new(new(HistoryChannel.Primary, 0, 0, id, ""), name, unit, color, unit == ChartUnit.Percent ? 100 : capacity));
+            // The graphs of Výkon draw these from the same history: the memory of a graphics card and the reading and writing of a disk.
+            if (channels[id].Contains(HistoryChannel.Dedicated)) result.Add(new(new(HistoryChannel.Dedicated, 0, 0, id, ""), Loc.F("{0} – vyhrazená paměť", name), ChartUnit.Bytes, color, capacity));
+            if (channels[id].Contains(HistoryChannel.Shared)) result.Add(new(new(HistoryChannel.Shared, 0, 0, id, ""), Loc.F("{0} – sdílená paměť", name), ChartUnit.Bytes, color, 0));
+            if (channels[id].Contains(HistoryChannel.DiskRead)) result.Add(new(new(HistoryChannel.DiskRead, 0, 0, id, ""), Loc.F("{0} – čtení", name), ChartUnit.BytesPerSecond, color, 0));
+            if (channels[id].Contains(HistoryChannel.DiskWrite)) result.Add(new(new(HistoryChannel.DiskWrite, 0, 0, id, ""), Loc.F("{0} – zápis", name), ChartUnit.BytesPerSecond, color, 0));
             // A graphics driver reports its power in percent of the limit of the card, which a short peak can exceed.
             if (channels[id].Contains(HistoryChannel.Power))
                 result.Add(new(new(HistoryChannel.Power, 0, 0, id, ""), Loc.F("{0} – příkon", name), kind == ResourceKind.Gpu ? ChartUnit.Percent : ChartUnit.Watts, color, 0));
