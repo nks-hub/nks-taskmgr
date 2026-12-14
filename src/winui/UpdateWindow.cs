@@ -37,6 +37,8 @@ internal sealed partial class UpdateWindow : Window
     private readonly Button onlineAction = Command(Loc.T("Zkontrolovat znovu"));
     private readonly StackPanel localTools = new() { Orientation = Orientation.Horizontal, Spacing = 8 }, localActions = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     private OnlineRelease? onlineRelease;
+    // Set while the setup is being downloaded; the button of the check then cancels the download.
+    private CancellationTokenSource? download;
     // The update helper serves per-user and portable copies only; a Program Files install updates through the downloaded setup.
     private static bool LocalPackages => UpdateWorkerClient.IsConfigured && OnlineUpdate.Kind != InstallKind.Machine;
 
@@ -104,7 +106,7 @@ internal sealed partial class UpdateWindow : Window
         };
         cancel.Click += (_, _) => operation?.Cancel();
         close.Click += (_, _) => Close();
-        onlineAction.Click += async (_, _) => await OnlineAsync();
+        onlineAction.Click += async (_, _) => { if (download is not null) download.Cancel(); else await OnlineAsync(); };
         AutomationProperties.SetAutomationId(onlineAction, "update-online-action");
         AutomationProperties.SetAutomationId(onlineStatus, "update-online-status");
         packages.SelectionChanged += (_, _) => RefreshButtons();
@@ -339,9 +341,10 @@ internal sealed partial class UpdateWindow : Window
         ContentDialogResult choice;
         try { choice = await dialog.ShowAsync(); } finally { confirmation = null; }
         if (choice != ContentDialogResult.Primary || closed) return;
-        onlineBusy = true; onlineAction.IsEnabled = false;
+        onlineBusy = true; onlineAction.IsEnabled = true;
         using var cancellation = new CancellationTokenSource();
         Closed += (_, _) => cancellation.Cancel();
+        download = cancellation; onlineAction.Content = Loc.T("Zrušit stahování");
         try {
             var progress = new Progress<double>(value => { if (!closed) onlineStatus.Text = Loc.F("Stahuji instalátor… {0} %", (int)(value * 100)); });
             string setup = await OnlineUpdate.DownloadAsync(release, progress, cancellation.Token);
@@ -355,17 +358,20 @@ internal sealed partial class UpdateWindow : Window
                 return;
             }
             if (closed) return;
+            download = null; onlineAction.IsEnabled = false;
             onlineStatus.Text = Loc.T("Ověřuji podpis instalátoru…");
             if (!await Task.Run(() => OnlineUpdate.Start(setup, release.Version, kind))) {
-                onlineStatus.Text = Loc.T("Spuštění instalátoru bylo odmítnuto. Aplikace zůstává otevřená."); return;
+                onlineStatus.Text = Loc.T("Spuštění instalátoru bylo odmítnuto. Aplikace zůstává otevřená."); onlineAction.Content = Loc.F("Stáhnout a nainstalovat {0}", release.Version); return;
             }
             onlineStatus.Text = Loc.T("Instalátor běží, aplikace se zavírá.");
             requestShutdown();
+        } catch (Exception error) when (error is OperationCanceledException && cancellation.IsCancellationRequested) {
+            if (!closed) { onlineStatus.Text = Loc.T("Stahování bylo zrušeno."); onlineAction.Content = Loc.F("Stáhnout a nainstalovat {0}", release.Version); }
         } catch (Exception error) when (error is HttpRequestException or TaskCanceledException or OperationCanceledException or InvalidDataException
             or IOException or Win32Exception or UnauthorizedAccessException or InvalidOperationException or CryptographicException
             or System.Text.Json.JsonException or KeyNotFoundException or UriFormatException) {
-            if (!closed) onlineStatus.Text = Loc.F("Aktualizaci nelze dokončit: {0}", Bound(error.Message));
-        } finally { onlineBusy = false; if (!closed) onlineAction.IsEnabled = true; }
+            if (!closed) { onlineStatus.Text = Loc.F("Aktualizaci nelze dokončit: {0}", Bound(error.Message)); onlineAction.Content = Loc.F("Stáhnout a nainstalovat {0}", release.Version); }
+        } finally { download = null; onlineBusy = false; if (!closed) onlineAction.IsEnabled = true; }
     }
 
     private void RefreshButtons()
