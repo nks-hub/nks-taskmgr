@@ -232,9 +232,10 @@ public sealed partial class MainWindow
             }),
             ContextItem(captureDumpCommand.Text, "context-process-dump", snapshot.Count == 1 && captureDumpCommand.IsEnabled,
                 async () => { if (Current()) { RefreshProcessDump(); if (captureDumpCommand.IsEnabled) await CreateProcessDumpAsync(); } }),
-            ContextItem(Loc.T("Zobrazit služby procesu"), "context-process-services", single is not null, () => {
+            ContextItem(Loc.T("Zobrazit služby procesu"), "context-process-services",
+                single is not null && ServiceJump.Allowed(servicesModel is { Time: > 0 }, servicesModel?.HostedServiceNames(single.Key.Pid) ?? ""), () => {
                 if (!Current() || snapshot.Single is not { } row) return;
-                ShowView(DesktopView.Services); search.Text = row.PidText;
+                ShowProcessServices(row.Key.Pid);
             }),
             new MenuFlyoutSeparator(),
             ContextItem(Loc.T("Vlastnosti souboru"), "context-process-properties", path is not null, () => SHObjectProperties(windowHandle, 2, path!, null))

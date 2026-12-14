@@ -132,6 +132,10 @@ public sealed partial class MainWindow
     private void RefreshServices()
     {
         if (servicesModel is null) return;
+        if (pendingServicePid != 0 && servicesModel.Time != 0) {
+            if (ServiceJump.Pick(servicesModel.Visible.Select(row => (row.Name, row.Pid)), pendingServicePid) is { } first) servicesModel.Select(first);
+            pendingServicePid = 0;
+        }
         updatingServices = true;
         try { serviceList.SelectedItem = servicesModel.Selected; sharedServiceHosts.IsChecked = servicesModel.SharedHostsOnly; } finally { updatingServices = false; }
         serviceCount.Text = ServiceText.Count(servicesModel.Visible.Count);

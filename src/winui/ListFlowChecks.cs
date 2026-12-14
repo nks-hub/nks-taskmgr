@@ -7,9 +7,19 @@ internal static class ListFlowChecks
     {
         ProcessReveal.Check();
         SearchTexts();
+        ServiceJumps();
     }
 
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+
+    private static void ServiceJumps()
+    {
+        Require(ServiceJump.Allowed(false, "") && ServiceJump.Allowed(true, "Spooler") && !ServiceJump.Allowed(true, ""),
+            "The jump to the services of a process was offered for a process that hosts none, or withheld before the list was read.");
+        (string, uint)[] listed = [("Alpha", 40), ("Beta", 912), ("Gamma", 912)];
+        Require(ServiceJump.Pick(listed, 912) == "Beta" && ServiceJump.Pick(listed, 7) is null && ServiceJump.Pick([("Idle", 0)], 0) is null,
+            "The jump did not pick the first service of the process, or picked one of PID 0.");
+    }
 
     private static void SearchTexts()
     {

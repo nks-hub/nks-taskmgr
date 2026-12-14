@@ -66,6 +66,18 @@ public sealed partial class MainWindow
         Fact(Loc.T("Skupina"), serviceGroup); Fact(Loc.T("Příkaz"), serviceCommand);
         content.Children.Add(serviceOverview); content.Children.Add(serviceDependencies); content.Children.Add(serviceDetailNote); serviceDetailScroll.Content = content;
     }
+    private uint pendingServicePid;
+
+    /// <summary>Opens Služby on the services of a process: no state filter, the PID in the search, and the first of its services selected as soon as the list is there.</summary>
+    private void ShowProcessServices(uint pid)
+    {
+        ShowView(DesktopView.Services);
+        pendingServicePid = pid;
+        string text = pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        UpdateServices(() => { servicesModel!.SetFilter(ServiceFilter.All); servicesModel.SetSharedHostsOnly(false); servicesModel.SetQuery(text); });
+        SetNavigationSearchText(text);
+    }
+
     private void OpenServiceHost()
     {
         if (servicesModel?.Host(model) is not { } host) return;
