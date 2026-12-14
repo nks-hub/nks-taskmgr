@@ -28,6 +28,15 @@ public sealed class SharedChartTimeline
     public ChartTimelineRange? Interval => State.Interval;
     public event EventHandler<ChartTimelineChangedEventArgs>? Changed;
     public event EventHandler<ChartTimelineChangedEventArgs>? RangeChanged;
+    /// <summary>The time under the pointer while a time is pinned, and the chart it is over; the pin, the range and the cards that belong to them do not move with it.</summary>
+    internal (long Time, object Owner)? PinnedHover { get; private set; }
+    /// <summary>Raised when <see cref="PinnedHover"/> changes; <see cref="Changed"/> is not.</summary>
+    internal event EventHandler? HoverChanged;
+    private void SetPinnedHover((long Time, object Owner)? value)
+    {
+        if (PinnedHover == value) return;
+        PinnedHover = value; HoverChanged?.Invoke(this, EventArgs.Empty);
+    }
     /// <summary>Raised when a mouse drag on any attached chart finishes with a range selected.</summary>
     public event EventHandler? RangeDragged;
     internal void FinishDrag() { if (Interval is not null) RangeDragged?.Invoke(this, EventArgs.Empty); }
@@ -47,11 +56,12 @@ public sealed class SharedChartTimeline
 
     internal void Hover(object owner, long timeNs)
     {
-        if (State.IsPinned) return;
+        if (State.IsPinned) { SetPinnedHover((timeNs, owner)); return; }
         hoverOwner = owner; Publish(State with { CursorTimeNs = timeNs, SourceOwner = owner });
     }
     internal void Leave(object owner)
     {
+        if (PinnedHover is { } over && ReferenceEquals(over.Owner, owner)) SetPinnedHover(null);
         if (!ReferenceEquals(hoverOwner, owner)) return;
         hoverOwner = null;
         if (!State.IsPinned) Publish(State with { CursorTimeNs = null, SourceOwner = null });
@@ -84,6 +94,7 @@ public sealed class SharedChartTimeline
     private void Publish(ChartTimelineState value)
     {
         if (value == State) return;
+        if (!value.IsPinned) PinnedHover = null;
         bool rangeChanged = value.RangeAnchorNs != State.RangeAnchorNs || value.RangeEndNs != State.RangeEndNs;
         State = value;
         var args = new ChartTimelineChangedEventArgs(value);

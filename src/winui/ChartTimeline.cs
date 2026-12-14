@@ -40,15 +40,16 @@ public sealed partial class ChartView
     private void AttachTimeline()
     {
         if (!timelineLoaded || subscribedTimeline is not null) return;
-        subscribedTimeline = EffectiveTimeline; subscribedTimeline.Changed += TimelineChanged;
+        subscribedTimeline = EffectiveTimeline; subscribedTimeline.Changed += TimelineChanged; subscribedTimeline.HoverChanged += TimelineHoverChanged;
     }
     private void DetachTimeline()
     {
         if (subscribedTimeline is not { } previous) return;
-        previous.Changed -= TimelineChanged; subscribedTimeline = null;
+        previous.Changed -= TimelineChanged; previous.HoverChanged -= TimelineHoverChanged; subscribedTimeline = null;
         previous.Leave(timelineOwner);
     }
     private void TimelineChanged(object? sender, ChartTimelineChangedEventArgs args) => ApplyTimeline();
+    private void TimelineHoverChanged(object? sender, EventArgs args) => UpdateCursor();
     private void ApplyTimeline()
     {
         var state = EffectiveTimeline.State;
