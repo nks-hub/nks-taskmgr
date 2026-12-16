@@ -1,4 +1,6 @@
 # NKS Task Manager
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-nks-hub-nks-taskmgr-df46a19a/badge.svg)](https://www.tensorblock.co/mcp/servers/github-nks-hub-nks-taskmgr-df46a19a)
+
 
 [![CI](https://github.com/nks-hub/nks-taskmgr/actions/workflows/ci.yml/badge.svg)](https://github.com/nks-hub/nks-taskmgr/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/nks-hub/nks-taskmgr?include_prereleases)](https://github.com/nks-hub/nks-taskmgr/releases)
