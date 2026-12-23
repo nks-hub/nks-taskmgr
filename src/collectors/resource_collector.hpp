@@ -6,10 +6,32 @@
 #include "network_interface.hpp"
 #include "device_guard.hpp"
 #include "battery_collector.hpp"
+#include <array>
 #include <map>
 #include <memory>
+#include <set>
 
 namespace nks {
+
+/// What the system services tell about the network interfaces, by interface LUID.
+struct NetworkServices {
+    std::map<std::uint64_t, NetworkDetails> details;
+    std::set<std::uint64_t> vpnConnections;
+};
+
+/// One reading of the performance counters of the disks, the graphics adapters and the processor power.
+struct CounterReadings {
+    bool collected{};
+    std::array<bool, PdhCounters::count> available{};
+    std::array<std::vector<NamedCounter>, PdhCounters::count> values;
+    std::array<MeasurementMetadata, PdhCounters::count> measurements;
+};
+
+/// The byte counters of the interfaces as one pass over them read them.
+struct InterfaceReadings {
+    std::chrono::steady_clock::time_point startedAt{};
+    std::map<std::uint64_t, InterfaceOctets> octets;
+};
 
 class ResourceCollector {
 public:
@@ -57,7 +79,11 @@ private:
         std::chrono::steady_clock::time_point measuredAt;
         std::size_t recordIndex{}, titlePrefixCharacters{};
         NetworkPresentationKey presentation;
+        // The rates last shown, for a sample that comes before the counters were read again.
+        Metric<double> receiveRate, sendRate;
+        MeasurementMetadata receiveMeasurement, sendMeasurement;
     };
+    // Only the thread behind counterReadings touches this once it is built.
     PdhCounters counters;
     CpuSensors cpuTemperature;
     BatteryCollector batteries;
@@ -74,14 +100,24 @@ private:
     std::map<std::wstring, DevicePower> gpuPower;
     std::map<std::uint64_t, NetworkBefore> previousNetworks;
     std::vector<ResourceRecord> lastNetworks, nextNetworks;
-    std::map<std::uint64_t, NetworkDetails> networkDetails;
-    std::chrono::steady_clock::time_point networkDetailsAt{};
+    // Only the thread behind interfaceReadings touches this.
+    InterfaceCounters interfaceCounters;
+    // Only the thread behind wifiLinks touches this.
     WifiLinks wifi;
     std::vector<HardwareFact> upsFacts;
     std::chrono::steady_clock::time_point upsAt{};
     std::chrono::steady_clock::time_point inventoryAt{};
     std::chrono::steady_clock::time_point telemetryAt{};
     bool disksFresh{}, gpusFresh{};
+    // What follows is read on threads of its own, which end here before the members above go away.
+    // Names, addresses and links come from system services, which answer late on a busy machine; a sample shows the
+    // last answer.
+    Refreshed<NetworkServices> networkServices;
+    Refreshed<std::optional<std::vector<WifiLink>>> wifiLinks;
+    // Counters come from drivers. A busy graphics adapter or network driver can take a second over them, so a sample
+    // waits for them only briefly and otherwise shows the last reading.
+    Refreshed<CounterReadings> counterReadings;
+    Refreshed<InterfaceReadings> interfaceReadings;
 };
 
 }

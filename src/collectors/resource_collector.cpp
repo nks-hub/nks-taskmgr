@@ -21,6 +21,7 @@
 #include <iomanip>
 #include <sstream>
 #include <set>
+#include <span>
 
 namespace nks {
 namespace {
@@ -118,6 +119,68 @@ std::map<std::uint64_t, NetworkDetails> readNetworkDetails()
     return result;
 }
 
+// Interfaces of the VPN connections that the Remote Access service has connected.
+std::set<std::uint64_t> rasVpnConnections()
+{
+    std::set<std::uint64_t> result;
+    DWORD bytes = sizeof(RASCONNW), count{};
+    std::vector<RASCONNW> connections(1); connections[0].dwSize = sizeof(RASCONNW);
+    auto rasResult = RasEnumConnectionsW(connections.data(), &bytes, &count);
+    if (rasResult == ERROR_BUFFER_TOO_SMALL && bytes >= sizeof(RASCONNW) && bytes <= 1024 * sizeof(RASCONNW)) {
+        connections.resize((bytes + sizeof(RASCONNW) - 1) / sizeof(RASCONNW));
+        for (auto& connection : connections) connection.dwSize = sizeof(RASCONNW);
+        rasResult = RasEnumConnectionsW(connections.data(), &bytes, &count);
+    }
+    if (rasResult != ERROR_SUCCESS || count > connections.size()) return result;
+    for (DWORD i = 0; i < count; ++i) {
+        const auto& connection = connections[i];
+        RASCONNSTATUSW status{}; status.dwSize = sizeof(status);
+        if (_wcsicmp(connection.szDeviceType, RASDT_Vpn) != 0
+            || RasGetConnectStatusW(connection.hrasconn, &status) != ERROR_SUCCESS || status.rasconnstate != RASCS_Connected) continue;
+        // RASCONN::luid identifies the logon session, not the network interface.
+        NET_LUID luid{};
+        if (ConvertInterfaceAliasToLuid(connection.szEntryName, &luid) == NO_ERROR) result.insert(luid.Value);
+    }
+    return result;
+}
+
+// How long a sample waits for counters that are read aside before it shows the last reading, and how old that reading
+// may be. With an older one the sample waits for the source, and the deadline of the request ends a source that hangs.
+constexpr std::chrono::milliseconds sourceWait{200};
+constexpr std::chrono::seconds sourceMaxAge{4};
+
+// One pass over the counters of the interfaces that are shown. Throws when Windows gives no interface table, which
+// leaves the reading before it in place.
+InterfaceReadings readInterfaces(InterfaceCounters& counters)
+{
+    MIB_IF_TABLE2* raw = nullptr;
+    // Without statistics the table comes from what Windows keeps about the interfaces. With them the driver of every
+    // interface is asked, filter layers included, and that takes hundreds of milliseconds on a busy machine.
+    if (GetIfTable2Ex(MibIfTableNormalWithoutStatistics, &raw) != NO_ERROR) throw std::runtime_error("The interface table is unavailable");
+    std::unique_ptr<MIB_IF_TABLE2, decltype(&FreeMibTable)> table(raw, FreeMibTable);
+    InterfaceReadings result;
+    result.startedAt = std::chrono::steady_clock::now();
+    for (ULONG i = 0; i < raw->NumEntries; ++i) {
+        const auto& row = raw->Table[i];
+        if (row.InterfaceAndOperStatusFlags.FilterInterface) continue;
+        result.octets.emplace(row.InterfaceLuid.Value,
+            counters.sample(row.InterfaceLuid.Value, row.OperStatus == IfOperStatusUp, result.startedAt));
+    }
+    counters.endPass();
+    return result;
+}
+
+}
+
+InterfaceOctets readInterfaceOctets(std::uint64_t luid)
+{
+    MIB_IF_ROW2 row{};
+    row.InterfaceLuid.Value = luid;
+    InterfaceOctets result;
+    result.valid = GetIfEntry2Ex(MibIfEntryNormal, &row) == NO_ERROR;
+    result.readAt = std::chrono::steady_clock::now();
+    if (result.valid) { result.received = row.InOctets; result.sent = row.OutOctets; }
+    return result;
 }
 
 WifiLinks::~WifiLinks()
@@ -176,7 +239,20 @@ std::optional<std::vector<WifiLink>> WifiLinks::read()
     return links;
 }
 
-ResourceCollector::ResourceCollector(std::unique_ptr<DiskHealthGuard> guard) : healthGuard(std::move(guard)) {}
+ResourceCollector::ResourceCollector(std::unique_ptr<DiskHealthGuard> guard) : healthGuard(std::move(guard)),
+    networkServices([] { return NetworkServices{readNetworkDetails(), rasVpnConnections()}; }, std::chrono::seconds(5)),
+    wifiLinks([this] { return wifi.read(); }, std::chrono::seconds(1)),
+    counterReadings([this] {
+        CounterReadings result;
+        result.collected = counters.collect();
+        for (std::size_t i = 0; i < PdhCounters::count; ++i) {
+            result.available[i] = counters.available(i);
+            if (result.collected) result.values[i] = counters.read(i);
+            result.measurements[i] = counters.measurement(i);
+        }
+        return result;
+    }, std::chrono::milliseconds(0)),
+    interfaceReadings([this] { return readInterfaces(interfaceCounters); }, std::chrono::milliseconds(0)) {}
 ResourceCollector::~ResourceCollector() = default;
 
 ResourceSnapshot ResourceCollector::collect(bool cpuSensors)
@@ -441,7 +517,8 @@ void ResourceCollector::inventory()
 void ResourceCollector::networks(ResourceSnapshot& snapshot)
 {
     MIB_IF_TABLE2* raw = nullptr;
-    if (GetIfTable2(&raw) != NO_ERROR) {
+    // The table without statistics asks no driver; the counters are read aside.
+    if (GetIfTable2Ex(MibIfTableNormalWithoutStatistics, &raw) != NO_ERROR) {
         for (auto item : lastNetworks) {
             item.primary.state = item.secondary.state = SampleState::unavailable;
             setMeasurementInterval(item.measurements.primary, 0, false);
@@ -457,35 +534,19 @@ void ResourceCollector::networks(ResourceSnapshot& snapshot)
     const auto observedNs = measurementTime(observed);
     std::unique_ptr<MIB_IF_TABLE2, decltype(&FreeMibTable)> table(raw, FreeMibTable);
     std::map<std::uint64_t, NetworkBefore> next;
-    std::set<std::uint64_t> vpnConnections;
-    DWORD bytes = sizeof(RASCONNW), count{};
-    std::vector<RASCONNW> connections(1); connections[0].dwSize = sizeof(RASCONNW);
-    auto rasResult = RasEnumConnectionsW(connections.data(), &bytes, &count);
-    if (rasResult == ERROR_BUFFER_TOO_SMALL && bytes >= sizeof(RASCONNW) && bytes <= 1024 * sizeof(RASCONNW)) {
-        connections.resize((bytes + sizeof(RASCONNW) - 1) / sizeof(RASCONNW));
-        for (auto& connection : connections) connection.dwSize = sizeof(RASCONNW);
-        rasResult = RasEnumConnectionsW(connections.data(), &bytes, &count);
-    }
-    if (rasResult == ERROR_SUCCESS && count <= connections.size()) {
-        for (DWORD i = 0; i < count; ++i) {
-            const auto& connection = connections[i];
-            RASCONNSTATUSW status{}; status.dwSize = sizeof(status);
-            if (_wcsicmp(connection.szDeviceType, RASDT_Vpn) != 0
-                || RasGetConnectStatusW(connection.hrasconn, &status) != ERROR_SUCCESS || status.rasconnstate != RASCS_Connected) continue;
-            // RASCONN::luid identifies the logon session, not the network interface.
-            NET_LUID luid{};
-            if (ConvertInterfaceAliasToLuid(connection.szEntryName, &luid) == NO_ERROR) vpnConnections.insert(luid.Value);
-        }
-    }
-    if (observed - networkDetailsAt >= std::chrono::seconds(5)) {
-        networkDetails = readNetworkDetails();
-        networkDetailsAt = observed;
-    }
-    // Signal quality follows every sample; machines without a Wi-Fi interface never touch the WLAN service.
-    std::vector<WifiLink> wifiLinks;
-    if (std::any_of(raw->Table, raw->Table + raw->NumEntries, [](const MIB_IF_ROW2& row) {
-        return row.Type == IF_TYPE_IEEE80211 && !row.InterfaceAndOperStatusFlags.FilterInterface; }))
-        if (auto links = wifi.read()) wifiLinks = std::move(*links);
+    // Before the services gave their first answer the interfaces show without names, addresses and VPN marks.
+    static const NetworkServices noServices;
+    const auto servicesAnswer = networkServices.latest();
+    const auto& services = servicesAnswer ? *servicesAnswer : noServices;
+    // Machines without a Wi-Fi interface never touch the WLAN service; a link read long ago says nothing about now.
+    static const std::vector<WifiLink> noLinks;
+    const bool wifiPresent = std::any_of(raw->Table, raw->Table + raw->NumEntries, [](const MIB_IF_ROW2& row) {
+        return row.Type == IF_TYPE_IEEE80211 && !row.InterfaceAndOperStatusFlags.FilterInterface; });
+    const auto linksAnswer = wifiPresent ? wifiLinks.latest(std::chrono::seconds(10)) : nullptr;
+    const auto& links = linksAnswer && *linksAnswer ? **linksAnswer : noLinks;
+    static const InterfaceReadings noReadings;
+    const auto readingsAnswer = interfaceReadings.answer(sourceWait, sourceMaxAge);
+    const auto& readings = readingsAnswer ? *readingsAnswer : noReadings;
     nextNetworks.clear();
     nextNetworks.reserve(raw->NumEntries);
     try {
@@ -493,7 +554,7 @@ void ResourceCollector::networks(ResourceSnapshot& snapshot)
             const auto& row = raw->Table[i];
             if (row.InterfaceAndOperStatusFlags.FilterInterface) continue;
             const bool connected = row.OperStatus == IfOperStatusUp;
-            const bool rasVpn = vpnConnections.contains(row.InterfaceLuid.Value);
+            const bool rasVpn = services.vpnConnections.contains(row.InterfaceLuid.Value);
             const NetworkPresentationKey presentation{row.InterfaceLuid.Value, row.ReceiveLinkSpeed, row.TransmitLinkSpeed,
                 row.Mtu, row.Type, static_cast<std::uint32_t>(row.TunnelType), static_cast<std::uint32_t>(row.OperStatus),
                 row.InterfaceAndOperStatusFlags.HardwareInterface != 0, rasVpn};
@@ -520,39 +581,55 @@ void ResourceCollector::networks(ResourceSnapshot& snapshot)
                     {L"Stav rozhraní Windows", std::to_wstring(static_cast<unsigned>(row.OperStatus))},
                     {L"Typ rozhraní Windows", std::to_wstring(row.Type)}, {L"Typ tunelu Windows", std::to_wstring(static_cast<unsigned>(row.TunnelType))}};
             }
-            network.receivedOctets = row.InOctets;
-            network.sentOctets = row.OutOctets;
-            network.octetsValid = true;
-            network.primary = {0, connected ? SampleState::first : SampleState::unavailable, MetricSource::networkInterface};
+            const auto reading = readings.octets.find(row.InterfaceLuid.Value);
+            const auto octets = reading == readings.octets.end() ? InterfaceOctets{} : reading->second;
+            // No rate for an interface whose driver gave no counters, nor from counters read before it connected.
+            const bool counted = connected && octets.valid && octets.readAt >= readings.startedAt;
+            // Each interface is read at its own moment, so its rate is measured between its own two reads.
+            const auto measured = counted ? octets.readAt : observed;
+            const auto measuredNs = counted ? measurementTime(measured) : observedNs;
+            network.receivedOctets = octets.received;
+            network.sentOctets = octets.sent;
+            network.octetsValid = octets.valid;
+            network.primary = {0, counted ? SampleState::first : SampleState::unavailable, MetricSource::networkInterface};
             network.secondary = network.primary;
             const auto beforeNs = before == previousNetworks.end() ? 0 : measurementTime(before->second.measuredAt);
             network.measurements.primary = network.measurements.secondary = measurementMetadata(MeasurementUnit::bitsPerSecond,
-                MeasurementNormalization::none, MeasurementBasis::elapsedDelta, observedNs, beforeNs);
+                MeasurementNormalization::none, MeasurementBasis::elapsedDelta, measuredNs, beforeNs);
             network.measurements.capacity = measurementMetadata(MeasurementUnit::bitsPerSecond, MeasurementNormalization::none,
-                MeasurementBasis::gauge, observedNs, beforeNs);
-            if (connected && before != previousNetworks.end() && before->second.connected) {
-                const auto intervalNs = std::chrono::duration_cast<std::chrono::nanoseconds>(observed - before->second.measuredAt).count();
-                const auto seconds = static_cast<double>(intervalNs) / 1'000'000'000.;
-                network.primary = networkRate(row.InOctets, before->second.received, seconds);
-                network.secondary = networkRate(row.OutOctets, before->second.sent, seconds);
-                setMeasurementInterval(network.measurements.primary, intervalNs, network.primary.valid());
-                setMeasurementInterval(network.measurements.secondary, intervalNs, network.secondary.valid());
+                MeasurementBasis::gauge, measuredNs, beforeNs);
+            if (counted && before != previousNetworks.end() && before->second.connected) {
+                const auto intervalNs = std::chrono::duration_cast<std::chrono::nanoseconds>(measured - before->second.measuredAt).count();
+                if (intervalNs > 0) {
+                    const auto seconds = static_cast<double>(intervalNs) / 1'000'000'000.;
+                    network.primary = networkRate(octets.received, before->second.received, seconds);
+                    network.secondary = networkRate(octets.sent, before->second.sent, seconds);
+                    setMeasurementInterval(network.measurements.primary, intervalNs, network.primary.valid());
+                    setMeasurementInterval(network.measurements.secondary, intervalNs, network.secondary.valid());
+                } else {
+                    // The counters of this interface were not read again since the last sample; its rates stay.
+                    network.primary = before->second.receiveRate;
+                    network.secondary = before->second.sendRate;
+                    network.measurements.primary = before->second.receiveMeasurement;
+                    network.measurements.secondary = before->second.sendMeasurement;
+                }
             }
-            next.emplace(row.InterfaceLuid.Value, NetworkBefore{row.InOctets, row.OutOctets, connected, observed,
-                nextNetworks.size(), network.title.size() - std::wcslen(row.Alias), presentation});
+            next.emplace(row.InterfaceLuid.Value, NetworkBefore{octets.received, octets.sent, counted, measured,
+                nextNetworks.size(), network.title.size() - std::wcslen(row.Alias), presentation,
+                network.primary, network.secondary, network.measurements.primary, network.measurements.secondary});
             snapshot.devices.push_back(network);
             // Changing facts go only to the published copy, so the cached record keeps reusable presentation.
             if (connected) {
                 auto& facts = snapshot.devices.back().facts;
-                const auto details = networkDetails.find(row.InterfaceLuid.Value);
-                const auto link = std::find_if(wifiLinks.begin(), wifiLinks.end(), [&](const auto& item) {
+                const auto details = services.details.find(row.InterfaceLuid.Value);
+                const auto link = std::find_if(links.begin(), links.end(), [&](const auto& item) {
                     return item.luid == row.InterfaceLuid.Value && item.connected; });
-                const auto& name = link != wifiLinks.end() && !link->ssid.empty() ? link->ssid
-                    : details != networkDetails.end() ? details->second.name : std::wstring{};
+                const auto& name = link != links.end() && !link->ssid.empty() ? link->ssid
+                    : details != services.details.end() ? details->second.name : std::wstring{};
                 if (!name.empty()) facts.push_back({L"Název sítě", name});
-                if (details != networkDetails.end() && !details->second.ipv4.empty()) facts.push_back({L"Adresa IPv4", details->second.ipv4});
-                if (details != networkDetails.end() && !details->second.ipv6.empty()) facts.push_back({L"Adresa IPv6", details->second.ipv6});
-                if (link != wifiLinks.end()) facts.push_back({L"Síla signálu", std::to_wstring(link->signal) + L" %"});
+                if (details != services.details.end() && !details->second.ipv4.empty()) facts.push_back({L"Adresa IPv4", details->second.ipv4});
+                if (details != services.details.end() && !details->second.ipv6.empty()) facts.push_back({L"Adresa IPv6", details->second.ipv6});
+                if (link != links.end()) facts.push_back({L"Síla signálu", std::to_wstring(link->signal) + L" %"});
             }
             nextNetworks.push_back(std::move(network));
         }
@@ -576,7 +653,11 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
         || options.unverifiedControllers != healthOptions.unverifiedControllers || options.resetDiskHealth;
     if (healthDue || (diskHealthPending && now >= diskHealthRetryAt)) diskHealthRound(options, healthDue, now, answerBy);
     healthOptions = options;
-    const auto collected = counters.collect();
+    // The interfaces are read while the counters below are waited for; networks() takes the reading.
+    interfaceReadings.ask();
+    static const CounterReadings noCounters;
+    const auto countersAnswer = counterReadings.fresh(sourceWait, sourceMaxAge);
+    const auto& readings = countersAnswer ? *countersAnswer : noCounters;
     ResourceSnapshot result;
     result.diskHealthRequested = options.diskHealth;
     result.diskHealthFailed = healthGuard && healthGuard->state() == DiskGuardState::failed;
@@ -584,19 +665,18 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
     if (now - upsAt >= std::chrono::seconds(5)) { upsFacts = upsHardware(); upsAt = now; }
     result.upsFacts = upsFacts;
     result.measuredAt = std::chrono::steady_clock::now();
-    result.diskCountersAvailable = counters.available(0);
-    result.gpuCountersAvailable = counters.available(3);
+    result.diskCountersAvailable = readings.available[0];
+    result.gpuCountersAvailable = readings.available[3];
     result.devices = devices;
-    const auto idle = collected ? counters.read(0) : std::vector<NamedCounter>{};
-    const auto reads = collected ? counters.read(1) : std::vector<NamedCounter>{};
-    const auto writes = collected ? counters.read(2) : std::vector<NamedCounter>{};
-    const auto engines = collected ? counters.read(3) : std::vector<NamedCounter>{};
-    const auto dedicated = collected ? counters.read(4) : std::vector<NamedCounter>{};
-    const auto shared = collected ? counters.read(5) : std::vector<NamedCounter>{};
-    result.cpuPower = collected ? cpuPackagePower(counters.read(12)) : Metric<double>{0, SampleState::unavailable, MetricSource::performanceCounter};
-    std::array<std::vector<NamedCounter>, 6> diskDetails;
-    for (std::size_t i = 0; i < diskDetails.size(); ++i)
-        if (collected) diskDetails[i] = counters.read(i + 6);
+    const auto& idle = readings.values[0];
+    const auto& reads = readings.values[1];
+    const auto& writes = readings.values[2];
+    const auto& engines = readings.values[3];
+    const auto& dedicated = readings.values[4];
+    const auto& shared = readings.values[5];
+    result.cpuPower = readings.collected ? cpuPackagePower(readings.values[12])
+        : Metric<double>{0, SampleState::unavailable, MetricSource::performanceCounter};
+    const auto diskDetails = std::span(readings.values).subspan(6, 6);
     const bool telemetryDue = now - telemetryAt >= std::chrono::seconds(5);
     for (auto& item : result.devices) {
         if ((item.kind == ResourceKind::disk && !disksFresh) || (item.kind == ResourceKind::gpu && !gpusFresh)) {
@@ -607,10 +687,10 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
             continue;
         }
         if (item.kind == ResourceKind::gpu) {
-            item.measurements.primary = item.measurements.engineUtilization = counters.measurement(3);
+            item.measurements.primary = item.measurements.engineUtilization = readings.measurements[3];
             item.measurements.primary.normalization = MeasurementNormalization::busiestGpuEngine;
-            item.measurements.secondary = counters.measurement(4);
-            item.measurements.tertiary = counters.measurement(5);
+            item.measurements.secondary = readings.measurements[4];
+            item.measurements.tertiary = readings.measurements[5];
             item.engines = gpuEngines(engines, gpuLuids.at(item.id));
             item.primary = busiestGpuEngine(item.engines);
             item.secondary = gpuMemoryUsage(dedicated, item.id);
@@ -656,12 +736,12 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
         }
         if (!instance.empty()) item.title = L"Disk " + instance;
         item.primary = find(idle, instance);
-        item.measurements.primary = counters.measurement(0);
+        item.measurements.primary = readings.measurements[0];
         if (item.primary.valid()) item.primary.value = std::clamp(100 - item.primary.value, 0.0, 100.0);
         item.secondary = find(reads, instance);
         item.tertiary = find(writes, instance);
-        item.measurements.secondary = counters.measurement(1);
-        item.measurements.tertiary = counters.measurement(2);
+        item.measurements.secondary = readings.measurements[1];
+        item.measurements.tertiary = readings.measurements[2];
         constexpr std::array labels{L"Průměrná odezva", L"Odezva čtení", L"Odezva zápisu", L"Fronta požadavků", L"Čtení IOPS", L"Zápis IOPS"};
         // Read and write rates and operations are what tells whether the disk is in use.
         bool measured = item.secondary.valid() || item.tertiary.valid();

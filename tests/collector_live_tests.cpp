@@ -63,6 +63,39 @@ std::uint64_t ownCpu100ns()
     return value(kernel) + value(user);
 }
 
+std::atomic<int> closesStarted{}, closesAllowed{}, closesDone{};
+
+void heldUpClose(HANDLE)
+{
+    const auto number = ++closesStarted;
+    while (closesAllowed.load() < number) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    ++closesDone;
+}
+
+// Closing the last handle of an ended process waits for the kernel to release the process; a collection must not wait with it.
+void endedProcessHandlesCloseAside()
+{
+    const auto wait = [](const std::atomic<int>& value, int expected, const char* message) {
+        const auto deadline = Clock::now() + std::chrono::seconds(20);
+        while (value.load() != expected) {
+            require(Clock::now() < deadline, message);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    };
+    {
+        DeferredClose closing(heldUpClose);
+        closing.add(reinterpret_cast<HANDLE>(std::uintptr_t{1}));
+        wait(closesStarted, 1, "A handed over handle is never closed");
+        // The first close is held up now; none of these calls may wait for it.
+        for (std::uintptr_t handle = 2; handle <= 50; ++handle) closing.add(reinterpret_cast<HANDLE>(handle));
+        require(closesStarted.load() == 1 && closesDone.load() == 0, "Handles were closed by the caller that handed them over");
+        closesAllowed.store(10);
+        wait(closesDone, 10, "The handles behind a slow close are not closed in turn");
+        closesAllowed.store(1000);
+    }
+    require(closesDone.load() == 50, "Handles stayed open after their owner went away");
+}
+
 void processorGroupsAndRealInterval()
 {
     ProcessCollector collector;
@@ -999,13 +1032,14 @@ int main(int argc, char** argv)
     if (argc > 1 && std::string_view(argv[1]) == "--storage-writer") return storageWriter(argc, argv);
     try {
         processorGroupsAndRealInterval();
+        endedProcessHandlesCloseAside();
         knownPrivateAllocation();
         knownProcessAndDiskIo();
         diskHealthGuarded();
         sleepingDiskKeepsNumber();
         const int network = efficiencyMode() + knownNetworkSend() + adapterReconnectTotals() + knownGpuLoad() + clockShiftIdentity()
             + extensionAgainstHandles() + knownStorageWriteOfChild() + pipeTransferIsNotStorage() + loopbackTransferIsNotStorage();
-        std::cout << 5 + network << '/' << 5 + network << " live collector checks passed\n";
+        std::cout << 6 + network << '/' << 6 + network << " live collector checks passed\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL live collector: " << error.what() << '\n';

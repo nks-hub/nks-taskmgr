@@ -95,6 +95,7 @@ HANDLE openVerified(const ProcessRecord& process)
 }
 
 ProcessCollector::ProcessCollector(ProcessIdentityPreference preference)
+    : speedFacts([this] { if (!speed) speed = std::make_unique<ProcessorSpeed>(); return speed->collect(); }, std::chrono::seconds(1))
 {
     boot = queryBootIdentity(queryProcesses);
     sequenceChecked = preference == ProcessIdentityPreference::creationTime || boot.state != SampleState::valid || boot.id.empty();
@@ -136,7 +137,8 @@ void ProcessCollector::markEfficiency(std::vector<ProcessRecord>& processes)
             && (throttling.ControlMask & throttling.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED))
             process.counters.flags |= processEfficiency;
     }
-    for (const auto& entry : efficiencyHandles) if (entry.second.handle) CloseHandle(entry.second.handle);
+    // What is left belongs to processes that have ended.
+    for (const auto& entry : efficiencyHandles) if (entry.second.handle) endedProcesses.add(entry.second.handle);
     efficiencyHandles = std::move(current);
 }
 
@@ -205,7 +207,8 @@ ProcessSnapshot ProcessCollector::collect(bool includeProcesses)
         MeasurementBasis::gauge, measurementTime(result.measuredAt));
     const auto parsedAt = std::chrono::steady_clock::now();
     static const auto memoryFacts = memoryHardware(), cpuFacts = processorHardware(), boardFacts = boardHardware();
-    result.memoryFacts = memoryFacts; result.cpuFacts = speed.collect(); result.boardFacts = boardFacts;
+    result.memoryFacts = memoryFacts; result.boardFacts = boardFacts;
+    if (const auto speedAnswer = speedFacts.latest()) result.cpuFacts = *speedAnswer;
     result.cpuFacts.insert(result.cpuFacts.end(), cpuFacts.begin(), cpuFacts.end());
     result.logicalProcessors = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
     result.measurements.processCpu.normalizationDivisor = result.logicalProcessors;

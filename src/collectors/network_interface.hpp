@@ -5,14 +5,18 @@
 #include <mstcpip.h>
 #include <ifdef.h>
 #include <ipifcons.h>
+#include "background.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cwctype>
 #include <initializer_list>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace nks {
@@ -95,6 +99,46 @@ struct WifiLink {
     bool connected{};
     unsigned signal{};
     std::wstring ssid;
+};
+
+/// The byte counters of one interface and when they were read; valid is false when the driver gave none.
+struct InterfaceOctets {
+    std::uint64_t received{}, sent{};
+    bool valid{};
+    std::chrono::steady_clock::time_point readAt{};
+};
+
+/// Reads the counters of one interface from its driver.
+InterfaceOctets readInterfaceOctets(std::uint64_t luid);
+
+/// The byte counters of the network interfaces. Reading them asks the driver of each interface, which takes long while
+/// the machine is busy, so only connected interfaces are read at every sample. The counters of the others stand still:
+/// they are read on first sight and then every refreshAfter.
+class InterfaceCounters {
+public:
+    using Read = InterfaceOctets (*)(std::uint64_t luid);
+    static constexpr std::chrono::seconds refreshAfter{15};
+    explicit InterfaceCounters(Read read = readInterfaceOctets) : read(read) {}
+    InterfaceOctets sample(std::uint64_t luid, bool connected, std::chrono::steady_clock::time_point now)
+    {
+        auto& entry = entries[luid];
+        if (connected || !entry.known || now - entry.asked >= refreshAfter) {
+            entry.value = read(luid);
+            entry.asked = now; entry.known = true;
+        }
+        entry.sampled = true;
+        return entry.value;
+    }
+    /// Ends one pass over the interfaces; those it left out are gone and forgotten.
+    void endPass() { std::erase_if(entries, [](auto& item) { return !std::exchange(item.second.sampled, false); }); }
+private:
+    struct Entry {
+        InterfaceOctets value;
+        std::chrono::steady_clock::time_point asked{};
+        bool known{}, sampled{};
+    };
+    Read read;
+    std::map<std::uint64_t, Entry> entries;
 };
 
 /// Reads WLAN interfaces through wlanapi.dll, which is loaded on demand.
