@@ -42,7 +42,9 @@ The signature verifies only when the NKS Hub certificate (`docs/nks-hub-codesign
 .\scripts\test-upgrade.ps1 -PreviousSetup <old setup> -NewSetup <new setup> -ExpectedVersion <x.y.z> -Smoke
 ```
 
-Add `-AllUsers` in an elevated shell to test the Program Files installation and the registration as the replacement of Task Manager. The script prints a `PASS` or `FAIL` line per step, a `NOT MEASURED` line for a check it could not make, and ends with exit code 0 only when nothing failed. The header of the script lists the steps.
+`-Smoke` runs the self-check of the installed build once in each language of the application (cs, en, de, sk, pl), because a check that compares a translated text can pass in one language and fail in another. A run has no fixed time limit: it is stopped when its trace file has not grown for 180 seconds or after 900 seconds. An elevated copy of the application ignores `--smoke`, so with administrator rights the script reports the self-check as `NOT MEASURED`.
+
+Add `-AllUsers` in an elevated shell to test the Program Files installation and the registration as the replacement of Task Manager. A release is therefore tested twice: for the current user with `-Smoke`, and from an elevated shell with `-AllUsers`. The script prints a `PASS` or `FAIL` line per step, a `NOT MEASURED` line for a check it could not make, and ends with exit code 0 only when nothing failed. The header of the script lists the steps.
 
 ## After a bad release
 

@@ -2,7 +2,8 @@
 <#
 .SYNOPSIS
 Fails when a Loc.T/Loc.F literal in the WinUI sources has no translation in one of the languages, when a translation is empty
-or has other placeholders than its key, and when a key repeats inside one language (with the same or another translation).
+or has other placeholders than its key, when a key repeats inside one language (with the same or another translation), and
+when a line is not one key, one tab and one translation: the application skips such a line.
 With -RemoveRepeats the later lines that repeat a key with the very same translation are deleted from the files first; a key with
 another translation is never touched.
 #>
@@ -38,7 +39,7 @@ foreach ($language in $languages) {
             if ($line.Length -eq 0 -or $line[0] -eq '#') { continue }
             $where = "$language/$($file.Name):$number"
             $tab = $line.IndexOf("`t")
-            if ($tab -le 0) { $problems.Add("$where malformed line (a key, a tab and a translation are needed): $line"); continue }
+            if ($tab -le 0 -or $line.IndexOf("`t", $tab + 1) -ge 0) { $problems.Add("$where malformed line (one key, one tab and one translation are needed): $line"); continue }
             $key = Unescape-Tsv $line.Substring(0, $tab)
             $translation = Unescape-Tsv $line.Substring($tab + 1)
             if ($translation.Trim().Length -eq 0) { $problems.Add("$where empty $language translation: $key"); continue }

@@ -47,6 +47,15 @@ public static class NksDesktopBench {
 }
 '@
 
+# The names of controls are translated, so a control is found by its identifier. Builds before 0.2.32 have none on these
+# controls and are found by their Czech names.
+function Find-Control($root, [string]$id, [string]$czechName) {
+    $scope = [Windows.Automation.TreeScope]::Descendants
+    $found = $root.FindFirst($scope, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, $id))
+    if ($found) { return $found }
+    $root.FindFirst($scope, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $czechName))
+}
+
 $logicalProcessors = [NksDesktopBench]::GetActiveProcessorCount(65535)
 if (-not $logicalProcessors) { throw 'Cannot read the logical processor count.' }
 $previousDisplay = [NksDesktopBench]::SetThreadExecutionState(2147483650)
@@ -67,8 +76,7 @@ try {
     if ($Candidate -eq 'WinUI') {
         Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase
         $root = [Windows.Automation.AutomationElement]::FromHandle($window)
-        $name = if ($View -eq 'Processes') { 'Procesy' } elseif ($View -eq 'Services') { 'Služby' } else { 'Výkon' }
-        $navigation = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $name))
+        $navigation = if ($View -eq 'Processes') { Find-Control $root 'nav-processes' 'Procesy' } elseif ($View -eq 'Services') { Find-Control $root 'nav-services' 'Služby' } else { Find-Control $root 'nav-performance' 'Výkon' }
         if (-not $navigation) { throw 'The measurement view could not obtain keyboard focus.' }
         $navigation.SetFocus()
     }
@@ -101,8 +109,7 @@ try {
     if ($Resource) {
         Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase
         $root = [Windows.Automation.AutomationElement]::FromHandle($window)
-        $name = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Jednotlivé prostředky systému')
-        $inventory = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $name)
+        $inventory = Find-Control $root 'resources-list' 'Jednotlivé prostředky systému'
         if (-not $inventory) { throw 'The resource inventory was not found.' }
         $name = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $Resource)
         $item = $inventory.FindFirst([Windows.Automation.TreeScope]::Descendants, $name)

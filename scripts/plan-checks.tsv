@@ -70,6 +70,7 @@ scripts/build.ps1	all	-	-	-	-
 scripts/package.ps1	-	-	-	-	yes	
 scripts/sign.ps1	-	-	-	-	yes	
 scripts/test-upgrade.ps1	-	-	-	-	yes	
+scripts/self-check.ps1	script-gates	-	-	-	yes	
 scripts/disposable-machine.ps1	-	-	-	-	-	needs a Hyper-V machine, run by hand
 scripts/build-winui-cpp.ps1	-	-	-	-	-	legacy C++ interface, run by hand
 benchmarks/collect_bench.cpp	all	-	-	-	-	built by scripts/build.ps1 -Benchmark

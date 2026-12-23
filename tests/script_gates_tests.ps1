@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
 Tests of the development gates in scripts/ (check-strings, check-includes, plan-checks, check-workflow) on small invented trees,
-and a run of the gates on this repository. Everything it creates is in one temporary folder that is removed at the end.
+of the wait for the self-check (self-check.ps1) on stand-in processes, and a run of the gates on this repository. Everything it creates is in one temporary folder that is removed at the end.
 #>
 [CmdletBinding()]
 param([string]$Root = (Join-Path $PSScriptRoot '..'))
@@ -73,6 +73,10 @@ try {
     Expect-Fail 'strings: a missing translation is still refused' (Invoke-Gate { & $checkStrings -Root $tree }) 'missing en translation: Alfa'
     $tree = New-StringsTree 'strings-malformed' @{ '*' = @{ 'a.tsv' = "$good`nno tab here`n" } }
     Expect-Fail 'strings: a line without a tab is reported' (Invoke-Gate { & $checkStrings -Root $tree }) 'malformed line'
+    $tree = New-StringsTree 'strings-second-tab' @{ '*' = @{ 'a.tsv' = $good }; 'pl' = @{ 'a.tsv' = "Alfa`tA`tx`nBeta {0} z {1}`tB {0} of {1}`n" } }
+    Expect-Fail 'strings: a line with a second tab, which the application skips, is reported' (Invoke-Gate { & $checkStrings -Root $tree }) 'pl/a\.tsv:1 malformed line'
+    $tree = New-StringsTree 'strings-trailing-tab' @{ '*' = @{ 'a.tsv' = $good }; 'de' = @{ 'a.tsv' = "Alfa`tA`t`nBeta {0} z {1}`tB {0} of {1}`n" } }
+    Expect-Fail 'strings: a tab after the translation is reported' (Invoke-Gate { & $checkStrings -Root $tree }) 'de/a\.tsv:1 malformed line'
 
     $tree = New-StringsTree 'strings-remove' @{ '*' = @{ 'a.tsv' = $good; 'b.tsv' = "# c`r`nAlfa`tA`r`nOther`tO`r`n" } }
     $removal = Invoke-Gate { & $checkStrings -Root $tree -RemoveRepeats }
@@ -81,6 +85,23 @@ try {
     $tree = New-StringsTree 'strings-remove-conflict' @{ '*' = @{ 'a.tsv' = $good; 'b.tsv' = "Alfa`tAlpha`n" } }
     $removal = Invoke-Gate { & $checkStrings -Root $tree -RemoveRepeats }
     Expect 'strings: -RemoveRepeats never touches a conflicting translation' (!$removal.Ok -and [IO.File]::ReadAllText((Join-Path $tree 'src/winui/Strings/en/b.tsv')) -ceq "Alfa`tAlpha`n") $removal.Text
+
+    # --- self-check.ps1 ---
+    . (Join-Path $scripts 'self-check.ps1')
+    $shell = (Get-Process -Id $PID).Path
+    $trace = Join-Path $work 'selfcheck-writes.txt'
+    # Four lines a second apart: longer than the stall limit, and never silent for that long.
+    $standIn = Start-Process -FilePath $env:ComSpec -ArgumentList '/d', '/c', "(for /l %i in (1,1,4) do (echo x>>`"$trace`" & ping -n 2 127.0.0.1 >nul)) & exit 7" -WindowStyle Hidden -PassThru
+    $run = Wait-NksSelfCheck -Process $standIn -Trace $trace -StallSeconds 3 -LimitSeconds 60 -PollMilliseconds 200
+    Expect 'self-check: a run that keeps writing its trace is waited for and its exit code returned' (!$run.Hung -and $run.ExitCode -eq 7 -and $run.Seconds -ge 3 -and $run.TraceBytes -gt 0) ($run | Out-String)
+    $trace = Join-Path $work 'selfcheck-silent.txt'
+    $standIn = Start-Process -FilePath $shell -ArgumentList '-NoProfile', '-Command', "Set-Content -LiteralPath '$trace' -Value x; Start-Sleep -Seconds 60" -WindowStyle Hidden -PassThru
+    $run = Wait-NksSelfCheck -Process $standIn -Trace $trace -StallSeconds 3 -LimitSeconds 60 -PollMilliseconds 200
+    Expect 'self-check: a run that stops writing is stopped and reported as hung' ($run.Hung -and $null -eq $run.ExitCode -and $run.Seconds -lt 30 -and $standIn.WaitForExit(5000)) ($run | Out-String)
+    $trace = Join-Path $work 'selfcheck-endless.txt'
+    $standIn = Start-Process -FilePath $env:ComSpec -ArgumentList '/d', '/c', "for /l %i in (1,1,60) do (echo x>>`"$trace`" & ping -n 2 127.0.0.1 >nul)" -WindowStyle Hidden -PassThru
+    $run = Wait-NksSelfCheck -Process $standIn -Trace $trace -StallSeconds 30 -LimitSeconds 2 -PollMilliseconds 200
+    Expect 'self-check: a run that writes for longer than the limit is stopped' ($run.Hung -and $run.TraceBytes -gt 0 -and $run.Seconds -lt 30 -and $standIn.WaitForExit(5000)) ($run | Out-String)
 
     # --- check-includes.ps1 ---
     $checkIncludes = Join-Path $scripts 'check-includes.ps1'

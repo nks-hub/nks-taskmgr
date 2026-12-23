@@ -15,7 +15,7 @@ Steps:
   4. a hidden copy of the previous build starts, and the new setup is installed over it (Setup closes the copy itself);
      the installed version is the expected one, the settings are the remembered ones, the crash log did not grow and the
      start after sign-in value still names the installed file;
-  5. -Smoke: --smoke of the installed build ends with 0;
+  5. -Smoke: --smoke of the installed build ends with 0 in each language of the application (cs, en, de, sk, pl);
   6. -AllUsers with administrator rights: the registration as the replacement of Task Manager (the values under
      Image File Execution Options\taskmgr.exe) is the same before and after the upgrade;
   7. the uninstaller runs silently and the installation folder, the uninstall entry, the shortcuts and the start after
@@ -24,7 +24,9 @@ Steps:
      settings files there are the remembered ones.
 
 Not measured, and said so in a line of its own: the registration check without -AllUsers or without administrator rights,
-the hidden copy and the close check for a previous build older than 0.2.24 (it has no --hidden and no --quit).
+the hidden copy and the close check for a previous build older than 0.2.24 (it has no --hidden and no --quit), and the
+self-check with administrator rights: an elevated copy of the application ignores --smoke. A release is therefore tested
+twice, for the current user with -Smoke and from an elevated shell with -AllUsers.
 
 .PARAMETER PreviousSetup
 The setup that is installed first.
@@ -33,7 +35,8 @@ The setup that is installed over it.
 .PARAMETER ExpectedVersion
 The version the new setup installs, such as 1.2.3.
 .PARAMETER Smoke
-Also runs --smoke of the installed build. It opens windows, so it needs a desktop session.
+Also runs --smoke of the installed build, once per language. It opens windows, so it needs a desktop session, and it
+runs only without administrator rights.
 .PARAMETER AllUsers
 Installs for all users into Program Files. Needs administrator rights; enables the Task Manager replacement for the check of step 6.
 .PARAMETER LogDirectory
@@ -53,6 +56,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'disposable-machine.ps1')
+. (Join-Path $PSScriptRoot 'self-check.ps1')
 
 $scope = if ($AllUsers) { 'for all users into Program Files' } else { 'for the current user' }
 Assert-DisposableMachine 'scripts\test-upgrade.ps1' @(
@@ -314,19 +318,19 @@ try {
     }
 
     # ---- 5. the self-check ----
-    if ($Smoke) {
-        $trace = Join-Path $LogDirectory 'smoke-trace.txt'
-        $process = Start-Process -FilePath $exe -ArgumentList "--smoke=`"$trace`"" -PassThru
-        $timer = [Diagnostics.Stopwatch]::StartNew(); $lastSize = -1; $lastChange = [Diagnostics.Stopwatch]::StartNew(); $hung = $false
-        while (!$process.WaitForExit(5000)) {
-            $size = if (Test-Path -LiteralPath $trace) { (Get-Item -LiteralPath $trace).Length } else { 0 }
-            if ($size -ne $lastSize) { $lastSize = $size; $lastChange.Restart() }
-            if ($lastChange.Elapsed.TotalSeconds -gt 180 -or $timer.Elapsed.TotalSeconds -gt 900) { $hung = $true; break }
+    if ($Smoke -and $elevated) {
+        NotMeasured 'the self-check of the installed build: the script runs with administrator rights, and an elevated copy of the application ignores --smoke'
+    } elseif ($Smoke) {
+        # Every language runs: a check that compares a translated text can pass in one language and fail in another.
+        foreach ($language in 'cs', 'en', 'de', 'sk', 'pl') {
+            $trace = Join-Path $LogDirectory "smoke-trace-$language.txt"
+            $process = Start-Process -FilePath $exe -ArgumentList "--smoke=`"$trace`"", "--language=$language" -PassThru
+            $run = Wait-NksSelfCheck -Process $process -Trace $trace
+            if ($run.Hung) { Fail "the self-check of the installed build in $language stopped making progress after $($run.Seconds) s (trace $($run.TraceBytes) bytes)" }
+            else { Check ($run.ExitCode -eq 0) "the self-check of the installed build in $language ends with 0" "exit code $($run.ExitCode), trace $trace" }
+            Stop-Copies
         }
-        if ($hung) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue; Fail "the self-check of the installed build stopped making progress after $([int]$timer.Elapsed.TotalSeconds) s (trace $size bytes)" }
-        else { Check ($process.ExitCode -eq 0) 'the self-check of the installed build ends with 0' "exit code $($process.ExitCode), trace $trace" }
         Check ((Get-CrashSize) -le $crash0) 'the crash log did not grow during the self-check' (Get-CrashTail)
-        Stop-Copies
     }
 
     # ---- 7. the uninstaller ----

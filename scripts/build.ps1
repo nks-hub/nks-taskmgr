@@ -27,6 +27,9 @@ if ($SentryDsn) {
     }
 }
 $projectRoot = Split-Path -Parent $PSScriptRoot
+if ($Test -and $WinUI -and ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'Run -WinUI -Test from a shell without administrator rights: an elevated copy of the application ignores --smoke, so its runtime check cannot run.'
+}
 if ($Test) {
     # Seconds, and they stop a new include cycle or an uncovered file before the long build starts.
     & (Join-Path $PSScriptRoot 'check-includes.ps1')
@@ -129,12 +132,14 @@ try {
                 Write-Output 'MCP server self-test passed.'
             } finally { $mcpCheck.Dispose() }
             $resultPath = Join-Path ([IO.Path]::GetTempPath()) ("nks-winui-" + [guid]::NewGuid().ToString('N') + '.txt')
-            $candidate = Start-Process -FilePath (Join-Path $winuiOutput 'NksTaskMgr.WinUI.exe') -ArgumentList "--smoke=$resultPath" -WindowStyle Hidden -PassThru
+            . (Join-Path $PSScriptRoot 'self-check.ps1')
+            $candidate = Start-Process -FilePath (Join-Path $winuiOutput 'NksTaskMgr.WinUI.exe') -ArgumentList "--smoke=`"$resultPath`"" -WindowStyle Hidden -PassThru
             try {
-                if (-not $candidate.WaitForExit(45000)) { $candidate.Kill(); throw 'WinUI runtime check exceeded 45 seconds.' }
+                $run = Wait-NksSelfCheck -Process $candidate -Trace $resultPath
+                if ($run.Hung) { throw "WinUI runtime check stopped making progress after $($run.Seconds) seconds. Output: $resultPath" }
                 $result = if (Test-Path -LiteralPath $resultPath) { Get-Content -LiteralPath $resultPath -Raw } else { '' }
-                if ($candidate.ExitCode -ne 0 -or $result -notmatch 'aot=True;ready=True;models=True;minimized=True;services=True;columns=True;') {
-                    throw "WinUI runtime check failed: exit $($candidate.ExitCode). Output: $resultPath"
+                if ($run.ExitCode -ne 0 -or $result -notmatch 'aot=True;ready=True;models=True;minimized=True;services=True;columns=True;') {
+                    throw "WinUI runtime check failed: exit $($run.ExitCode). Output: $resultPath"
                 }
                 Write-Output "WinUI Native AOT runtime check passed. Output: $resultPath"
             } finally { $candidate.Dispose() }

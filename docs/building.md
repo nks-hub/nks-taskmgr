@@ -17,7 +17,7 @@ pwsh -NoProfile -File scripts/build.ps1 -Configuration Release -WinUI -Test
 ./build/winui-aot/NksTaskMgr.WinUI.exe
 ```
 
-Use `-DotNet` with an SDK executable path when the required SDK is installed separately. This check validates Native AOT, live data, process identities, filtering, tree traversal, collection while minimized, CPU chart layout, and read-only Services. Visual checks require an active display; captures made while the display is off can contain a black client area. The main application uses C#/WinUI Native AOT with the C++ core.
+Use `-DotNet` with an SDK executable path when the required SDK is installed separately. `-WinUI -Test` starts the built application with `--smoke`, which opens its windows for a few minutes, so it needs a desktop session and a shell without administrator rights: an elevated copy of the application ignores `--smoke`, and the script refuses to start. The run has no fixed time limit; it is stopped when its trace file has not grown for 180 seconds or after 900 seconds. This check validates Native AOT, live data, process identities, filtering, tree traversal, collection while minimized, CPU chart layout, and read-only Services. Visual checks require an active display; captures made while the display is off can contain a black client area. The main application uses C#/WinUI Native AOT with the C++ core.
 
 Sentry reporting is optional and configured at build time:
 
