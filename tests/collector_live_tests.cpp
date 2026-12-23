@@ -84,6 +84,8 @@ void endedProcessHandlesCloseAside()
     };
     {
         DeferredClose closing(heldUpClose);
+        // Lets the held up closes go on when a check below fails; without it the handles would wait forever.
+        const struct Release { ~Release() { closesAllowed.store(1000); } } guard;
         closing.add(reinterpret_cast<HANDLE>(std::uintptr_t{1}));
         wait(closesStarted, 1, "A handed over handle is never closed");
         // The first close is held up now; none of these calls may wait for it.
@@ -91,7 +93,6 @@ void endedProcessHandlesCloseAside()
         require(closesStarted.load() == 1 && closesDone.load() == 0, "Handles were closed by the caller that handed them over");
         closesAllowed.store(10);
         wait(closesDone, 10, "The handles behind a slow close are not closed in turn");
-        closesAllowed.store(1000);
     }
     require(closesDone.load() == 50, "Handles stayed open after their owner went away");
 }
@@ -273,8 +274,35 @@ void knownProcessAndDiskIo()
     auto before = processes.collect(); sampler.apply(before);
     const auto disksBefore = resources.collect();
     file.transfer(buffer, chunk, size, true);
+    const auto wroteAt = measurementTime(Clock::now());
     auto written = processes.collect(); sampler.apply(written);
-    const auto disksAfter = resources.collect();
+    // The counters are read aside. On a busy machine a sample still shows the reading from before the write, so the
+    // readings are added up, each one once, until one that was taken after the write has been shown.
+    const auto readAt = [](const ResourceSnapshot& snapshot) {
+        std::int64_t at = 0;
+        for (const auto& device : snapshot.devices)
+            if (device.kind == ResourceKind::disk) at = std::max(at, device.measurements.tertiary.observedAtNs);
+        return at;
+    };
+    std::map<std::wstring, double> writtenBy;
+    double seconds = 0;
+    auto shownAt = readAt(disksBefore);
+    auto disksAfter = resources.collect();
+    for (int attempt = 0; ; ++attempt) {
+        if (const auto at = readAt(disksAfter); at > shownAt) {
+            std::int64_t cadenceNs = 0;
+            for (const auto& device : disksAfter.devices) {
+                if (device.kind != ResourceKind::disk || !device.tertiary.valid()) continue;
+                cadenceNs = device.measurements.tertiary.cadenceNs;
+                writtenBy[device.id] += device.tertiary.value * (static_cast<double>(cadenceNs) / 1e9);
+            }
+            seconds += static_cast<double>(cadenceNs) / 1e9;
+            shownAt = at;
+        }
+        if (shownAt >= wroteAt || attempt == 50) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        disksAfter = resources.collect();
+    }
     file.transfer(buffer, chunk, size, false);
     auto read = processes.collect(); sampler.apply(read);
     VirtualFree(buffer, 0, MEM_RELEASE);
@@ -289,10 +317,9 @@ void knownProcessAndDiskIo()
     require(writer.writeIoBytesPerSecond.valid() && matchesSize(processWritten, size), "Process write rate does not match the bytes written");
     require(reader.readIoBytesPerSecond.valid() && matchesSize(processRead, size), "Process read rate does not match the bytes read");
 
-    const double seconds = std::chrono::duration<double>(disksAfter.measuredAt - disksBefore.measuredAt).count();
     double diskWritten = 0;
-    for (const auto& device : disksAfter.devices)
-        if (device.kind == ResourceKind::disk && device.tertiary.valid()) diskWritten = std::max(diskWritten, device.tertiary.value * seconds);
+    for (const auto& disk : writtenBy) diskWritten = std::max(diskWritten, disk.second);
+    require(shownAt >= wroteAt, "No reading of the disk counters after the write was shown");
     require(disksAfter.diskCountersAvailable && diskWritten >= size * .95 && diskWritten <= size * 4 + 256 * mib,
         "No physical disk reported the unbuffered write");
     std::printf("PASS 64 MiB unbuffered I/O: process write %.1f MiB, read %.1f MiB; busiest disk write %.1f MiB over %.2f s\n",
@@ -416,18 +443,33 @@ bool knownNetworkSend()
         if (sent % (256 * datagram) == 0) std::this_thread::sleep_for(std::chrono::milliseconds(15));
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
-    const auto after = resources.collect();
-    closesocket(socket); WSACleanup();
-
-    const double seconds = std::chrono::duration<double>(after.measuredAt - before.measuredAt).count();
+    // The counters of the interfaces are read aside. On a busy machine a sample still shows the reading from before
+    // the send, so the rates are added up, each reading once, until a sample has counted the payload.
+    std::map<std::wstring, double> reportedBy;
+    std::map<std::wstring, std::int64_t> shownAt;
+    for (const auto& device : before.devices)
+        if (device.kind == ResourceKind::network) shownAt[device.id] = device.measurements.secondary.observedAtNs;
     double best = 0, reported = 0;
-    for (const auto& device : after.devices) {
-        if (device.kind != ResourceKind::network || !device.octetsValid || !device.secondary.valid()) continue;
-        const auto previous = std::find_if(before.devices.begin(), before.devices.end(), [&](const auto& row) { return row.id == device.id; });
-        if (previous == before.devices.end() || !previous->octetsValid) continue;
-        const double delta = static_cast<double>(device.sentOctets - previous->sentOctets);
-        if (delta > best) { best = delta; reported = device.secondary.value / 8 * seconds; }
+    auto after = resources.collect();
+    for (int attempt = 0; ; ++attempt) {
+        for (const auto& device : after.devices) {
+            if (device.kind != ResourceKind::network || !device.octetsValid || !device.secondary.valid()) continue;
+            const auto& measured = device.measurements.secondary;
+            if (measured.intervalState == MeasurementIntervalState::measured && measured.observedAtNs != shownAt[device.id]) {
+                reportedBy[device.id] += device.secondary.value / 8 * (static_cast<double>(measured.intervalNs) / 1e9);
+                shownAt[device.id] = measured.observedAtNs;
+            }
+            const auto previous = std::find_if(before.devices.begin(), before.devices.end(), [&](const auto& row) { return row.id == device.id; });
+            if (previous == before.devices.end() || !previous->octetsValid) continue;
+            const double delta = static_cast<double>(device.sentOctets - previous->sentOctets);
+            if (delta > best) { best = delta; reported = reportedBy[device.id]; }
+        }
+        if (best >= size * .95 || attempt == 50) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        after = resources.collect();
     }
+    closesocket(socket); WSACleanup();
+    const double seconds = std::chrono::duration<double>(after.measuredAt - before.measuredAt).count();
     require(best >= size * .95 && best <= size * 1.5 + 64 * mib, "No network adapter counted the UDP payload");
     require(std::abs(reported - best) <= best * .05 + 64 * 1024, "Adapter send rate disagrees with its octet counter over the interval");
     std::printf("PASS 16 MiB UDP: busiest adapter sent %.1f MiB (rate x interval %.1f MiB) over %.2f s\n", best / mib, reported / mib, seconds);

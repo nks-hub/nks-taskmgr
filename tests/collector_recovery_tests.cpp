@@ -379,7 +379,8 @@ void slowStart(HANDLE job, const fs::path& worker, std::vector<Lifetime>& known,
             slow.verify(job, worker, GetCurrentProcessId());
             const auto frozenAt = Clock::now();
             while (Clock::now() - frozenAt < frozenFor) {
-                require(!answered.load(), ("A slow worker start ended the first request: " + error).c_str());
+                // The request writes its error before it says that it has ended; the text is read only after that.
+                if (answered.load()) throw std::runtime_error("A slow worker start ended the first request: " + error);
                 std::this_thread::sleep_for(25ms);
             }
             require(NT_SUCCESS(NtResumeProcess(slow.process.value)), "The frozen worker could not be resumed");

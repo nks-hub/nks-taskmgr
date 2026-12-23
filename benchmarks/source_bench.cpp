@@ -42,15 +42,15 @@ void measure(const char* name, int rounds, int pauseMs, const std::function<void
 {
     for (int i = 0; i < 3; ++i) { round(); std::this_thread::sleep_for(std::chrono::milliseconds(pauseMs)); }
     std::vector<double> wall;
-    double cpu = 0;
+    // Over the pauses as well: a source that is read on a thread of its own goes on after the round has returned.
+    const double before = processCpuMs();
     for (int i = 0; i < rounds; ++i) {
-        const double before = processCpuMs();
         const auto began = Clock::now();
         round();
         wall.push_back(std::chrono::duration<double, std::milli>(Clock::now() - began).count());
-        cpu += processCpuMs() - before;
         std::this_thread::sleep_for(std::chrono::milliseconds(pauseMs));
     }
+    const double cpu = processCpuMs() - before;
     std::printf("source %-28s rounds=%d median=%.2f p90=%.2f max=%.2f cpu_avg=%.2f\n", name, rounds, percentile(wall, 0.5), percentile(wall, 0.9), percentile(wall, 1.0), cpu / rounds);
     std::fflush(stdout);
 }
