@@ -29,6 +29,11 @@ struct CounterReadings {
     std::array<MeasurementMetadata, PdhCounters::count> measurements;
 };
 
+/// A reading that no sample showed, joined with the one after it, so that what the first one measured still shows.
+/// A rate is averaged over the time both measured, the seconds one disk operation took over the operations both saw;
+/// amounts, and everything else, are those of the later reading.
+CounterReadings joinReadings(const CounterReadings& missed, const CounterReadings& next);
+
 /// The byte counters of the interfaces as one pass over them read them.
 struct InterfaceReadings {
     std::chrono::steady_clock::time_point startedAt{};

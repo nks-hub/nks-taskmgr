@@ -3,6 +3,7 @@
 #include "core/process_sampler.hpp"
 #include "collectors/gpu_telemetry.hpp"
 #include "collectors/pdh_counters.hpp"
+#include "collectors/resource_collector.hpp"
 #include <pdhmsg.h>
 #include <algorithm>
 #include <cmath>
@@ -226,6 +227,60 @@ std::wstring instanceSearch(LUID luid)
 }
 
 // A search that found nothing is repeated at the next inventory; a found instance is kept without another search.
+// A reading that came too late for its sample goes into the next one: rates weighed by the time each measured, the
+// time of one disk operation by the operations each saw, amounts as the later reading has them.
+void joinedReadings()
+{
+    using namespace nks;
+    constexpr std::int64_t second = 1'000'000'000;
+    const auto reading = [&](std::int64_t began, std::int64_t ended) {
+        CounterReadings result;
+        result.collected = true;
+        for (std::size_t i = 0; i < PdhCounters::count; ++i) {
+            const auto basis = i == 4 || i == 5 || i == 9 || i == 12 ? MeasurementBasis::gauge : MeasurementBasis::providerDefined;
+            result.measurements[i] = measurementMetadata(MeasurementUnit::count, MeasurementNormalization::none, basis, ended, began);
+        }
+        return result;
+    };
+    const auto valid = [](double value) { return Metric<double>{value, SampleState::valid, MetricSource::performanceCounter}; };
+    const auto value = [](const CounterReadings& from, std::size_t index, const wchar_t* name) {
+        const auto found = std::find_if(from.values[index].begin(), from.values[index].end(), [&](const auto& item) { return item.name == name; });
+        require(found != from.values[index].end(), "A joined reading lost an instance");
+        return found->metric;
+    };
+    const auto close = [](double left, double right) { return std::abs(left - right) < 1e-9; };
+
+    // One second in which the disk read hard, then three seconds in which it wrote a little.
+    auto missed = reading(10 * second, 11 * second), next = reading(11 * second, 14 * second);
+    missed.serial = 7; next.serial = 8;
+    require(missed.measurements[1].cadenceNs == second && next.measurements[1].cadenceNs == 3 * second, "The test readings carry no cadence");
+    missed.values[1] = {{L"0 C:", valid(400)}, {L"2 E:", valid(50)}};
+    next.values[1] = {{L"0 C:", valid(0)}, {L"1 D:", valid(80)}, {L"2 E:", {0, SampleState::unavailable, MetricSource::performanceCounter}}};
+    missed.values[4] = {{L"gpu", valid(10)}}; next.values[4] = {{L"gpu", valid(20)}};
+    missed.values[10] = {{L"0 C:", valid(100)}, {L"3 F:", valid(0)}}; next.values[10] = {{L"0 C:", valid(0)}, {L"3 F:", valid(0)}};
+    missed.values[11] = {{L"0 C:", valid(0)}, {L"3 F:", valid(0)}}; next.values[11] = {{L"0 C:", valid(100.0 / 3)}, {L"3 F:", valid(0)}};
+    missed.values[6] = {{L"0 C:", valid(0.020)}, {L"3 F:", valid(0.004)}}; next.values[6] = {{L"0 C:", valid(0.001)}, {L"3 F:", valid(0.002)}};
+    missed.values[7] = {{L"0 C:", valid(0.020)}}; next.values[7] = {{L"0 C:", valid(0)}};
+    missed.values[8] = {{L"0 C:", valid(0)}}; next.values[8] = {{L"0 C:", valid(0.001)}};
+
+    const auto joined = joinReadings(missed, next);
+    require(joined.serial == 8 && joined.collected, "A joined reading is not the later one");
+    require(close(value(joined, 1, L"0 C:").value, 100) && joined.measurements[1].cadenceNs == 4 * second,
+        "A rate is not averaged over the time both readings measured");
+    require(close(value(joined, 1, L"1 D:").value, 80) && !value(joined, 1, L"2 E:").valid(), "An instance only one reading measured was changed");
+    require(close(value(joined, 4, L"gpu").value, 20) && joined.measurements[4].cadenceNs == 3 * second, "An amount is not that of the later reading");
+    // 100 reads of 20 ms and 100 writes of 1 ms: a transfer took 10.5 ms, a read 20 ms and a write 1 ms.
+    require(close(value(joined, 6, L"0 C:").value, 0.0105) && close(value(joined, 7, L"0 C:").value, 0.020) && close(value(joined, 8, L"0 C:").value, 0.001),
+        "The time of one operation is not averaged over the operations both readings saw");
+    require(close(value(joined, 6, L"3 F:").value, 0.002), "A disk without operations in both readings does not keep the later value");
+
+    auto failed = missed;
+    failed.collected = false;
+    require(close(value(joinReadings(failed, next), 1, L"0 C:").value, 0) && close(value(joinReadings(reading(0, 0), next), 1, L"0 C:").value, 0),
+        "A reading that failed, or one without a time it measured over, was joined");
+    std::cout << "PASS joined counter readings\n";
+}
+
 void gpuInstanceRetried()
 {
     std::wstring found = nks::gpuInstanceFor(nullptr, adapterLuid, instanceSearch);
@@ -244,6 +299,7 @@ int main()
         gpuSensorStates();
         cpuPowerStates();
         gpuInstanceRetried();
+        joinedReadings();
         require(nks::gpuDirectXText(D3D_FEATURE_LEVEL_12_1, true) == L"12 (FL 12.1)" && nks::gpuDirectXText(D3D_FEATURE_LEVEL_12_2, true) == L"12 (FL 12.2)"
             && nks::gpuDirectXText(D3D_FEATURE_LEVEL_10_1, false) == L"11 (FL 10.1)" && nks::gpuDirectXText(D3D_FEATURE_LEVEL_9_3, false) == L"11 (FL 9.3)",
             "Wrong DirectX version text");
