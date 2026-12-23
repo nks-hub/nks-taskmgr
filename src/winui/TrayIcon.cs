@@ -517,7 +517,7 @@ public sealed partial class MainWindow
         int attempts = 0;
         var retry = DispatcherQueue.CreateTimer(); retry.Interval = TimeSpan.FromSeconds(1);
         retry.Tick += (_, _) => {
-            if (!hiddenStart) { retry.Stop(); return; }
+            if (mainClosed || !hiddenStart) { retry.Stop(); return; }
             TrayIcon.Retry();
             if (TrayReachable) { retry.Stop(); return; }
             if (++attempts < TrayIconAttempts) return;

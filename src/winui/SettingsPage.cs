@@ -510,7 +510,7 @@ public sealed partial class MainWindow
         int attempts = 0, held = 0;
         var retry = DispatcherQueue.CreateTimer(); retry.Interval = TimeSpan.FromMilliseconds(50);
         retry.Tick += (_, _) => {
-            if (!settingsOpen || ++attempts > 8) { retry.Stop(); return; }
+            if (mainClosed || !settingsOpen || ++attempts > 8) { retry.Stop(); return; }
             if (settingsSearch.FocusState == FocusState.Unfocused) { held = 0; settingsSearch.Focus(FocusState.Programmatic); }
             else if (++held >= 2) retry.Stop();
         };

@@ -107,6 +107,9 @@ public sealed partial class MainWindow : Window
     private int smokeServicesStage, smokeServicesAt;
     private long smokeServiceTime;
     private bool smokeServicesChecked;
+    // The dispatcher queue still runs what is queued and the timers that are due while it shuts down. By then the
+    // models are disposed and a call into the closed window fails, which ends the process with a fail-fast.
+    private bool mainClosed;
 
     public MainWindow()
     {
@@ -243,7 +246,7 @@ public sealed partial class MainWindow : Window
         timer = DispatcherQueue.CreateTimer(); timer.Interval = TimeSpan.FromMilliseconds(VisibleTickMs);
         timer.Tick += (_, _) => Tick(); timer.Start();
         StartDataWake();
-        Closed += (_, _) => { SaveSession(); timer.Stop(); StopDataWake(); IconWorkers.Stop(); servicesModel?.Dispose(); model.Dispose(); };
+        Closed += (_, _) => { mainClosed = true; SaveSession(); timer.Stop(); StopDataWake(); IconWorkers.Stop(); servicesModel?.Dispose(); model.Dispose(); };
         AppWindow.Changed += (_, _) => {
             long perfBegan = System.Diagnostics.Stopwatch.GetTimestamp();
             TrackSessionBounds(); Resize(); PaceTimer(); HideWhenMinimized();
@@ -266,7 +269,7 @@ public sealed partial class MainWindow : Window
         applicationNav.GotFocus += initialFocus;
         // Only the startup focus is redirected; a later Tab or click onto Aplikace must keep its focus.
         var focusWindow = DispatcherQueue.CreateTimer(); focusWindow.Interval = TimeSpan.FromSeconds(3); focusWindow.IsRepeating = false;
-        focusWindow.Tick += (_, _) => applicationNav.GotFocus -= initialFocus; focusWindow.Start();
+        focusWindow.Tick += (_, _) => { if (!mainClosed) applicationNav.GotFocus -= initialFocus; }; focusWindow.Start();
         AssignAccessKeys();
         App.Trace("Window initialized");
     }
@@ -479,7 +482,7 @@ public sealed partial class MainWindow : Window
                 DesktopView.Users => usersList, DesktopView.Startup => startupList, DesktopView.Performance => resourceList, DesktopView.AppHistory => appHistoryList,
                 DesktopView.Connections => connectionsList, _ => null
             };
-            if (view != shown || list is null || ++attempts > 20) { retry.Stop(); return; }
+            if (mainClosed || view != shown || list is null || ++attempts > 20) { retry.Stop(); return; }
             if (select && list.SelectedIndex < 0 && list.Items.Count > 0) list.SelectedIndex = 0;
             object? target = list.SelectedItem ?? (list.Items.Count > 0 ? list.Items[0] : null);
             if (target is not null) list.ScrollIntoView(target);
@@ -637,7 +640,7 @@ public sealed partial class MainWindow : Window
 
     private void Tick()
     {
-        if (sortBenchmarkRunning || applicationCheckRunning || processBranchCheckRunning) return;
+        if (mainClosed || sortBenchmarkRunning || applicationCheckRunning || processBranchCheckRunning) return;
         long cpuTick = BeginLiveCpuTick(), perfTick = BeginPerfTick();
         try {
             bool minimized = WindowResting;
