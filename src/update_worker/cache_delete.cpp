@@ -18,6 +18,10 @@ struct ParentLease {
 
 CacheDeleteResult errorResult(DWORD windows, LONG status = 0)
 {
+    // The conversion to a Windows error turns a file that somebody else is deleting into ERROR_ACCESS_DENIED: one whose
+    // deletion waits for their handle (STATUS_DELETE_PENDING) and one that goes away during the open
+    // (STATUS_FILE_DELETED). Neither is refused; the file is in use for a moment and gone after it, so it is busy.
+    if (status == STATUS_DELETE_PENDING || status == STATUS_FILE_DELETED) windows = ERROR_DELETE_PENDING;
     CacheDeleteResult result; result.windows = windows; result.ntStatus = status;
     switch (windows) {
     case ERROR_SHARING_VIOLATION: case ERROR_LOCK_VIOLATION: case ERROR_DELETE_PENDING:

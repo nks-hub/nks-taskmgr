@@ -123,6 +123,18 @@ void realDeletion()
     require(result.state == CacheDeleteState::busy && std::filesystem::exists(file), "A package in use was deleted or not reported busy");
     require(deleteCacheFile(target).state == CacheDeleteState::deleted, "A package released by its user could not be deleted");
 
+    // Another cleanup has asked for the deletion and still holds the file: it is busy, and absent once they let go.
+    target = fixture.package(cache, packages, std::string(4096, 'p'), file);
+    HANDLE pending = CreateFileW(file.c_str(), DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    require(pending != INVALID_HANDLE_VALUE, "Fixture handle for a pending deletion unavailable");
+    FILE_DISPOSITION_INFO gone{}; gone.DeleteFile = TRUE;
+    require(SetFileInformationByHandle(pending, FileDispositionInfo, &gone, sizeof(gone)) != FALSE, "Fixture deletion could not be requested");
+    result = deleteCacheFile(target);
+    CloseHandle(pending);
+    require(result.state == CacheDeleteState::busy && result.windows == ERROR_DELETE_PENDING,
+        "A package that another cleanup is deleting was not reported busy");
+    require(deleteCacheFile(target).state == CacheDeleteState::absent, "A package deleted by another cleanup was not reported as absent");
+
     target = fixture.package(cache, packages, std::string(4096, 'c'), file);
     { std::fstream out(file, std::ios::binary | std::ios::in | std::ios::out); out.seekp(100); out.put('X'); }
     require(deleteCacheFile(target).state == CacheDeleteState::changed && std::filesystem::exists(file), "Changed package content was deleted");
@@ -152,8 +164,9 @@ void realDeletion()
         require(removed == 1 && !std::filesystem::exists(file), "Concurrent cleanups deleted a package twice or not at all");
         for (const auto& item : results)
             if (item.state != CacheDeleteState::deleted) {
-                require(item.state == CacheDeleteState::absent || item.state == CacheDeleteState::busy || item.state == CacheDeleteState::changed,
-                    "The losing concurrent cleanup reported an unexplained state");
+                if (item.state != CacheDeleteState::absent && item.state != CacheDeleteState::busy && item.state != CacheDeleteState::changed)
+                    throw std::runtime_error("The losing concurrent cleanup reported an unexplained state: " + std::to_string(static_cast<int>(item.state))
+                        + ", Windows error " + std::to_string(item.windows) + ", NT status " + std::to_string(item.ntStatus));
                 ++other;
             }
         deleted += removed;
@@ -183,7 +196,7 @@ void realDeletion()
     const auto removedStage = deleteEmptyCacheStage(directory, removedWorker);
     require(removedStage.state == CacheDeleteState::deleted && removedStage.directories == 1 && !std::filesystem::exists(fixture.root / L"Stages" / stage),
         "The emptied stage was not removed");
-    std::cout << "PASS real cache deletion: verified, absent, busy, changed content and size, hard link, " << deleted
+    std::cout << "PASS real cache deletion: verified, absent, busy, pending deletion, changed content and size, hard link, " << deleted
         << " concurrent rounds with one winner (" << other << " losers absent/busy/changed), partial stage kept then removed\n";
 }
 // The cache addresses its records by volume GUID path; publishing one must work through that path form.
