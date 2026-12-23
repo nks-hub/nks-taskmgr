@@ -143,7 +143,8 @@ public sealed partial class MainWindow
         serviceCount.Text = ServiceText.Count(servicesModel.Visible.Count);
         sharedServiceHosts.Content = Loc.F("Společný PID ({0})", servicesModel.SharedHostCount);
         serviceEmpty.Visibility = servicesModel.Visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        serviceEmpty.Text = servicesModel.Error.Length > 0 ? servicesModel.Error : servicesModel.Time == 0 ? Loc.T("Načítám služby…") : Loc.T("Žádná služba neodpovídá filtru.");
+        ToolTipService.SetToolTip(serviceEmpty, servicesModel.Error.Length > 0 ? servicesModel.Error : null);
+        serviceEmpty.Text = servicesModel.Error.Length > 0 ? ServicesFailed() : servicesModel.Time == 0 ? Loc.T("Načítám služby…") : Loc.T("Žádná služba neodpovídá filtru.");
         var counts = new[] { servicesModel.All.Count, servicesModel.All.Count(row => row.State == 4), servicesModel.All.Count(row => row.State == 1), servicesModel.All.Count(row => row.State != 1 && row.State != 4) };
         for (int i = 0; i < serviceCounters.Count; ++i) {
             serviceCounters[i].Text = servicesModel.Time == 0 ? "—" : counts[i].ToString();
@@ -190,6 +191,9 @@ public sealed partial class MainWindow
         return TableState.ServiceFooter(model.Paused ? Loc.T("Pozastaveno") : servicesModel.Stale ? Loc.T("Zastaralá data") : Loc.T("Živá data"),
                 servicesModel.Query.Length > 0 ? servicesModel.Visible.Count : null, servicesModel.All.Count,
                 servicesModel.Time == 0 ? "—" : Display.Number((NativeMonitor.MonotonicNowNs - servicesModel.Time) / 1_000_000_000d, " s"))
-            + (servicesModel.Error.Length == 0 ? "" : " · " + servicesModel.Error);
+            + (servicesModel.Error.Length == 0 ? "" : " · " + ServicesFailed());
     }
+
+    /// <summary>What a failed read of the services means for the user; the text of the failure itself goes to a tooltip.</summary>
+    private string ServicesFailed() => model.Paused ? Loc.T("Služby se nepodařilo načíst") : Loc.T("Služby se nepodařilo načíst, zkouší se to znovu");
 }

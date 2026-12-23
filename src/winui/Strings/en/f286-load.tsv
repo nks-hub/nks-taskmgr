@@ -1,3 +1,8 @@
 # Status line while a collector fails (F286)
 Procesy se nepodařilo načíst, zkouší se to znovu	Could not read the processes, trying again
 Zařízení se nepodařilo načíst, zkouší se to znovu	Could not read the devices, trying again
+Procesy se nepodařilo načíst	Could not read the processes
+Zařízení se nepodařilo načíst	Could not read the devices
+Služby se nepodařilo načíst, zkouší se to znovu	Could not read the services, trying again
+Služby se nepodařilo načíst	Could not read the services
+Data se nepodařilo načíst, zkouší se to znovu	Could not read the data, trying again

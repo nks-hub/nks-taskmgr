@@ -617,7 +617,8 @@ public sealed partial class MainWindow : Window
     }
 
     // Minimized ticks only drain the newest-frame mailbox and history; half the sampling interval still reads
-    // every frame, and a frame overwritten before it is read is reported as a gap (F127). In the background full process
+    // every frame, because the monitor keeps two samples further apart than that, and a frame overwritten before it
+    // is read is reported as a gap (F127). In the background full process
     // frames arrive about every 5 s and history has its own bounded stream, so half of that period still reads every frame.
     // Visible, the poll also follows half the sampling interval (at most 250 ms): at 1 s the UI thread wakes 4 instead of
     // 10 times a second, and every frame is still read.
@@ -697,13 +698,15 @@ public sealed partial class MainWindow : Window
             if (secondTick && !minimized && view == DesktopView.Startup) RefreshStartupRunning();
             if (!tickFromWake) ++ticks;
             if (secondTick && !minimized && nowMs >= footerNoteUntil) {
-                footer.Text = view == DesktopView.Services ? ServicesFooter() : view == DesktopView.Connections ? ConnectionsFooter() : ProcessesFooter()
-                    + (model.ProcessError.Length == 0 ? "" : " · " + Loc.T("Procesy se nepodařilo načíst, zkouší se to znovu"))
-                    + (model.ResourceError.Length == 0 ? "" : " · " + Loc.T("Zařízení se nepodařilo načíst, zkouší se to znovu"));
+                // A failed collection shows in every view. Nothing is tried again while the collection is paused.
+                footer.Text = (view == DesktopView.Services ? ServicesFooter() : view == DesktopView.Connections ? ConnectionsFooter() : ProcessesFooter())
+                    + (model.ProcessError.Length == 0 ? "" : " · " + (model.Paused ? Loc.T("Procesy se nepodařilo načíst") : Loc.T("Procesy se nepodařilo načíst, zkouší se to znovu")))
+                    + (model.ResourceError.Length == 0 ? "" : " · " + (model.Paused ? Loc.T("Zařízení se nepodařilo načíst") : Loc.T("Zařízení se nepodařilo načíst, zkouší se to znovu")));
                 if (model.HistoryWarning.Length != 0) footer.Text += " · " + model.HistoryWarning;
                 // The text of the failure itself is for whoever looks into it; the line says what it means for the user.
                 ToolTipService.SetToolTip(footer, Loc.T("Doba sběru") + " " + Display.Number(model.CollectionMs, " ms")
-                    + (model.ProcessError.Length == 0 ? "" : "\n" + model.ProcessError) + (model.ResourceError.Length == 0 ? "" : "\n" + model.ResourceError));
+                    + (model.ProcessError.Length == 0 ? "" : "\n" + model.ProcessError) + (model.ResourceError.Length == 0 ? "" : "\n" + model.ResourceError)
+                    + (view == DesktopView.Services && servicesModel is { Error.Length: > 0 } ? "\n" + servicesModel.Error : ""));
             }
             // The stages of these runs count the ticks of the timer; an extra tick would run one of them twice.
             if (tickFromWake) return;
@@ -712,7 +715,8 @@ public sealed partial class MainWindow : Window
         } catch (NativeMonitorException error) {
             RecordGapDiagnosticError(error);
             if (smokePath is not null) { App.Trace(error.ToString()); throw; }
-            footer.Text = error.Message;
+            footer.Text = Loc.T("Data se nepodařilo načíst, zkouší se to znovu");
+            ToolTipService.SetToolTip(footer, error.Message);
         } catch (Exception error) when (smokePath is not null) { App.Trace(error.ToString()); throw; }
         finally { RecordGapDiagnosticTick(); EndLiveCpuTick(cpuTick); EndPerfTick(perfTick); }
     }
