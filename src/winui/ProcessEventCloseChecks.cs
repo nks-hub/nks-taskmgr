@@ -41,7 +41,7 @@ public static partial class WinUiChecks
             search.Text = "zzz"; window.Refresh(true);
             Require(window.Rows.Count == 0, "Searching for an unknown text kept rows.");
             search.Text = ""; window.Refresh(true);
-            Require(EventsWindowElement<TextBlock>(window.Content, "events-status").Text.Contains(Loc.T("Bez práv správce nejsou vidět návratové kódy"), StringComparison.Ordinal) || MainWindow.RunningElevated,
+            Require(EventsWindowElement<TextBlock>(window.Content, "events-status").Text.Contains(Loc.T("Bez práv správce nejsou vidět návratové kódy a procesy, které skončily do asi jedné sekundy po spuštění."), StringComparison.Ordinal) || MainWindow.RunningElevated,
                 "The status line did not say plainly what the timeline misses without ETW.");
 
             var revealed = new List<ProcessKey>();
