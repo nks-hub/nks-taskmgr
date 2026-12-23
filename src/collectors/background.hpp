@@ -72,6 +72,19 @@ public:
     std::shared_ptr<const T> answer(std::chrono::milliseconds wait, std::chrono::steady_clock::duration maxAge)
     {
         std::unique_lock lock(mutex);
+        return resolve(lock, wait, maxAge);
+    }
+    /// Asks the source and takes its answer as answer() does. The lock is kept from the asking to the waiting: a read
+    /// that failed in between would look like one that was never asked for, and the source would be asked a second time.
+    std::shared_ptr<const T> fresh(std::chrono::milliseconds wait, std::chrono::steady_clock::duration maxAge)
+    {
+        std::unique_lock lock(mutex);
+        request(std::chrono::steady_clock::now());
+        return resolve(lock, wait, maxAge);
+    }
+private:
+    std::shared_ptr<const T> resolve(std::unique_lock<std::mutex>& lock, std::chrono::milliseconds wait, std::chrono::steady_clock::duration maxAge)
+    {
         const auto recent = [&] { return value && std::chrono::steady_clock::now() - answeredAt <= maxAge; };
         const auto had = answers;
         if (wanted || reading || (!recent() && request(std::chrono::steady_clock::now()))) {
@@ -81,13 +94,6 @@ public:
         // An answer that came during this call is the one it asked for, however late the caller woke up for it.
         return taken(std::chrono::steady_clock::now(), answers != had ? std::chrono::steady_clock::duration::max() : maxAge);
     }
-    /// Asks the source and takes its answer as answer() does.
-    std::shared_ptr<const T> fresh(std::chrono::milliseconds wait, std::chrono::steady_clock::duration maxAge)
-    {
-        ask();
-        return answer(wait, maxAge);
-    }
-private:
     bool due(std::chrono::steady_clock::time_point now) const { return !asked || roundDue(now - askedAt, period); }
     // The period counts from here and not from when the thread gets to the source, which on a busy machine is later
     // by a time of its own every round. False when no thread could be started; the next call tries again.

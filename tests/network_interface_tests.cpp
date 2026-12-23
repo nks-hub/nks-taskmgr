@@ -262,7 +262,13 @@ void freshAnswers()
     require(!value.fresh(10s, 20ms) && reads.load() == 5, "a failed source left the caller with an answer older than it accepts");
     const auto old = value.answer(10ms, 1h);
     require(old && *old == 40 && reads.load() == 5, "the last answer is lost after a failed read");
-    std::cout << "PASS fresh answers: a late source is waited for briefly, a silent one for as long as it takes\n";
+    // A source that fails at once is done before the caller starts to wait: the call still asks it only once.
+    std::atomic<int> failures{};
+    nks::Refreshed<int> failing([&]() -> int { ++failures; throw std::runtime_error("counters unavailable"); }, 0ms);
+    constexpr int calls = 20000;
+    for (int call = 0; call < calls; ++call) require(!failing.fresh(10s, 0ms), "a source that fails gave an answer");
+    require(failures.load() == calls, "a source that failed at once was asked more than once by the same call");
+    std::cout << "PASS fresh answers: a late source is waited for briefly, a silent one for as long as it takes, a failing one is asked once\n";
 }
 
 }
