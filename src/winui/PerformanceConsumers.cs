@@ -38,6 +38,8 @@ public sealed partial class MainWindow
             Button.BorderThickness = new Thickness(0); Button.CornerRadius = new CornerRadius(0); Button.Background = Display.Brush(0x171d21);
             Button.HorizontalAlignment = HorizontalAlignment.Stretch; Button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             Button.Click += (_, _) => clicked(this);
+            // The name of a process is as long as its author made it; the tooltip and the accessible name tell the whole of it.
+            LayoutAudit.ShowsData(Button);
         }
 
         internal void Update(ProcessRow? row, Func<ProcessRow, string> value, uint nextColor)

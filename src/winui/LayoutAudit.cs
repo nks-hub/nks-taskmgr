@@ -114,8 +114,16 @@ internal static class LayoutAudit
         Controls + "NavigationViewItem"
     };
 
+    private const string DataMark = "layout-data";
+
     private static LayoutReport? smoke;
     private static bool smokePicture = true;
+
+    /// <summary>
+    /// Marks an element outside a list that shows data the way a row of a list does: a name too long for it is shortened
+    /// on purpose, and the element tells the whole of it in its tooltip.
+    /// </summary>
+    internal static void ShowsData(FrameworkElement element) => element.Tag = DataMark;
 
     /// <summary>One side of the visible area on one axis.</summary>
     private readonly record struct Span(double Low, double High)
@@ -135,8 +143,8 @@ internal static class LayoutAudit
     internal static string KindText(FindingKind kind) => kind.ToString().ToLowerInvariant();
 
     /// <summary>
-    /// An accepted finding stays accepted; a text that does not fit in a row of a list that shows data is a note; everything
-    /// else is an error. <paramref name="exception"/> is the index of the exception that accepted it, or -1.
+    /// An accepted finding stays accepted; a text that does not fit in a row of a list, or in an element marked with
+    /// <see cref="ShowsData"/>, is a note; everything else is an error. <paramref name="exception"/> is the index of the exception that accepted it, or -1.
     /// </summary>
     internal static LayoutGrade Grade(LayoutFinding finding, IReadOnlyList<LayoutException> exceptions, string language, out int exception)
     {
@@ -361,7 +369,8 @@ internal static class LayoutAudit
                             var shown = Bounds(frame, clip.Rect);
                             area = area with { HardX = area.HardX.Meet(new(shown.Left, shown.Right)), HardY = area.HardY.Meet(new(shown.Top, shown.Bottom)) };
                         }
-                        if (node is ListViewItem or GridViewItem || native is ListViewItemClass or GridViewItemClass) area = area with { DataRow = true };
+                        if (node is ListViewItem or GridViewItem || native is ListViewItemClass or GridViewItemClass || frame.Tag as string == DataMark)
+                            area = area with { DataRow = true };
                         bool text = node is TextBlock || native == TextBlockClass;
                         if (width > 0 && height > 0 && (text || Interactive(node, native))) area = Judge(frame, type, text, width, height, area);
                     }
@@ -576,6 +585,7 @@ internal static class LayoutAudit
             element.HorizontalAlignment = HorizontalAlignment.Left; element.VerticalAlignment = VerticalAlignment.Top;
             return element;
         }
+        static Border Data(Border element) { ShowsData(element); return element; }
         static StackPanel Pushed()
         {
             var line = new StackPanel { Orientation = Orientation.Horizontal };
@@ -590,6 +600,7 @@ internal static class LayoutAudit
             Named(new Border { Width = 40, Height = 24, Child = Text(caption, true) }, "probe-trimmed"),
             Named(new Border { Width = 40, Height = 24, Child = Text(caption, false) }, "probe-clipped"),
             Named(new ListViewItem { Content = new Border { Width = 40, Height = 24, Child = Text(caption, true) }, Height = 28, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0) }, "probe-row"),
+            Named(Data(new Border { Width = 40, Height = 24, Child = Text(caption, true) }), "probe-data"),
             pushed,
             Named(new ScrollViewer { Width = 100, Height = 28, Content = Pushed(), HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollMode = ScrollMode.Enabled,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollMode = ScrollMode.Disabled }, "probe-scrolled"),
@@ -615,11 +626,12 @@ internal static class LayoutAudit
         bool Found(string id, string type, FindingKind kind, LayoutGrade grade) => findings.Count(finding => finding.Element == id) == 1
             && findings.Single(finding => finding.Element == id) is var finding && finding.Type == type && finding.Kind == kind && finding.View == "check"
             && Grade(finding, [], "cs", out _) == grade;
-        if (!(findings.Count == 4 && Found("probe-trimmed", TextType, FindingKind.Trimmed, LayoutGrade.Error) && Found("probe-clipped", TextType, FindingKind.Cut, LayoutGrade.Error)
-            && Found("probe-row", TextType, FindingKind.Trimmed, LayoutGrade.Note) && Found("probe-pushed", "Button", FindingKind.Cut, LayoutGrade.Error)
+        if (!(findings.Count == 5 && Found("probe-trimmed", TextType, FindingKind.Trimmed, LayoutGrade.Error) && Found("probe-clipped", TextType, FindingKind.Cut, LayoutGrade.Error)
+            && Found("probe-row", TextType, FindingKind.Trimmed, LayoutGrade.Note) && Found("probe-data", TextType, FindingKind.Trimmed, LayoutGrade.Note)
+            && Found("probe-pushed", "Button", FindingKind.Cut, LayoutGrade.Error)
             && findings.Single(finding => finding.Element == "probe-pushed").Text == "Out" && findings.Single(finding => finding.Element == "probe-trimmed").Text == caption))
-            throw new InvalidOperationException("The layout audit of real elements expected a shortened caption, a cut caption, a shortened caption in a row and a button pushed out of its panel, "
+            throw new InvalidOperationException("The layout audit of real elements expected a shortened caption, a cut caption, a shortened caption in a row and in an element that shows data, and a button pushed out of its panel, "
                 + "and nothing for a caption that fits, a button in a scrolling area and a collapsed or transparent caption. It found: " + (seen.Length == 0 ? "nothing" : seen));
-        App.Trace("Layout audit rules passed: exceptions, grades, counts, result lines, blank picture at 99.5 %, launch language, and 8 cases on real elements");
+        App.Trace("Layout audit rules passed: exceptions, grades, counts, result lines, blank picture at 99.5 %, launch language, and 9 cases on real elements");
     }
 }
