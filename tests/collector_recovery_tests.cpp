@@ -7,6 +7,7 @@
 #include <bcrypt.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -273,6 +274,9 @@ void directRecovery(HANDLE job, const fs::path& worker, std::vector<Lifetime>& k
         const auto firstResource = resources.resources({}).measuredAt;
         require(firstProcess != Clock::time_point{} && firstResource != Clock::time_point{}, "Direct initial samples have no measurement time");
         auto handles = ownWorkers(job, worker, known);
+        // Under a load that keeps every processor busy a worker of normal priority waits for its turn at each step.
+        for (const auto& item : handles)
+            require(GetPriorityClass(item.process.value) == HIGH_PRIORITY_CLASS, "A collector worker does not run at high priority");
         const auto before = stopWorkers(handles, job, worker, known);
         bool processFailed{}, resourceFailed{};
         try { (void)processes.processes({}); } catch (const std::exception&) { processFailed = true; }
@@ -323,6 +327,74 @@ void hungRecovery(HANDLE job, const fs::path& worker, std::vector<Lifetime>& kno
     }
     waitExited(recovered, known);
     waitFor([&] { return ownedProcesses(job, worker, known).workers.empty(); }, 5s, "Hung recovery client destruction left live owned workers");
+}
+
+// Freezes the first worker that appears in the job and returns it; nothing when the request ended before one could be frozen.
+std::vector<Worker> freezeStartingWorker(HANDLE job, const fs::path& worker, const std::atomic<bool>& answered)
+{
+    std::vector<Worker> frozen;
+    const auto deadline = Clock::now() + 5s;
+    while (frozen.empty() && !answered.load() && Clock::now() < deadline) {
+        for (auto pid : jobPids(job)) {
+            if (pid == GetCurrentProcessId()) continue;
+            const auto handle = OpenProcess(PROCESS_SUSPEND_RESUME | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, pid);
+            if (!handle) continue;
+            Worker candidate(handle);
+            if (_wcsicmp(imagePath(handle).c_str(), worker.c_str()) != 0 || !NT_SUCCESS(NtSuspendProcess(handle))) continue;
+            frozen.push_back(std::move(candidate));
+            break;
+        }
+    }
+    return frozen;
+}
+
+// A worker that needs longer than one request deadline to start, as on a machine whose processors are all busy, is
+// waited for. Terminating it would only start the next one just as slowly.
+void slowStart(HANDLE job, const fs::path& worker, std::vector<Lifetime>& known, std::ostream& log)
+{
+    const auto frozenFor = std::chrono::duration_cast<std::chrono::milliseconds>(nks::collector::requestTimeout) + 1500ms;
+    for (int attempt = 1; ; ++attempt) {
+        std::vector<Worker> started;
+        {
+            nks::CollectorClient processes(nks::collector::Kind::processes);
+            std::string error; Clock::time_point measured{};
+            std::atomic<bool> answered{};
+            std::vector<Worker> frozen;
+            struct Request {
+                std::thread thread;
+                std::vector<Worker>& held;
+                // The request has to end before the client it uses goes away, also when a check below fails.
+                ~Request() { for (const auto& item : held) NtResumeProcess(item.process.value); if (thread.joinable()) thread.join(); }
+            } request{std::thread([&] {
+                try { measured = processes.processes({}).measuredAt; } catch (const std::exception& failure) { error = failure.what(); }
+                answered.store(true);
+            }), frozen};
+            frozen = freezeStartingWorker(job, worker, answered);
+            if (frozen.empty() || answered.load()) {
+                // The worker answered before it could be frozen; that run says nothing about a slow start.
+                require(attempt < 5, "No starting worker could be frozen before its first answer");
+                continue;
+            }
+            const auto& slow = frozen.front();
+            slow.verify(job, worker, GetCurrentProcessId());
+            const auto frozenAt = Clock::now();
+            while (Clock::now() - frozenAt < frozenFor) {
+                require(!answered.load(), ("A slow worker start ended the first request: " + error).c_str());
+                std::this_thread::sleep_for(25ms);
+            }
+            require(NT_SUCCESS(NtResumeProcess(slow.process.value)), "The frozen worker could not be resumed");
+            waitFor([&] { return answered.load(); }, 10s, "The first request did not end after its slow worker resumed");
+            require(error.empty() && measured != Clock::time_point{}, ("The first request of a slow worker failed: " + error).c_str());
+            auto owned = ownedProcesses(job, worker, known);
+            require(owned.workers.size() == 1 && owned.workers.front().pid == slow.pid && owned.workers.front().created == slow.created,
+                "A slow worker start replaced the worker");
+            started = std::move(owned.workers);
+            log << "slow start frozenMs=" << frozenFor.count() << ";firstRequestAnswered=True;sameWorker=True;attempt=" << attempt << '\n' << std::flush;
+        }
+        waitExited(started, known);
+        waitFor([&] { return ownedProcesses(job, worker, known).workers.empty(); }, 5s, "Slow start client destruction left live owned workers");
+        return;
+    }
 }
 
 struct Samples {
@@ -451,6 +523,7 @@ int child(HANDLE job, const std::string& digest)
         log << "workerSha256=" << digest << ";verifiedBaselineConsoleHosts=" << baseline.consoleHosts << '\n' << std::flush;
         directRecovery(job, worker, known, log);
         hungRecovery(job, worker, known, log);
+        slowStart(job, worker, known, log);
         monitorSlowProvider(job, worker, known, log);
         monitorRecovery(job, worker, digest, known, log);
         log << "Collector recovery passed\n";
@@ -516,7 +589,7 @@ int parent()
     Worker process(started.hProcess); Handle thread(started.hThread);
     process.verify(job.value, executable, GetCurrentProcessId());
     require(ResumeThread(thread.value) == 1, "Private test child could not resume");
-    require(WaitForSingleObject(process.process.value, 75000) == WAIT_OBJECT_0, "Collector recovery child exceeded 75 seconds");
+    require(WaitForSingleObject(process.process.value, 95000) == WAIT_OBJECT_0, "Collector recovery child exceeded 95 seconds");
     DWORD result{};
     require(GetExitCodeProcess(process.process.value, &result) != FALSE, "Private test child exit unavailable");
     thread.reset(); process.process.reset();

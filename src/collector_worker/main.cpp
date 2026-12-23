@@ -45,13 +45,13 @@ std::chrono::steady_clock::time_point processStarted()
 {
     const auto now = std::chrono::steady_clock::now();
     FILETIME created{}, exited{}, kernel{}, user{}, current{};
-    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return now - nks::collector::requestTimeout;
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return now - nks::collector::startTimeout;
     GetSystemTimeAsFileTime(&current);
     const auto ticks = [](const FILETIME& time) { return (static_cast<std::uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime; };
     // A wall clock that moved meanwhile gives a nonsense age; the whole wait then counts as used up.
     const auto age = ticks(current) >= ticks(created) ? std::chrono::nanoseconds((ticks(current) - ticks(created)) * 100)
-        : std::chrono::nanoseconds(nks::collector::requestTimeout);
-    return now - (std::min)(age, std::chrono::nanoseconds(nks::collector::requestTimeout));
+        : std::chrono::nanoseconds(nks::collector::startTimeout);
+    return now - (std::min)(age, std::chrono::nanoseconds(nks::collector::startTimeout));
 }
 
 int serve(nks::collector::Kind kind)
@@ -68,7 +68,8 @@ int serve(nks::collector::Kind kind)
         std::array<std::byte, nks::collector::headerBytes> bytes{};
         if (!transfer(input, bytes, false)) return 0;
         // The client gives up this long after it sent the request and then terminates this process.
-        const auto answerBy = (previousId ? std::chrono::steady_clock::now() : started) + nks::collector::requestTimeout;
+        const auto answerBy = previousId ? std::chrono::steady_clock::now() + nks::collector::requestTimeout
+            : started + nks::collector::startTimeout;
         auto request = nks::collector::decodeHeader(bytes);
         const bool serviceMode = kind == nks::collector::Kind::services;
         if ((request.kind != kind && !(serviceMode && request.kind == nks::collector::Kind::serviceDetail))

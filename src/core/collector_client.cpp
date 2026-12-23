@@ -6,6 +6,7 @@
 #include <array>
 #include <algorithm>
 #include <system_error>
+#include <utility>
 
 namespace nks {
 namespace {
@@ -152,8 +153,10 @@ public:
         auto command = L"\"" + executable + L"\" " + mode;
         PROCESS_INFORMATION info{};
         stopCheck(stop);
+        // High priority, like Task Manager: while every processor is busy, a worker of normal priority waits for its
+        // turn at each step of a sample and the sample comes seconds late.
         if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, TRUE,
-            CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &startup.StartupInfo, &info))
+            CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT | HIGH_PRIORITY_CLASS, nullptr, nullptr, &startup.StartupInfo, &info))
             winError("Start collector worker");
         process.reset(info.hProcess); Handle thread(info.hThread);
         if (!AssignProcessToJobObject(job.get(), process.get())) {
@@ -165,7 +168,8 @@ public:
     }
 
     std::vector<std::byte> request(const collector::Header& request, std::span<const std::byte> body, std::stop_token stop) {
-        const auto deadline = GetTickCount64() + static_cast<ULONGLONG>(collector::requestTimeout.count());
+        const auto wait = std::exchange(started, true) ? collector::requestTimeout : collector::startTimeout;
+        const auto deadline = GetTickCount64() + static_cast<ULONGLONG>(wait.count());
         if (!ResetEvent(cancellation.get())) winError("Reset collector cancellation event");
         std::stop_callback callback(stop, [&] { SetEvent(cancellation.get()); });
         auto header = collector::encodeHeader(request);
@@ -232,7 +236,7 @@ private:
     }
     // Closing the job terminates only this worker, even if its provider is blocked.
     Handle cancellation, completion, pipe, process, job;
-    bool retiredState{};
+    bool retiredState{}, started{};
 };
 
 CollectorClient::CollectorClient(collector::Kind kind) : kind(kind) {}

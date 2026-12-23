@@ -20,6 +20,10 @@ constexpr std::size_t headerBytes = 32;
 constexpr std::uint32_t protocolVersion = 11;
 /// How long the client waits for the answer to one request before it terminates the worker.
 constexpr std::chrono::milliseconds requestTimeout{5000};
+/// The same wait for the first request, which also holds the start of the worker: the counter names of the system are
+/// loaded and the devices found. That takes seconds while every processor is busy, and a worker terminated for it
+/// would only be followed by one that starts as slowly.
+constexpr std::chrono::milliseconds startTimeout{20000};
 enum class Kind : std::uint32_t { processes = 1, resources = 2, services = 3, serviceDetail = 4 };
 struct Header {
     Kind kind{};

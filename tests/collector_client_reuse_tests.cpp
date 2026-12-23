@@ -189,6 +189,8 @@ void cancellation(bool atReset)
     std::cout << (atReset ? "stopBeforeCallback=true" : "pendingCancellationAndDrain=true") << ";recovery=true;eventCreates=6\n";
 }
 
+// A worker that never answers its first request is given the start deadline; later requests keep the shorter one,
+// which the recovery tests cover.
 void silentWorkerTimeout()
 {
     emptyEvents(); const auto before = eventStats.created, cancelledBefore = eventStats.cancelled, drainedBefore = eventStats.drained;
@@ -198,8 +200,9 @@ void silentWorkerTimeout()
         try { (void)client.resources({}); }
         catch (const std::runtime_error& error) { timedOut = std::string_view(error.what()) == "Collector operation timed out"; }
         const auto elapsed = Clock::now() - started;
-        require(timedOut && eventStats.workerHeld && elapsed >= 4500ms && elapsed < 10s,
-            "The silent owned worker did not reach the original five-second request deadline");
+        const auto limit = std::chrono::duration_cast<std::chrono::milliseconds>(nks::collector::startTimeout);
+        require(timedOut && eventStats.workerHeld && elapsed >= limit - 500ms && elapsed < limit + 5s,
+            "The silent owned worker did not reach the start deadline of its first request");
         require(eventStats.cancelled > cancelledBefore && eventStats.drained > drainedBefore,
             "Timed-out pending I/O was not cancelled and synchronously drained");
         require(eventStats.created - before == 3, "A timed-out request created events beyond one connection");
