@@ -698,9 +698,12 @@ public sealed partial class MainWindow : Window
             if (!tickFromWake) ++ticks;
             if (secondTick && !minimized && nowMs >= footerNoteUntil) {
                 footer.Text = view == DesktopView.Services ? ServicesFooter() : view == DesktopView.Connections ? ConnectionsFooter() : ProcessesFooter()
-                    + (model.ProcessError.Length == 0 ? "" : " · " + model.ProcessError) + (model.ResourceError.Length == 0 ? "" : " · " + model.ResourceError);
+                    + (model.ProcessError.Length == 0 ? "" : " · " + Loc.T("Procesy se nepodařilo načíst, zkouší se to znovu"))
+                    + (model.ResourceError.Length == 0 ? "" : " · " + Loc.T("Zařízení se nepodařilo načíst, zkouší se to znovu"));
                 if (model.HistoryWarning.Length != 0) footer.Text += " · " + model.HistoryWarning;
-                ToolTipService.SetToolTip(footer, Loc.T("Doba sběru") + " " + Display.Number(model.CollectionMs, " ms"));
+                // The text of the failure itself is for whoever looks into it; the line says what it means for the user.
+                ToolTipService.SetToolTip(footer, Loc.T("Doba sběru") + " " + Display.Number(model.CollectionMs, " ms")
+                    + (model.ProcessError.Length == 0 ? "" : "\n" + model.ProcessError) + (model.ResourceError.Length == 0 ? "" : "\n" + model.ResourceError));
             }
             // The stages of these runs count the ticks of the timer; an extra tick would run one of them twice.
             if (tickFromWake) return;
