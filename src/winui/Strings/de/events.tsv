@@ -1,8 +1,6 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
-Spuštěné a ukončené v úseku: {0}	Im Bereich gestartet und beendet: {0}
 V úseku se nespustil ani neukončil žádný proces.	Im Bereich wurde kein Prozess gestartet oder beendet.
 rodič	übergeordnet
-kód	Code
 Ukončen	Beendet
 Spuštěn	Gestartet
 Zobrazit v Procesech	In Prozessen anzeigen
@@ -33,7 +31,7 @@ Hledat v událostech procesů	In Prozessereignissen suchen
 Sleduji od {0}.	Überwachung seit {0}.
 Běží i sledování ETW, takže znám návratové kódy a zachytím i velmi krátké procesy.	Auch die ETW-Überwachung läuft, daher sind Rückgabecodes bekannt und selbst sehr kurze Prozesse werden erfasst.
 Sledování ETW neběží ({0}), proto chybí návratové kódy a velmi krátké procesy.	Die ETW-Überwachung läuft nicht ({0}), daher fehlen Rückgabecodes und sehr kurze Prozesse.
-Bez práv správce nejsou vidět návratové kódy a procesy, které skončily do asi jedné sekundy po spuštění.	Ohne Administratorrechte sind Rückgabecodes und Prozesse nicht sichtbar, die etwa eine Sekunde nach dem Start endeten.
+Bez práv správce nejsou vidět návratové kódy a procesy, které skončily do asi jedné sekundy po spuštění.	Ohne Administratorrechte sind Rückgabecodes und Prozesse nicht sichtbar, die innerhalb von etwa einer Sekunde nach dem Start endeten.
 Ztracené události ETW: {0} · ztracené buffery: {1} · přeplněná fronta: {2} · chyby dekódování: {3}. Při ztrátě mohou v seznamu chybět procesy.	Verlorene ETW-Ereignisse: {0} · verlorene Puffer: {1} · Warteschlangenüberläufe: {2} · Dekodierfehler: {3}. Nach einem Verlust können Prozesse in der Liste fehlen.
 Kopírovat řádek	Zeile kopieren
 nespuštěno	nicht gestartet

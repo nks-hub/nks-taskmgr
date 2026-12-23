@@ -3,7 +3,8 @@ using NksTaskMgr.Native;
 
 namespace NksTaskMgr.WinUI;
 
-/// <summary>One process lifetime of the timeline. Times are local wall-clock time.</summary>
+/// <summary>One process lifetime of the timeline. Times are local wall-clock times that carry their offset from UTC, so a
+/// difference or an order stays right across a change of daylight saving time.</summary>
 internal sealed class ProcessTimelineEntry
 {
     internal ProcessKey? Key { get; set; }
@@ -13,10 +14,10 @@ internal sealed class ProcessTimelineEntry
     internal string ParentName { get; set; } = "";
     internal string CommandLine { get; set; } = "";
     internal uint ParentPid { get; set; }
-    internal DateTime Started { get; init; }
-    internal DateTime? Ended { get; set; }
+    internal DateTimeOffset Started { get; init; }
+    internal DateTimeOffset? Ended { get; set; }
     /// <summary>Set when snapshots were missing before the end was noticed: the process ended between this time and <see cref="Ended"/>.</summary>
-    internal DateTime? EndedAfter { get; set; }
+    internal DateTimeOffset? EndedAfter { get; set; }
     internal int? ExitCode { get; set; }
     /// <summary>Already running when the application started; listed only once it ends.</summary>
     internal bool Preexisting { get; init; }
@@ -51,24 +52,24 @@ internal sealed class ProcessTimeline
     private readonly List<ProcessKey> removed = [];
     private readonly Queue<ProcessTimelineEntry> freshReads = new(), olderReads = new();
     private readonly Func<ProcessKey, string> readCommandLine;
-    private readonly Func<DateTime> clock;
+    private readonly Func<DateTimeOffset> clock;
     private readonly bool backgroundReads;
     private readonly ConcurrentQueue<(ProcessTimelineEntry Entry, string Text)> readResults = new();
     private Task? olderReadTask;
-    private DateTime? lastSnapshot;
+    private DateTimeOffset? lastSnapshot;
     private bool seeded;
     private long lastProcessTime;
 
-    internal ProcessTimeline(Func<ProcessKey, string>? readCommandLine = null, Func<DateTime>? clock = null)
+    internal ProcessTimeline(Func<ProcessKey, string>? readCommandLine = null, Func<DateTimeOffset>? clock = null)
     {
         // Production reads the command lines of processes that were already running off the UI thread; injected readers stay synchronous for checks.
         backgroundReads = readCommandLine is null;
         this.readCommandLine = readCommandLine ?? ProcessFacts.ReadCommandLine;
-        this.clock = clock ?? (() => DateTime.Now);
+        this.clock = clock ?? (() => DateTimeOffset.Now);
         ObservingSince = this.clock();
     }
 
-    internal DateTime ObservingSince { get; }
+    internal DateTimeOffset ObservingSince { get; }
     /// <summary>Changes with every added or updated entry; views compare it to know when to rebuild.</summary>
     internal int Version { get; private set; }
     internal IReadOnlyList<ProcessTimelineEntry> Entries => entries;
@@ -79,13 +80,13 @@ internal sealed class ProcessTimeline
     {
         if (model.ProcessTime == lastProcessTime || model.Processes.Count == 0) return;
         lastProcessTime = model.ProcessTime;
-        DateTime? taken = model.ProcessWallTimeUnixNs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(model.ProcessWallTimeUnixNs / 1_000_000).LocalDateTime : null;
+        DateTimeOffset? taken = model.ProcessWallTimeUnixNs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(model.ProcessWallTimeUnixNs / 1_000_000).ToLocalTime() : null;
         Observe(model.Processes.Select(row => new ProcessSeen(row.Key, row.ParentPid, row.Name, row.Created100ns)).ToArray(), taken);
     }
 
     /// <summary>Compares one snapshot with the previous one; the first call only records the processes already running.
     /// <paramref name="taken"/> is when the snapshot was taken; a process missing from it ended after the previous snapshot.</summary>
-    internal void Observe(IReadOnlyCollection<ProcessSeen> seen, DateTime? taken = null)
+    internal void Observe(IReadOnlyCollection<ProcessSeen> seen, DateTimeOffset? taken = null)
     {
         var now = taken ?? clock();
         var previous = lastSnapshot; lastSnapshot = now;
@@ -179,7 +180,7 @@ internal sealed class ProcessTimeline
         return entry;
     }
 
-    private void Finish(ProcessTimelineEntry entry, DateTime ended, bool fromEvent = false)
+    private void Finish(ProcessTimelineEntry entry, DateTimeOffset ended, bool fromEvent = false)
     {
         if (entry.Ended is null || fromEvent) entry.Ended = ended;
         if (fromEvent) entry.EndedAfter = null;
@@ -229,6 +230,6 @@ internal sealed class ProcessTimeline
     /// <summary>ETW reports the image as an NT device path; the timeline shows the file name like the process table.</summary>
     private static string ImageName(string raw) => raw.Length == 0 ? raw : Path.GetFileName(raw);
 
-    private static DateTime StartTime(ulong created100ns, DateTime fallback)
-        => created100ns != 0 && created100ns <= (ulong)DateTime.MaxValue.ToFileTimeUtc() ? DateTime.FromFileTimeUtc((long)created100ns).ToLocalTime() : fallback;
+    private static DateTimeOffset StartTime(ulong created100ns, DateTimeOffset fallback)
+        => created100ns != 0 && created100ns <= (ulong)DateTime.MaxValue.ToFileTimeUtc() ? new DateTimeOffset(DateTime.FromFileTimeUtc((long)created100ns)).ToLocalTime() : fallback;
 }

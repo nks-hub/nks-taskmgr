@@ -6,6 +6,17 @@ public static partial class WinUiChecks
 {
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
 
+    /// <summary>Runs every check and names all that failed, so one run of the self-check gives the whole list.</summary>
+    internal static void Every(params Action[] checks)
+    {
+        var failures = new List<Exception>();
+        foreach (var check in checks) {
+            try { check(); } catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count == 1) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failures[0]);
+        if (failures.Count > 1) throw new AggregateException(failures);
+    }
+
     internal static unsafe void ProcessNotifications()
     {
         var row = new ProcessRow(new ProcessKey(new(1, 2), 42, GenerationKind.CreationTime, 1));
@@ -127,23 +138,12 @@ public static partial class WinUiChecks
             "Unavailable measurement became a numeric value.");
         Require(Display.Metric(new Metric { State = SampleState.Valid, Value = 0 }, " %") == 0d.ToString("N1", Loc.Culture) + " %", "Measured zero was lost.");
         Require(model.TopConsumers(false).All(row => row.Key.Pid != 0 && row.Cpu.State == SampleState.Valid), "Idle time was shown as CPU consumption.");
-        ProcessRefresh();
-        ProcessViewVisibility();
-        HistoryRankingSelection();
-        ProcessBranchValues();
-        OnlineUpdateRelease();
-        ProcessTimelineLifetimes();
-        ProcessTrafficAttributionLabels();
-        ProcessEventsWindowAndCapture();
-        PublisherTrustChecks.Run();
-        ReplacementTextChecks.Run();
-        UserSessionText.Check();
-        Require(UpdateWindow.DisplayPath(@"C:\Apps\NKS") == @"C:\Apps\NKS" && UpdateWindow.DisplayPath(@"\\?\Volume{bad") == @"\\?\Volume{bad"
-            && UpdateWindow.DisplayPath(@"\\?\Volume{00000000-0000-0000-0000-000000000000}\Apps") == @"\\?\Volume{00000000-0000-0000-0000-000000000000}\Apps",
-            "An install path without a known volume was rewritten.");
-        DeepTree();
-        Graphs();
-        GraphRefresh();
+        Every(ProcessRefresh, ProcessViewVisibility, HistoryRankingSelection, ProcessBranchValues, OnlineUpdateRelease, ProcessTimelineLifetimes, ProcessTrafficAttributionLabels,
+            ProcessEventsWindowAndCapture, PublisherTrustChecks.Run, ReplacementTextChecks.Run, UserSessionText.Check,
+            () => Require(UpdateWindow.DisplayPath(@"C:\Apps\NKS") == @"C:\Apps\NKS" && UpdateWindow.DisplayPath(@"\\?\Volume{bad") == @"\\?\Volume{bad"
+                && UpdateWindow.DisplayPath(@"\\?\Volume{00000000-0000-0000-0000-000000000000}\Apps") == @"\\?\Volume{00000000-0000-0000-0000-000000000000}\Apps",
+                "An install path without a known volume was rewritten."),
+            DeepTree, Graphs, GraphRefresh);
     }
 
     private static void DeepTree()

@@ -7,19 +7,19 @@ public static partial class WinUiChecks
     private static readonly BootIdentifier TimelineBoot = new(1, 2);
     private const long TimelineMonotonicNs = 10_000_000_000;
 
-    private static ProcessSeen TimelineSeen(uint pid, uint parent, string name, DateTime created)
+    private static ProcessSeen TimelineSeen(uint pid, uint parent, string name, DateTimeOffset created)
     {
-        ulong stamp = (ulong)created.ToFileTimeUtc();
+        ulong stamp = (ulong)created.ToFileTime();
         return new(new ProcessKey(TimelineBoot, pid, GenerationKind.CreationTime, stamp), parent, name, stamp);
     }
 
-    private static ProcessEventInfo TimelineEvent(ProcessEventKind kind, uint pid, uint parent, DateTime created, long receivedAgoMs, int exit = 0, string name = "ping.exe")
-        => new(1, 0, TimelineMonotonicNs - receivedAgoMs * 1_000_000, kind, pid, parent, SampleState.Valid, GenerationKind.CreationTime, (ulong)created.ToFileTimeUtc(),
+    private static ProcessEventInfo TimelineEvent(ProcessEventKind kind, uint pid, uint parent, DateTimeOffset created, long receivedAgoMs, int exit = 0, string name = "ping.exe")
+        => new(1, 0, TimelineMonotonicNs - receivedAgoMs * 1_000_000, kind, pid, parent, SampleState.Valid, GenerationKind.CreationTime, (ulong)created.ToFileTime(),
             ProcessEventFlags.HasParentPid | ProcessEventFlags.HasImageName | (kind == ProcessEventKind.Stopped ? ProcessEventFlags.HasExitStatus : 0), exit, name);
 
     private static void ProcessTimelineLifetimes()
     {
-        var now = new DateTime(2026, 3, 1, 12, 0, 0, DateTimeKind.Local);
+        var now = new DateTimeOffset(new DateTime(2026, 3, 1, 12, 0, 0, DateTimeKind.Local));
         var reads = new List<ProcessKey>();
         var timeline = new ProcessTimeline(key => { reads.Add(key); return "cmd /c " + key.Pid; }, () => now);
         var explorer = TimelineSeen(100, 4, "explorer.exe", now.AddHours(-1));
@@ -139,7 +139,7 @@ public static partial class WinUiChecks
 
     private static void ProcessTimelineRowsAndLimits()
     {
-        var now = new DateTime(2026, 3, 1, 8, 0, 0, DateTimeKind.Local);
+        var now = new DateTimeOffset(new DateTime(2026, 3, 1, 8, 0, 0, DateTimeKind.Local));
         var timeline = new ProcessTimeline(_ => "", () => now);
         var system = TimelineSeen(1, 0, "System", now.AddDays(-1));
         timeline.Observe([system]);
@@ -156,6 +156,28 @@ public static partial class WinUiChecks
             && ProcessEventRow.Build(timeline.Entries, ProcessEventFilter.All, "nothing", cache).Count == 0 && ProcessEventRow.Build(timeline.Entries, ProcessEventFilter.All, "10", cache).Count == 2,
             "A timeline filter or search returned the wrong rows.");
         Require(ProcessEventRow.ExitCode(0) == "0" && ProcessEventRow.ExitCode(3) == "3" && ProcessEventRow.ExitCode(unchecked((int)0xC0000005)) == "0xC0000005", "Exit codes were formatted incorrectly.");
+
+        // Without ETW every process missing from one snapshot ends at the same moment; those rows keep the order of the timeline.
+        var together = new ProcessTimeline(_ => "", () => now);
+        together.Observe([]);
+        var crowd = Enumerable.Range(0, 40).Select(i => TimelineSeen((uint)(2000 + i), 0, "c" + i, now.AddMilliseconds(i))).ToArray();
+        now = now.AddSeconds(1); together.Observe(crowd);
+        now = now.AddSeconds(1); together.Observe([]);
+        Require(ProcessEventRow.Build(together.Entries, ProcessEventFilter.Ended, "", cache).Select(row => row.Entry.Pid).SequenceEqual(crowd.Select(item => item.Key.Pid)),
+            "Rows that ended at the same moment did not keep the order of the timeline.");
+
+        // The night the clocks go back: started at 02:50 summer time and ended fifteen minutes later, at 02:05 winter time.
+        var summer = new DateTimeOffset(2026, 10, 25, 2, 50, 0, TimeSpan.FromHours(2));
+        var winter = new DateTimeOffset(2026, 10, 25, 2, 5, 0, TimeSpan.FromHours(1));
+        var clock = summer;
+        var night = new ProcessTimeline(_ => "", () => clock);
+        var late = TimelineSeen(900, 0, "night.exe", summer);
+        night.Observe([]); night.Observe([late]);
+        clock = winter.AddSeconds(-1); night.Observe([late]);
+        clock = winter; night.Observe([]);
+        var nightRows = ProcessEventRow.Build(night.Entries, ProcessEventFilter.All, "", cache);
+        Require(night.Entries.Single().Duration == TimeSpan.FromMinutes(15) && nightRows.Count == 2 && !nightRows[0].Started && nightRows[0].TimeText == "02:05:00"
+            && nightRows[0].DurationText == Loc.F("{0} min {1} s", 15, 0), "A process that ran across the end of daylight saving time lost its duration, or its end sorted below its start.");
 
         var reads = 0;
         var many = new ProcessTimeline(_ => { ++reads; return "x"; }, () => now);

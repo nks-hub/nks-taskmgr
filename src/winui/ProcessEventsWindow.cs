@@ -33,8 +33,9 @@ internal sealed partial class ProcessEventsWindow : Window
 
     /// <summary>The content of the window, which the layout walk audits.</summary>
     internal FrameworkElement LayoutRoot => layout;
-    /// <summary>Set by the main window: restarts the application elevated so the ETW capture can start.</summary>
-    internal Action? RequestElevation { get; set; }
+    private Action? requestElevation;
+    /// <summary>Set by the main window: restarts the application elevated so the ETW capture can start. Its button shows at once.</summary>
+    internal Action? RequestElevation { get => requestElevation; set { requestElevation = value; Refresh(); } }
     /// <summary>Set by the main window: selects the live process in Procesy; false when it is gone.</summary>
     internal Func<ProcessKey, bool>? RevealProcess { get; set; }
 
@@ -128,18 +129,23 @@ internal sealed partial class ProcessEventsWindow : Window
 
     private void UpdateStatus()
     {
-        bool etw = capture is { State: ProcessEventMonitorState.Running };
-        string tracking = Loc.F("Sleduji od {0}.", timeline.ObservingSince.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)) + " ";
-        status.Text = tracking + (etw ? Loc.T("Běží i sledování ETW, takže znám návratové kódy a zachytím i velmi krátké procesy.")
-            : MainWindow.RunningElevated || capture is { Active: true } ? Loc.F("Sledování ETW neběží ({0}), proto chybí návratové kódy a velmi krátké procesy.",
-                capture is { Error.Length: > 0 } ? capture.Error : StateText(capture?.State ?? ProcessEventMonitorState.Idle))
-            : Loc.T("Bez práv správce nejsou vidět návratové kódy a procesy, které skončily do asi jedné sekundy po spuštění."));
+        string? stopped = MainWindow.RunningElevated || capture is { Active: true }
+            ? capture is { Error.Length: > 0 } ? capture.Error : StateText(capture?.State ?? ProcessEventMonitorState.Idle) : null;
+        status.Text = StatusText(timeline.ObservingSince, capture is { State: ProcessEventMonitorState.Running }, stopped);
         var visibility = !MainWindow.RunningElevated && RequestElevation is not null ? Visibility.Visible : Visibility.Collapsed;
         if (elevate.Visibility != visibility) elevate.Visibility = visibility;
         ToolTipService.SetToolTip(status, capture?.Info is { } info
             ? Loc.F("Ztracené události ETW: {0} · ztracené buffery: {1} · přeplněná fronta: {2} · chyby dekódování: {3}. Při ztrátě mohou v seznamu chybět procesy.",
                 info.ProviderEventsLost, info.ProviderBuffersLost, info.QueueDropped, info.DecodeErrors) : null);
     }
+
+    /// <summary>The status line: since when the timeline watches and what it lacks while the ETW capture does not run.
+    /// <paramref name="stopped"/> says why a capture that could run does not; null for a standard user, who cannot start it.</summary>
+    internal static string StatusText(DateTimeOffset since, bool etw, string? stopped) =>
+        Loc.F("Sleduji od {0}.", since.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)) + " "
+        + (etw ? Loc.T("Běží i sledování ETW, takže znám návratové kódy a zachytím i velmi krátké procesy.")
+            : stopped is not null ? Loc.F("Sledování ETW neběží ({0}), proto chybí návratové kódy a velmi krátké procesy.", stopped)
+            : Loc.T("Bez práv správce nejsou vidět návratové kódy a procesy, které skončily do asi jedné sekundy po spuštění."));
 
     private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {

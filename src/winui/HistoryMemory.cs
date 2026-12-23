@@ -96,18 +96,18 @@ internal static class HistoryMemory
             && moment.MemoryText == "—" && moment.CpuTip == Loc.T("Hodnota jednoho vzorku z paměti") && line.Key == key, "A row of memory was not written for its cells.");
 
         // The list of starts and ends at the edges of a stretch, and the time the source covers.
-        var now = new DateTime(2031, 6, 10, 12, 0, 0, DateTimeKind.Local);
+        var now = new DateTimeOffset(new DateTime(2031, 6, 10, 12, 0, 0, DateTimeKind.Local));
         var timeline = new ProcessTimeline(_ => "", () => now);
-        static ProcessSeen Seen(uint pid, string name, DateTime created)
+        static ProcessSeen Seen(uint pid, string name, DateTimeOffset created)
         {
-            ulong stamp = (ulong)created.ToFileTimeUtc();
+            ulong stamp = (ulong)created.ToFileTime();
             return new(new ProcessKey(new(1, 2), pid, GenerationKind.CreationTime, stamp), 4, name, stamp);
         }
         var system = Seen(4, "System", now.AddDays(-1));
         timeline.Observe([system]);
         var seen = new List<ProcessSeen> { system };
         foreach (var (offset, pid) in new[] { (-5, 10u), (0, 11u), (10, 12u), (11, 13u) }) {
-            now = new DateTime(2031, 6, 10, 12, 1, 40, DateTimeKind.Local).AddSeconds(offset);
+            now = new DateTimeOffset(new DateTime(2031, 6, 10, 12, 1, 40, DateTimeKind.Local)).AddSeconds(offset);
             seen.Add(Seen(pid, "p" + pid + ".exe", now)); timeline.Observe([.. seen]);
         }
         var cache = new Dictionary<(ProcessTimelineEntry, bool), ProcessEventRow>();
@@ -117,7 +117,7 @@ internal static class HistoryMemory
         Require(Names(At(0), At(10)).SequenceEqual(["p12.exe", "p11.exe"]) && Names(At(0) + 1, At(10) - 1).Length == 0 && Names(At(-5), At(0)).SequenceEqual(["p11.exe", "p10.exe"])
             && Names(At(10), At(11)).SequenceEqual(["p13.exe", "p12.exe"]) && Names(At(11) + 1, At(60)).Length == 0 && Names(At(-60), At(-6)).Length == 0 && Names(At(10), At(0)).Length == 0
             && Names(At(-60), At(60)).Length == 4, "The starts in a stretch were not listed with both of its edges included, or the ends of the stretch were crossed.");
-        long since = new DateTimeOffset(timeline.ObservingSince).ToUnixTimeMilliseconds();
+        long since = timeline.ObservingSince.ToUnixTimeMilliseconds();
         Require(HistoryEvents.Coverage(since - 10_000, since - 1, timeline.ObservingSince) == HistoryEventCoverage.Before && HistoryEvents.Coverage(since - 10_000, since, timeline.ObservingSince) == HistoryEventCoverage.Partial
             && HistoryEvents.Coverage(since, since + 5, timeline.ObservingSince) == HistoryEventCoverage.Inside && HistoryEvents.Coverage(since - 1, since + 5, timeline.ObservingSince) == HistoryEventCoverage.Partial
             && HistoryEvents.Sentence(timeline.ObservingSince).Contains(timeline.ObservingSince.ToString("g", Loc.Culture), StringComparison.Ordinal),
@@ -138,17 +138,17 @@ internal static class HistoryEvents
     {
         var rows = new List<ProcessEventRow>();
         if (toMs < fromMs) return rows;
-        var from = DateTimeOffset.FromUnixTimeMilliseconds(fromMs).LocalDateTime;
-        var to = DateTimeOffset.FromUnixTimeMilliseconds(toMs).LocalDateTime;
+        var from = DateTimeOffset.FromUnixTimeMilliseconds(fromMs);
+        var to = DateTimeOffset.FromUnixTimeMilliseconds(toMs);
         foreach (var row in ProcessEventRow.Build(entries, ProcessEventFilter.All, "", cache)) if (row.When >= from && row.When <= to) rows.Add(row);
         return rows;
     }
 
-    internal static HistoryEventCoverage Coverage(long fromMs, long toMs, DateTime observingSince)
+    internal static HistoryEventCoverage Coverage(long fromMs, long toMs, DateTimeOffset observingSince)
     {
-        long since = new DateTimeOffset(observingSince).ToUnixTimeMilliseconds();
+        long since = observingSince.ToUnixTimeMilliseconds();
         return toMs < since ? HistoryEventCoverage.Before : fromMs < since ? HistoryEventCoverage.Partial : HistoryEventCoverage.Inside;
     }
 
-    internal static string Sentence(DateTime observingSince) => Loc.F("Spuštěné a ukončené procesy jsou k dispozici od {0}.", observingSince.ToString("g", Loc.Culture));
+    internal static string Sentence(DateTimeOffset observingSince) => Loc.F("Spuštěné a ukončené procesy jsou k dispozici od {0}.", observingSince.ToString("g", Loc.Culture));
 }

@@ -100,7 +100,6 @@ public sealed partial class MainWindow
     private void BuildConnections()
     {
         ToolTipService.SetToolTip(connectionsNav, Loc.T("Otevřené porty a spojení procesů"));
-        AutomationProperties.SetAutomationId(connectionsNav, "nav-connections");
         connectionsNav.Click += (_, _) => ShowView(DesktopView.Connections);
         connectionsPage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) }); connectionsPage.RowDefinitions.Add(new RowDefinition());
         var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };

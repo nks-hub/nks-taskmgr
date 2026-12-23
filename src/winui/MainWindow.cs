@@ -107,6 +107,8 @@ public sealed partial class MainWindow : Window
     private int smokeServicesStage, smokeServicesAt;
     private long smokeServiceTime;
     private bool smokeServicesChecked;
+    // The end of the smoke run minimizes and restores the window, which queues a tick ahead of the close.
+    private bool smokeFinishing;
     // The dispatcher queue still runs what is queued and the timers that are due while it shuts down. By then the
     // models are disposed and a call into the closed window fails, which ends the process with a fail-fast.
     private bool mainClosed;
@@ -344,6 +346,7 @@ public sealed partial class MainWindow : Window
         resourceStyle.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 50d));
         resourceList.ItemContainerStyle = resourceStyle;
         AutomationProperties.SetName(resourceList, Loc.T("Jednotlivé prostředky systému"));
+        AutomationProperties.SetAutomationId(resourceList, "resources-list");
         AutomationProperties.SetName(processList, Loc.T("Živé procesy"));
         AutomationProperties.SetAutomationId(processList, "processes-list");
         AutomationProperties.SetName(search, Loc.T("Hledat název procesu nebo PID"));
@@ -369,6 +372,9 @@ public sealed partial class MainWindow : Window
             var content = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
             string name = button == connectionsNav ? Loc.T("Spojení a porty") : button == startupNav ? Loc.T("Po spuštění") : button == appHistoryNav ? Loc.T("Historie") : button == usersNav ? Loc.T("Uživatelé") : button == applicationNav ? Loc.T("Aplikace") : button == performanceNav ? Loc.T("Výkon") : button == servicesNav ? Loc.T("Služby") : button == hardwareNav ? Loc.T("Sestava") : Loc.T("Procesy");
             AutomationProperties.SetName(button, name);
+            // The names are translated; a script finds a page by its identifier in every language.
+            AutomationProperties.SetAutomationId(button, button == connectionsNav ? "nav-connections" : button == startupNav ? "nav-startup" : button == appHistoryNav ? "nav-history" : button == usersNav ? "nav-users"
+                : button == applicationNav ? "nav-applications" : button == performanceNav ? "nav-performance" : button == servicesNav ? "nav-services" : button == hardwareNav ? "nav-hardware" : "nav-processes");
             content.Children.Add(button == startupNav || button == appHistoryNav || button == connectionsNav
                 ? new SymbolIcon(button == startupNav ? Symbol.Play : button == appHistoryNav ? Symbol.Clock : Symbol.Globe) { Width = 20, Height = 20, Foreground = Display.Brush(0x95a4ad) }
                 : button == applicationNav || button == usersNav ? new SymbolIcon(button == usersNav ? Symbol.People : Symbol.AllApps) { Width = 20, Height = 20, Foreground = Display.Brush(0x95a4ad) }
@@ -640,7 +646,7 @@ public sealed partial class MainWindow : Window
 
     private void Tick()
     {
-        if (mainClosed || sortBenchmarkRunning || applicationCheckRunning || processBranchCheckRunning) return;
+        if (mainClosed || smokeFinishing || sortBenchmarkRunning || applicationCheckRunning || processBranchCheckRunning) return;
         long cpuTick = BeginLiveCpuTick(), perfTick = BeginPerfTick();
         try {
             bool minimized = WindowResting;
@@ -801,17 +807,6 @@ public sealed partial class MainWindow : Window
         RefreshProcessPanel();
     }
 
-    /// <summary>Runs every check and names all that failed, so one run of the self-check gives the whole list.</summary>
-    private static void Every(params Action[] checks)
-    {
-        var failures = new List<Exception>();
-        foreach (var check in checks) {
-            try { check(); } catch (Exception error) { failures.Add(error); }
-        }
-        if (failures.Count == 1) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failures[0]);
-        if (failures.Count > 1) throw new AggregateException(failures);
-    }
-
     private void RunSmoke()
     {
         if (smokePath is null) return;
@@ -858,14 +853,15 @@ public sealed partial class MainWindow : Window
             smokeBranchValues.GetAwaiter().GetResult();
             CheckHeldProcessRefresh();
             CheckHardwareRefresh();
-            Every(WinUiChecks.ContextMenus, LaunchArguments.Check, ElevationPreference.Check, SessionState.Check, ProcessSockets.Check, StartupImpact.Check, WaitChain.Check, ProcessGpu.Check,
+            WinUiChecks.Every(WinUiChecks.ContextMenus, LaunchArguments.Check, ElevationPreference.Check, SessionState.Check, ProcessSockets.Check, StartupImpact.Check, WaitChain.Check, ProcessGpu.Check,
                 ProcessEnergy.Check, SystemFacts.Check, HardwareInventory.Check, TrayIcon.Check, AppHistory.Check, McpSettings.Check, CrashLog.Check, GraphUx.Check, ListFlowChecks.Run, ThresholdChecks.Check, CheckQuickPanel,
                 QuickPanelPlacement.Check, DesktopMonitor.Check, HardwareReading.Check, PastConsumers.Check, ProcessPriorities.Check, JitDebugger.Check, BackupRules.Check, SettingsTransfer.Check,
                 () => LayoutAudit.Check(root), FindPackageChecks.Run, HistoryResourcesChecks.Check, HistoryMemory.Check, ProcessRules.Check, CheckRuleSources, ProcessLeaks.Check,
                 FileUsersChecks.Check, HistoryRange.Check, HistoryDisk.Check, HistoryRanges.Check, CheckHistoryWiring, ConnectionTable.Check, ConnectionChecks.Check, Autostart.Check,
                 GlobalHotkey.Check, IdleMemory.Check, () => ProcessNetwork.Check(model), DiskHealth.Check, RowNotes.Check, DeviceLayout.Check, ElevationBadge.Check, SettingsRegistry.Check,
-                CheckSettingsPage, MonoText.Check, MonoTextView.Check, ProcessNames.Check, QuietValue.Check, TableState.Check, ProcessColumns.Check, ProcessPanel.Check);
-            WinUiChecks.ModelInvariants(model); WinUiChecks.ProcessNotifications(); WinUiChecks.LocalizationChecks(); smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
+                CheckSettingsPage, MonoText.Check, MonoTextView.Check, ProcessNames.Check, QuietValue.Check, TableState.Check, ProcessColumns.Check, ProcessPanel.Check,
+                () => WinUiChecks.ModelInvariants(model), WinUiChecks.ProcessNotifications, WinUiChecks.LocalizationChecks);
+            smokeSnapshotExport = WinUiChecks.SnapshotExportChecks(SnapshotDocument.Capture(model)); smokeModelsChecked = true;
             smokeReadyAt = ticks;
             ShowView(false); var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId); SelectProcess(own, false);
             var overviewButtons = overview.Children.ToArray();
@@ -964,6 +960,9 @@ public sealed partial class MainWindow : Window
             if (!smokeSnapshotComparison.IsCompleted) return;
             smokeSnapshotComparison.GetAwaiter().GetResult();
             LayoutAudit.RequireSmoke();
+            // The last check leaves a tick queued and a focus retry running, and the window closes with both pending.
+            smokeFinishing = true;
+            CheckEventsRestoreMain();
             App.Trace($"aot={!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported};ready={smokeModelsChecked};models={smokeModelsChecked};minimized={smokeMinimizedChecked};services={smokeServicesChecked};columns={smokeColumnsChecked};export=True;comparison=True;processes={model.Processes.Count};resources={model.Resources.Count};charts={coreCharts.Count}");
             RequestMainClose();
         }

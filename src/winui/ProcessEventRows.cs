@@ -36,7 +36,7 @@ public sealed class ProcessEventRow
     internal ProcessTimelineEntry Entry { get; }
     internal bool Started { get; }
     internal int Revision { get; }
-    internal DateTime When { get; }
+    internal DateTimeOffset When { get; }
     public string TimeText { get; }
     public string EventText { get; }
     public string NameText { get; }
@@ -76,9 +76,9 @@ public sealed class ProcessEventRow
                 if (query.Length == 0 || row.Matches(query)) rows.Add(row);
             }
         }
-        // Equal times: the end sorts above its own start.
-        rows.Sort((left, right) => right.When != left.When ? right.When.CompareTo(left.When) : left.Started.CompareTo(right.Started));
-        return rows;
+        // Equal times: the end sorts above its own start. The sort is stable: rows of one moment keep the order of the timeline,
+        // where List.Sort would let them trade places from one refresh to the next.
+        return [.. rows.OrderByDescending(row => row.When).ThenBy(row => row.Started)];
     }
 }
 

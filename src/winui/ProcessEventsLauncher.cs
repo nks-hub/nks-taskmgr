@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Windowing;
+using NksTaskMgr.Native;
 
 namespace NksTaskMgr.WinUI;
 
@@ -25,13 +26,7 @@ public sealed partial class MainWindow
         processEventsButton.Click += (_, _) => {
             if (waitingForEventsStop || allowMainEventsClose) return;
             if (processEventsWindow is null) {
-                var window = new ProcessEventsWindow(processTimeline, processCapture) {
-                    RequestElevation = () => _ = OfferRestartElevatedAsync(Loc.T("Návratové kódy a velmi krátké procesy zachytí jen sledování ETW, které vyžaduje práva správce.")),
-                    RevealProcess = key => {
-                        if (model.Processes.FirstOrDefault(row => row.Key == key) is not { } row) return false;
-                        RevealProcess(row); Activate(); return true;
-                    }
-                };
+                var window = new ProcessEventsWindow(processTimeline, processCapture) { RequestElevation = OfferElevationFromEvents, RevealProcess = RevealFromEvents };
                 processEventsWindow = window;
                 window.Closed += (_, _) => { if (ReferenceEquals(processEventsWindow, window)) processEventsWindow = null; };
             }
@@ -39,6 +34,32 @@ public sealed partial class MainWindow
         };
         AppWindow.Closing += OnMainEventsClosing;
         Closed += (_, _) => { allowMainEventsClose = true; processEventsWindow?.Close(); processCapture?.Dispose(); };
+    }
+
+    // The events window has no owner: it stays on screen while the main window is minimized or hidden beside the clock.
+    // What it asks of the main window therefore brings that window back first.
+    private void OfferElevationFromEvents()
+    {
+        RestoreFromTray();
+        _ = OfferRestartElevatedAsync(Loc.T("Návratové kódy a velmi krátké procesy zachytí jen sledování ETW, které vyžaduje práva správce."));
+    }
+
+    private bool RevealFromEvents(ProcessKey key)
+    {
+        if (model.Processes.FirstOrDefault(row => row.Key == key) is not { } row) return false;
+        RestoreFromTray(); RevealProcess(row);
+        return true;
+    }
+
+    /// <summary>The last step of the self-check: a process shown from the events window restores a minimized main window.</summary>
+    private void CheckEventsRestoreMain()
+    {
+        var own = model.Processes.First(row => row.Key.Pid == Environment.ProcessId);
+        ShowView(DesktopView.Performance); ShowWindow(windowHandle, 6);
+        if (!IsIconic(windowHandle)) throw new InvalidOperationException("The main window did not minimize for the check of the events window.");
+        if (!RevealFromEvents(own.Key) || IsIconic(windowHandle) || view != DesktopView.Processes)
+            throw new InvalidOperationException("Showing a process from the events window left the main window minimized or on another page.");
+        App.Trace("Events window passed: a process shown from it restores the minimized main window");
     }
 
     private void OnMainEventsClosing(AppWindow sender, AppWindowClosingEventArgs args)

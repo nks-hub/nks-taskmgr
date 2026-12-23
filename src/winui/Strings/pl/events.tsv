@@ -1,8 +1,6 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
-Spuštěné a ukončené v úseku: {0}	Uruchomione i zakończone w zakresie: {0}
 V úseku se nespustil ani neukončil žádný proces.	W zakresie nie uruchomiono ani nie zakończono żadnego procesu.
 rodič	proces nadrzędny
-kód	kod
 Ukončen	Zakończony
 Spuštěn	Uruchomiony
 Zobrazit v Procesech	Pokaż w Procesach

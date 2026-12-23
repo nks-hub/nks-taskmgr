@@ -11,7 +11,7 @@ public static partial class WinUiChecks
     /// <summary>The production events window over a fixed timeline, and the capture owner without a started ETW session.</summary>
     private static void ProcessEventsWindowAndCapture()
     {
-        var now = new DateTime(2026, 3, 1, 9, 30, 0, DateTimeKind.Local);
+        var now = new DateTimeOffset(new DateTime(2026, 3, 1, 9, 30, 0, DateTimeKind.Local));
         var timeline = new ProcessTimeline(_ => "tool.exe --flag", () => now);
         var system = TimelineSeen(1, 0, "System", now.AddDays(-1));
         timeline.Observe([system]);
@@ -41,21 +41,33 @@ public static partial class WinUiChecks
             search.Text = "zzz"; window.Refresh(true);
             Require(window.Rows.Count == 0, "Searching for an unknown text kept rows.");
             search.Text = ""; window.Refresh(true);
-            Require(EventsWindowElement<TextBlock>(window.Content, "events-status").Text.Contains(Loc.T("Bez práv správce nejsou vidět návratové kódy a procesy, které skončily do asi jedné sekundy po spuštění."), StringComparison.Ordinal) || MainWindow.RunningElevated,
+            Require(window.Rows.Count == 2, "Clearing the search did not bring the rows back.");
+            // An elevated process drops the switch of this run (see LaunchArguments.Filter), so the window is always the one of a standard user.
+            string watching = Loc.F("Sleduji od {0}.", "09:30:00") + " ";
+            Require(EventsWindowElement<TextBlock>(window.Content, "events-status").Text == watching + Loc.T("Bez práv správce nejsou vidět návratové kódy a procesy, které skončily do asi jedné sekundy po spuštění."),
                 "The status line did not say plainly what the timeline misses without ETW.");
+            Require(ProcessEventsWindow.StatusText(timeline.ObservingSince, true, "x") == watching + Loc.T("Běží i sledování ETW, takže znám návratové kódy a zachytím i velmi krátké procesy.")
+                && ProcessEventsWindow.StatusText(timeline.ObservingSince, false, "x") == watching + Loc.F("Sledování ETW neběží ({0}), proto chybí návratové kódy a velmi krátké procesy.", "x"),
+                "The status line of an administrator did not name the running capture, or the reason why it does not run.");
+            var elevate = EventsWindowElement<Button>(window.Content, "events-elevate");
+            Require(elevate.Visibility == Visibility.Collapsed, "The restart as administrator was offered before the main window gave it something to do.");
+            window.RequestElevation = () => { };
+            Require(elevate.Visibility == Visibility.Visible, "The restart as administrator waited for the next refresh of the window.");
 
             var revealed = new List<ProcessKey>();
             window.RevealProcess = key => { revealed.Add(key); return true; };
             Require(window.BuildMenu(window.Rows[0]).Items.Count == 1 && window.BuildMenu(window.Rows[1]).Items.Count == 1, "A process that ended offered to be shown in Procesy.");
             timeline.Observe([system, TimelineSeen(21, 1, "live.exe", now)]);
-            var liveRow = ProcessEventRow.Build(timeline.Entries, ProcessEventFilter.Started, "live", new()).Single();
+            var liveRows = ProcessEventRow.Build(timeline.Entries, ProcessEventFilter.Started, "live", new());
+            Require(liveRows.Count == 1, "A process that started was not listed as one start.");
+            var liveRow = liveRows[0];
             var liveMenu = window.BuildMenu(liveRow);
             Require(liveMenu.Items.Count == 2 && liveMenu.Items[1] is MenuFlyoutItem { Text: var text } && text == Loc.T("Zobrazit v Procesech"), "A live process did not offer to be shown in Procesy.");
             new Microsoft.UI.Xaml.Automation.Peers.MenuFlyoutItemAutomationPeer((MenuFlyoutItem)liveMenu.Items[1]).Invoke();
             Require(revealed.Count == 1 && revealed[0] == liveRow.Entry.Key, "Show in Procesy did not pass the identity of the live process.");
         } finally { window.Close(); }
 
-        App.Trace("Process events window checks passed: rows, filters, search, status line, menu, capture without ETW");
+        App.Trace("Process events window checks passed: rows, filters, search, status line, restart offer, menu, capture without ETW");
     }
 
     private static T EventsWindowElement<T>(DependencyObject root, string automationId) where T : FrameworkElement

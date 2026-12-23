@@ -1,8 +1,6 @@
 # Czech source text, tab, translation. Escapes in both columns: backslash t, n, r, backslash.
-Spuštěné a ukončené v úseku: {0}	Started and ended in the range: {0}
 V úseku se nespustil ani neukončil žádný proces.	No process started or ended in the range.
 rodič	parent
-kód	code
 Ukončen	Ended
 Spuštěn	Started
 Zobrazit v Procesech	Show in Processes

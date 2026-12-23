@@ -101,7 +101,9 @@ public sealed partial class MainWindow
             bool expected = resource.Kind is ResourceKind.Cpu or ResourceKind.Memory or ResourceKind.Disk or ResourceKind.Network or ResourceKind.Gpu;
             if ((consumers.Visibility == Visibility.Visible) != expected || (!expected && consumers.Children.Count != 0))
                 throw new InvalidOperationException("CPU process cards were shown for an unrelated resource.");
-            if (resource.Kind == ResourceKind.Network && (!consumerCaption.Text.StartsWith(Loc.T("Procesy podle sítě"), StringComparison.Ordinal)
+            // The caption is one of two whole sentences; a prefix of one is not a prefix of the other in every language.
+            if (resource.Kind == ResourceKind.Network && (!consumerCaption.Text.StartsWith(Loc.T("Procesy podle sítě na tomto rozhraní"), StringComparison.Ordinal)
+                    && !consumerCaption.Text.StartsWith(Loc.T("Procesy podle sítě"), StringComparison.Ordinal)
                 || !model.NetworkAvailable && consumerItems.Any(card => card.Button.Visibility == Visibility.Visible)))
                 throw new InvalidOperationException("The network panel did not show processes by network or showed cards without a network measurement.");
             if (resource.Kind == ResourceKind.Disk) {
