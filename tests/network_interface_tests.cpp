@@ -146,7 +146,8 @@ void soonAnswers()
     auto before = Clock::now();
     require(!value.soon(50ms), "an answer exists before the source gave one");
     auto waited = Clock::now() - before;
-    require(waited >= 50ms && waited < 5s && reads.load() == 1, "a source without an answer was not waited for, or it kept the caller");
+    require(waited >= 50ms && waited < 5s, "a source without an answer was not waited for, or it kept the caller");
+    waitFor([&] { return reads.load() == 1; }, "a source without an answer is not asked");
     releaser = std::jthread([&] { std::this_thread::sleep_for(50ms); release.store(1); });
     const auto first = value.soon(10s);
     require(first && *first == 10, "an answer that came within the wait was not returned");
@@ -188,6 +189,7 @@ void joinedAnswers()
     const auto late = value.fresh(20ms, 1h);
     require(late && *late == Reading{1}, "a late reading kept the sample");
     // Reading 3 is asked for while the source still works on reading 2, so no reader can take reading 2 in between.
+    waitFor([&] { return reads.load() == 2; }, "a source asked for a newer answer did not start on it");
     value.renew();
     release.store(2);
     waitFor([&] { return reads.load() == 3; }, "a source asked for one more answer did not start on it");
