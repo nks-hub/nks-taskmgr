@@ -4,6 +4,18 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## 0.2.32 (2026-12-23)
+
+### Fixed
+
+- The Started and ended processes window stays open while the main window is minimized or hidden beside the clock. "Show in Processes" then selected the process in a window that was not on screen, and "Run as administrator" opened its question there. Both commands now bring the main window back first.
+- The "Run as administrator" button of that window appeared only at the first refresh of the list. It is there as soon as the window opens.
+- Processes that ended at the same moment traded places in the list from one refresh to the next. They now keep their order.
+- When a process ran across a change of daylight saving time, its run time came out an hour off and its end could sort before its start. Times now carry their offset from UTC, so the run time and the order are right.
+- The German status line of that window said that without administrator rights the processes that ended "about a second after start" are not visible. It means the processes that ended within about one second.
+- The application could crash on exit when you closed it within a second of switching pages and the list had not taken the focus yet. The timers of the main window now do nothing once the window is closed.
+- When two cleanups of downloaded updates removed the same package at once, the slower one reported "Access to the item was denied". Nothing was denied; the file was being deleted. The cleanup now reports a file error.
+
 ## 0.2.31 (2026-12-23)
 
 ### Fixed

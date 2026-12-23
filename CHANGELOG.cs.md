@@ -4,6 +4,18 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## 0.2.32 (23. 12. 2026)
+
+### Opraveno
+
+- Okno Spuštěné a ukončené procesy zůstává otevřené, i když hlavní okno minimalizujete nebo schováte k hodinám. „Zobrazit v Procesech“ pak proces vybralo v okně, které nebylo vidět, a „Spustit jako správce“ tam otevřelo svůj dotaz. Oba příkazy teď hlavní okno nejdřív vrátí na obrazovku.
+- Tlačítko „Spustit jako správce“ se v tomto okně objevilo až při první obnově seznamu. Teď je tam hned po otevření.
+- Procesy, které skončily ve stejném okamžiku, si v seznamu mezi obnovami měnily pořadí. Teď ho drží.
+- Když proces běžel přes změnu letního času, vyšla jeho doba běhu o hodinu jinak a konec se mohl zařadit před spuštění. Časy si teď nesou posun od UTC, takže doba i pořadí sedí.
+- Německý stavový řádek tohoto okna psal, že bez práv správce nejsou vidět procesy, které skončily „asi sekundu po spuštění“. Správně jde o procesy, které skončily do asi jedné sekundy.
+- Aplikace mohla při ukončení spadnout, když jste ji zavřeli do sekundy po přepnutí pohledu a seznam mezitím nedostal fokus. Časovače hlavního okna teď po jeho zavření nic nedělají.
+- Když stejný stažený balíček mazaly dva úklidy aktualizací naráz, ten pomalejší hlásil „Přístup k položce byl odepřen“. Přístup nikdo neodepřel, soubor se právě mazal. Úklid ho teď hlásí jako chybu souboru.
+
 ## 0.2.31 (23. 12. 2026)
 
 ### Opraveno
