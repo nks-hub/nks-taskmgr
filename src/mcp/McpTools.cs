@@ -153,7 +153,7 @@ internal static class McpTools
                     break;
                 }
                 case ResourceKind.Network:
-                    d.Literal("kind", "network"); d.Literal("name", "Network adapter " + ++adapters); WriteAdapter(d, resource);
+                    d.Literal("kind", "network"); d.Literal("name", "Network adapter " + ++adapters); WriteAdapter(d, resource, r.Facts);
                     d.Num("receiveBitsPerSecond", resource.Primary); d.Num("sendBitsPerSecond", resource.Secondary);
                     if (resource.Capacity > 0) d.Num("linkSpeedBitsPerSecond", resource.Capacity);
                     break;
@@ -181,12 +181,25 @@ internal static class McpTools
     private static bool ShowAdapter(ResourceRow resource) => NetworkClass(resource) == "physical" || StatusText(resource.Status) == "connected";
 
     /// <summary>The class and link of an adapter. The name of a VPN connection is chosen by the user and is left out.</summary>
-    private static void WriteAdapter(Obj d, ResourceRow resource)
+    private static void WriteAdapter(Obj d, ResourceRow resource, FactRow[] facts)
     {
         string adapterClass = NetworkClass(resource);
-        if (adapterClass != "vpn") d.Str("adapter", resource.Description);
+        if (adapterClass != "vpn" && !UserNamedLink(resource, facts)) d.Str("adapter", resource.Description);
         d.Literal("class", adapterClass);
         d.Literal("link", StatusText(resource.Status));
+    }
+
+    /// <summary>
+    /// A tunnel or PPP interface is described by the name its user gave the connection. Windows may tell only a moment
+    /// after such an interface appeared that it is a VPN connection, so its description never leaves, marked or not.
+    /// </summary>
+    private static bool UserNamedLink(ResourceRow resource, FactRow[] facts)
+    {
+        const string ppp = "23", tunnel = "131";
+        foreach (var fact in facts)
+            if (fact.ResourceId == resource.Id && fact.Name == "Typ rozhraní Windows") return fact.Value is ppp or tunnel;
+        // Without the type nothing says that the description is that of hardware.
+        return true;
     }
 
     private static string StatusText(string status) => status switch {
@@ -439,7 +452,7 @@ internal static class McpTools
                     if (Array.Find(r.Gpus, item => item.ResourceId == resource.Id) is { } gpu && gpu.SharedCapacity > 0) d.Num("sharedMemoryBytes", gpu.SharedCapacity);
                     break;
                 case ResourceKind.Network:
-                    d.Literal("kind", "network"); d.Literal("name", "Network adapter " + ++adapters); WriteAdapter(d, resource);
+                    d.Literal("kind", "network"); d.Literal("name", "Network adapter " + ++adapters); WriteAdapter(d, resource, r.Facts);
                     if (resource.Capacity > 0) d.Num("linkSpeedBitsPerSecond", resource.Capacity);
                     break;
                 case ResourceKind.Battery:

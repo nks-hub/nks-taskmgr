@@ -14,7 +14,7 @@ internal static class McpSelfTest
     /// <summary>Everything the invented machine contains that must never appear in an answer.</summary>
     internal static readonly string[] Poison = [
         "jdoe", "SECRET-ARGS", "svc.account", "192.0.2.44", "2001:db8", "HomeWifi-SSID-POISON", "SERIAL-POISON", "Jane-Home-Alias-POISON",
-        "00:11:22:33:44:55", "S-1-5-21-1111111111", "DEVICE-PATH-POISON", "WINDOW-TITLE-POISON", "NOTE-POISON", "HANDLE-POISON", "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", "VPN-PROFILE-POISON", "LUID-POISON-777"
+        "00:11:22:33:44:55", "S-1-5-21-1111111111", "DEVICE-PATH-POISON", "WINDOW-TITLE-POISON", "NOTE-POISON", "HANDLE-POISON", "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", "VPN-PROFILE-POISON", "LUID-POISON-777", "TUNNEL-PROFILE-POISON", "DIALUP-PROFILE-POISON"
     ];
 
     private static int checks;
@@ -206,6 +206,14 @@ internal static class McpSelfTest
             foreach (var device in parsed.RootElement.GetProperty("devices").EnumerateArray())
                 vpn |= device.GetProperty("kind").GetString() == "network" && device.GetProperty("class").GetString() == "vpn" && !device.TryGetProperty("adapter", out _);
             Check(vpn && parsed.RootElement.GetProperty("inactiveVirtualAdaptersLeftOut").GetInt32() == 1, "A VPN connection shows its name, or an unused virtual adapter was listed.");
+            // Windows marks a VPN connection a moment after its interface appears; until then only its type tells.
+            int described = 0, links = 0;
+            foreach (var device in parsed.RootElement.GetProperty("devices").EnumerateArray()) {
+                if (device.GetProperty("kind").GetString() != "network") continue;
+                ++links;
+                if (device.TryGetProperty("adapter", out _)) ++described;
+            }
+            Check(links == 5 && described == 2, "A tunnel or dial-up connection that is not marked as VPN yet shows its name, or a described adapter lost its description.");
         });
         Guard("the process list", () => {
             using var processes = JsonDocument.Parse(Text(on[calls.FindIndex(c => c.Tool == "processes") + 1]));
@@ -465,13 +473,18 @@ internal static class McpSelfTest
                 Resource(ResourceKind.Network, "network:77", "Jane-Home-Alias-POISON", "Contoso Ethernet", "Připojeno", 1e9, Ok(5000), Ok(7000), Not(SampleState.Valid)),
                 Resource(ResourceKind.Network, "network:78", "VPN · Company link", "VPN-PROFILE-POISON", "Připojeno", 1e8, Ok(1), Ok(2), Not(SampleState.Valid)),
                 Resource(ResourceKind.Network, "network:79", "Virtuální · hidden", "Virtual Switch", "Odpojeno", 0, Not(SampleState.Unavailable), Not(SampleState.Unavailable), Not(SampleState.Valid)),
+                Resource(ResourceKind.Network, "network:80", "Virtuální · Office", "TUNNEL-PROFILE-POISON", "Připojeno", 1e8, Ok(3), Ok(4), Not(SampleState.Valid)),
+                Resource(ResourceKind.Network, "network:81", "Dial link", "DIALUP-PROFILE-POISON", "Připojeno", 1e8, Ok(5), Ok(6), Not(SampleState.Valid)),
+                Resource(ResourceKind.Network, "network:82", "Virtuální · Switch", "Contoso Virtual Ethernet", "Připojeno", 1e10, Ok(7), Ok(8), Not(SampleState.Valid)),
                 Resource(ResourceKind.Gpu, "gpu-0", "GPU 0", "Invented GPU", "", 8e9, Ok(9), Ok(1e9), Ok(2e8)),
                 Resource(ResourceKind.Battery, "battery:1", "Baterie", "", "", 100, Ok(80), Not(SampleState.Unavailable), Ok(0))],
                 [new GpuRow("gpu-0", 4e9, Ok(55), [new GpuEngineRow("engtype_3D", "3D", Ok(9))], new GpuSensorInfo { FanRpm = Ok(1200), FanPercent = Not(SampleState.Unsupported) })],
                 [new BatteryRow("battery:1", BatteryState.Discharging, BatteryFlags.OnLine, Ok(3600), Ok(7), Ok(120), Ok(40), Ok(50))],
                 [new FactRow("cpu", "Fyzická jádra", "4"), new FactRow("board", "Model systému", "Vendor 00:11:22:33:44:55 0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"), new FactRow("board", "Sériové číslo", "SERIAL-POISON-1"),
                     new FactRow("network:77", "Název sítě", "HomeWifi-SSID-POISON"), new FactRow("network:77", "Adresa IPv4", "192.0.2.44"), new FactRow("network:77", "Adresa IPv6", "2001:db8::5"),
-                    new FactRow("network:77", "Síla signálu", "80 %"), new FactRow("network:77", "LUID rozhraní", "LUID-POISON-777"), new FactRow(@"disk:\\?\scsi#DEVICE-PATH-POISON#SERIAL-POISON", "Typ", "SSD"), new FactRow(@"disk:\\?\scsi#DEVICE-PATH-POISON#SERIAL-POISON", "Sériové číslo", "SERIAL-POISON-2")],
+                    new FactRow("network:77", "Síla signálu", "80 %"), new FactRow("network:77", "LUID rozhraní", "LUID-POISON-777"),
+                    new FactRow("network:77", "Typ rozhraní Windows", "6"), new FactRow("network:78", "Typ rozhraní Windows", "131"), new FactRow("network:79", "Typ rozhraní Windows", "6"),
+                    new FactRow("network:80", "Typ rozhraní Windows", "131"), new FactRow("network:81", "Typ rozhraní Windows", "23"), new FactRow("network:82", "Typ rozhraní Windows", "6"), new FactRow(@"disk:\\?\scsi#DEVICE-PATH-POISON#SERIAL-POISON", "Typ", "SSD"), new FactRow(@"disk:\\?\scsi#DEVICE-PATH-POISON#SERIAL-POISON", "Sériové číslo", "SERIAL-POISON-2")],
                 0, null);
         }
 
