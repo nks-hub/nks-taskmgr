@@ -42,9 +42,8 @@ void Monitor::start()
                         resumeSeen = resumes();
                         sampledState.store(true);
                         try {
-                            // Slack below one interval keeps the full read on the third tick despite timer jitter.
                             const bool systemOnly = background() && lastFull != std::chrono::steady_clock::time_point{}
-                                && std::chrono::steady_clock::now() - lastFull < backgroundProcessInterval - std::chrono::milliseconds(interval() / 2);
+                                && !backgroundFullDue(began - lastFull, std::chrono::milliseconds(interval()));
                             auto sample = collector.processes(stop, systemOnly);
                             if (stop.stop_requested()) break;
                             auto processes = std::move(sample.processes);
@@ -57,7 +56,7 @@ void Monitor::start()
                             sampler.apply(sample);
                             sample.systemCpuPercent = system.systemCpuPercent; sample.systemKernelPercent = system.systemKernelPercent; sample.processors = system.processors;
                             sample.measurements.systemCpu = system.measurements.systemCpu; sample.measurements.logicalCpu = system.measurements.logicalCpu;
-                            lastFull = sample.measuredAt;
+                            lastFull = began;
                             processSlot.publish(std::move(sample));
                             signalWake();
                         } catch (const std::exception& error) {

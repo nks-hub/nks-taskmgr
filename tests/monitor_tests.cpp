@@ -34,18 +34,38 @@ void latestSample()
 }
 
 // Samples keep their interval from start to start, so a sample that took long does not push the following ones back
-// by its own time. One that took most of the interval is still followed only half an interval later: a sample right
-// behind it would measure a moment.
+// by its own time. One that took most of the interval is still followed only three quarters of an interval later: a
+// sample right behind it would measure a moment, and a window that looks every half interval would miss one of the two.
 void sampleCadence()
 {
     using namespace std::chrono_literals;
     using Clock = std::chrono::steady_clock;
     const auto began = Clock::time_point{} + 1h;
     require(nks::Monitor::nextSampleAt(began, began + 20ms, 1000ms) == began + 1000ms, "A quick sample moved the next one off its interval");
-    require(nks::Monitor::nextSampleAt(began, began + 400ms, 1000ms) == began + 1000ms, "The time a sample took was added to the interval");
-    require(nks::Monitor::nextSampleAt(began, began + 900ms, 1000ms) == began + 1400ms, "A sample follows right behind a slow one");
-    require(nks::Monitor::nextSampleAt(began, began + 3s, 250ms) == began + 3125ms, "A sample longer than its interval is followed at once");
+    require(nks::Monitor::nextSampleAt(began, began + 250ms, 1000ms) == began + 1000ms, "The time a sample took was added to the interval");
+    require(nks::Monitor::nextSampleAt(began, began + 900ms, 1000ms) == began + 1650ms, "A sample follows right behind a slow one");
+    require(nks::Monitor::nextSampleAt(began, began + 3s, 250ms) == began + 3187ms, "A sample longer than its interval is followed at once");
     require(nks::Monitor::nextSampleAt(began, began, 5000ms) == began + 5000ms, "A wait without a sample is not one interval long");
+    for (const auto interval : {250ms, 1000ms, 2000ms, 5000ms})
+        for (const auto took : {0ms, 100ms, 600ms, 4000ms})
+            require(nks::Monitor::nextSampleAt(began, began + took, interval) - (began + took) > interval / 2,
+                "Two samples can end within one look of a window that reads every half interval");
+}
+
+// In the background the whole process list is read by the sample nearest to five seconds after the last full read
+// began, at every interval, also when that sample began a moment before its turn.
+void backgroundCadence()
+{
+    using namespace std::chrono_literals;
+    const auto due = [](std::chrono::milliseconds sinceFull, std::chrono::milliseconds interval) {
+        return nks::Monitor::backgroundFullDue(sinceFull, interval);
+    };
+    require(!due(4000ms, 1000ms) && due(5000ms, 1000ms), "At 1000 ms the process list is not read by every fifth background sample");
+    require(!due(2000ms, 2000ms) && due(4000ms, 2000ms), "At 2000 ms the process list is not read by every second background sample");
+    require(!due(4750ms, 250ms) && due(5000ms, 250ms), "At 250 ms the process list is not read every five seconds in the background");
+    require(due(5000ms, 5000ms), "At 5000 ms a background sample skipped the process list");
+    require(due(3990ms, 2000ms) && due(4990ms, 1000ms) && due(4990ms, 250ms) && due(4990ms, 5000ms),
+        "A sample that began a moment early pushed the full read to the next one");
 }
 
 void liveMonitor()
@@ -114,6 +134,9 @@ void intervalCadence()
         return sample;
     };
     require(static_cast<bool>(next(8s)), "No first process sample at the 1000 ms interval");
+    // The first sample waits for the collector to start and the wait behind it follows from when it ended. The second
+    // one is quick, so the wait behind it is one interval from when it began.
+    require(static_cast<bool>(next(8s)), "No second process sample at the 1000 ms interval");
 
     // A new interval moves the waiting collector's deadline; samples already due are drained until they stop for 1.5 seconds.
     monitor.setInterval(5000);
@@ -220,7 +243,7 @@ void resumeAfterPausedStart()
 int main()
 {
     try {
-        latestSample(); sampleCadence(); liveMonitor(); intervalCadence(); backgroundMonitor(); resumeAfterPausedStart();
+        latestSample(); sampleCadence(); backgroundCadence(); liveMonitor(); intervalCadence(); backgroundMonitor(); resumeAfterPausedStart();
         std::cout << "Mailbox coalescing, pause, resume, real process identity and shutdown passed\n";
         return 0;
     } catch (const std::exception& error) {
