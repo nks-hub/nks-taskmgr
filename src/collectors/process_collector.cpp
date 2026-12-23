@@ -20,6 +20,10 @@
 namespace nks {
 namespace {
 
+// How long a sample waits for the speed of the processor before it shows the last one. The first sample has none to
+// show and waits longer, once.
+constexpr std::chrono::milliseconds speedWait{15}, firstSpeedWait{200};
+
 LONG NTAPI queryProcesses(ULONG informationClass, void* buffer, ULONG size, ULONG* returned)
 {
     return NtQuerySystemInformation(static_cast<SYSTEM_INFORMATION_CLASS>(informationClass), buffer, size, returned);
@@ -208,7 +212,8 @@ ProcessSnapshot ProcessCollector::collect(bool includeProcesses)
     const auto parsedAt = std::chrono::steady_clock::now();
     static const auto memoryFacts = memoryHardware(), cpuFacts = processorHardware(), boardFacts = boardHardware();
     result.memoryFacts = memoryFacts; result.boardFacts = boardFacts;
-    if (const auto speedAnswer = speedFacts.latest()) result.cpuFacts = *speedAnswer;
+    // The first sample has no speed to show instead; later ones show the last one when the source is late.
+    if (const auto speedAnswer = speedFacts.soon(std::exchange(speedShown, true) ? speedWait : firstSpeedWait)) result.cpuFacts = *speedAnswer;
     result.cpuFacts.insert(result.cpuFacts.end(), cpuFacts.begin(), cpuFacts.end());
     result.logicalProcessors = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
     result.measurements.processCpu.normalizationDivisor = result.logicalProcessors;

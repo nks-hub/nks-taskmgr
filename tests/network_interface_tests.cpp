@@ -4,6 +4,7 @@
 #include <map>
 #include <stdexcept>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -30,6 +31,13 @@ void waitFor(Ready ready, const char* message)
         std::this_thread::sleep_for(2ms);
     }
 }
+
+// Lets a held up source go on when a check fails. Declared after the source and whatever waits for it, so that those
+// can end.
+struct Release {
+    std::atomic<int>& release;
+    ~Release() { release.store(1000); }
+};
 
 // Counters are read from the driver of each interface, so only the interfaces that move data are read at every sample.
 void interfaceCounters()
@@ -76,6 +84,7 @@ void refreshedAnswers()
             if (fail.load()) throw std::runtime_error("service unavailable");
             return number * 10;
         }, 50ms);
+        const Release guard{release};
         require(reads.load() == 0, "the source is asked before anyone wants its answer");
         require(!value.latest(), "an answer exists before the source gave one");
         waitFor([&] { return reads.load() == 1; }, "the source is never asked");
@@ -97,12 +106,98 @@ void refreshedAnswers()
         release.store(3);
         waitFor([&] { const auto answer = value.latest(); return answer && *answer == 30; }, "no answer after a failed read");
         require(value.latest(1h) != nullptr, "a fresh answer is withheld");
-        release.store(1000);
     }
     const auto after = reads.load();
     std::this_thread::sleep_for(120ms);
     require(reads.load() == after, "the source is asked after its owner is gone");
     std::cout << "PASS refreshed answers: readers never wait, the last answer stays\n";
+}
+
+// The period counts from when the source was asked. Samples come a whole interval apart, so a period of one interval
+// must not skip every other sample because the thread got to the source a moment after it was asked.
+void refreshPeriod()
+{
+    std::atomic<int> reads{};
+    nks::Refreshed<int> value([&] { return ++reads; }, 600ms);
+    const auto began = Clock::now();
+    waitFor([&] { return value.latest() != nullptr; }, "the source never answered");
+    for (int i = 0; i < 100; ++i) value.latest();
+    std::this_thread::sleep_for(20ms);
+    // On a machine too busy to get here in time the check says nothing and is left out.
+    require(Clock::now() - began >= 600ms - nks::roundSlack || reads.load() == 1, "a source is asked again before its period is over");
+    std::this_thread::sleep_until(began + 600ms - nks::roundSlack / 2);
+    value.latest();
+    waitFor([&] { return reads.load() == 2; }, "a source is not asked again one period after it was asked");
+    std::cout << "PASS refresh period: counted from the asking, a sample one period later asks again\n";
+}
+
+// A fact that is good to have but not worth a late sample: its source is waited for briefly and never longer.
+void soonAnswers()
+{
+    std::atomic<int> reads{}, release{};
+    const auto held = [&] {
+        const auto number = ++reads;
+        while (release.load() < number) std::this_thread::sleep_for(1ms);
+        return number * 10;
+    };
+    nks::Refreshed<int> value(held, 0ms), timed(held, 1h);
+    std::jthread releaser;
+    const Release guard{release};
+    auto before = Clock::now();
+    require(!value.soon(50ms), "an answer exists before the source gave one");
+    auto waited = Clock::now() - before;
+    require(waited >= 50ms && waited < 5s && reads.load() == 1, "a source without an answer was not waited for, or it kept the caller");
+    releaser = std::jthread([&] { std::this_thread::sleep_for(50ms); release.store(1); });
+    const auto first = value.soon(10s);
+    require(first && *first == 10, "an answer that came within the wait was not returned");
+    // The source is held up again: the last answer is shown once the wait is over.
+    before = Clock::now();
+    const auto late = value.soon(30ms);
+    waited = Clock::now() - before;
+    require(late && *late == 10 && waited >= 30ms && waited < 5s, "a late source kept the caller or lost the last answer");
+    waitFor([&] { return reads.load() == 2; }, "a source whose answer is wanted is not asked");
+    require(!value.soon(1ms, 0ms), "an answer older than the reader accepts is returned");
+    release.store(3);
+    const auto asked = timed.soon(10s);
+    require(asked && *asked == 30, "the first answer of a source with a period was not waited for");
+    before = Clock::now();
+    const auto kept = timed.soon(10s);
+    require(kept && *kept == 30 && reads.load() == 3 && Clock::now() - before < 5s, "a source was asked or waited for before its period was over");
+    std::cout << "PASS soon answers: a source is waited for briefly, the last answer stays meanwhile\n";
+}
+
+// A counter reading tells what happened since the reading before it. One that came after its sample had gone on is
+// joined with the next one, so that no sample skips what it measured.
+void joinedAnswers()
+{
+    using Reading = std::vector<int>;
+    std::atomic<int> reads{}, release{};
+    nks::Refreshed<Reading> value([&] {
+        const auto number = ++reads;
+        while (release.load() < number) std::this_thread::sleep_for(1ms);
+        return Reading{number};
+    }, 0ms, [](const Reading& missed, const Reading& next) {
+        auto both = missed;
+        both.insert(both.end(), next.begin(), next.end());
+        return both;
+    });
+    const Release guard{release};
+    release.store(1);
+    const auto first = value.fresh(10s, 1h);
+    require(first && *first == Reading{1}, "the first reading is not shown as it came");
+    const auto late = value.fresh(20ms, 1h);
+    require(late && *late == Reading{1}, "a late reading kept the sample");
+    // Reading 3 is asked for while the source still works on reading 2, so no reader can take reading 2 in between.
+    value.renew();
+    release.store(2);
+    waitFor([&] { return reads.load() == 3; }, "a source asked for one more answer did not start on it");
+    release.store(3);
+    const auto joined = value.answer(10s, 1h);
+    require(joined && *joined == (Reading{2, 3}), "a reading that came late was dropped instead of joined with the next one");
+    release.store(4);
+    const auto next = value.fresh(10s, 1h);
+    require(next && *next == Reading{4}, "a reading that was shown is counted a second time");
+    std::cout << "PASS joined answers: a reading no sample has shown goes into the next one\n";
 }
 
 // Counters that a driver or a busy graphics adapter gives late must not hold a sample: the newest answer is waited for
@@ -111,9 +206,11 @@ void refreshedAnswers()
 void freshAnswers()
 {
     std::atomic<int> reads{}, release{};
+    std::atomic<bool> fail{};
     nks::Refreshed<int> value([&] {
         const auto number = ++reads;
         while (release.load() < number) std::this_thread::sleep_for(1ms);
+        if (fail.load()) throw std::runtime_error("counters unavailable");
         return number * 10;
     }, 0ms);
     struct Asked {
@@ -121,8 +218,7 @@ void freshAnswers()
         std::shared_ptr<const int> answer;
         std::jthread thread;
     } first, stale;
-    // Declared last, so that a failed check lets the source and the calls above end.
-    struct Release { std::atomic<int>& release; ~Release() { release.store(1000); } } guard{release};
+    const Release guard{release};
     const auto ask = [&](Asked& asked, std::chrono::milliseconds wait, std::chrono::milliseconds maxAge) {
         asked.thread = std::jthread([&asked, &value, wait, maxAge] { asked.answer = value.fresh(wait, maxAge); asked.done.store(true); });
     };
@@ -157,6 +253,13 @@ void freshAnswers()
     std::this_thread::sleep_for(50ms);
     const auto early = value.answer(10s, 1h);
     require(early && *early == 40 && reads.load() == 4, "an answer that came before it was taken was asked for again");
+    // A source that fails leaves its last answer, and that one is too old for this caller: there is nothing to show.
+    fail.store(true);
+    release.store(5);
+    std::this_thread::sleep_for(30ms);
+    require(!value.fresh(10s, 20ms) && reads.load() == 5, "a failed source left the caller with an answer older than it accepts");
+    const auto old = value.answer(10ms, 1h);
+    require(old && *old == 40 && reads.load() == 5, "the last answer is lost after a failed read");
     std::cout << "PASS fresh answers: a late source is waited for briefly, a silent one for as long as it takes\n";
 }
 
@@ -232,6 +335,9 @@ int main()
         std::cout << "PASS network addresses: in-use filter and link-local order\n";
         interfaceCounters();
         refreshedAnswers();
+        refreshPeriod();
+        soonAnswers();
+        joinedAnswers();
         freshAnswers();
         return 0;
     } catch (const std::exception& error) {

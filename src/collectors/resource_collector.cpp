@@ -22,6 +22,8 @@
 #include <sstream>
 #include <set>
 #include <span>
+#include <string_view>
+#include <unordered_map>
 
 namespace nks {
 namespace {
@@ -144,10 +146,48 @@ std::set<std::uint64_t> rasVpnConnections()
     return result;
 }
 
-// How long a sample waits for counters that are read aside before it shows the last reading, and how old that reading
-// may be. With an older one the sample waits for the source, and the deadline of the request ends a source that hangs.
+// How long a sample waits, all told, for what is read aside before it shows the last reading instead.
 constexpr std::chrono::milliseconds sourceWait{200};
-constexpr std::chrono::seconds sourceMaxAge{4};
+// How much older than the sample before it that last reading may be. With an older one the sample waits for the
+// source, and the deadline of the request ends a source that hangs.
+constexpr std::chrono::seconds sourceMaxAge{3};
+// Samples further apart than the longest interval were paused in between, and a reading from before a pause is old.
+constexpr std::chrono::seconds longestInterval{5};
+// The first sample has nothing to show instead, and whoever asked for it waits for the collector to start anyway:
+// names, addresses and links are waited for this long.
+constexpr std::chrono::seconds firstAnswerWait{2};
+// What the services told longer ago than this says nothing about the interfaces now.
+constexpr std::chrono::seconds servicesKeep{30};
+
+std::chrono::milliseconds waitLeft(std::chrono::steady_clock::time_point until)
+{
+    return std::max(std::chrono::milliseconds(0),
+        std::chrono::duration_cast<std::chrono::milliseconds>(until - std::chrono::steady_clock::now()));
+}
+
+// A reading that no sample showed, joined with the one after it. A rate is averaged over the time both measured, so
+// that a transfer the first one saw still shows; amounts, and everything else, are those of the later reading.
+CounterReadings joinReadings(const CounterReadings& missed, const CounterReadings& next)
+{
+    CounterReadings result = next;
+    if (!missed.collected || !next.collected) return result;
+    for (std::size_t i = 0; i < PdhCounters::count; ++i) {
+        const auto missedNs = missed.measurements[i].cadenceNs, nextNs = next.measurements[i].cadenceNs;
+        // Without the time each reading measured over there are no weights; the first reading has none.
+        if (next.measurements[i].basis == MeasurementBasis::gauge || missedNs <= 0 || nextNs <= 0) continue;
+        std::unordered_map<std::wstring_view, double> before;
+        before.reserve(missed.values[i].size());
+        for (const auto& item : missed.values[i]) if (item.metric.valid()) before.emplace(item.name, item.metric.value);
+        for (auto& item : result.values[i]) {
+            const auto found = before.find(item.name);
+            if (item.metric.valid() && found != before.end())
+                item.metric.value = (found->second * static_cast<double>(missedNs) + item.metric.value * static_cast<double>(nextNs))
+                    / static_cast<double>(missedNs + nextNs);
+        }
+        result.measurements[i].cadenceNs = missedNs + nextNs;
+    }
+    return result;
+}
 
 // One pass over the counters of the interfaces that are shown. Throws when Windows gives no interface table, which
 // leaves the reading before it in place.
@@ -244,6 +284,7 @@ ResourceCollector::ResourceCollector(std::unique_ptr<DiskHealthGuard> guard) : h
     wifiLinks([this] { return wifi.read(); }, std::chrono::seconds(1)),
     counterReadings([this] {
         CounterReadings result;
+        result.serial = ++counterSerial;
         result.collected = counters.collect();
         for (std::size_t i = 0; i < PdhCounters::count; ++i) {
             result.available[i] = counters.available(i);
@@ -251,7 +292,7 @@ ResourceCollector::ResourceCollector(std::unique_ptr<DiskHealthGuard> guard) : h
             result.measurements[i] = counters.measurement(i);
         }
         return result;
-    }, std::chrono::milliseconds(0)),
+    }, std::chrono::milliseconds(0), joinReadings),
     interfaceReadings([this] { return readInterfaces(interfaceCounters); }, std::chrono::milliseconds(0)) {}
 ResourceCollector::~ResourceCollector() = default;
 
@@ -510,11 +551,11 @@ void ResourceCollector::inventory()
     std::erase_if(gpuPower, [&](const auto& item) { return !gpuLuids.contains(item.first); });
     disksFresh = diskComplete;
     gpusFresh = gpuComplete;
-    inventoryAt = std::chrono::steady_clock::now();
     telemetryAt = {};
 }
 
-void ResourceCollector::networks(ResourceSnapshot& snapshot)
+void ResourceCollector::networks(ResourceSnapshot& snapshot, std::chrono::steady_clock::time_point waitUntil,
+    std::chrono::steady_clock::duration maxAge, bool first)
 {
     MIB_IF_TABLE2* raw = nullptr;
     // The table without statistics asks no driver; the counters are read aside.
@@ -534,18 +575,30 @@ void ResourceCollector::networks(ResourceSnapshot& snapshot)
     const auto observedNs = measurementTime(observed);
     std::unique_ptr<MIB_IF_TABLE2, decltype(&FreeMibTable)> table(raw, FreeMibTable);
     std::map<std::uint64_t, NetworkBefore> next;
-    // Before the services gave their first answer the interfaces show without names, addresses and VPN marks.
+    const auto wait = [&] { return first ? std::chrono::duration_cast<std::chrono::milliseconds>(firstAnswerWait) : waitLeft(waitUntil); };
+    // An interface that appeared or connected may be a VPN connection that the services have not told about yet.
+    bool joined = false;
+    for (ULONG i = 0; i < raw->NumEntries && !joined; ++i) {
+        const auto& row = raw->Table[i];
+        if (row.InterfaceAndOperStatusFlags.FilterInterface) continue;
+        const auto before = previousNetworks.find(row.InterfaceLuid.Value);
+        joined = before == previousNetworks.end() || (row.OperStatus == IfOperStatusUp
+            && before->second.presentation.operStatus != static_cast<std::uint32_t>(IfOperStatusUp));
+    }
+    // The first sample has asked already. Later the services are asked for an answer that starts now, which is
+    // waited for briefly; without it the interface shows without its name, addresses and VPN mark until it comes.
+    if (joined && !first) networkServices.renew();
     static const NetworkServices noServices;
-    const auto servicesAnswer = networkServices.latest();
+    const auto servicesAnswer = joined ? networkServices.soon(wait(), servicesKeep) : networkServices.latest(servicesKeep);
     const auto& services = servicesAnswer ? *servicesAnswer : noServices;
     // Machines without a Wi-Fi interface never touch the WLAN service; a link read long ago says nothing about now.
     static const std::vector<WifiLink> noLinks;
-    const bool wifiPresent = std::any_of(raw->Table, raw->Table + raw->NumEntries, [](const MIB_IF_ROW2& row) {
+    wifiSeen = std::any_of(raw->Table, raw->Table + raw->NumEntries, [](const MIB_IF_ROW2& row) {
         return row.Type == IF_TYPE_IEEE80211 && !row.InterfaceAndOperStatusFlags.FilterInterface; });
-    const auto linksAnswer = wifiPresent ? wifiLinks.latest(std::chrono::seconds(10)) : nullptr;
+    const auto linksAnswer = wifiSeen ? wifiLinks.soon(wait(), std::chrono::seconds(10)) : nullptr;
     const auto& links = linksAnswer && *linksAnswer ? **linksAnswer : noLinks;
     static const InterfaceReadings noReadings;
-    const auto readingsAnswer = interfaceReadings.answer(sourceWait, sourceMaxAge);
+    const auto readingsAnswer = interfaceReadings.answer(waitLeft(waitUntil), maxAge);
     const auto& readings = readingsAnswer ? *readingsAnswer : noReadings;
     nextNetworks.clear();
     nextNetworks.reserve(raw->NumEntries);
@@ -646,23 +699,38 @@ void ResourceCollector::networks(ResourceSnapshot& snapshot)
 ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std::chrono::steady_clock::time_point answerBy)
 {
     const auto now = std::chrono::steady_clock::now();
-    if (now - inventoryAt > std::chrono::seconds(15))
+    const bool first = sampledAt == std::chrono::steady_clock::time_point{};
+    // The reading before stands in for one that comes late, so it may be as old as the samples are apart.
+    const auto maxAge = sourceMaxAge + (first ? std::chrono::steady_clock::duration::zero()
+        : std::min<std::chrono::steady_clock::duration>(now - sampledAt, longestInterval));
+    sampledAt = now;
+    // Asked first, so that the answers are on their way while the sample does its other work.
+    (void)networkServices.latest();
+    if (wifiSeen) (void)wifiLinks.latest();
+    // Rounds count from where a sample began: samples begin a whole interval apart, whatever each of them took.
+    if (roundDue(now - inventoryAt, std::chrono::seconds(15))) {
         inventory();
+        inventoryAt = now;
+    }
     // A changed setting shows at once; a disk that joined, or whose record was busy, does not wait for the next round.
-    const bool healthDue = now - diskHealthAt >= std::chrono::seconds(30) || options.diskHealth != healthOptions.diskHealth
+    const bool healthDue = roundDue(now - diskHealthAt, std::chrono::seconds(30)) || options.diskHealth != healthOptions.diskHealth
         || options.unverifiedControllers != healthOptions.unverifiedControllers || options.resetDiskHealth;
     if (healthDue || (diskHealthPending && now >= diskHealthRetryAt)) diskHealthRound(options, healthDue, now, answerBy);
     healthOptions = options;
     // The interfaces are read while the counters below are waited for; networks() takes the reading.
     interfaceReadings.ask();
+    const auto waitUntil = std::chrono::steady_clock::now() + sourceWait;
     static const CounterReadings noCounters;
-    const auto countersAnswer = counterReadings.fresh(sourceWait, sourceMaxAge);
+    const auto countersAnswer = counterReadings.fresh(waitLeft(waitUntil), maxAge);
     const auto& readings = countersAnswer ? *countersAnswer : noCounters;
+    // A reading that is shown a second time tells nothing new about the transfers of a disk.
+    const bool newReading = !countersAnswer || countersAnswer->serial != shownCounters;
+    shownCounters = countersAnswer ? countersAnswer->serial : 0;
     ResourceSnapshot result;
     result.diskHealthRequested = options.diskHealth;
     result.diskHealthFailed = healthGuard && healthGuard->state() == DiskGuardState::failed;
     result.cpuSensorFacts = cpuTemperature.collect(options.cpuSensors);
-    if (now - upsAt >= std::chrono::seconds(5)) { upsFacts = upsHardware(); upsAt = now; }
+    if (roundDue(now - upsAt, std::chrono::seconds(5))) { upsFacts = upsHardware(); upsAt = now; }
     result.upsFacts = upsFacts;
     result.measuredAt = std::chrono::steady_clock::now();
     result.diskCountersAvailable = readings.available[0];
@@ -677,7 +745,7 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
     result.cpuPower = readings.collected ? cpuPackagePower(readings.values[12])
         : Metric<double>{0, SampleState::unavailable, MetricSource::performanceCounter};
     const auto diskDetails = std::span(readings.values).subspan(6, 6);
-    const bool telemetryDue = now - telemetryAt >= std::chrono::seconds(5);
+    const bool telemetryDue = roundDue(now - telemetryAt, std::chrono::seconds(5));
     for (auto& item : result.devices) {
         if ((item.kind == ResourceKind::disk && !disksFresh) || (item.kind == ResourceKind::gpu && !gpusFresh)) {
             item.primary.state = item.secondary.state = item.tertiary.state = SampleState::unavailable;
@@ -721,7 +789,7 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
         const auto number = diskNumbers.find(item.id);
         if (number == diskNumbers.end()) {
             // No number, no counters: the transfers of this disk cannot be measured.
-            if (health != diskStates.end()) health->second.activity.sample(false, false);
+            if (newReading && health != diskStates.end()) health->second.activity.sample(false, false);
             continue;
         }
         const auto prefix = std::to_wstring(number->second);
@@ -752,10 +820,10 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
             active = active || (i > 3 && detail.valid() && detail.value > 0);
             item.facts.push_back({labels[i], diskValue(detail, i < 3 ? 1000 : 1, i < 3 ? L" ms" : i > 3 ? L" operací/s" : L" požadavků")});
         }
-        if (health != diskStates.end()) health->second.activity.sample(measured, active);
+        if (newReading && health != diskStates.end()) health->second.activity.sample(measured, active);
         item.capacity = 100;
     }
-    networks(result);
+    networks(result, waitUntil, maxAge, first);
     for (auto& battery : batteries.collect(now)) {
         const auto observed = measurementTime(result.measuredAt);
         battery.measurements.primary = measurementMetadata(MeasurementUnit::percent, MeasurementNormalization::none, MeasurementBasis::gauge, observed);
@@ -763,7 +831,7 @@ ResourceSnapshot ResourceCollector::collect(const ResourceOptions& options, std:
         battery.measurements.capacity = measurementMetadata(MeasurementUnit::percent, MeasurementNormalization::none, MeasurementBasis::gauge, observed);
         result.devices.push_back(std::move(battery));
     }
-    if (telemetryDue) telemetryAt = std::chrono::steady_clock::now();
+    if (telemetryDue) telemetryAt = now;
     return result;
 }
 

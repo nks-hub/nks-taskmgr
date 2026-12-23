@@ -26,6 +26,7 @@ private:
     // Only the thread behind speedFacts touches speed.
     std::unique_ptr<ProcessorSpeed> speed;
     Refreshed<std::vector<HardwareFact>> speedFacts;
+    bool speedShown{};
     void* buffer{};
     ULONG capacity{};
     void* basicBuffer{};

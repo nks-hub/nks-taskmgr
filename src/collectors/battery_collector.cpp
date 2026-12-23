@@ -1,4 +1,5 @@
 #include "battery_collector.hpp"
+#include "background.hpp"
 #include <windows.h>
 #include <winioctl.h>
 #include <setupapi.h>
@@ -266,9 +267,9 @@ void BatteryCollector::renew(std::chrono::steady_clock::time_point now)
 
 std::vector<ResourceRecord> BatteryCollector::collect(std::chrono::steady_clock::time_point now)
 {
-    const bool renewing = !renewed || now - renewedAt >= renewInterval;
-    const auto due = renewing || now - readAt >= (slowPath ? std::chrono::duration_cast<std::chrono::steady_clock::duration>(slowInterval)
-        : std::chrono::steady_clock::duration::zero());
+    // Rounds count between the times samples began, which are a whole interval apart.
+    const bool renewing = !renewed || roundDue(now - renewedAt, renewInterval);
+    const auto due = renewing || (slowPath ? roundDue(now - readAt, slowInterval) : now >= readAt);
     if (!due) return records;
     if (renewing) renew(now);
     const auto began = std::chrono::steady_clock::now();

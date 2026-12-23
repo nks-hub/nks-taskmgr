@@ -19,8 +19,10 @@ struct NetworkServices {
     std::set<std::uint64_t> vpnConnections;
 };
 
-/// One reading of the performance counters of the disks, the graphics adapters and the processor power.
+/// One reading of the performance counters of the disks, the graphics adapters and the processor power. The serial
+/// tells one reading from the next.
 struct CounterReadings {
+    std::uint64_t serial{};
     bool collected{};
     std::array<bool, PdhCounters::count> available{};
     std::array<std::vector<NamedCounter>, PdhCounters::count> values;
@@ -70,7 +72,9 @@ private:
         std::chrono::steady_clock::time_point readAt{};
     };
     void inventory();
-    void networks(ResourceSnapshot& snapshot);
+    /// waitUntil: until when this sample waits for what is read aside. maxAge: how old the counters it shows may be.
+    void networks(ResourceSnapshot& snapshot, std::chrono::steady_clock::time_point waitUntil,
+        std::chrono::steady_clock::duration maxAge, bool first);
     void diskHealthRound(const ResourceOptions& options, bool all, std::chrono::steady_clock::time_point now,
         std::chrono::steady_clock::time_point answerBy);
     struct NetworkBefore {
@@ -83,8 +87,11 @@ private:
         Metric<double> receiveRate, sendRate;
         MeasurementMetadata receiveMeasurement, sendMeasurement;
     };
-    // Only the thread behind counterReadings touches this once it is built.
+    // Only the thread behind counterReadings touches these once they are built.
     PdhCounters counters;
+    std::uint64_t counterSerial{};
+    // The reading the last sample showed.
+    std::uint64_t shownCounters{};
     CpuSensors cpuTemperature;
     BatteryCollector batteries;
     std::vector<ResourceRecord> devices;
@@ -108,14 +115,17 @@ private:
     std::chrono::steady_clock::time_point upsAt{};
     std::chrono::steady_clock::time_point inventoryAt{};
     std::chrono::steady_clock::time_point telemetryAt{};
-    bool disksFresh{}, gpusFresh{};
+    // When the last sample began; unset before the first one.
+    std::chrono::steady_clock::time_point sampledAt{};
+    bool disksFresh{}, gpusFresh{}, wifiSeen{};
     // What follows is read on threads of its own, which end here before the members above go away.
     // Names, addresses and links come from system services, which answer late on a busy machine; a sample shows the
     // last answer.
     Refreshed<NetworkServices> networkServices;
     Refreshed<std::optional<std::vector<WifiLink>>> wifiLinks;
     // Counters come from drivers. A busy graphics adapter or network driver can take a second over them, so a sample
-    // waits for them only briefly and otherwise shows the last reading.
+    // waits for them only briefly and otherwise shows the last reading. A counter reading that no sample showed is
+    // joined with the next one.
     Refreshed<CounterReadings> counterReadings;
     Refreshed<InterfaceReadings> interfaceReadings;
 };
