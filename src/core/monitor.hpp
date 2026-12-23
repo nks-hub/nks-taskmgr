@@ -3,7 +3,9 @@
 #include "process.hpp"
 #include "resource.hpp"
 #include "history_stream.hpp"
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
@@ -72,6 +74,14 @@ public:
     void setBackground(bool value);
     bool background() const { return backgroundState.load(); }
     static constexpr std::chrono::milliseconds backgroundProcessInterval{5000};
+    /// When the sample after one that began and ended at the given times is due: one interval after that one began,
+    /// so the time a sample takes does not stretch the interval, but no sooner than half an interval after it ended,
+    /// because a sample right behind a slow one would measure only a moment.
+    static std::chrono::steady_clock::time_point nextSampleAt(std::chrono::steady_clock::time_point began,
+        std::chrono::steady_clock::time_point ended, std::chrono::milliseconds interval)
+    {
+        return (std::max)(began + interval, ended + interval / 2);
+    }
     std::shared_ptr<const ProcessSnapshot> takeProcesses(std::wstring& error, std::uint64_t* dropped = nullptr) { return processSlot.take(error, dropped); }
     std::shared_ptr<const ResourceSnapshot> takeResources(std::wstring& error) { return resourceSlot.take(error); }
     /// The Win32 event is set after every published process or resource sample, so a reader need not poll to learn that
@@ -84,7 +94,7 @@ public:
 
 private:
     void signalWake() noexcept;
-    void wait(std::stop_token stop, std::uint64_t resumeSeen);
+    void wait(std::stop_token stop, std::uint64_t resumeSeen, std::chrono::steady_clock::time_point began);
     std::uint64_t resumes();
     SnapshotSlot<ProcessSnapshot> processSlot;
     SnapshotSlot<ResourceSnapshot> resourceSlot;

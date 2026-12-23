@@ -35,6 +35,7 @@ void Monitor::start()
                 std::chrono::steady_clock::time_point lastFull{};
                 while (!stop.stop_requested()) {
                     auto resumeSeen = resumes();
+                    const auto began = std::chrono::steady_clock::now();
                     if (!paused()) {
                         // This sample serves a resume that arrived since the line above; waiting for it again would
                         // put a second sample right behind this one.
@@ -52,7 +53,7 @@ void Monitor::start()
                             systemSampler.apply(system);
                             try { history.append(system); } catch (const std::exception&) { history.failed(); }
                             if (const auto store = persistentHistory.load()) store->append(system);
-                            if (systemOnly) { wait(stop, resumeSeen); continue; }
+                            if (systemOnly) { wait(stop, resumeSeen, began); continue; }
                             sampler.apply(sample);
                             sample.systemCpuPercent = system.systemCpuPercent; sample.systemKernelPercent = system.systemKernelPercent; sample.processors = system.processors;
                             sample.measurements.systemCpu = system.measurements.systemCpu; sample.measurements.logicalCpu = system.measurements.logicalCpu;
@@ -64,7 +65,7 @@ void Monitor::start()
                             processSlot.fail(error.what());
                         }
                     }
-                    wait(stop, resumeSeen);
+                    wait(stop, resumeSeen, began);
                 }
             } catch (const std::exception& error) { processSlot.fail(error.what()); }
         });
@@ -75,6 +76,7 @@ void Monitor::start()
                 NetworkTransferTotals transfers;
                 while (!stop.stop_requested()) {
                     auto resumeSeen = resumes();
+                    const auto began = std::chrono::steady_clock::now();
                     if (!paused()) {
                         // This sample serves a resume that arrived since the line above; waiting for it again would
                         // put a second sample right behind this one.
@@ -99,7 +101,7 @@ void Monitor::start()
                             resourceSlot.fail(error.what());
                         }
                     }
-                    wait(stop, resumeSeen);
+                    wait(stop, resumeSeen, began);
                 }
             } catch (const std::exception& error) { resourceSlot.fail(error.what()); }
         });
@@ -140,15 +142,16 @@ void Monitor::setPaused(bool value)
 }
 
 // resumeSeen was read before the caller looked at the pause, so a resume between that look and this wait is not missed.
-void Monitor::wait(std::stop_token stop, std::uint64_t resumeSeen)
+// began is when the caller started the sample it has just finished.
+void Monitor::wait(std::stop_token stop, std::uint64_t resumeSeen, std::chrono::steady_clock::time_point began)
 {
     std::unique_lock lock(waitMutex);
     if (resumeVersion != resumeSeen) return;
-    const auto waitStarted = std::chrono::steady_clock::now();
+    const auto ended = std::chrono::steady_clock::now();
     const auto version = wakeVersion;
     auto seenInterval = intervalVersion;
     // A new interval only moves the deadline: collecting at once would measure CPU over a few milliseconds and leave a spike.
-    while (wake.wait_until(lock, stop, waitStarted + std::chrono::milliseconds(interval()),
+    while (wake.wait_until(lock, stop, nextSampleAt(began, ended, std::chrono::milliseconds(interval())),
         [&] { return wakeVersion != version || intervalVersion != seenInterval || resumeVersion != resumeSeen; })) {
         if (wakeVersion != version || resumeVersion != resumeSeen) return;
         seenInterval = intervalVersion;

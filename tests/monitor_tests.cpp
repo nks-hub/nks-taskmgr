@@ -33,6 +33,21 @@ void latestSample()
     require(!slot.take(error) && error.empty(), "Invalidation retained the old selection or error");
 }
 
+// Samples keep their interval from start to start, so a sample that took long does not push the following ones back
+// by its own time. One that took most of the interval is still followed only half an interval later: a sample right
+// behind it would measure a moment.
+void sampleCadence()
+{
+    using namespace std::chrono_literals;
+    using Clock = std::chrono::steady_clock;
+    const auto began = Clock::time_point{} + 1h;
+    require(nks::Monitor::nextSampleAt(began, began + 20ms, 1000ms) == began + 1000ms, "A quick sample moved the next one off its interval");
+    require(nks::Monitor::nextSampleAt(began, began + 400ms, 1000ms) == began + 1000ms, "The time a sample took was added to the interval");
+    require(nks::Monitor::nextSampleAt(began, began + 900ms, 1000ms) == began + 1400ms, "A sample follows right behind a slow one");
+    require(nks::Monitor::nextSampleAt(began, began + 3s, 250ms) == began + 3125ms, "A sample longer than its interval is followed at once");
+    require(nks::Monitor::nextSampleAt(began, began, 5000ms) == began + 5000ms, "A wait without a sample is not one interval long");
+}
+
 void liveMonitor()
 {
     using namespace std::chrono_literals;
@@ -205,7 +220,7 @@ void resumeAfterPausedStart()
 int main()
 {
     try {
-        latestSample(); liveMonitor(); intervalCadence(); backgroundMonitor(); resumeAfterPausedStart();
+        latestSample(); sampleCadence(); liveMonitor(); intervalCadence(); backgroundMonitor(); resumeAfterPausedStart();
         std::cout << "Mailbox coalescing, pause, resume, real process identity and shutdown passed\n";
         return 0;
     } catch (const std::exception& error) {
