@@ -4,6 +4,19 @@ Co se změnilo v každé verzi NKS Task Manageru, psáno pro ty, kdo ho použí
 
 Data jsou data vydání. Každá verze je na [stránce vydání](https://github.com/nks-hub/nks-taskmgr/releases) s podepsaným instalátorem.
 
+## 0.2.31 (23. 12. 2026)
+
+### Opraveno
+
+- Když byly všechny procesory vytížené, přestala se načítat zařízení: stavový řádek hlásil „Collector operation timed out“, Výkon ukazoval jen procesor a paměť a grafy měly několikasekundové díry. Pomocné procesy, které data čtou, teď běží s vysokou prioritou jako Správce úloh Windows a na pomocný proces, který startuje pomalu, se počká, místo aby se spouštěl znovu. Vzorek už nečeká na síťové služby Windows, na ovladače nepřipojených síťových rozhraní ani na čítače, které vytížená grafická karta nebo síťový ovladač vracejí pozdě; do příchodu nového údaje ukazuje poslední a to, co opožděný údaj naměřil, se započítá do dalšího. Naměřená čísla jsou v [docs/performance.md](docs/performance.md).
+- Stavový řádek hlásil nepovedené čtení anglickým textem chyby. Teď v jazyce aplikace napíše, že se nepodařilo načíst procesy, zařízení nebo služby a jestli to zkouší znovu; původní text je v bublině. Hlášení je vidět ve všech zobrazeních a totéž píše prázdný seznam služeb.
+- Server MCP posílal popis vytáčeného připojení, tedy název, který mu dal uživatel, a u připojení VPN ho mohl poslat ve chvíli, než ho Windows jako VPN ohlásily. Popis tunelového nebo PPP rozhraní se teď neposílá nikdy.
+
+### Změněno
+
+- Další vzorek se bere jeden interval po vyžádání předchozího, takže doba čtení už interval neprodlužuje. Jen po vzorku, který trval déle než čtvrtinu intervalu, přijde další tři čtvrtiny intervalu po jeho doručení.
+- Na vytíženém počítači může síťovému adaptéru chvíli chybět název sítě a adresy. Připojení VPN se označí, jakmile ho Windows ohlásí: síťové služby se dotazují, když se rozhraní objeví nebo připojí, a jinak každých pět sekund.
+
 ## 0.2.30 (14. 12. 2026)
 
 ### Nové

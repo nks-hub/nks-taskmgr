@@ -4,6 +4,19 @@ What changed in each release of NKS Task Manager, written for people who use it.
 
 Dates are release dates. Each release is on the [Releases page](https://github.com/nks-hub/nks-taskmgr/releases) with a signed installer.
 
+## 0.2.31 (2026-12-23)
+
+### Fixed
+
+- While every processor was busy, the devices stopped being read: the status line showed "Collector operation timed out", Performance listed only the processor and memory, and the graphs had gaps of several seconds. The helper processes that read the data now run at high priority, as the Windows Task Manager does, and a helper that starts slowly is waited for instead of being started over. A sample no longer waits for the network services of Windows, for the drivers of unconnected network interfaces, or for counters that a busy graphics adapter or network driver gives late; it shows the last reading until the new one arrives, and what the late reading measured goes into the next one. Measurements are in [docs/performance.md](docs/performance.md).
+- The status line reported a failed reading with an English error text. It now says in the language of the application that the processes, the devices or the services could not be read and whether it is trying again; the original text is in the tooltip. The note shows in every view, and the empty list of services says the same.
+- The MCP server sent the description of a dial-up connection, which is the name its user gave it, and could send that of a VPN connection in the moment before Windows reported it as one. The description of a tunnel or PPP interface is now always left out.
+
+### Changed
+
+- A sample is taken one interval after the previous one was asked for, so the time a sample takes no longer stretches the interval. Only a sample that took more than a quarter of the interval is followed three quarters of an interval after it arrived.
+- On a busy machine a network adapter can show without its network name and addresses for a moment. A VPN connection is marked once Windows reports it: the network services are asked when an interface appears or connects, and every five seconds otherwise.
+
 ## 0.2.30 (2026-12-14)
 
 ### New
